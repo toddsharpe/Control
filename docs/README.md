@@ -8,7 +8,8 @@ Each is a short read.
 | [Generator.md](Generator.md) | what `ctlgen` checks, its stages, and the C++ it writes per node |
 | [Frames.md](Frames.md) | the telemetry frame every message uses, and the command frame |
 | [StateMachines.md](StateMachines.md) | the machine's cycle, and how it matches Orion's |
-| [Runtime.md](Runtime.md) | `src/control`: the node loop, transports, simulation and the Linux run loop |
+| [Runtime.md](Runtime.md) | `src/control`: the portable runtime, its concepts, the node loop and simulation |
+| [Platforms.md](Platforms.md) | `src/platform`: what a platform defines, its `main`, and the program header it runs |
 | [Demo.md](Demo.md) | the demo flight, in one process and over UDP |
 
 Where each mistake is caught:

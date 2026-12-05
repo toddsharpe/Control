@@ -1,0 +1,44 @@
+#pragma once
+
+#include "control/Time.h"
+#include <cstddef>
+
+/**
+ * What each platform gives the code above it: a console, a clock and waits; src/platform/<Platform> defines these.
+ */
+namespace control::platform
+{
+	/**
+	 * Readies the platform before a node runs.
+	 */
+	void Init();
+
+	/**
+	 * Writes text to the platform's console, where a machine's trace lands.
+	 *
+	 * @param text The text.
+	 * @param length The text's length in bytes.
+	 */
+	void Write(const char* const text, const size_t length);
+
+	/**
+	 * Reads the platform's clock, which every node on one host shares.
+	 *
+	 * @return The time.
+	 */
+	nano_t GetTime();
+
+	/**
+	 * Waits until a time, returning at once when it has passed.
+	 *
+	 * @param desired The time to wait for.
+	 */
+	void SleepUntil(const nano_t desired);
+
+	/**
+	 * Checks whether the platform has asked the run to stop, as Ctrl-C does on Linux.
+	 *
+	 * @return true once a stop was asked for.
+	 */
+	bool Stopping();
+}

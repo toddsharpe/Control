@@ -1,0 +1,70 @@
+#include "demo/Fly.h"
+#include "control/Bus.h"
+#include "control/Command.h"
+#include "control/Field.h"
+#include "control/Node.h"
+#include "control/Sim.h"
+#include "demo/Model.h"
+#include <cstdio>
+
+namespace
+{
+	using bus_t = control::Bus<demo::NODE_COUNT>;
+
+	/**
+	 * Prints every field of a record by name, as its generated field table describes it.
+	 *
+	 * @param title The line above the fields.
+	 * @param fields The record's field table.
+	 * @param record The record.
+	 */
+	template <size_t N>
+	void dump(const char* const title, const std::array<control::field_t, N>& fields, const void* const record)
+	{
+		printf("%s\n", title);
+		char text[256];
+		for (const control::field_t& field : fields)
+		{
+			control::Format(field, record, text, sizeof(text));
+			printf("  %-30s %s\n", field.name, text);
+		}
+	}
+}
+
+void demo::Fly(const control::nano_t duration)
+{
+	/*
+	 * Step 1: Put each node on the bus, and the operator on a port past them that only sends.
+	 */
+	static bus_t bus;
+	bus_t::Port fc_port = bus.Attach(fc::INDEX);
+	bus_t::Port ground_port = bus.Attach(ground::INDEX);
+	bus_t::Port pyro_port = bus.Attach(pyro::INDEX);
+	bus_t::Port operator_port = bus.Attach(NODE_COUNT);
+
+	auto fc = control::MakeNode<fc::Node>(fc_port);
+	auto ground = control::MakeNode<ground::Node>(ground_port);
+	auto pyro = control::MakeNode<pyro::Node>(pyro_port);
+
+	/*
+	 * Step 2: Fly, the operator setting fc's ignition delay half a second in and arming both boards at one second.
+	 */
+	const auto operate = [&](const control::nano_t now)
+	{
+		if (now == 500 * control::MILLISECOND)
+			control::SendCommand<fc::command::Cmd_Delay>(operator_port, 1.5f, now);
+		if (now == control::SECOND)
+		{
+			control::SendCommand<pyro::command::Cmd_Arm>(operator_port, true, now);
+			control::SendCommand<fc::command::Cmd_Arm>(operator_port, true, now);
+		}
+	};
+	control::Simulate(duration, operate, fc, ground, pyro);
+
+	/*
+	 * Step 3: Print what the ground ended up holding, by its generated field table.
+	 */
+	printf("\n");
+	dump("ground's inputs at the end, by the generated field table:", ground::INPUT_FIELDS, &ground.Inputs());
+	printf("\nframes dropped: %zu\n", bus.Dropped());
+}

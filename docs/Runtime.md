@@ -1,8 +1,8 @@
 # The runtime
 
-[src/control](../src/control) is what generated code calls and what runs a node. It allocates nothing and uses
-no exceptions, RTTI or virtual functions, so it can move to a microcontroller with only the transport and the run
-loop new.
+[src/control](../src/control) is what generated code calls and what runs a node. It is portable: it allocates
+nothing, uses no exceptions, RTTI or virtual functions, and reaches the system only through `Platform.h`, which
+each platform under [src/platform](../src/platform) defines ([Platforms.md](Platforms.md)).
 
 | File | |
 |---|---|
@@ -12,12 +12,13 @@ loop new.
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses |
+| `Platform.h` | what a platform defines: `Init`, `Write`, `GetTime`, `SleepUntil` and `Stopping` |
 | `Transport.h` | the `Transport` concept: send a frame to a node's index, take the next frame waiting |
 | `Bus.h` | every node's inbox in one process, for simulation and tests |
-| `Udp.h` | UDP on 127.0.0.1: node *i* listens on a base port plus *i* |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport>`, which runs a generated node on a link |
+| `NodeList.h` | `NodeList`, a model's nodes as one type, which a platform's `main` picks a node from by name |
+| `Run.h` | `Run`: one node on the platform's clock, each deadline from the schedule, until the platform stops it |
 | `Sim.h` | `Simulate`: nodes on simulated time, each on its period, so a run repeats exactly |
-| `Linux.h` | `posix::Run`: one node on the monotonic clock, each deadline from the schedule, until Ctrl-C |
 
 ## Concepts, not base classes
 
@@ -25,11 +26,11 @@ Every call is resolved at compile time: a link's or a node's type is a template 
 class.
 
 - **`Transport`** is anything with `bool Send(node, frame, length)` and `size_t Receive(buffer, length)`.
-  `Bus::Port` and `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
+  `Bus::Port` and Linux's `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
 - **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `control::Node` has.
 - **`Simulate(duration, tick, nodes...)`** takes its nodes as a pack. It finds the step from their periods when
   it compiles, and cycles them in the order given.
-- **`posix::Run(node, duration)`** is a template over the node.
+- **`Run(node, duration)`** is a template over the node.
 
 ```cpp
 auto fc = control::MakeNode<demo::fc::Node>(fc_port);       // control::Node<demo::fc::Node, bus_t::Port>

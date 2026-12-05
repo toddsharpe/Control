@@ -8,10 +8,10 @@
 
 	"Projects": [
 		{
-			"Name": "All",
+			"Name": "Linux",
 			"Exes": [
-				{ "Name": "Demo", "Toolchain": "Host" },
-				{ "Name": "Tests", "Toolchain": "Host" }
+				{ "Name": "Linux/Demo", "Toolchain": "Host" },
+				{ "Name": "Linux/Tests", "Toolchain": "Host" }
 			]
 		}
 	],

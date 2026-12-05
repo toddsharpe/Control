@@ -19,7 +19,7 @@ reads any of them knowing nothing in advance. Commands are Nighthawk's command f
 
 ```
 ./test.sh                          # the generator's tests, a build, the C++ tests and the demo's flight
-build/exe/Demo/Demo sim            # fly the demo in one process, on simulated time
+build/exe/Linux/Demo/Demo sim      # fly the demo in one process, on simulated time
 tools/scripts/demo_udp.sh          # fly it as three processes over UDP on 127.0.0.1
 tools/scripts/demo_udp.sh 8 --decode   # with decode.py in the ground's place
 ```
@@ -69,9 +69,9 @@ peers sent and how many frames came. See [docs/](docs/README.md).
 | | |
 |---|---|
 | [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
-| [src/control/](src/control) | the runtime: wire packing, frames, commands, transports, the node loop, simulation |
-| [src/demo/](src/demo) | the demo: a flight computer, a pyro board and a ground station, its model and its transcript |
-| [src/tests/](src/tests) | the C++ tests and the model they generate |
+| [src/control/](src/control) | the portable runtime: wire packing, frames, commands, the in-process bus, the node and run loops, simulation |
+| [src/demo/](src/demo) | the demo: a flight computer, a pyro board and a ground station, its model, its program header and its transcript |
+| [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their model |
 | [tools/ctlgen/](tools/ctlgen) | the generator, in C# |
 | [tools/ctlgen.tests/](tools/ctlgen.tests) | the generator's tests |
 | [tools/](tools) | `decode.py`, `command.py`, and the scripts the build and demo run |

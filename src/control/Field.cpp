@@ -1,6 +1,5 @@
 #include "control/Field.h"
 #include <algorithm>
-#include <cinttypes>
 #include <cstdio>
 #include <cstring>
 
@@ -42,21 +41,21 @@ namespace
 			case control::type_code_t::Bool:
 				return snprintf(buffer, length, "%s", read<bool>(at) ? "true" : "false");
 			case control::type_code_t::U8:
-				return snprintf(buffer, length, "%" PRIu8, read<uint8_t>(at));
+				return snprintf(buffer, length, "%u", static_cast<unsigned>(read<uint8_t>(at)));
 			case control::type_code_t::U16:
-				return snprintf(buffer, length, "%" PRIu16, read<uint16_t>(at));
+				return snprintf(buffer, length, "%u", static_cast<unsigned>(read<uint16_t>(at)));
 			case control::type_code_t::U32:
-				return snprintf(buffer, length, "%" PRIu32, read<uint32_t>(at));
+				return snprintf(buffer, length, "%lu", static_cast<unsigned long>(read<uint32_t>(at)));
 			case control::type_code_t::U64:
-				return snprintf(buffer, length, "%" PRIu64, read<uint64_t>(at));
+				return snprintf(buffer, length, "%llu", static_cast<unsigned long long>(read<uint64_t>(at)));
 			case control::type_code_t::I8:
-				return snprintf(buffer, length, "%" PRId8, read<int8_t>(at));
+				return snprintf(buffer, length, "%d", static_cast<int>(read<int8_t>(at)));
 			case control::type_code_t::I16:
-				return snprintf(buffer, length, "%" PRId16, read<int16_t>(at));
+				return snprintf(buffer, length, "%d", static_cast<int>(read<int16_t>(at)));
 			case control::type_code_t::I32:
-				return snprintf(buffer, length, "%" PRId32, read<int32_t>(at));
+				return snprintf(buffer, length, "%ld", static_cast<long>(read<int32_t>(at)));
 			case control::type_code_t::I64:
-				return snprintf(buffer, length, "%" PRId64, read<int64_t>(at));
+				return snprintf(buffer, length, "%lld", static_cast<long long>(read<int64_t>(at)));
 			case control::type_code_t::F32:
 				return snprintf(buffer, length, "%g", static_cast<double>(read<float>(at)));
 			case control::type_code_t::F64:

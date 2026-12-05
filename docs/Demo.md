@@ -17,10 +17,12 @@
 ## In one process
 
 ```
-build/exe/Demo/Demo sim [seconds]
+build/exe/Linux/Demo/Demo sim [seconds]
 ```
 
-A `control::Bus` carries every frame, and the operator is a port that only sends. The run is on simulated time,
+`demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
+program header, [src/demo/Program.h](../src/demo/Program.h). A `control::Bus` carries every frame, and the operator is
+a port that only sends. The run is on simulated time,
 so it repeats exactly. At the end it prints the ground's inputs by their generated field table.
 [src/demo/sim.txt](../src/demo/sim.txt) holds the transcript `./test.sh` compares against.
 
@@ -30,7 +32,7 @@ so it repeats exactly. At the end it prints the ground's inputs by their generat
 tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
-- **Three processes:** `Demo udp fc`, `Demo udp pyro` and `Demo udp ground`. Each listens on 127.0.0.1 at 47200
+- **Three processes:** `Demo fc`, `Demo pyro` and `Demo ground`. Each listens on 127.0.0.1 at 47200
   plus its index (fc 0, ground 1, pyro 2) and runs on the monotonic clock.
 - **The operator** is [tools/command.py](../tools/command.py), sending command frames typed by
   `build/gen/demo/model.json`.
