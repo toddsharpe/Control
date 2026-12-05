@@ -1,0 +1,32 @@
+#!/bin/sh
+# Writes motors.sm: each motor controller's Drive machine, the same for both.
+for motor in motor1 motor2; do
+	cat <<MACHINE
+machine Drive $motor
+
+trigger power    -> POWER
+trigger homed    -> HOMED    when Axis.Homed == true
+trigger engage   -> ENGAGE   when fc.Flight.CurrentState == Ignition
+trigger lifted   -> ENGAGE   when fc.Flight.CurrentState == Boost
+trigger release  -> RELEASE  when fc.Flight.CurrentState == Coast
+
+state Off
+	POWER -> Homing
+
+state Homing phase Homing
+	HOMED -> Ready
+
+state Ready phase Hold
+	ENGAGE -> Active
+
+state Active phase Track
+	RELEASE -> Safe
+
+state Safe phase Hold
+
+phase Homing: home
+phase Hold: center
+phase Track: track
+
+MACHINE
+done

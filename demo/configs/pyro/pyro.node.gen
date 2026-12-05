@@ -1,9 +1,0 @@
-#!/bin/sh
-# Writes pyro.node: four channels, each with its continuity and a latch that it fired.
-echo "node pyro 50Hz"
-echo "telemetry PyroTelemetry"
-echo "share PyroStatus"
-for channel in 0 1 2 3; do
-	echo "bool Channel$channel.Continuity = true"
-	echo "bool Channel$channel.Fired"
-done

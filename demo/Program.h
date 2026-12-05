@@ -17,7 +17,7 @@ namespace program
 	/**
 	 * How long a simulated flight runs when the platform is given no length: long enough to land and safe.
 	 */
-	inline constexpr control::nano_t SIM_DURATION = 60 * control::SECOND;
+	inline constexpr control::nano_t SIM_DURATION = 50 * control::SECOND;
 
 	/**
 	 * Flies every node in one process on simulated time.

@@ -8,7 +8,7 @@ a build error, never a surprise on a running node.
 
 ```
 services.svc, fc.node, FcTelemetry.telem, FcStatus.share, fc.cmd, fc.sm  ──►  ctlgen  ──►  demo/fc/State.h, Messages.h, ...
-PyroTelemetry.telem.gen ──► PyroTelemetry.telem                            (C#)      node code + runtime ──► a program
+motors.node.gen ──► motor1, motor2                                         (C#)      node code + runtime ──► a program
 ```
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:

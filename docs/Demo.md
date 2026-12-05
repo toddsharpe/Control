@@ -1,20 +1,48 @@
 # The demo
 
-[demo](../demo) flies a model rocket across three nodes. Its configs are in [demo/configs](../demo/configs), a
-subfolder per node type; each node type's code is in a folder of its own, [demo/fc](../demo/fc),
-[demo/pyro](../demo/pyro) and [demo/ground](../demo/ground); and the code they share is at the demo's root.
+[demo](../demo) flies a gimballed rocket with four flight nodes, which report to a ground station.
 
 | Node | Rate | |
 |---|---|---|
-| `fc` | 100 Hz | the flight computer: it flies a simulated rocket and its `Flight` machine decides the phase. Its code runs only the detector the phase enables |
-| `pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and fires the drogue at apogee and the main below 150 m, each a half-second pulse. Its four channels come from a loop in `pyro.node.gen`, and its telemetry names each one from a loop in `PyroTelemetry.telem.gen` |
-| `ground` | 10 Hz | the ground station: it prints a line whenever fc's or pyro's telemetry shows a phase change |
+| `fc` | 100 Hz | the flight computer: its `Flight` machine runs the flight, and its guidance, navigation and control fly it |
+| `motor1`, `motor2` | 100 Hz | the motor controllers for the engine's gimbal, `motor1` on pitch and `motor2` on yaw: each one's `Drive` machine homes its axis, holds it centred, and tracks the flight computer's command through the boost |
+| `pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition |
+| `ground` | 10 Hz | the ground station: it prints a line whenever any node's state moves, and every half second through the boost |
 
-- **fc and pyro talk:** fc tells pyro its phase and altitude 50 times a second, and pyro tells fc its state and
-  which channels fired 10 times a second, which slows the simulated fall.
-- **Both send telemetry:** each sends the ground telemetry 10 times a second.
-- **The operator commands:** it sets fc's ignition delay to 1.5 s, then arms pyro and fc a second in. fc arms
-  only once pyro says it is armed.
+## How they talk
+
+| Frame | From | To | Every | Carries |
+|---|---|---|---|---|
+| `GimbalCommand` | fc | motor1, motor2 | 10 ms | the flight's phase and each axis's gimbal command |
+| `MotorStatus` | motor1, motor2 | fc | 10 ms | each controller's state, where its axis is, and its current |
+| `FcStatus` | fc | pyro | 20 ms | the flight's phase |
+| `PyroStatus` | pyro | fc | 20 ms | the sequence's state, and whether the igniter fired |
+| `FcTelemetry`, `MotorTelemetry`, `PyroTelemetry` | every flight node | ground | 100 ms | each node's view of the flight |
+
+The attitude loop closes across three nodes. fc's control commands each gimbal, each motor moves its axis no faster
+than its slew allows and reports where it is, and fc's simulated rocket turns by the positions the motors report.
+
+## The flight
+
+- **On the pad:** each motor homes its axis from where it starts, then reports Ready.
+- **Arming:** the operator arms pyro, then fc. fc arms only once pyro is armed and both motors are ready.
+- **Ignition:** a launch command puts fc in Ignition, and pyro fires the igniter. The engine lights when pyro reports
+  it fired; if it does not light in three seconds, the `Flight` machine's timeout aborts.
+- **Boost:** guidance holds the rocket vertical for half a second, then pitches it over to 3°. Control trims out the
+  engine's misalignment and stops the yaw the rocket leaves the pad with.
+- **After burnout:** the motors centre and go Safe. The rocket coasts to apogee, descends under its parachute, and
+  lands with its beacon on.
+
+## Its folders
+
+| | |
+|---|---|
+| [demo/configs](../demo/configs) | the model: a subfolder per node type, and the services at the root |
+| [demo/configs/motor](../demo/configs/motor) | both motor controllers' configs: `motors.node.gen` and `motors.sm.gen` write a node and a machine per controller from one loop, and both list `MotorTelemetry` and `MotorStatus` |
+| [demo/fc](../demo/fc) | the flight computer: `Vehicle` is the simulated rocket, `Gnc` its navigation, guidance and control, `Fc.cpp` the step that runs each by phase |
+| [demo/motor](../demo/motor) | one `Step` template both controllers share, given the axis each drives |
+| [demo/pyro](../demo/pyro), [demo/ground](../demo/ground) | the pyro board's and the ground station's code |
+| [demo](../demo) | the code they share: the in-process flight and the program header |
 
 ## In one process
 
@@ -23,10 +51,11 @@ build/exe/Linux/Demo/Demo sim [seconds]
 ```
 
 `demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
-program header, [demo/Program.h](../demo/Program.h). A `control::Bus` carries every frame, and the operator is
-a port that only sends. The run is on simulated time,
-so it repeats exactly. At the end it prints the ground's inputs by their generated field table.
-[demo/sim.txt](../demo/sim.txt) holds the transcript `./test.sh` compares against.
+program header, [demo/Program.h](../demo/Program.h).
+- **Frames:** a `control::Bus` carries every frame, and the operator is a port that only sends.
+- **Repeatable:** the run is on simulated time, so it repeats exactly. At the end it prints the ground's inputs by
+  their generated field table.
+- **Transcript:** [demo/sim.txt](../demo/sim.txt) holds the transcript `./test.sh` compares against.
 
 ## Over UDP
 
@@ -34,10 +63,10 @@ so it repeats exactly. At the end it prints the ground's inputs by their generat
 tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
-- **Three processes:** `Demo fc`, `Demo pyro` and `Demo ground`, on the services in
-  [services.svc](../demo/configs/services.svc), each on the monotonic clock.
-  - **Links** (239.255.47.1:47200) carries fc's and pyro's messages to each other.
-  - **Telemetry** (239.255.47.2:47201) carries both nodes' telemetry to the ground.
+- **A process per node:** `Demo fc`, `Demo motor1`, `Demo motor2`, `Demo pyro` and `Demo ground`, on the services
+  in [services.svc](../demo/configs/services.svc), each on the monotonic clock.
+  - **Links** (239.255.47.1:47200) carries the nodes' frames to each other.
+  - **Telemetry** (239.255.47.2:47201) carries every node's telemetry to the ground.
   - **Commands** (239.255.47.3:47202) carries the operator's commands.
 - **The operator** is [tools/command.py](../tools/command.py), sending command frames typed by
   `build/gen/demo/model.json`.

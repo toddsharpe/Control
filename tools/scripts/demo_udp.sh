@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Flies the demo as three processes over UDP on 127.0.0.1, commanding it with command.py as an operator would.
+# Flies the demo as a process per node over UDP, commanding it with command.py as an operator would.
 #
 # Usage: tools/scripts/demo_udp.sh [seconds] [--decode]
 #
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-seconds="${1:-55}"
+seconds="${1:-50}"
 demo="$root/build/exe/Linux/Demo/Demo"
 pids=()
 
@@ -28,12 +28,17 @@ fi
 pids+=($!)
 "$demo" pyro "$seconds" &
 pids+=($!)
+"$demo" motor1 "$seconds" &
+pids+=($!)
+"$demo" motor2 "$seconds" &
+pids+=($!)
 "$demo" fc "$seconds" &
 pids+=($!)
 
 sleep 1
-python3 "$root/tools/command.py" fc Cmd.Delay=1.5
 python3 "$root/tools/command.py" pyro Cmd.Arm=1
 python3 "$root/tools/command.py" fc Cmd.Arm=1
+sleep 1
+python3 "$root/tools/command.py" fc Cmd.Launch=1
 
 wait "${pids[@]}"

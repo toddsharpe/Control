@@ -1,0 +1,12 @@
+# What each motor controller tells the ground, ten times a second.
+telemetry MotorTelemetry 100_000_000ns
+	Drive.CurrentState
+	Drive.CurrentPhase
+	Axis.Position
+	Axis.Velocity
+	Axis.Current
+	Axis.Homed
+	fc.Gnc.Gimbal
+	fc.Flight.CurrentState
+	Rx.fc.GimbalCommand.Count
+	Rx.Rejected

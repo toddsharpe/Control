@@ -3,12 +3,20 @@ telemetry FcTelemetry 100_000_000ns
 	Flight.CurrentState
 	Flight.CurrentPhase
 	Flight.Recovery.Beacon
-	Baro.Altitude
+	Nav.Altitude
+	Nav.Velocity
+	Nav.Angle
+	Gnc.Target
+	Gnc.Gimbal
 	Baro.Pressure
-	Baro.Velocity
-	Imu.Accel
 	Stats.Apogee
 	Cmd.Arm
-	Cmd.Delay
+	Cmd.Launch
 	pyro.Seq.CurrentState
+	motor1.Drive.CurrentState
+	motor2.Drive.CurrentState
+	motor1.Axis.Position
+	motor2.Axis.Position
+	Rx.motor1.MotorStatus.Count
+	Rx.motor2.MotorStatus.Count
 	Rx.pyro.PyroStatus.Count

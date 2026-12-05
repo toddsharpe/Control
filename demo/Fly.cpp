@@ -39,27 +39,30 @@ void demo::Fly(const control::nano_t duration)
 	static bus_t bus;
 	bus_t::Port fc_port = bus.Attach(fc::INDEX, fc::LISTENS);
 	bus_t::Port ground_port = bus.Attach(ground::INDEX, ground::LISTENS);
+	bus_t::Port motor1_port = bus.Attach(motor1::INDEX, motor1::LISTENS);
+	bus_t::Port motor2_port = bus.Attach(motor2::INDEX, motor2::LISTENS);
 	bus_t::Port pyro_port = bus.Attach(pyro::INDEX, pyro::LISTENS);
 	bus_t::Port operator_port = bus.Attach(NODE_COUNT);
 
 	auto fc = control::MakeNode<fc::Node>(fc_port);
 	auto ground = control::MakeNode<ground::Node>(ground_port);
+	auto motor1 = control::MakeNode<motor1::Node>(motor1_port);
+	auto motor2 = control::MakeNode<motor2::Node>(motor2_port);
 	auto pyro = control::MakeNode<pyro::Node>(pyro_port);
 
 	/*
-	 * Step 2: Fly, the operator setting fc's ignition delay half a second in and arming both boards at one second.
+	 * Step 2: Fly, the operator arming the pyro board half a second in, the flight computer at one second, and launching at two.
 	 */
 	const auto operate = [&](const control::nano_t now)
 	{
 		if (now == 500 * control::MILLISECOND)
-			control::SendCommand<fc::command::Cmd_Delay>(operator_port, 1.5f, now);
-		if (now == control::SECOND)
-		{
 			control::SendCommand<pyro::command::Cmd_Arm>(operator_port, true, now);
+		if (now == control::SECOND)
 			control::SendCommand<fc::command::Cmd_Arm>(operator_port, true, now);
-		}
+		if (now == 2 * control::SECOND)
+			control::SendCommand<fc::command::Cmd_Launch>(operator_port, true, now);
 	};
-	control::Simulate(duration, operate, fc, ground, pyro);
+	control::Simulate(duration, operate, fc, ground, motor1, motor2, pyro);
 
 	/*
 	 * Step 3: Print what the ground ended up holding, by its generated field table.

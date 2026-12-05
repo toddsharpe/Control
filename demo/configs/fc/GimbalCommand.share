@@ -1,0 +1,4 @@
+# The flight's phase and each axis's gimbal command, which the motor controllers drive to, every cycle.
+share GimbalCommand -> motor1, motor2 10_000_000ns on Links
+	Flight.CurrentState
+	Gnc.Gimbal

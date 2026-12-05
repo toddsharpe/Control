@@ -1,0 +1,5 @@
+# Each motor controller's state and where its axis is, which the flight computer's vehicle moves by, every cycle.
+share MotorStatus -> fc 10_000_000ns on Links
+	Drive.CurrentState
+	Axis.Position
+	Axis.Current
