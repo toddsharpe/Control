@@ -1,0 +1,69 @@
+#include "Asserts.h"
+#include "check/Model.h"
+#include "control/Command.h"
+#include <cmath>
+#include <cstring>
+#include <zlib.h>
+
+void CommandTests()
+{
+	using Gain = check::alpha::command::Cmd_Gain;
+
+	/*
+	 * Step 1: Pack Nighthawk's command frame: type 2, the node, the stamp, the name's CRC-32, the TypeCode and the value.
+	 */
+	uint8_t frame[control::COMMAND_SIZE];
+	control::PackCommand<Gain>(frame, 2.5f, 77);
+	AssertEqual(frame[0], 2);
+	AssertEqual(memcmp(&frame[1], "alpha\0\0", 7), 0);
+	AssertEqual(frame[8], 77);
+	uint32_t hash;
+	memcpy(&hash, &frame[16], sizeof(hash));
+	AssertEqual(hash, static_cast<uint32_t>(crc32(0, reinterpret_cast<const Bytef*>("Cmd.Gain"), 8)));
+	AssertEqual(frame[20], 9);
+	float value;
+	memcpy(&value, &frame[24], sizeof(value));
+	AssertEqual(value, 2.5f);
+	AssertEqual(frame[28] | frame[29] | frame[30] | frame[31], 0);
+
+	/*
+	 * Step 2: Take it into the node's inputs, counted valid.
+	 */
+	check::alpha::Inputs in{};
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Accepted);
+	AssertEqual(in.Cmd.Gain, 2.5f);
+	AssertEqual(in.Rx.Commands.Valid, 1u);
+
+	/*
+	 * Step 3: Refuse a type the sender disagrees on, a float that is not a number and a name nobody declared.
+	 */
+	frame[20] = 10;
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Rejected);
+	frame[20] = 9;
+	const float nan = std::nanf("");
+	memcpy(&frame[24], &nan, sizeof(nan));
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Rejected);
+	frame[16] ^= 1;
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Rejected);
+	AssertEqual(in.Cmd.Gain, 2.5f);
+	AssertEqual(in.Rx.Commands.Invalid, 3u);
+
+	/*
+	 * Step 4: Leave another node's command, and a short one, to the receive count rather than the commands'.
+	 */
+	control::PackCommand<check::alpha::command::Cmd_Go>(frame, true, 0);
+	frame[1] = 'b';
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Rejected);
+	frame[1] = 'a';
+	Assert(check::alpha::Receive(frame, sizeof(frame) - 1, in, 0) == control::rx_e::Rejected);
+	AssertEqual(in.Rx.Rejected, 2u);
+	Assert(!in.Cmd.Go);
+
+	/*
+	 * Step 5: Carry a signed value at its own width.
+	 */
+	control::PackCommand<check::alpha::command::Cmd_Offset>(frame, -300, 0);
+	AssertEqual(frame[20], 6);
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Accepted);
+	AssertEqual(in.Cmd.Offset, -300);
+}

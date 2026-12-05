@@ -1,0 +1,4 @@
+node beta 50Hz
+
+u32   Count
+bool  Seen

@@ -1,0 +1,7 @@
+telemetry pyro 10Hz
+	Seq.CurrentState
+	Seq.Drogue.Fire
+	Seq.Main.Fire
+	*
+	fc.Flight.CurrentState
+	Rx.*

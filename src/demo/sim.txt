@@ -1,0 +1,51 @@
+    0.1 s  fc Pad      pyro Safe    alt     0.0 m  apogee     0.0 m  drogue 0  main 0  beacon 0
+    1.1 s  fc Armed    pyro Armed   alt     0.0 m  apogee     0.0 m  drogue 0  main 0  beacon 0
+    2.6 s  fc Boost    pyro Armed   alt     0.3 m  apogee     0.3 m  drogue 0  main 0  beacon 0
+    4.2 s  fc Coast    pyro Armed   alt    86.9 m  apogee    86.9 m  drogue 0  main 0  beacon 0
+   14.0 s  fc Descent  pyro Armed   alt   553.4 m  apogee   553.4 m  drogue 0  main 0  beacon 0
+   14.1 s  fc Descent  pyro Drogue  alt   553.3 m  apogee   553.4 m  drogue 1  main 0  beacon 0
+   29.1 s  fc Descent  pyro Main    alt   145.1 m  apogee   553.4 m  drogue 1  main 1  beacon 0
+   30.1 s  fc Descent  pyro Done    alt   129.4 m  apogee   553.4 m  drogue 1  main 1  beacon 0
+   46.2 s  fc Landed   pyro Done    alt     0.0 m  apogee   553.4 m  drogue 1  main 1  beacon 1
+   49.2 s  fc Safed    pyro Done    alt     0.0 m  apogee   553.4 m  drogue 1  main 1  beacon 0
+
+ground's inputs at the end, by the generated field table:
+  fc.Flight.CurrentState         Safed
+  fc.Flight.CurrentPhase         None
+  fc.Flight.Recovery.Beacon      false
+  fc.Baro.Altitude               0
+  fc.Baro.Pressure               101325
+  fc.Baro.Velocity               0
+  fc.Imu.Accel                   [0, 0, 9.81]
+  fc.Stats.Apogee                553.381
+  fc.Cmd.Arm                     true
+  fc.Cmd.Delay                   1.5
+  fc.pyro.Seq.CurrentState       Done
+  fc.Rx.pyro.Status.Count        599
+  pyro.Seq.CurrentState          Done
+  pyro.Seq.Drogue.Fire           false
+  pyro.Seq.Main.Fire             false
+  pyro.Channel0.Continuity       true
+  pyro.Channel0.Fired            true
+  pyro.Channel1.Continuity       true
+  pyro.Channel1.Fired            true
+  pyro.Channel2.Continuity       true
+  pyro.Channel2.Fired            false
+  pyro.Channel3.Continuity       true
+  pyro.Channel3.Fired            false
+  pyro.fc.Flight.CurrentState    Safed
+  pyro.Rx.Rejected               0
+  pyro.Rx.Commands.Valid         1
+  pyro.Rx.Commands.Invalid       0
+  pyro.Rx.fc.Status.Count        2991
+  pyro.Rx.fc.Status.Time         59800000000
+  pyro.Rx.fc.Status.Stamp        59800000000
+  Rx.Rejected                    0
+  Rx.fc.Telemetry.Count          600
+  Rx.fc.Telemetry.Time           59900000000
+  Rx.fc.Telemetry.Stamp          59900000000
+  Rx.pyro.Telemetry.Count        599
+  Rx.pyro.Telemetry.Time         59900000000
+  Rx.pyro.Telemetry.Stamp        59800000000
+
+frames dropped: 0

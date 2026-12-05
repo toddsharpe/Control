@@ -1,0 +1,6 @@
+{
+	"Name": "Base",
+	"Sources": [ "control/*.cpp" ],
+	"Flags": [ "-O2", "-g", "-Wall", "-Wextra" ],
+	"CppFlags": [ "-std=c++20", "-fno-exceptions", "-fno-rtti" ]
+}

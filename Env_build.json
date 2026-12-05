@@ -1,0 +1,27 @@
+{
+	"Output": "build",
+	"Sources": "src",
+	"Exes": "exes",
+
+	# What ctlgen writes, so a source includes a node's headers as "demo/fc/Node.h".
+	"IncludeDirs": [ "build/gen" ],
+
+	"Projects": [
+		{
+			"Name": "All",
+			"Exes": [
+				{ "Name": "Demo", "Toolchain": "Host" },
+				{ "Name": "Tests", "Toolchain": "Host" }
+			]
+		}
+	],
+
+	"Toolchains": [
+		{
+			"Name": "Host",
+			"Bin": "/usr/bin",
+			"CXX": "${HOST_CXX:-g++}",
+			"Ext": ""
+		}
+	]
+}

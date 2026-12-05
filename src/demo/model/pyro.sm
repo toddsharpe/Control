@@ -1,0 +1,30 @@
+# The recovery sequence: arm on the ground's word, fire the drogue at apogee and the main low, each a half-second pulse.
+machine Seq pyro
+
+output bool Drogue.Fire
+output bool Main.Fire
+
+trigger arm     -> ARM     when Cmd.Arm == true
+trigger disarm  -> DISARM  when Cmd.Arm == false
+trigger drogue  -> DROGUE  when fc.Flight.CurrentState == Descent
+trigger main    -> MAIN    when fc.Flight.CurrentState == Descent and fc.Baro.Altitude <= 150
+
+state Safe
+	ARM -> Armed
+
+state Armed
+	DROGUE -> Drogue
+	DISARM -> Safe
+
+state Drogue
+	MAIN -> Main
+	at 0 Drogue.Fire = true
+	at 25 Drogue.Fire = false
+
+state Main
+	DONE -> Done
+	at 0 Main.Fire = true
+	at 25 Main.Fire = false
+	at 50 timeout DONE
+
+state Done

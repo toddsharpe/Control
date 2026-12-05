@@ -1,0 +1,46 @@
+# The flight's phases; Step runs only the detector the current phase enables.
+machine Flight fc
+
+output bool Recovery.Beacon
+
+trigger go       -> GO
+trigger arm      -> ARM      when Cmd.Arm == true and pyro.Seq.CurrentState == Armed
+trigger launch   -> LAUNCH   when Detect.Launch == true
+trigger disarm   -> DISARM   when Cmd.Arm == false
+trigger burnout  -> BURNOUT  when Detect.Burnout == true
+trigger apogee   -> APOGEE   when Detect.Apogee == true
+trigger landed   -> LANDED   when Detect.Landed == true
+
+state Init phase Pad
+	GO -> Pad
+
+state Pad phase Pad
+	ARM -> Armed
+
+# Launch is listed before disarm, so a launch on the cycle the ground disarms still goes to Boost.
+state Armed phase Armed
+	LAUNCH -> Boost
+	DISARM -> Pad
+
+state Boost phase Boost
+	BURNOUT -> Coast
+
+state Coast phase Coast
+	APOGEE -> Descent
+
+state Descent phase Descent
+	LANDED -> Landed
+
+state Landed
+	SAFE -> Safed
+	at 0 Recovery.Beacon = true
+	at 300 timeout SAFE
+
+state Safed
+	at 0 Recovery.Beacon = false
+
+phase Pad: pad
+phase Armed: launch
+phase Boost: burnout
+phase Coast: apogee
+phase Descent: landed

@@ -1,0 +1,13 @@
+# Runs after Step, so it sees what Step wrote this cycle.
+machine Watch beta after
+
+trigger seen  -> SEEN  when Seen == true
+trigger lost  -> LOST  when alpha.Seq.CurrentState == Safed
+
+state Waiting
+	SEEN -> Watching
+
+state Watching
+	LOST -> Done
+
+state Done

@@ -1,0 +1,106 @@
+#include "Asserts.h"
+#include "check/Model.h"
+#include "control/Frame.h"
+#include "demo/Model.h"
+#include <cstring>
+#include <string>
+#include <zlib.h>
+
+namespace
+{
+	/**
+	 * Inflates a message's schema stream as decode.py does, raw DEFLATE that stops at its end and ignores the padding.
+	 *
+	 * @param schema The stream.
+	 * @param length The stream's length in bytes.
+	 *
+	 * @return The schema text, empty when the stream does not inflate.
+	 */
+	std::string inflate(const uint8_t* const schema, const size_t length)
+	{
+		z_stream stream = {};
+		if (inflateInit2(&stream, -15) != Z_OK)
+			return "";
+
+		char text[4096];
+		stream.next_in = const_cast<Bytef*>(schema);
+		stream.avail_in = static_cast<uInt>(length);
+		stream.next_out = reinterpret_cast<Bytef*>(text);
+		stream.avail_out = sizeof(text);
+		const int result = inflate(&stream, Z_FINISH);
+		const size_t produced = sizeof(text) - stream.avail_out;
+		inflateEnd(&stream);
+		return result == Z_STREAM_END ? std::string(text, produced) : "";
+	}
+
+	/**
+	 * Checks a message's schema stream inflates to its schema text.
+	 */
+	template <class T_message>
+	void schema_inflates()
+	{
+		AssertEqual(inflate(T_message::SCHEMA, sizeof(T_message::SCHEMA)), std::string(T_message::SCHEMA_TEXT));
+		AssertEqual(sizeof(T_message::SCHEMA) % control::FRAGMENT_SIZE, 0u);
+		AssertEqual(sizeof(T_message::SCHEMA) / control::FRAGMENT_SIZE, T_message::SPEC.fragments);
+	}
+}
+
+void FrameTests()
+{
+	using Data = check::alpha::Data;
+
+	/*
+	 * Step 1: Spell the schema as decode.py reads it: enums first, qualified by node, then type:name per field.
+	 */
+	const std::string text = Data::SCHEMA_TEXT;
+	Assert(text.starts_with("e:[Idle|Run|Halt]:alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:alpha.Seq_State;bool:All.B;u8:All.U8;"));
+	Assert(text.find(";f32[2,3]:Grid;alpha.Mode[2]:Modes;u16[4]:Ramp;alpha.Seq_State:Seq.CurrentState;u8[2]:Seq.Lamps") != std::string::npos);
+	AssertEqual(Data::SIZE, control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2);
+
+	/*
+	 * Step 2: Lay the header out as Nighthawk's telemetry does, a fragment of the schema per frame in turn.
+	 */
+	check::alpha::State state{};
+	check::alpha::Inputs in{};
+	uint8_t frame[Data::SIZE];
+	const uint64_t sequence = Data::SPEC.fragments + 1;
+	check::alpha::PackData(frame, state, in, 0x0102030405060708LL, sequence);
+
+	const uint16_t index = sequence % Data::SPEC.fragments;
+	AssertEqual(frame[0], 0);
+	AssertEqual(memcmp(&frame[1], "alpha\0\0", 7), 0);
+	AssertEqual(frame[8], 0x08);
+	AssertEqual(frame[15], 0x01);
+	AssertEqual(frame[16] | frame[17] << 8, index);
+	AssertEqual(frame[18] | frame[19] << 8, Data::SPEC.fragments);
+	AssertEqual(memcmp(&frame[20], Data::SPEC.hash.data(), 16), 0);
+	AssertEqual(memcmp(&frame[36], &Data::SCHEMA[index * 16], 16), 0);
+	AssertEqual(frame[52], 1);
+	AssertEqual(frame[53], 0xff);
+
+	/*
+	 * Step 3: Match only the message's frames: its length, type, sender and hash.
+	 */
+	Assert(control::Matches(frame, sizeof(frame), Data::SPEC));
+	Assert(!control::Matches(frame, sizeof(frame) - 1, Data::SPEC));
+	frame[0] = 2;
+	Assert(!control::Matches(frame, sizeof(frame), Data::SPEC));
+	frame[0] = 0;
+	frame[1] = 'b';
+	Assert(!control::Matches(frame, sizeof(frame), Data::SPEC));
+	frame[1] = 'a';
+	frame[35] ^= 1;
+	Assert(!control::Matches(frame, sizeof(frame), Data::SPEC));
+
+	/*
+	 * Step 4: Inflate every message's schema stream back to its text, as decode.py will.
+	 */
+	schema_inflates<check::alpha::Data>();
+	schema_inflates<check::alpha::Telemetry>();
+	schema_inflates<check::beta::Back>();
+	schema_inflates<check::beta::Telemetry>();
+	schema_inflates<demo::fc::Status>();
+	schema_inflates<demo::fc::Telemetry>();
+	schema_inflates<demo::pyro::Status>();
+	schema_inflates<demo::pyro::Telemetry>();
+}

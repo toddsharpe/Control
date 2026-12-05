@@ -1,0 +1,16 @@
+# The flight computer: it flies a simulated rocket, and its Flight machine decides the flight's phase.
+node fc 100Hz
+
+bool    Sim.Lit
+f32     Sim.Burn
+f32     Sim.Altitude
+f32     Sim.Velocity
+f32     Baro.Altitude
+f32     Baro.Pressure = 101325
+f32     Baro.Velocity
+f32[3]  Imu.Accel = { 0, 0, 9.81 }
+bool    Detect.Launch
+bool    Detect.Burnout
+bool    Detect.Apogee
+bool    Detect.Landed
+f32     Stats.Apogee

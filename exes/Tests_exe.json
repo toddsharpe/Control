@@ -1,0 +1,11 @@
+{
+	"Name": "Tests",
+	"Extends": "Base",
+	# The tests check the demo's round trips as well as their own model's, so both are generated.
+	"Sources": [ "tests/*.cpp" ],
+	"PreBuild": [
+		"$Bash: tools/scripts/generate.sh src/tests/model check",
+		"$Bash: tools/scripts/generate.sh src/demo/model demo"
+	],
+	"LinkFlags": [ "-lz" ]
+}
