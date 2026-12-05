@@ -1,0 +1,563 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace Ctlgen.Ir;
+
+//Lowers a resolved model to the IR: per node its types, fields, frame specs, messages, machines and runtime glue, then the model's index and round trips.
+public sealed class Lowering
+{
+	private static readonly FieldType BoolType = new(Primitive.Bool, null, Array.Empty<int>());
+	private static readonly FieldType U32Type = new(Primitive.U32, null, Array.Empty<int>());
+
+	private readonly Model _model;
+
+	private Lowering(Model model)
+	{
+		_model = model;
+	}
+
+	public static IrProgram Lower(Model model)
+	{
+		Lowering lowering = new(model);
+		List<Unit> units = new();
+		foreach (Node node in model.Nodes)
+		{
+			units.Add(lowering.Types(node));
+			units.Add(lowering.State(node));
+			units.Add(lowering.Specs(node));
+			units.Add(lowering.Messages(node));
+			units.Add(lowering.Machines(node));
+			units.Add(lowering.NodeUnit(node));
+		}
+		units.Add(lowering.Index());
+		units.Add(lowering.RoundTrips());
+		return new IrProgram(model, units);
+	}
+
+	private static BuiltinType B(Builtin kind) => new(kind);
+
+	private static Local L(string name) => new(name);
+
+	private static Expr Access(Field field) => new Member(L(field.InInputs ? "in" : "state"), field.Name);
+
+	private static Expr In(string path) => new Member(L("in"), path);
+
+	private static UnitType StateType(Node node) => new(node, "State");
+
+	private static UnitType InputsType(Node node) => new(node, "Inputs");
+
+	private static Param StateParam(Node node, bool write = false) => new(new ReferenceType(StateType(node), !write), "state", $"{node.Name}'s own fields.", write ? ParamMode.InOut : ParamMode.In);
+
+	private static Param InputsParam(Node node, bool write = false) => new(new ReferenceType(InputsType(node), !write), "in", $"{node.Name}'s inputs.", write ? ParamMode.InOut : ParamMode.In);
+
+	private static Param NowParam(string doc = "The cycle's time.") => new(B(Builtin.Time), "now", doc);
+
+	private static Stmt Do(Runtime function, params Expr[] args) => new Eval(new Call(function, args));
+
+	private Unit Types(Node node)
+	{
+		List<Decl> decls = node.Enums.Select(i => (Decl)new EnumDecl(i, EnumDescription(node, i))).ToList();
+		return new Unit(node, UnitKind.Types, decls, Array.Empty<(Node, UnitKind)>());
+	}
+
+	private static string EnumDescription(Node node, EnumType type)
+	{
+		foreach (Machine machine in node.Machines)
+		{
+			if (type == machine.States)
+				return $"The {machine.Name} machine's states.";
+			if (type == machine.Commands)
+				return $"The commands the {machine.Name} machine acts on, NoCmd when none is pending.";
+			if (type == machine.Phases)
+				return $"The {machine.Name} machine's phases, None for a state in none.";
+		}
+		return $"The {type.Name} enum {node.Name} declares.";
+	}
+
+	private Unit State(Node node)
+	{
+		List<Decl> decls = new()
+		{
+			new RecordDecl("State", node.Own, $"The fields {node.Name}'s own code writes."),
+			new RecordDecl("Inputs", node.Inputs, $"The fields generated code writes for {node.Name}: commands, machines, what peers send and receive counts."),
+			new TableDecl("STATE_FIELDS", StateType(node), node.Own, "Every field of State, for code that walks them by name."),
+			new TableDecl("INPUT_FIELDS", InputsType(node), node.Inputs, "Every field of Inputs, for code that walks them by name.")
+		};
+
+		List<Decl> tags = new();
+		foreach (Field field in node.Fields)
+		{
+			UnitType holder = field.InInputs ? InputsType(node) : StateType(node);
+			string parameter = field.InInputs ? "in" : "state";
+			tags.Add(new ScopeDecl(field.Flat, new List<Decl>
+			{
+				new AliasDecl("type", new DataType(field.Type)),
+				new ConstDecl(B(Builtin.Text), "NAME", new Text(field.Name)),
+				new FunctionDecl("Get", new ReferenceType(new LocalType("type"), false), new[] { new Param(new ReferenceType(holder, false), parameter, null) }, new Stmt[] { new Return(Access(field)) }, null, Constant: true, OneLine: true),
+				new FunctionDecl("Get", new ReferenceType(new LocalType("type"), true), new[] { new Param(new ReferenceType(holder, true), parameter, null) }, new Stmt[] { new Return(Access(field)) }, null, Constant: true, OneLine: true)
+			}, $"The {field.Name} field.", true));
+		}
+		decls.Add(new ScopeDecl("field", tags, "A tag per field, naming it and reaching it, for code generic over fields.", false));
+
+		IEnumerable<(Node, UnitKind)> uses = node.Fields.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Append(node).Distinct().Select(i => (i, UnitKind.Types));
+		return new Unit(node, UnitKind.State, decls, uses.ToList());
+	}
+
+	private Unit Specs(Node node)
+	{
+		List<Decl> decls = new()
+		{
+			new ConstDecl(B(Builtin.Size), "INDEX", new Number(node.Index), $"{node.Name}'s place among the model's nodes, which a transport addresses it by."),
+			new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new FixedText(node.Name, Frame.NodeSize), $"{node.Name}'s name as every frame's header carries it.")
+		};
+
+		foreach (Message message in node.Sends)
+		{
+			string to = message.Telemetry ? "the ground as telemetry" : string.Join(" and ", message.Receivers.Select(i => i.Name));
+			decls.Add(new ScopeDecl(message.Name, new List<Decl>
+			{
+				new ConstDecl(B(Builtin.Text), "NAME", new Text(message.FullName)),
+				new ConstDecl(B(Builtin.Text), "SCHEMA_TEXT", new Text(message.Schema)),
+				new ConstDecl(new TableType(B(Builtin.Byte), message.Stream.Length), "SCHEMA", new Bytes(message.Stream)),
+				new ConstDecl(B(Builtin.Size), "SIZE", new Number(message.FrameSize)),
+				new ConstDecl(B(Builtin.Cycle), "DIVIDER", new Number(message.Divider)),
+				new ConstDecl(B(Builtin.FrameSpec), "SPEC", new Aggregate(new Expr[]
+				{
+					new Constant(new Symbol(node, null, "NODE_NAME")),
+					new Bytes(message.Hash),
+					L("SCHEMA"),
+					new Number(message.Fragments),
+					L("SIZE")
+				}))
+			}, $"The {message.Name} frame {node.Name} sends to {to}, {message.Rate} times a second.", true));
+		}
+
+		if (node.Commands.Count > 0)
+		{
+			List<Decl> tags = new();
+			foreach (Field command in node.Commands)
+			{
+				tags.Add(new ScopeDecl(command.Flat, new List<Decl>
+				{
+					new AliasDecl("type", new DataType(command.Type)),
+					new ConstDecl(B(Builtin.Text), "NAME", new Text(command.Name)),
+					new ConstDecl(new DataType(U32Type), "HASH", new Literal(U32Type, new BigInteger(command.Hash))),
+					new ConstDecl(B(Builtin.Size), "NODE", new Constant(new Symbol(node, null, "INDEX"))),
+					new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new Constant(new Symbol(node, null, "NODE_NAME")))
+				}, $"The {command.Name} command.", true));
+			}
+			decls.Add(new ScopeDecl("command", tags, $"A tag per command {node.Name} takes, which control::SendCommand packs a frame from.", false));
+		}
+
+		return new Unit(node, UnitKind.Specs, decls, Array.Empty<(Node, UnitKind)>());
+	}
+
+	private Unit Messages(Node node)
+	{
+		List<Decl> decls = new();
+		IEnumerable<FieldType> types = node.Sends.Concat(node.Receives).SelectMany(i => i.Fields).Select(i => i.Type).Concat(node.Commands.Select(i => i.Type));
+		foreach (IGrouping<string, FieldType> type in types.GroupBy(i => i.Schema).OrderBy(i => i.Key, StringComparer.Ordinal))
+			decls.Add(new CheckDecl(type.First()));
+
+		foreach (Message message in node.Sends)
+		{
+			List<Stmt> body = new() { Do(Runtime.WriteHeader, L("frame"), new Constant(new Symbol(node, message.Name, "SPEC")), L("now"), L("sequence")) };
+			int offset = Frame.HeaderSize;
+			foreach (Field field in message.Fields)
+			{
+				body.Add(Do(Runtime.Put, new Offset(L("frame"), offset), Access(field)));
+				offset += field.Type.Size;
+			}
+
+			Param frame = new(new ReferenceType(new BufferType(new Constant(new Symbol(node, message.Name, "SIZE"))), false), "frame", "The frame.", ParamMode.Out);
+			decls.Add(new FunctionDecl($"Pack{message.Name}", B(Builtin.Void),
+				new[] { frame, StateParam(node), InputsParam(node), NowParam("The time the frame is stamped with."), new Param(B(Builtin.Cycle), "sequence", "The frame's place in the message's run, which picks its schema fragment.") },
+				body, $"Packs a {message.Name} frame from {node.Name}'s fields."));
+		}
+
+		List<Stmt> send = new();
+		foreach (Message message in node.Sends)
+		{
+			if (send.Count > 0)
+				send.Add(new Gap());
+
+			Expr divider = new Constant(new Symbol(node, message.Name, "DIVIDER"));
+			List<Stmt> due = new()
+			{
+				new Declare(new BufferType(new Constant(new Symbol(node, message.Name, "SIZE"))), "frame"),
+				new Eval(new Invoke(new Symbol(node, null, $"Pack{message.Name}"), new Expr[] { L("frame"), L("state"), L("in"), L("now"), new Binary(Op.Divide, L("cycle"), divider) }))
+			};
+			foreach (Node receiver in message.Receivers)
+				due.Add(Do(Runtime.Send, L("transport"), new Constant(new Symbol(receiver, null, "INDEX")), L("frame"), new SizeOf(L("frame"))));
+			send.Add(new If(new Binary(Op.Equal, new Binary(Op.Modulo, L("cycle"), divider), new Number(0)), due));
+		}
+		decls.Add(new FunctionDecl("Send", B(Builtin.Void),
+			new[] { new Param(new ReferenceType(B(Builtin.Transport), false), "transport", "The link the frames go out on."), new Param(B(Builtin.Cycle), "cycle", $"{node.Name}'s cycle count."), NowParam(), StateParam(node), InputsParam(node) },
+			send, "Sends each message due on a cycle to each of its receivers."));
+
+		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
+		if (node.Commands.Count > 0)
+		{
+			List<Case> cases = new();
+			foreach (Field command in node.Commands)
+			{
+				cases.Add(new Case(new Constant(new Symbol(node, $"command.{command.Flat}", "HASH")), new Stmt[]
+				{
+					new If(new Call(Runtime.TakeCommand, new[] { L("frame"), Access(command) }), new Stmt[] { new Increment(In("Rx.Commands.Valid")), new Return(new Outcome(true)) })
+				}));
+			}
+
+			decls.Add(new FunctionDecl("ReceiveCommand", B(Builtin.RxResult), new[] { bytes, InputsParam(node, true) }, new Stmt[]
+			{
+				new Switch(new Call(Runtime.CommandHash, new[] { L("frame") }), cases, true),
+				new Increment(In("Rx.Commands.Invalid")),
+				new Return(new Outcome(false))
+			}, $"Takes a command addressed to {node.Name} into its inputs, refusing an unknown name, a wrong type or a value that is not a number.", "Accepted when a command took the value."));
+		}
+
+		List<Stmt> receive = new();
+		if (node.Commands.Count > 0)
+		{
+			receive.Add(new If(new Call(Runtime.IsCommandFor, new Expr[] { L("frame"), L("length"), new Constant(new Symbol(node, null, "NODE_NAME")) }),
+				new Stmt[] { new Return(new Invoke(new Symbol(node, null, "ReceiveCommand"), new Expr[] { L("frame"), L("in") })) }));
+			receive.Add(new Gap());
+		}
+		foreach (Message message in node.Receives)
+		{
+			List<Stmt> take = new();
+			int offset = Frame.HeaderSize;
+			foreach (Field field in message.Fields)
+			{
+				take.Add(Do(Runtime.Get, new Offset(L("frame"), offset), In($"{message.Sender.Name}.{field.Name}")));
+				offset += field.Type.Size;
+			}
+			take.Add(Do(Runtime.Received, L("frame"), In($"Rx.{message.Sender.Name}.{message.Name}"), L("now")));
+			take.Add(new Return(new Outcome(true)));
+
+			receive.Add(new If(new Call(Runtime.Matches, new Expr[] { L("frame"), L("length"), new Constant(new Symbol(message.Sender, message.Name, "SPEC")) }), take));
+			receive.Add(new Gap());
+		}
+		receive.Add(new Increment(In("Rx.Rejected")));
+		receive.Add(new Return(new Outcome(false)));
+		decls.Add(new FunctionDecl("Receive", B(Builtin.RxResult),
+			new[] { bytes, new Param(B(Builtin.Size), "length", "The frame's length in bytes."), InputsParam(node, true), NowParam("The time it arrived.") },
+			receive, $"Takes one frame from a peer or the ground into {node.Name}'s inputs.", "Accepted when a message or command took it."));
+
+		IEnumerable<(Node, UnitKind)> uses = node.Sends.SelectMany(i => i.Receivers).Concat(node.Receives.Select(i => i.Sender)).Append(node).Distinct().Select(i => (i, UnitKind.Specs)).Append((node, UnitKind.State));
+		return new Unit(node, UnitKind.Messages, decls, uses.ToList());
+	}
+
+	private Unit Machines(Node node)
+	{
+		List<Decl> decls = node.Machines.Select(i => (Decl)Machine(i)).ToList();
+		return new Unit(node, UnitKind.Machines, decls, new[] { (node, UnitKind.State) });
+	}
+
+	//One cycle in Orion's order: raise a command, take its transition, set the phase's flags, apply the tick's events, trace, tick.
+	private static FunctionDecl Machine(Machine m)
+	{
+		Expr field(string name) => In($"{m.Name}.{name}");
+		Expr state(string name) => new EnumMember(m.States, name);
+		Expr command(string name) => new EnumMember(m.Commands, name);
+		Expr pending = field("Pending");
+		Expr current = field("CurrentState");
+
+		List<Stmt> body = new();
+		List<Case> raise = new();
+		foreach (MachineState s in m.StateList)
+		{
+			List<Stmt> arm = new();
+			foreach (Trigger t in m.Triggers.Where(t => s.Transitions.Any(x => x.Command == t.Command)))
+			{
+				Expr condition = new Binary(Op.Equal, pending, command("NoCmd"));
+				foreach (Condition c in t.Conditions)
+					condition = new Binary(Op.And, condition, new Binary(Operator(c.Op), Access(c.Field), new Literal(c.Field.Type, c.Threshold)));
+				arm.Add(new If(condition, new Stmt[] { new Assign(pending, command(t.Command)) }));
+			}
+			if (arm.Count > 0)
+				raise.Add(new Case(state(s.Name), arm));
+		}
+		if (raise.Count > 0)
+		{
+			body.Add(new Note("Step 1: Raise the first command whose trigger holds, among those the state acts on."));
+			body.Add(new Switch(current, raise, true));
+			body.Add(new Gap());
+		}
+
+		body.Add(new Note("Step 2: Take the pending command's transition, then clear it."));
+		List<Case> leave = new();
+		foreach (MachineState s in m.StateList.Where(i => i.Transitions.Count > 0))
+		{
+			List<Stmt> arm = s.Transitions.Select(t => (Stmt)new If(new Binary(Op.Equal, pending, command(t.Command)), new Stmt[]
+			{
+				new Assign(current, state(t.Target)),
+				new Assign(field("Tick"), new Literal(U32Type, BigInteger.Zero)),
+				new Assign(field("StateEntryTime"), L("now"))
+			})).ToList();
+			leave.Add(new Case(state(s.Name), arm));
+		}
+		if (leave.Count > 0)
+			body.Add(new Switch(current, leave, true));
+		body.Add(new Assign(pending, command("NoCmd")));
+
+		if (m.Phases != null)
+		{
+			body.Add(new Gap());
+			body.Add(new Note("Step 3: Set the phase and enable its blocks, on every cycle so the first is no special case."));
+			List<Case> dispatch = new();
+			foreach (MachineState s in m.StateList)
+			{
+				IReadOnlyList<string> running = m.Running(s);
+				List<Stmt> arm = m.Blocks.Select(b => (Stmt)new Assign(field($"Enabled.{b.Block}"), new Literal(BoolType, running.Contains(b.Block)))).ToList();
+				arm.Add(new Assign(field("CurrentPhase"), new EnumMember(m.Phases, s.Phase ?? "None")));
+				dispatch.Add(new Case(state(s.Name), arm));
+			}
+			body.Add(new Switch(current, dispatch, false));
+		}
+
+		List<Case> act = new();
+		foreach (MachineState s in m.StateList.Where(i => i.Events.Count > 0))
+		{
+			List<Stmt> arm = new();
+			foreach (int tick in s.Events.Select(e => e.Tick).Distinct())
+			{
+				List<Stmt> writes = new();
+				foreach (Event e in s.Events.Where(e => e.Tick == tick))
+				{
+					if (e.Timeout != null)
+					{
+						writes.Add(new Assign(pending, command(e.Timeout)));
+						continue;
+					}
+					for (int i = 0; i < e.Output.Type.Count; i++)
+						writes.Add(new Assign(Element(Access(e.Output), e.Output.Type, i), new Literal(e.Output.Type.Element, e.Value.Elements[i])));
+				}
+				arm.Add(new If(new Binary(Op.Equal, field("Tick"), new Literal(U32Type, new BigInteger(tick))), writes));
+			}
+			act.Add(new Case(state(s.Name), arm));
+		}
+		if (act.Count > 0)
+		{
+			body.Add(new Gap());
+			body.Add(new Note("Step 4: Apply the events due on this tick of the state, a timeout raising its command for the next cycle."));
+			body.Add(new Switch(current, act, true));
+		}
+
+		if (m.Trace)
+		{
+			body.Add(new Gap());
+			body.Add(new Note("Step 5: Trace the state and every output."));
+			body.Add(Do(Runtime.PrintText, new Text($"{m.Name} state=")));
+			body.Add(Do(Runtime.Print, current));
+			foreach (Field output in m.Outputs)
+			{
+				body.Add(Do(Runtime.PrintText, new Text($" {output.Name[(m.Name.Length + 1)..]}=")));
+				body.Add(Do(Runtime.Print, Access(output)));
+			}
+			body.Add(Do(Runtime.PrintText, new Text("\n")));
+		}
+
+		body.Add(new Gap());
+		body.Add(new Increment(field("Tick")));
+
+		return new FunctionDecl($"Run{m.Name}", B(Builtin.Void),
+			new[] { StateParam(m.Node), InputsParam(m.Node, true), NowParam("The cycle's time, which stamps a state's entry.") },
+			body, $"Runs the {m.Name} machine one cycle.");
+	}
+
+	private static Op Operator(string op) => op switch
+	{
+		"==" => Op.Equal,
+		"!=" => Op.NotEqual,
+		"<" => Op.Less,
+		"<=" => Op.LessEqual,
+		">" => Op.Greater,
+		_ => Op.GreaterEqual
+	};
+
+	//Slot i of an array, outermost index first, or the value itself for a scalar.
+	private static Expr Element(Expr value, FieldType type, int i)
+	{
+		if (!type.IsArray)
+			return value;
+
+		int[] indices = new int[type.Extents.Count];
+		for (int d = type.Extents.Count - 1; d >= 0; d--)
+		{
+			indices[d] = i % type.Extents[d];
+			i /= type.Extents[d];
+		}
+		return new At(value, indices);
+	}
+
+	private Unit NodeUnit(Node node)
+	{
+		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
+		Param length = new(B(Builtin.Size), "length", "The frame's length in bytes.");
+		Param transport = new(new ReferenceType(B(Builtin.Transport), false), "transport", "The link the frames go out on.");
+		Param cycle = new(B(Builtin.Cycle), "cycle", "The node's cycle count.");
+
+		List<Stmt> run = new();
+		foreach (Machine machine in node.Machines.Where(i => !i.After))
+			run.Add(new Eval(new Invoke(new Symbol(node, null, $"Run{machine.Name}"), new Expr[] { L("state"), L("in"), L("now") })));
+		run.Add(new Eval(new Invoke(new Symbol(node, null, "Step"), new Expr[] { L("in"), L("state"), L("now") })));
+		foreach (Machine machine in node.Machines.Where(i => i.After))
+			run.Add(new Eval(new Invoke(new Symbol(node, null, $"Run{machine.Name}"), new Expr[] { L("state"), L("in"), L("now") })));
+
+		List<Decl> decls = new()
+		{
+			new FunctionDecl("Step", B(Builtin.Void),
+				new[] { new Param(new ReferenceType(InputsType(node), true), "in", "What generated code wrote: commands, machines, peers' fields and receive counts."), StateParam(node, true), NowParam() },
+				null, $"Runs {node.Name}'s own code for one cycle, which the node's sources define."),
+			new ScopeDecl("Node", new List<Decl>
+			{
+				new AliasDecl("state_t", StateType(node)),
+				new AliasDecl("inputs_t", InputsType(node)),
+				new ConstDecl(B(Builtin.Text), "NAME", new Text(node.Name)),
+				new ConstDecl(B(Builtin.Size), "INDEX", new Constant(new Symbol(node, null, "INDEX"))),
+				new ConstDecl(new DataType(U32Type), "RATE", new Literal(U32Type, new BigInteger(node.Rate))),
+				new ConstDecl(B(Builtin.Time), "PERIOD", new Number(node.Period)),
+				new FunctionDecl("Receive", B(Builtin.RxResult), new[] { bytes, length, InputsParam(node, true), NowParam("The time it arrived.") },
+					new Stmt[] { new Return(new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), L("length"), L("in"), L("now") })) },
+					$"Takes one frame into {node.Name}'s inputs.", "Accepted when a message or command took it."),
+				new FunctionDecl("Run", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node, true), NowParam() }, run,
+					"Runs the machines that go before Step, then Step, then the machines that go after it."),
+				new FunctionDecl("Send", B(Builtin.Void), new[] { transport, cycle, NowParam(), StateParam(node), InputsParam(node) },
+					new Stmt[] { new Eval(new Invoke(new Symbol(node, null, "Send"), new Expr[] { L("transport"), L("cycle"), L("now"), L("state"), L("in") })) },
+					"Sends each message due on a cycle.")
+			}, $"{node.Name} as control::Node runs it.", true)
+		};
+
+		UnitKind[] kinds = { UnitKind.Machines, UnitKind.Messages, UnitKind.Specs, UnitKind.State };
+		return new Unit(node, UnitKind.Node, decls, kinds.Select(i => (node, i)).ToList());
+	}
+
+	private Unit Index()
+	{
+		List<Decl> decls = new()
+		{
+			new ConstDecl(B(Builtin.Size), "NODE_COUNT", new Number(_model.Nodes.Count), "How many nodes the model has, which sizes a bus."),
+			new ConstDecl(new TableType(B(Builtin.Text), _model.Nodes.Count), "NODE_NAMES", new Aggregate(_model.Nodes.Select(i => (Expr)new Text(i.Name)).ToList()), "Every node's name, by index.")
+		};
+		return new Unit(null, UnitKind.Model, decls, _model.Nodes.Select(i => (i, UnitKind.Node)).ToList());
+	}
+
+	//A check per message and receiver, and per command: pack values unlike every default, receive them, and compare.
+	private Unit RoundTrips()
+	{
+		List<Decl> decls = new();
+		List<string> checks = new();
+		Expr failures = L("failures");
+		Stmt fail = new Increment(failures);
+
+		foreach (Message message in _model.Messages)
+		{
+			foreach (Node receiver in message.Receivers)
+			{
+				string name = $"RoundTrip_{message.Sender.Name}_{message.Name}_{receiver.Name}";
+				checks.Add(name);
+
+				List<Stmt> body = new()
+				{
+					new Declare(StateType(message.Sender), "state", Zeroed: true),
+					new Declare(InputsType(message.Sender), "in", Zeroed: true)
+				};
+				for (int k = 0; k < message.Fields.Count; k++)
+				{
+					Field field = message.Fields[k];
+					for (int i = 0; i < field.Type.Count; i++)
+						body.Add(new Assign(Element(Access(field), field.Type, i), new Literal(field.Type.Element, Distinct(field, k, i))));
+				}
+				body.Add(new Declare(new BufferType(new Constant(new Symbol(message.Sender, message.Name, "SIZE"))), "frame"));
+				body.Add(new Eval(new Invoke(new Symbol(message.Sender, null, $"Pack{message.Name}"), new Expr[] { L("frame"), L("state"), L("in"), new Number(123), new Number(0) })));
+				body.Add(new Gap());
+				body.Add(new Declare(InputsType(receiver), "out", Zeroed: true));
+				body.Add(new Declare(B(Builtin.Int), "failures", new Number(0)));
+				body.Add(new If(new Binary(Op.NotEqual, new Invoke(new Symbol(receiver, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("out"), new Number(456) }), new Outcome(true)), new[] { fail }));
+				foreach (Field field in message.Fields)
+				{
+					Expr mirror = new Member(L("out"), $"{message.Sender.Name}.{field.Name}");
+					body.Add(new If(new Not(new Call(Runtime.Same, new[] { mirror, Access(field) })), new[] { fail }));
+				}
+				Expr receipt = new Member(L("out"), $"Rx.{message.Sender.Name}.{message.Name}");
+				Expr wrong = new Binary(Op.Or, new Binary(Op.Or,
+					new Binary(Op.NotEqual, new Member(receipt, "Count"), new Number(1)),
+					new Binary(Op.NotEqual, new Member(receipt, "Time"), new Number(456))),
+					new Binary(Op.NotEqual, new Member(receipt, "Stamp"), new Number(123)));
+				body.Add(new If(wrong, new[] { fail }));
+				body.AddRange(Report($"RoundTrip: {message} to {receiver.Name}: "));
+				body.Add(new Return(failures));
+
+				decls.Add(new FunctionDecl(name, B(Builtin.Int), Array.Empty<Param>(), body,
+					$"Packs {message} from values unlike every default and checks {receiver.Name} receives each one.", "The checks that failed, 0 when every one passed."));
+			}
+		}
+
+		foreach (Node node in _model.Nodes)
+		{
+			for (int k = 0; k < node.Commands.Count; k++)
+			{
+				Field command = node.Commands[k];
+				string name = $"RoundTrip_{node.Name}_{command.Flat}";
+				checks.Add(name);
+
+				List<Stmt> body = new()
+				{
+					new Declare(new DataType(command.Type), "value", new Literal(command.Type, Distinct(command, k, 0))),
+					new Declare(new BufferType(new Number(Frame.CommandSize)), "frame"),
+					new Eval(new Call(Runtime.PackCommand, new Expr[] { L("frame"), L("value"), new Number(123) }, new UnitType(node, $"command.{command.Flat}"))),
+					new Gap(),
+					new Declare(InputsType(node), "in", Zeroed: true),
+					new Declare(B(Builtin.Int), "failures", new Number(0)),
+					new If(new Binary(Op.NotEqual, new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("in"), new Number(456) }), new Outcome(true)), new[] { fail }),
+					new If(new Binary(Op.Or, new Binary(Op.NotEqual, Access(command), L("value")), new Binary(Op.NotEqual, In("Rx.Commands.Valid"), new Number(1))), new[] { fail })
+				};
+				body.AddRange(Report($"RoundTrip: {node.Name}'s {command.Name}: "));
+				body.Add(new Return(failures));
+
+				decls.Add(new FunctionDecl(name, B(Builtin.Int), Array.Empty<Param>(), body,
+					$"Packs {node.Name}'s {command.Name} command with a value unlike its default and checks {node.Name} takes it.", "The checks that failed, 0 when every one passed."));
+			}
+		}
+
+		List<Stmt> all = new() { new Declare(B(Builtin.Int), "failures", new Number(0)) };
+		all.AddRange(checks.Select(i => (Stmt)new AddTo(failures, new Invoke(new Symbol(null, null, i), Array.Empty<Expr>()))));
+		all.Add(new Return(failures));
+		decls.Add(new FunctionDecl("RoundTrip", B(Builtin.Int), Array.Empty<Param>(), all, "Runs every message's and command's round trip.", "The checks that failed, 0 when every one passed."));
+
+		return new Unit(null, UnitKind.RoundTrip, decls, new[] { ((Node)null, UnitKind.Model) });
+	}
+
+	private static IEnumerable<Stmt> Report(string what)
+	{
+		yield return new If(new Binary(Op.NotEqual, L("failures"), new Number(0)), new Stmt[]
+		{
+			Do(Runtime.PrintText, new Text(what)),
+			Do(Runtime.Print, L("failures")),
+			Do(Runtime.PrintText, new Text(" checks failed\n"))
+		});
+	}
+
+	//A value for slot i of the k'th field that differs from the field's default, so a slot the trip loses shows.
+	private static object Distinct(Field field, int k, int i)
+	{
+		object initial = field.Default.Elements[i];
+		FieldType type = field.Type;
+		if (type.Enum != null)
+			return type.Enum.Members.Count < 2 ? initial : ((int)initial + 1 + i) % type.Enum.Members.Count;
+		if (type.Primitive == Primitive.Bool)
+			return !(bool)initial;
+		if (Primitives.IsFloat(type.Primitive))
+		{
+			double value = k + 0.25 + i * 0.5;
+			return value == (double)initial ? value + 1 : value;
+		}
+
+		BigInteger min = Primitives.Min(type.Primitive);
+		BigInteger span = Primitives.Max(type.Primitive) - min + 1;
+		BigInteger candidate = min + (BigInteger.Abs(min) + k * 7 + i + 1) % span;
+		return candidate == (BigInteger)initial ? min + (candidate - min + 1) % span : candidate;
+	}
+}

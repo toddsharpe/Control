@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using Ctlgen.Cpp;
+using Ctlgen.Ir;
+using Ctlgen.Render;
+
+namespace Ctlgen;
+
+//What one run made: the resolved model and each file's path and text, empty when the model had errors.
+public sealed record GeneratorResult(Model Model, Dictionary<string, string> Files);
+
+//Runs the stages over a model's sources: parse, resolve and check, lower to the IR, spell it as C++, then render.
+public static class Generator
+{
+	//The largest UDP payload an Ethernet frame carries unfragmented.
+	public const int DefaultMtu = 1472;
+
+	public static GeneratorResult Run(IReadOnlyList<SourceFile> sources, string ns, int mtu, Diagnostics diagnostics)
+	{
+		Parser parser = new(diagnostics);
+		foreach (SourceFile source in sources)
+			parser.Parse(source);
+
+		Model model = Resolver.Resolve(parser.Model, ns, mtu, diagnostics);
+		Dictionary<string, string> files = new();
+		if (diagnostics.Failed)
+			return new GeneratorResult(model, files);
+
+		IrProgram program = Lowering.Lower(model);
+		foreach (CppFile file in Codegen.Generate(program))
+			files[file.Path] = CppRenderer.Render(file);
+
+		foreach (Machine machine in model.Machines)
+			files[$"{ns}/{machine.Node.Name}/{machine.Name}.dot"] = Graph.Dot(machine);
+		files[$"{ns}/model.json"] = ModelJson.Write(model);
+		return new GeneratorResult(model, files);
+	}
+}

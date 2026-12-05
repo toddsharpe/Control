@@ -1,0 +1,9 @@
+<Project>
+
+	<!-- Keeps every tool's obj and bin under build/, so the tree holds only sources. -->
+	<PropertyGroup>
+		<BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../build/dotnet/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+		<BaseOutputPath>$(MSBuildThisFileDirectory)../build/dotnet/bin/$(MSBuildProjectName)/</BaseOutputPath>
+	</PropertyGroup>
+
+</Project>
