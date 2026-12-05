@@ -1,1 +1,78 @@
 # Control
+
+A system of nodes, written down as text and generated as C++ ahead of time. Each node's state, the messages
+nodes send one another, the telemetry each sends the ground, the commands each takes and the state machines it
+runs are declared in small text files. A generator, `ctlgen`, checks the whole system at once and writes the C++
+that holds and moves it, so a misspelt field, a type two nodes disagree on or a message nobody can tell apart is
+a build error, never a surprise on a running node.
+
+```
+fc.node, links.msg, fc.telem, fc.cmd, fc.sm  ──►  ctlgen  ──►  demo/fc/State.h, Messages.h, Machines.h, ...
+pyro.node.gen ──► pyro.node                     (C#)         node code + the control runtime ──► a program
+```
+
+Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
+a 52-byte header carrying the schema's MD5 and a fragment of the schema itself, so [`tools/decode.py`](tools/decode.py)
+reads any of them knowing nothing in advance. Commands are Nighthawk's command frame.
+
+## Try it
+
+```
+./test.sh                          # the generator's tests, a build, the C++ tests and the demo's flight
+build/exe/Demo/Demo sim            # fly the demo in one process, on simulated time
+tools/scripts/demo_udp.sh          # fly it as three processes over UDP on 127.0.0.1
+tools/scripts/demo_udp.sh 8 --decode   # with decode.py in the ground's place
+```
+
+`./build.sh` builds with [UBuild](https://github.com/toddsharpe/UBuild), fetching a release into `build/` when no
+checkout sits beside this one. It needs g++ with C++20, the .NET 10 SDK and zlib's headers; the tools need
+Python 3, and Graphviz draws each machine as a PDF when it is installed.
+
+## A model
+
+```
+# fc.node
+node fc 100Hz
+f32     Baro.Altitude
+f32[3]  Imu.Accel = { 0, 0, 9.81 }
+
+# links.msg
+message Status fc -> pyro 50Hz
+	Flight.CurrentState
+	Baro.Altitude
+
+# fc.telem
+telemetry fc 10Hz
+	Baro.*
+	pyro.Seq.CurrentState
+
+# fc.cmd
+commands fc
+bool Cmd.Arm
+```
+
+The node's code then reads and writes typed structs, nested as the names are dotted:
+
+```cpp
+void demo::fc::Step(const Inputs& in, State& state, const control::nano_t now)
+{
+	if (in.Flight.Enabled.apogee)
+		state.Detect.Apogee = state.Baro.Velocity < 0.0f;
+}
+```
+
+`in` holds what generated code writes, which the node's code may read but not change: commands, machines, what
+peers sent and how many frames came. See [docs/](docs/README.md).
+
+## Layout
+
+| | |
+|---|---|
+| [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
+| [src/control/](src/control) | the runtime: wire packing, frames, commands, transports, the node loop, simulation |
+| [src/demo/](src/demo) | the demo: a flight computer, a pyro board and a ground station, its model and its transcript |
+| [src/tests/](src/tests) | the C++ tests and the model they generate |
+| [tools/ctlgen/](tools/ctlgen) | the generator, in C# |
+| [tools/ctlgen.tests/](tools/ctlgen.tests) | the generator's tests |
+| [tools/](tools) | `decode.py`, `command.py`, and the scripts the build and demo run |
+| `Env_build.json`, [exes/](exes) | the UBuild recipes |

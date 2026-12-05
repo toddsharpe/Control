@@ -1,0 +1,69 @@
+# The generator
+
+`ctlgen` is a C# program in [tools/ctlgen](../tools/ctlgen):
+
+```
+ctlgen <model-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]
+```
+
+It writes `<out-dir>/<namespace>/`, and the build includes it as `"demo/fc/Node.h"`.
+[tools/scripts/generate.sh](../tools/scripts/generate.sh) builds it when its sources change and runs it before
+each exe compiles; exes build at once, so the script holds a lock. A model with errors prints every one as
+`file:line: error: ...` and writes nothing.
+
+## The stages
+
+Orion's backend lowers its program to a structured IR that names no target, spells that as a target's code, then
+renders text. ctlgen keeps the same three steps after its front end:
+
+| Stage | Where | What it does |
+|---|---|---|
+| Expand | `Expander.cs` | runs each `*.gen` and reads every model file in name order |
+| Parse | `Lexer.cs`, `Parser.cs` | one statement per line into declarations, `Syntax.cs` |
+| Resolve | `Resolver.cs` | types every field, makes each receiver's copies and receipts, checks every rule, `Model.cs` |
+| Lower | `Ir/Lowering.cs` | the model as units of declarations, statements and expressions, `Ir/Nodes.cs` |
+| Codegen | `Cpp/Codegen.cs` | the IR spelled as C++: names qualified where a member could hide them, runtime types, includes, `Cpp/Nodes.cs` |
+| Render | `Render/CppRenderer.cs` | the C++ laid out as Nighthawk writes it |
+
+The schema text, its MD5 and its DEFLATE'd stream are computed while resolving (`Schema.cs`). Machine diagrams
+(`Graph.cs`) and `model.json` (`ModelJson.cs`) are written beside the headers.
+
+## What it checks
+
+Everything [Model.md](Model.md) says a model must be, and these across the whole system:
+
+- **Patterns:** every pattern matches a field of its sender, and a misspelling gets the nearest name.
+- **One writer per received field:** two messages carrying the same field to the same receiver are refused.
+- **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
+- **Frame size:** every frame fits the MTU (1472 bytes by default), and every schema fits the fragments
+  decode.py accepts.
+- **Distinct names:** within a node, no two fields share a name, or spell one name once dots become
+  underscores, and no field is also a group. No enum, message or machine takes a name the node's namespace
+  already holds.
+- **Commands:** no two of a node's commands share a CRC-32.
+- **State machines:** every rule in [StateMachines.md](StateMachines.md).
+- **Forwarding:** fields forwarded between nodes settle; ones that forward each other in a loop are refused.
+
+## What it writes, per node
+
+| File | Holds |
+|---|---|
+| `Types.h` | the node's enums, its machines' among them, each with its members' names and a `Name()` |
+| `State.h` | `State`, what the node's code writes, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
+| `Specs.h` | the node's index and header name, a spec per message it sends (schema, hash, size, divider), and a tag per command |
+| `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
+| `Machines.h` | `Run<Machine>` per machine |
+| `Node.h` | the declaration of `Step`, which the node's sources define, and `Node`, which `control::Node` runs |
+
+And per model: `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`), `RoundTrip.h`, `model.json`, and a `.dot`
+per machine (with a `.pdf` beside it when Graphviz is installed).
+
+`RoundTrip.h` holds a check per message and receiver and per command. Each packs values unlike every default,
+receives them and compares them bit for bit. The tests run every one, so each message is exercised by
+construction.
+
+## Tests
+
+`dotnet test tools/ctlgen.tests` covers the parser, every check, the model's copies and wildcards, the three
+emit stages and `*.gen` files. The C++ tests in [src/tests](../src/tests) compile a model that uses every type
+and feature, and run it.

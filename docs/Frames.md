@@ -1,0 +1,52 @@
+# Frames
+
+Two frames travel, both Nighthawk's, all integers little-endian.
+
+## The telemetry frame, for every message
+
+Messages between nodes and telemetry to the ground are the same frame, so one decoder reads them all:
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | type, 0 |
+| 1 | 7 | the sender's name, zero-padded |
+| 8 | 8 | the sender's time, an i64 of nanoseconds |
+| 16 | 2 | this frame's schema fragment index |
+| 18 | 2 | the schema's fragment count |
+| 20 | 16 | the MD5 of the schema text |
+| 36 | 16 | one fragment of the schema's DEFLATE'd stream |
+| 52 | | the payload: each field end to end in schema order, no padding |
+
+- **The schema** spells each enum, then each field as `type:name`:
+
+  ```
+  e:[Init|Pad|Armed]:fc.Flight_State;fc.Flight_State:Flight.CurrentState;f32:Baro.Altitude;f32[3]:Imu.Accel
+  ```
+
+  An enum is named by its node and travels as its u32 ordinal. A bool is one byte, and an array runs its
+  elements end to end, row by row.
+- **The stream** is the text as raw DEFLATE, zero-padded to whole 16-byte fragments. Frame *n* of a message
+  carries fragment *n* mod the count, so a listener has the whole schema after one rotation.
+- **ctlgen computes all of it** (the text, the MD5, the stream), and the generated spec holds it as constants.
+  A node computes nothing at run time.
+- **The hash is the message's identity.** A receiver takes a frame when its length, type, sender and hash are
+  a message it expects; a frame from a node built from a different model carries a different hash, and is
+  refused and counted in `Rx.Rejected`.
+
+[tools/decode.py](../tools/decode.py) is Nighthawk's decoder, taught to bind a unicast port.
+
+## The command frame
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | type, 2 |
+| 1 | 7 | the commanded node's name |
+| 8 | 8 | the sender's time |
+| 16 | 4 | the CRC-32 (zlib's) of the command's name |
+| 20 | 1 | the value's TypeCode: `bool` 0, `u8` 1, `u16` 2, `u32` 3, `u64` 4, `i8` 5, `i16` 6, `i32` 7, `i64` 8, `f32` 9, `f64` 10 |
+| 21 | 3 | zero |
+| 24 | 8 | the value at its own width, zero-extended |
+
+A node takes a command addressed to it whose name it knows, whose type agrees and which, as a float, is a
+number. Anything else counts in `Rx.Commands.Invalid` and changes nothing.
+[tools/command.py](../tools/command.py) sends one, typed by the model's `model.json`.
