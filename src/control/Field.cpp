@@ -1,0 +1,100 @@
+#include "control/Field.h"
+#include <algorithm>
+#include <cinttypes>
+#include <cstdio>
+#include <cstring>
+
+namespace
+{
+	size_t element_size(const control::type_code_t code)
+	{
+		switch (code)
+		{
+			case control::type_code_t::Bool:
+			case control::type_code_t::U8:
+			case control::type_code_t::I8:
+				return 1;
+			case control::type_code_t::U16:
+			case control::type_code_t::I16:
+				return 2;
+			case control::type_code_t::U32:
+			case control::type_code_t::I32:
+			case control::type_code_t::F32:
+			case control::type_code_t::Enum:
+				return 4;
+			default:
+				return 8;
+		}
+	}
+
+	template <typename T>
+	T read(const uint8_t* const at)
+	{
+		T value;
+		memcpy(&value, at, sizeof(T));
+		return value;
+	}
+
+	int format_element(const control::field_t& field, const uint8_t* const at, char* const buffer, const size_t length)
+	{
+		switch (field.code)
+		{
+			case control::type_code_t::Bool:
+				return snprintf(buffer, length, "%s", read<bool>(at) ? "true" : "false");
+			case control::type_code_t::U8:
+				return snprintf(buffer, length, "%" PRIu8, read<uint8_t>(at));
+			case control::type_code_t::U16:
+				return snprintf(buffer, length, "%" PRIu16, read<uint16_t>(at));
+			case control::type_code_t::U32:
+				return snprintf(buffer, length, "%" PRIu32, read<uint32_t>(at));
+			case control::type_code_t::U64:
+				return snprintf(buffer, length, "%" PRIu64, read<uint64_t>(at));
+			case control::type_code_t::I8:
+				return snprintf(buffer, length, "%" PRId8, read<int8_t>(at));
+			case control::type_code_t::I16:
+				return snprintf(buffer, length, "%" PRId16, read<int16_t>(at));
+			case control::type_code_t::I32:
+				return snprintf(buffer, length, "%" PRId32, read<int32_t>(at));
+			case control::type_code_t::I64:
+				return snprintf(buffer, length, "%" PRId64, read<int64_t>(at));
+			case control::type_code_t::F32:
+				return snprintf(buffer, length, "%g", static_cast<double>(read<float>(at)));
+			case control::type_code_t::F64:
+				return snprintf(buffer, length, "%g", read<double>(at));
+			case control::type_code_t::Enum:
+			{
+				const uint32_t ordinal = read<uint32_t>(at);
+				return snprintf(buffer, length, "%s", ordinal < field.name_count ? field.names[ordinal] : "?");
+			}
+		}
+		return 0;
+	}
+}
+
+size_t control::Format(const field_t& field, const void* const record, char* const buffer, const size_t length)
+{
+	const uint8_t* const base = static_cast<const uint8_t*>(record) + field.offset;
+	const size_t step = element_size(field.code);
+	size_t used = 0;
+	auto append = [&](const int written)
+	{
+		if (written > 0)
+			used = std::min(used + static_cast<size_t>(written), length > 0 ? length - 1 : 0);
+	};
+
+	if (field.count == 1)
+	{
+		append(format_element(field, base, buffer, length));
+		return used;
+	}
+
+	append(snprintf(buffer, length, "["));
+	for (size_t i = 0; i < field.count; i++)
+	{
+		if (i > 0)
+			append(snprintf(buffer + used, length - used, ", "));
+		append(format_element(field, base + i * step, buffer + used, length - used));
+	}
+	append(snprintf(buffer + used, length - used, "]"));
+	return used;
+}
