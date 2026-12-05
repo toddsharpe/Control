@@ -47,6 +47,25 @@ public class ExpanderTest
 	}
 
 	[TestMethod]
+	public void SubfoldersAreReadInPathOrderAndAGenRunsFromItsOwnFolder()
+	{
+		Directory.CreateDirectory(Path.Combine(_dir, "model", "a"));
+		Directory.CreateDirectory(Path.Combine(_dir, "model", "b"));
+		Write("services.svc", "service S 239.255.1.1:40000\n");
+		Write("b/b.node", "node b 10Hz\n");
+		Write("a/a.node.gen", "#!/bin/sh\necho 'node a 10Hz'\necho \"bool In.$(basename \"$PWD\")\"\n", true);
+
+		Diagnostics diagnostics = new();
+		var sources = Expander.Load(Path.Combine(_dir, "model"), Path.Combine(_dir, "out"), diagnostics);
+		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
+		CollectionAssert.AreEqual(new[] { "a.node", "b.node", "services.svc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "a", "a.node")));
+
+		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
+		Assert.AreEqual("In.a", result.Model.Find("a").Own.Single().Name);
+	}
+
+	[TestMethod]
 	public void AGenFileThatCannotRunOrFailsIsAnError()
 	{
 		Write("a.node.gen", "#!/bin/sh\necho hi\n");

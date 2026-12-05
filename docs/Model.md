@@ -1,8 +1,21 @@
 # The model
 
-A model is a directory of text files, read in name order. A line holds one statement, a `#` starts a comment,
-and indentation is only for the reader. A block starts with `node`, `telemetry`, `share`, `commands` or `machine`
-and runs until the next one; a file starts outside any block.
+A model is a `configs` directory of text files, its subfolders' included, read in path order. A line holds one
+statement, a `#` starts a comment, and indentation is only for the reader. A block starts with `node`,
+`telemetry`, `share`, `commands` or `machine` and runs until the next one; a file starts outside any block.
+
+By convention:
+- **A subfolder per node type** holds that node's files: its `.node`, `.cmd` and machines, and the telemetry and
+  shares it sends.
+- **The configs root** holds what no one node owns: the services, and any telemetry or share several nodes list.
+
+```
+demo/configs/
+  services.svc
+  fc/        fc.node  fc.cmd  fc.sm  FcTelemetry.telem  FcStatus.share
+  pyro/      pyro.node.gen  pyro.cmd  pyro.sm  PyroTelemetry.telem.gen  PyroStatus.share
+  ground/    ground.node
+```
 
 | File | Holds |
 |---|---|
@@ -146,9 +159,9 @@ rather than before it.
 
 ## Generating the text
 
-A file named `<name>.<ext>.gen` is any program, given a `#!` line and made executable. ctlgen runs it from the
-model directory and reads what it prints as `<name>.<ext>`. The expanded file lands in
-`build/gen/<namespace>/model/`, where errors point and where it can be read:
+A file named `<name>.<ext>.gen` is any program, given a `#!` line and made executable. ctlgen runs it from its own
+folder and reads what it prints as `<name>.<ext>`. The expanded file lands at the same place under
+`build/gen/<namespace>/configs/`, where errors point and where it can be read:
 
 ```sh
 #!/bin/sh

@@ -2,7 +2,7 @@
 
 Everything that touches an operating system or a board lives in `src/platform/<Platform>`: today
 [src/platform/Linux](../src/platform/Linux), and one day `src/platform/Stm32h7`. The code above it, `src/control`,
-`src/demo` and everything ctlgen writes, is portable C++20. It compiles for a Cortex-M7 with
+`demo` and everything ctlgen writes, is portable C++20. It compiles for a Cortex-M7 with
 `arm-none-eabi-g++` as it is, linking nothing.
 
 ## What a platform supplies
@@ -37,7 +37,7 @@ pointers.
 | `Platform.cpp` | the monotonic clock, `clock_nanosleep`, stdout, and Ctrl-C and SIGTERM asking a run to stop |
 | `Udp.h`, `Udp.cpp` | a socket per service the node listens on, joining each multicast group, and one to send to any service |
 | `Main.cpp` | `main` |
-| `tests/` | the host tests and the model they generate |
+| `tests/` | the host tests, and in `tests/configs` the model they generate |
 
 ```
 build/exe/Linux/Demo/Demo sim [seconds]      every node in one process, on simulated time
