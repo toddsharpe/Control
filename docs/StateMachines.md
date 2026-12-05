@@ -71,7 +71,7 @@ listed first, decides the same way. `machine <Name> <node> after` runs it after 
 as Orion's lander machine, listed after the altitude it reads. With the order fixed by the declaration,
 nothing is left for Orion's `prev` to check.
 
-## What ctlgen checks
+## What ctrlgen checks
 
 Orion's `sm_validate`, each reported at its line:
 - the machine has at least one state, and no state or trigger is declared twice

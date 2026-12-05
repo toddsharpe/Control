@@ -2,12 +2,12 @@
 
 A system of nodes, written down as text and generated as C++ ahead of time. Each node's state, the messages
 nodes send one another, the telemetry each sends the ground, the commands each takes and the state machines it
-runs are declared in small text files. A generator, `ctlgen`, checks the whole system at once and writes the C++
+runs are declared in small text files. A generator, `ctrlgen`, checks the whole system at once and writes the C++
 that holds and moves it, so a misspelt field, a type two nodes disagree on or a message nobody can tell apart is
 a build error, never a surprise on a running node.
 
 ```
-services.svc, fc.node, FcTelemetry.telem, FcStatus.share, fc.cmd, fc.sm  ──►  ctlgen  ──►  demo/fc/State.h, Messages.h, ...
+services.svc, fc.node, FcTelemetry.telem, FcStatus.share, fc.cmd, fc.sm  ──►  ctrlgen  ──►  demo/fc/State.h, Messages.h, ...
 motors.node.gen ──► motor1, motor2                                         (C#)      node code + runtime ──► a program
 ```
 
@@ -79,7 +79,7 @@ peers sent and how many frames came. See [docs/](docs/README.md).
 | [src/control/](src/control) | the portable runtime: wire packing, frames, commands, the in-process bus, the node and run loops, simulation |
 | [demo/](demo) | the demo: its configs, a folder per node type with that node's code, the code they share, its program header and its transcript |
 | [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their configs |
-| [tools/ctlgen/](tools/ctlgen) | the generator, in C# |
-| [tools/ctlgen.tests/](tools/ctlgen.tests) | the generator's tests |
+| [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |
+| [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests |
 | [tools/](tools) | `decode.py`, `command.py`, and the scripts the build and demo run |
 | `Env_build.json`, [exes/](exes) | the UBuild recipes |

@@ -1,9 +1,9 @@
 # The generator
 
-`ctlgen` is a C# program in [tools/ctlgen](../tools/ctlgen):
+`ctrlgen` is a C# program in [tools/ctrlgen](../tools/ctrlgen):
 
 ```
-ctlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]
+ctrlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]
 ```
 
 It writes `<out-dir>/<namespace>/`, and the build includes it as `"demo/fc/Node.h"`.
@@ -14,7 +14,7 @@ each exe compiles; exes build at once, so the script holds a lock. A model with 
 ## The stages
 
 Orion's backend lowers its program to a structured IR that names no target, spells that as a target's code, then
-renders text. ctlgen keeps the same three steps after its front end:
+renders text. ctrlgen keeps the same three steps after its front end:
 
 | Stage | Where | What it does |
 |---|---|---|
@@ -65,6 +65,6 @@ construction.
 
 ## Tests
 
-`dotnet test tools/ctlgen.tests` covers the parser, every check, services, definitions, the model's copies, the three
+`dotnet test tools/ctrlgen.tests` covers the parser, every check, services, definitions, the model's copies, the three
 emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.

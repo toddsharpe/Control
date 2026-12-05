@@ -7,7 +7,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"
 
-dotnet test tools/ctlgen.tests/ctlgen.tests.csproj -c Release --nologo
+dotnet test tools/ctrlgen.tests/ctrlgen.tests.csproj -c Release --nologo
 ./build.sh
 build/exe/Linux/Tests/Tests
 
