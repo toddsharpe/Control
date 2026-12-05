@@ -443,7 +443,8 @@ public sealed class Lowering
 		List<Decl> decls = new()
 		{
 			new ConstDecl(B(Builtin.Size), "NODE_COUNT", new Number(_model.Nodes.Count), "How many nodes the model has, which sizes a bus."),
-			new ConstDecl(new TableType(B(Builtin.Text), _model.Nodes.Count), "NODE_NAMES", new Aggregate(_model.Nodes.Select(i => (Expr)new Text(i.Name)).ToList()), "Every node's name, by index.")
+			new ConstDecl(new TableType(B(Builtin.Text), _model.Nodes.Count), "NODE_NAMES", new Aggregate(_model.Nodes.Select(i => (Expr)new Text(i.Name)).ToList()), "Every node's name, by index."),
+			new AliasDecl("Nodes", new NodeListType(_model.Nodes), "Every node as one type, from which a platform's main picks the node it runs.")
 		};
 		return new Unit(null, UnitKind.Model, decls, _model.Nodes.Select(i => (i, UnitKind.Node)).ToList());
 	}

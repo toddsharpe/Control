@@ -23,7 +23,7 @@ public sealed record CppVariable(string Specifiers, string Type, string Declarat
 //A variable whose braced initializer runs one row to a line; DoubleBrace wraps the rows as std::array's aggregate needs.
 public sealed record CppList(string Specifiers, string Type, string Declarator, IReadOnlyList<string> Rows, CppDox Dox, bool DoubleBrace) : CppDecl(Dox);
 
-public sealed record CppAlias(string Name, string Type) : CppDecl((CppDox)null);
+public sealed record CppAlias(string Name, string Type, CppDox Dox = null) : CppDecl(Dox);
 
 public sealed record CppStaticAssert(string Condition, string Message) : CppDecl((CppDox)null);
 

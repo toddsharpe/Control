@@ -55,7 +55,7 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | `Machines.h` | `Run<Machine>` per machine |
 | `Node.h` | the declaration of `Step`, which the node's sources define, and `Node`, which `control::Node` runs |
 
-And per model: `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`), `RoundTrip.h`, `model.json`, and a `.dot`
+And per model: `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, the list a platform's `main` picks from), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).
 
 `RoundTrip.h` holds a check per message and receiver and per command. Each packs values unlike every default,
@@ -65,5 +65,5 @@ construction.
 ## Tests
 
 `dotnet test tools/ctlgen.tests` covers the parser, every check, the model's copies and wildcards, the three
-emit stages and `*.gen` files. The C++ tests in [src/tests](../src/tests) compile a model that uses every type
+emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.

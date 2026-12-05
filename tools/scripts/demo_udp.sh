@@ -10,7 +10,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 seconds="${1:-55}"
-demo="$root/build/exe/Demo/Demo"
+demo="$root/build/exe/Linux/Demo/Demo"
 pids=()
 
 cleanup() {
@@ -24,12 +24,12 @@ if [ "${2:-}" = "--decode" ]; then
 	python3 "$root/tools/decode.py" --node fc --frames 5 &
 	pids+=($!)
 else
-	"$demo" udp ground "$seconds" &
+	"$demo" ground "$seconds" &
 	pids+=($!)
 fi
-"$demo" udp pyro "$seconds" &
+"$demo" pyro "$seconds" &
 pids+=($!)
-"$demo" udp fc "$seconds" &
+"$demo" fc "$seconds" &
 pids+=($!)
 
 sleep 1

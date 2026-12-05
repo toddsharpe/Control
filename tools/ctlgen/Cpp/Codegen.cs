@@ -68,7 +68,7 @@ public sealed class Codegen
 				return new[] { Const(c) };
 
 			case AliasDecl a:
-				return new[] { new CppAlias(a.Name, Spell(a.Type)) };
+				return new[] { new CppAlias(a.Name, Spell(a.Type), Dox(a.Description)) };
 
 			case ScopeDecl s when s.Static:
 			{
@@ -467,6 +467,9 @@ public sealed class Codegen
 				return l.Name;
 			case ParamType p:
 				return p.Name;
+			case NodeListType n:
+				_includes.Add("\"control/NodeList.h\"");
+				return $"control::NodeList<{string.Join(", ", n.Nodes.Select(i => Qualified(i, "Node")))}>";
 			case ReferenceType r:
 				return $"{(r.Const ? "const " : "")}{Spell(r.Target)}&";
 			case TableType t:

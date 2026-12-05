@@ -1,6 +1,0 @@
-{
-	"Name": "Demo",
-	"Extends": "Base",
-	"Sources": [ "demo/*.cpp" ],
-	"PreBuild": [ "$Bash: tools/scripts/generate.sh src/demo/model demo" ]
-}

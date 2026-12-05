@@ -9,9 +9,9 @@ cd "$root"
 
 dotnet test tools/ctlgen.tests/ctlgen.tests.csproj -c Release --nologo
 ./build.sh
-build/exe/Tests/Tests
+build/exe/Linux/Tests/Tests
 
-build/exe/Demo/Demo sim > build/sim.txt
+build/exe/Linux/Demo/Demo sim > build/sim.txt
 if diff -u src/demo/sim.txt build/sim.txt; then
 	echo "demo: the flight matches src/demo/sim.txt"
 else
