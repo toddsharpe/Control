@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""Send a node commands: Nighthawk's command frame, one per datagram, each typed by the model ctlgen resolved.
+"""Send a node commands: Nighthawk's command frame, one per datagram, typed and addressed by the model ctlgen resolved.
 
   python3 tools/command.py fc Cmd.Arm=1                      the demo's flight computer armed
   python3 tools/command.py fc Cmd.Delay=1.5 Cmd.Arm=true     two datagrams, in the order given
   python3 tools/command.py pyro Cmd.Arm=0                    the pyro board disarmed
 
 Frame, little-endian: type u8 (2) | node[7] | timestamp i64 | crc32(name) u32 | TypeCode u8 | pad[3] | value[8].
+
+Each goes to the node's commands service from model.json. A multicast service is sent on CONTROL_MULTICAST_IF
+(127.0.0.1 when unset) with a TTL of CONTROL_MULTICAST_TTL (0 when unset), as the nodes join it, so by default
+nothing leaves the host.
 """
 import argparse
 import json
@@ -49,7 +53,6 @@ def main():
     parser.add_argument("node", help="the node the commands are for")
     parser.add_argument("commands", nargs="+", metavar="Name=value", help="a command and its value")
     parser.add_argument("--model", default=os.path.join(here, "..", "build", "gen", "demo", "model.json"), help="the model.json ctlgen wrote")
-    parser.add_argument("--base-port", type=int, default=47200, help="the port node 0 listens on; node i listens on this plus i")
     args = parser.parse_args()
 
     with open(args.model) as f:
@@ -59,16 +62,24 @@ def main():
         sys.exit(f"no node '{args.node}' in {args.model}; it has {', '.join(n['name'] for n in model['nodes'])}")
 
     commands = {c["name"]: c for c in node["commands"]}
-    port = args.base_port + node["index"]
+    service = next((s for s in model["services"] if s["name"] == node["command_service"]), None)
+    if service is None:
+        sys.exit(f"{args.node} takes no commands, so it listens on no commands service")
+
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    if service["multicast"]:
+        interface = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(interface))
+        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, int(os.environ.get("CONTROL_MULTICAST_TTL") or 0))
+    endpoint = (service["address"], service["port"])
     for item in args.commands:
         name, _, text = item.partition("=")
         command = commands.get(name)
         if command is None:
             sys.exit(f"{args.node} takes no command '{name}'; it takes {', '.join(commands) or 'none'}")
         value = value_of(text, command["code"])
-        sock.sendto(frame(args.node, name, command["code"], value), ("127.0.0.1", port))
-        print(f"{args.node}: {name} = {value} ({command['type']}) -> 127.0.0.1:{port}")
+        sock.sendto(frame(args.node, name, command["code"], value), endpoint)
+        print(f"{args.node}: {name} = {value} ({command['type']}) -> {service['name']} {endpoint[0]}:{endpoint[1]}")
     return 0
 
 

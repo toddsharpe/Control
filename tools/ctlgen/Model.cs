@@ -61,6 +61,27 @@ public sealed class Field
 	public override string ToString() => Name;
 }
 
+//A service: where frames go, a multicast group any number of nodes join or a unicast address one node listens on.
+public sealed class Service
+{
+	public string Name { get; init; }
+
+	public byte[] Address { get; init; }
+
+	public int Port { get; init; }
+
+	public Location Location { get; init; }
+
+	//The service's place in the model, which a transport addresses it by.
+	public int Index { get; set; }
+
+	public bool IsMulticast => Address[0] >= 224 && Address[0] <= 239;
+
+	public string Endpoint => $"{string.Join(".", Address)}:{Port}";
+
+	public override string ToString() => Name;
+}
+
 //A node: its rate, its place among the nodes and every field it holds.
 public sealed class Node
 {
@@ -89,6 +110,12 @@ public sealed class Node
 
 	public List<Machine> Machines { get; } = new();
 
+	//The service the ground sends the node's commands on, or null when it takes none.
+	public Service CommandService { get; set; }
+
+	//Every service carrying a frame for the node, in the model's order, which it listens on.
+	public List<Service> Listens { get; } = new();
+
 	public IEnumerable<Field> Fields => Own.Concat(Inputs);
 
 	public Field Find(string name) => Fields.FirstOrDefault(i => i.Name == name);
@@ -105,16 +132,19 @@ public sealed class Message
 
 	public List<Node> Receivers { get; init; }
 
-	public int Rate { get; init; }
+	//The time between sends, in nanoseconds, a whole number of the sender's cycles.
+	public long Period { get; init; }
 
 	public bool Telemetry { get; init; }
+
+	public Service Service { get; init; }
 
 	public Location Location { get; init; }
 
 	public IReadOnlyList<PatternSyntax> Patterns { get; init; }
 
 	//The sender's cycles per send.
-	public int Divider => Sender.Rate / Rate;
+	public long Divider => Period / Sender.Period;
 
 	public List<Field> Fields { get; set; } = new();
 
@@ -213,6 +243,8 @@ public sealed class Machine
 public sealed class Model
 {
 	public string Namespace { get; init; }
+
+	public List<Service> Services { get; } = new();
 
 	public List<Node> Nodes { get; } = new();
 

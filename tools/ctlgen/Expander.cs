@@ -14,7 +14,7 @@ public sealed record SourceFile(string Name, string Text);
 public static class Expander
 {
 	//The extensions a model file carries; a *.gen file's name with .gen removed must end in one.
-	public static readonly string[] Extensions = { ".node", ".msg", ".telem", ".cmd", ".sm" };
+	public static readonly string[] Extensions = { ".svc", ".node", ".telem", ".share", ".cmd", ".sm" };
 
 	private static readonly TimeSpan GenTimeout = TimeSpan.FromSeconds(60);
 
@@ -41,7 +41,7 @@ public static class Expander
 				string produced = name[..^4];
 				if (!IsModelFile(produced))
 				{
-					diagnostics.Error(location, $"'{name}' names no model file; call it <name>.node.gen, <name>.sm.gen and so on");
+					diagnostics.Error(location, $"'{name}' names no model file; call it <name>.node.gen, <name>.share.gen and so on");
 					continue;
 				}
 
@@ -60,7 +60,7 @@ public static class Expander
 			}
 			else
 			{
-				diagnostics.Error(location, $"'{name}' is not a model file (.node, .msg, .telem, .cmd, .sm or .gen)");
+				diagnostics.Error(location, $"'{name}' is not a model file (.svc, .node, .telem, .share, .cmd, .sm or .gen)");
 			}
 		}
 

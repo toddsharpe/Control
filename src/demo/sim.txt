@@ -21,7 +21,7 @@ ground's inputs at the end, by the generated field table:
   fc.Cmd.Arm                     true
   fc.Cmd.Delay                   1.5
   fc.pyro.Seq.CurrentState       Done
-  fc.Rx.pyro.Status.Count        599
+  fc.Rx.pyro.PyroStatus.Count    599
   pyro.Seq.CurrentState          Done
   pyro.Seq.Drogue.Fire           false
   pyro.Seq.Main.Fire             false
@@ -37,15 +37,15 @@ ground's inputs at the end, by the generated field table:
   pyro.Rx.Rejected               0
   pyro.Rx.Commands.Valid         1
   pyro.Rx.Commands.Invalid       0
-  pyro.Rx.fc.Status.Count        2991
-  pyro.Rx.fc.Status.Time         59800000000
-  pyro.Rx.fc.Status.Stamp        59800000000
+  pyro.Rx.fc.FcStatus.Count      2991
+  pyro.Rx.fc.FcStatus.Time       59800000000
+  pyro.Rx.fc.FcStatus.Stamp      59800000000
   Rx.Rejected                    0
-  Rx.fc.Telemetry.Count          600
-  Rx.fc.Telemetry.Time           59900000000
-  Rx.fc.Telemetry.Stamp          59900000000
-  Rx.pyro.Telemetry.Count        599
-  Rx.pyro.Telemetry.Time         59900000000
-  Rx.pyro.Telemetry.Stamp        59800000000
+  Rx.fc.FcTelemetry.Count        600
+  Rx.fc.FcTelemetry.Time         59900000000
+  Rx.fc.FcTelemetry.Stamp        59900000000
+  Rx.pyro.PyroTelemetry.Count    599
+  Rx.pyro.PyroTelemetry.Time     59900000000
+  Rx.pyro.PyroTelemetry.Stamp    59800000000
 
 frames dropped: 0

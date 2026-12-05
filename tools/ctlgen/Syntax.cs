@@ -35,18 +35,31 @@ public sealed class NodeSyntax
 	public List<EnumSyntax> Enums { get; } = new();
 
 	public List<FieldSyntax> Fields { get; } = new();
+
+	//The telemetry the node sends, by name.
+	public List<ReferenceSyntax> Telemetry { get; } = new();
+
+	//The shares the node sends to other nodes, by name.
+	public List<ReferenceSyntax> Shares { get; } = new();
 }
 
-//A message, or a node's telemetry: who sends it, who receives it, how often and which fields it carries.
+//A service: a name, and the address and port its frames go to.
+public sealed record ServiceSyntax(string Name, byte[] Address, int Port, Location Location);
+
+//A node file's line naming a telemetry or share the node sends.
+public sealed record ReferenceSyntax(string Name, Location Location);
+
+//A telemetry or share, each in a file of its own: who receives it, its period, the service it goes on and which fields of its sender it carries.
 public sealed class MessageSyntax
 {
 	public string Name { get; init; }
 
-	public string Sender { get; init; }
+	public string Service { get; init; }
 
 	public List<string> Receivers { get; init; } = new();
 
-	public int Rate { get; init; }
+	//The time between sends, in nanoseconds.
+	public long Period { get; init; }
 
 	public bool Telemetry { get; init; }
 
@@ -55,10 +68,12 @@ public sealed class MessageSyntax
 	public List<PatternSyntax> Patterns { get; } = new();
 }
 
-//The commands a node takes: each a channel with a type, which the ground sets by name.
+//The commands a node takes, on a service: each a channel with a type, which the ground sets by name.
 public sealed class CommandsSyntax
 {
 	public string Node { get; init; }
+
+	public string Service { get; init; }
 
 	public Location Location { get; init; }
 
@@ -119,6 +134,8 @@ public sealed class MachineSyntax
 //Everything a model's files declare, in file order.
 public sealed class ModelSyntax
 {
+	public List<ServiceSyntax> Services { get; } = new();
+
 	public List<NodeSyntax> Nodes { get; } = new();
 
 	public List<MessageSyntax> Messages { get; } = new();

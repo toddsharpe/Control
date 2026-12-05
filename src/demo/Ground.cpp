@@ -15,7 +15,7 @@ void demo::ground::Step(const Inputs& in, State& state, const control::nano_t no
 	/*
 	 * Step 2: Wait for both nodes' telemetry, then print a line whenever either one's phase moves.
 	 */
-	if (in.Rx.fc.Telemetry.Count == 0 || in.Rx.pyro.Telemetry.Count == 0)
+	if (in.Rx.fc.FcTelemetry.Count == 0 || in.Rx.pyro.PyroTelemetry.Count == 0)
 		return;
 
 	const fc::Flight_State flight = in.fc.Flight.CurrentState;

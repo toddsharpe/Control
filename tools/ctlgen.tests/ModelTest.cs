@@ -9,7 +9,7 @@ public class ModelTest
 	[TestMethod]
 	public void AReceiverGetsTheSendersFieldsUnderItsNameAndACountPerMessage()
 	{
-		GeneratorResult result = Harness.Clean(Harness.With("m.msg", "message M a -> b 10Hz\n\tBaro.Altitude\n\tCount\n"));
+		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tBaro.Altitude\n\tCount\n")));
 		Node b = result.Model.Find("b");
 		Field copy = b.Find("a.Count");
 		Assert.AreEqual(FieldKind.Mirror, copy.Kind);
@@ -20,22 +20,23 @@ public class ModelTest
 	}
 
 	[TestMethod]
-	public void StarIsTheNodesOwnFieldsAndADotStarPrefixReachesInputsToo()
+	public void ATelemetryCarriesTheFieldsItNamesInOrderOwnAndReceivedAlike()
 	{
-		GeneratorResult result = Harness.Clean(("nodes.node", Harness.Nodes),
-			("m.msg", "message M a -> b 10Hz\n\tCount\nmessage S b -> a 10Hz\n\tSeen\n"),
-			("t.telem", "telemetry a 10Hz\n\t*\n\tb.*\n\tRx.b.*\n"));
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\nshare M\n", "share N\n",
+			("At.telem", "telemetry At 100_000_000ns\n\tCount\n\tBaro.Altitude\n\tb.Seen\n\tRx.b.N.Count\n"),
+			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"),
+			("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
 		Message telemetry = result.Model.Messages.Single(i => i.Telemetry);
-		CollectionAssert.AreEqual(new[] { "Baro.Altitude", "Count", "b.Seen", "Rx.b.S.Count", "Rx.b.S.Time", "Rx.b.S.Stamp" }, telemetry.Fields.Select(i => i.Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b.Seen", "Rx.b.N.Count" }, telemetry.Fields.Select(i => i.Name).ToArray());
 	}
 
 	[TestMethod]
 	public void AForwardedFieldSettlesWhateverOrderTheMessagesAreIn()
 	{
-		GeneratorResult result = Harness.Clean(("nodes.node", Harness.Nodes),
-			("t.telem", "telemetry b 10Hz\n\ta.*\n"),
-			("m.msg", "message M a -> b 10Hz\n\tCount\n"));
-		Assert.IsNotNull(result.Model.Find("ground").Find("b.a.Count"));
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\n", "share N\n",
+			("At.telem", "telemetry At 100_000_000ns\n\tb.Seen\n"),
+			("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
+		Assert.IsNotNull(result.Model.Find("ground").Find("a.b.Seen"));
 	}
 
 	[TestMethod]
@@ -49,7 +50,7 @@ public class ModelTest
 	[TestMethod]
 	public void ACommandIsAnInputWithItsNamesCrc()
 	{
-		GeneratorResult result = Harness.Clean(Harness.With("a.cmd", "commands a\nbool Cmd.Arm\n"));
+		GeneratorResult result = Harness.Clean(Harness.With("a.cmd", "commands a on C\nbool Cmd.Arm\n"));
 		Field command = result.Model.Find("a").Find("Cmd.Arm");
 		Assert.AreEqual(FieldKind.Command, command.Kind);
 		Assert.AreEqual(0x2FE844F8u, command.Hash);

@@ -17,12 +17,7 @@
 namespace
 {
 	/**
-	 * The port node 0 listens on; node i listens on this plus i, on 127.0.0.1 only.
-	 */
-	constexpr uint16_t BASE_PORT = 47200;
-
-	/**
-	 * Runs one node over UDP on this host until Ctrl-C or the duration passes.
+	 * Runs one node over UDP on the model's services until Ctrl-C or the duration passes.
 	 *
 	 * @tparam T_node The node's generated Node.
 	 * @param duration How long to run, 0 for until Ctrl-C.
@@ -32,13 +27,19 @@ namespace
 	template <class T_node>
 	int run(const control::nano_t duration)
 	{
-		control::Udp udp(T_node::INDEX, BASE_PORT);
+		control::Udp udp(T_node::SERVICES, T_node::LISTENS);
 		if (!udp.Open())
 			return 1;
 
 		setvbuf(stdout, nullptr, _IOLBF, 0);
 		auto node = control::MakeNode<T_node>(udp);
-		fprintf(stderr, "%s: 127.0.0.1:%zu at %u Hz\n", T_node::NAME, BASE_PORT + T_node::INDEX, T_node::RATE);
+		fprintf(stderr, "%s: %u Hz, listening on", T_node::NAME, T_node::RATE);
+		for (const size_t index : T_node::LISTENS)
+		{
+			const control::service_t& service = T_node::SERVICES[index];
+			fprintf(stderr, " %s (%u.%u.%u.%u:%u)", service.name, service.address[0], service.address[1], service.address[2], service.address[3], service.port);
+		}
+		fprintf(stderr, "\n");
 		const uint64_t cycles = control::Run(node, duration);
 		fprintf(stderr, "%s: %llu cycles\n", T_node::NAME, static_cast<unsigned long long>(cycles));
 		return 0;
@@ -54,7 +55,7 @@ namespace
 	int usage(const char* const self)
 	{
 		fprintf(stderr, "usage: %s sim [seconds]       every node in one process, on simulated time\n", self);
-		fprintf(stderr, "       %s <node> [seconds]    one node over UDP on 127.0.0.1, until Ctrl-C with no length\n", self);
+		fprintf(stderr, "       %s <node> [seconds]    one node over UDP on the model's services, until Ctrl-C with no length\n", self);
 		fprintf(stderr, "nodes:");
 		for (const char* const name : program::nodes_t::NAMES)
 			fprintf(stderr, " %s", name);

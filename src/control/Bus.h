@@ -6,21 +6,22 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 
 namespace control
 {
 	/**
-	 * Every node's inbox in one process, so a whole model runs in one program with no sockets.
+	 * Every node's inbox in one process, so a whole model runs in one program with no sockets: a frame sent to a service lands in each inbox subscribed to it.
 	 *
 	 * @tparam T_nodes How many nodes the model has.
-	 * @tparam T_depth How many frames each inbox holds before a send fails.
+	 * @tparam T_depth How many frames each inbox holds before a send to it fails.
 	 */
 	template <size_t T_nodes, size_t T_depth = 32>
 	class Bus
 	{
 	public:
 		/**
-		 * One node's end of the bus, a Transport: it sends into the others' inboxes and receives from its own.
+		 * One node's end of the bus, a Transport: it sends to services and receives what its subscriptions bring.
 		 */
 		class Port
 		{
@@ -38,17 +39,17 @@ namespace control
 			}
 
 			/**
-			 * Sends one frame into a node's inbox.
+			 * Sends one frame to every node subscribed to a service, this one too when it is, as multicast loops a sender's own frames back.
 			 *
-			 * @param node The node's index.
+			 * @param service The service's index.
 			 * @param frame The frame.
 			 * @param length The frame's length in bytes.
 			 *
-			 * @return false when the inbox is full, the frame too long or the node unknown.
+			 * @return false when an inbox was full or the frame too long.
 			 */
-			bool Send(const size_t node, const uint8_t* const frame, const size_t length)
+			bool Send(const size_t service, const uint8_t* const frame, const size_t length)
 			{
-				return bus.Push(node, frame, length);
+				return bus.Push(service, frame, length);
 			}
 
 			/**
@@ -70,28 +71,35 @@ namespace control
 		};
 
 		/**
-		 * Starts with every inbox empty.
+		 * Starts with every inbox empty and no subscriptions.
 		 */
 		Bus() :
 			inboxes(),
+			subscriptions(),
 			dropped()
 		{
 		}
 
 		/**
-		 * Gives a node its end of the bus; an index past the nodes makes a port that only sends, as an operator's does.
+		 * Gives a node its end of the bus, subscribed to the services it listens on; an index past the nodes makes a port that only sends, as an operator's does.
 		 *
 		 * @param node The node's index.
+		 * @param listens The services the node listens on, its generated LISTENS.
 		 *
 		 * @return The port.
 		 */
-		Port Attach(const size_t node)
+		Port Attach(const size_t node, const std::span<const size_t> listens = {})
 		{
+			if (node < T_nodes)
+			{
+				for (const size_t service : listens)
+					subscriptions[node] |= uint64_t{1} << service;
+			}
 			return Port(*this, node);
 		}
 
 		/**
-		 * Counts the frames refused because an inbox was full or the frame too long.
+		 * Counts the frames an inbox refused because it was full or the frame too long.
 		 *
 		 * @return The count.
 		 */
@@ -114,20 +122,28 @@ namespace control
 			size_t write;
 		};
 
-		bool Push(const size_t node, const uint8_t* const frame, const size_t length)
+		bool Push(const size_t service, const uint8_t* const frame, const size_t length)
 		{
-			if (node >= T_nodes || length > MAX_FRAME || inboxes[node].write - inboxes[node].read == T_depth)
+			bool sent = true;
+			for (size_t node = 0; node < T_nodes; node++)
 			{
-				dropped++;
-				return false;
-			}
+				if ((subscriptions[node] >> service & 1) == 0)
+					continue;
 
-			inbox_t& inbox = inboxes[node];
-			slot_t& slot = inbox.slots[inbox.write % T_depth];
-			slot.length = length;
-			memcpy(slot.bytes, frame, length);
-			inbox.write++;
-			return true;
+				inbox_t& inbox = inboxes[node];
+				if (length > MAX_FRAME || inbox.write - inbox.read == T_depth)
+				{
+					dropped++;
+					sent = false;
+					continue;
+				}
+
+				slot_t& slot = inbox.slots[inbox.write % T_depth];
+				slot.length = length;
+				memcpy(slot.bytes, frame, length);
+				inbox.write++;
+			}
+			return sent;
 		}
 
 		size_t Pop(const size_t node, uint8_t* const buffer, const size_t length)
@@ -146,6 +162,7 @@ namespace control
 		}
 
 		std::array<inbox_t, T_nodes> inboxes;
+		std::array<uint64_t, T_nodes> subscriptions;
 		size_t dropped;
 	};
 

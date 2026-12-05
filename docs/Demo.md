@@ -5,7 +5,7 @@
 | Node | Rate | |
 |---|---|---|
 | `fc` | 100 Hz | the flight computer: it flies a simulated rocket and its `Flight` machine decides the phase. Its code runs only the detector the phase enables |
-| `pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and fires the drogue at apogee and the main below 150 m, each a half-second pulse. Its four channels come from a loop in `pyro.node.gen` |
+| `pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and fires the drogue at apogee and the main below 150 m, each a half-second pulse. Its four channels come from a loop in `pyro.node.gen`, and its telemetry names each one from a loop in `PyroTelemetry.telem.gen` |
 | `ground` | 10 Hz | the ground station: it prints a line whenever fc's or pyro's telemetry shows a phase change |
 
 - **fc and pyro talk:** fc tells pyro its phase and altitude 50 times a second, and pyro tells fc its state and
@@ -32,11 +32,14 @@ so it repeats exactly. At the end it prints the ground's inputs by their generat
 tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
-- **Three processes:** `Demo fc`, `Demo pyro` and `Demo ground`. Each listens on 127.0.0.1 at 47200
-  plus its index (fc 0, ground 1, pyro 2) and runs on the monotonic clock.
+- **Three processes:** `Demo fc`, `Demo pyro` and `Demo ground`, on the services in
+  [services.svc](../src/demo/model/services.svc), each on the monotonic clock.
+  - **Links** (239.255.47.1:47200) carries fc's and pyro's messages to each other.
+  - **Telemetry** (239.255.47.2:47201) carries both nodes' telemetry to the ground.
+  - **Commands** (239.255.47.3:47202) carries the operator's commands.
 - **The operator** is [tools/command.py](../tools/command.py), sending command frames typed by
   `build/gen/demo/model.json`.
-- **With `--decode`**, [tools/decode.py](../tools/decode.py) takes the ground's port instead of the ground, and
+- **With `--decode`**, [tools/decode.py](../tools/decode.py) joins the Telemetry group beside the ground, and
   prints fc's telemetry from the schema the frames carry.
 
-The ports are loopback only, so nothing leaves the host.
+The groups are joined on the loopback with a TTL of 0, so nothing leaves the host.

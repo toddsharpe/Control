@@ -13,8 +13,9 @@ each platform under [src/platform](../src/platform) defines ([Platforms.md](Plat
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses |
 | `Platform.h` | what a platform defines: `Init`, `Write`, `GetTime`, `SleepUntil` and `Stopping` |
-| `Transport.h` | the `Transport` concept: send a frame to a node's index, take the next frame waiting |
-| `Bus.h` | every node's inbox in one process, for simulation and tests |
+| `Service.h` | `service_t`, a service's name, address and port, which the generated `SERVICES` table holds |
+| `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
+| `Bus.h` | every node's inbox in one process, for simulation and tests: a frame sent to a service lands in each inbox subscribed to it |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport>`, which runs a generated node on a link |
 | `NodeList.h` | `NodeList`, a model's nodes as one type, which a platform's `main` picks a node from by name |
 | `Run.h` | `Run`: one node on the platform's clock, each deadline from the schedule, until the platform stops it |
@@ -25,7 +26,7 @@ each platform under [src/platform](../src/platform) defines ([Platforms.md](Plat
 Every call is resolved at compile time: a link's or a node's type is a template parameter rather than a base
 class.
 
-- **`Transport`** is anything with `bool Send(node, frame, length)` and `size_t Receive(buffer, length)`.
+- **`Transport`** is anything with `bool Send(service, frame, length)` and `size_t Receive(buffer, length)`.
   `Bus::Port` and Linux's `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
 - **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `control::Node` has.
 - **`Simulate(duration, tick, nodes...)`** takes its nodes as a pack. It finds the step from their periods when
@@ -33,6 +34,7 @@ class.
 - **`Run(node, duration)`** is a template over the node.
 
 ```cpp
+bus_t::Port fc_port = bus.Attach(demo::fc::INDEX, demo::fc::LISTENS);   // subscribed to fc's services
 auto fc = control::MakeNode<demo::fc::Node>(fc_port);       // control::Node<demo::fc::Node, bus_t::Port>
 auto pyro = control::MakeNode<demo::pyro::Node>(pyro_port);
 control::Simulate(60 * control::SECOND, operate, fc, pyro);
@@ -55,5 +57,5 @@ fragments`. Neither needs state of its own.
 control::SendCommand<demo::fc::command::Cmd_Arm>(transport, true, now);
 ```
 
-The tag carries the node's index and name, the command's CRC-32 and its type, so a value of the wrong type
+The tag carries the node's name, its commands service, the command's CRC-32 and its type, so a value of the wrong type
 does not compile.

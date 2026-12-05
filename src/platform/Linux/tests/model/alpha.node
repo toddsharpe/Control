@@ -1,6 +1,10 @@
 # Every type a field can be, with defaults written every way a literal can be.
 node alpha 100Hz
 
+telemetry AlphaTelemetry
+telemetry Health
+share Data
+
 enum Mode { Idle Run Halt }
 
 bool      All.B = true

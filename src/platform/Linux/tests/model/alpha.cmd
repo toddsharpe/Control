@@ -1,4 +1,4 @@
-commands alpha
+commands alpha on Commands
 
 bool Cmd.Go
 f32  Cmd.Gain = 1

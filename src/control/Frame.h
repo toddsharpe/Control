@@ -96,11 +96,12 @@ namespace control
 	};
 
 	/**
-	 * What taking a frame did.
+	 * What taking a frame did: taken, left as another node's, or refused as nothing the model sends.
 	 */
 	enum class rx_e
 	{
 		Accepted,
+		Ignored,
 		Rejected
 	};
 

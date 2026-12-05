@@ -10,7 +10,7 @@ Everything that touches an operating system or a board lives in `src/platform/<P
 | | |
 |---|---|
 | `control/Platform.h` | its definitions of `Init`, `Write` (the console a machine's trace lands on), `GetTime`, `SleepUntil` and `Stopping` |
-| a `Transport` | a link a node's frames travel on: Linux's is `Udp`, on 127.0.0.1 |
+| a `Transport` | a link to the model's services: Linux's is `Udp` |
 | `main` | the program's entry, which builds a node on the platform's link and runs it |
 
 The platform owns `main`; a program owns only its model, its nodes' code, and a program header.
@@ -35,14 +35,19 @@ pointers.
 | File | |
 |---|---|
 | `Platform.cpp` | the monotonic clock, `clock_nanosleep`, stdout, and Ctrl-C and SIGTERM asking a run to stop |
-| `Udp.h`, `Udp.cpp` | node *i* listens on 127.0.0.1 at a base port plus *i*, and nothing leaves the loopback |
+| `Udp.h`, `Udp.cpp` | a socket per service the node listens on, joining each multicast group, and one to send to any service |
 | `Main.cpp` | `main` |
 | `tests/` | the host tests and the model they generate |
 
 ```
 build/exe/Linux/Demo/Demo sim [seconds]      every node in one process, on simulated time
-build/exe/Linux/Demo/Demo <node> [seconds]   one node over UDP, from port 47200, until Ctrl-C with no length
+build/exe/Linux/Demo/Demo <node> [seconds]   one node over UDP on the model's services, until Ctrl-C with no length
 ```
+
+`Udp` takes the generated `Node::SERVICES` and `Node::LISTENS`.
+- **Interface:** multicast goes out and joins on `CONTROL_MULTICAST_IF` (127.0.0.1 when unset).
+- **TTL:** `CONTROL_MULTICAST_TTL` (0 when unset). So by default every frame stays on the host, and nodes on
+  several hosts need both set.
 
 The recipes follow the same split: [exes/Base_exe.json](../exes/Base_exe.json) is the portable runtime,
 [exes/Linux/Base_exe.json](../exes/Linux/Base_exe.json) adds the platform, and each program under

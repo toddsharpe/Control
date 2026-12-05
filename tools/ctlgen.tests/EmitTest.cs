@@ -10,20 +10,21 @@ public class EmitTest
 {
 	private static (string, string)[] Model => new[]
 	{
-		("nodes.node", "node a 100Hz\nenum Mode { Idle Run }\nMode Mode = Run\nf32[3] Imu.Accel\n\nnode b 50Hz\nbool Seen\n\nnode ground 10Hz\n"),
-		("m.msg", "message M a -> b 50Hz\n\tMode\n\tImu.Accel\n"),
-		("a.cmd", "commands a\nf32 Cmd.Gain = 1\n"),
-		("a.telem", "telemetry a 10Hz\n\t*\n")
+		("nodes.node", "node a 100Hz\ntelemetry At\nshare M\nenum Mode { Idle Run }\nMode Mode = Run\nf32[3] Imu.Accel\n\nnode b 50Hz\nbool Seen\n\nnode ground 10Hz\n"),
+		("net.svc", Harness.Services),
+		("At.telem", "telemetry At 100_000_000ns\n\tImu.Accel\n"),
+		("M.share", "share M -> b 20_000_000ns on S\n\tMode\n\tImu.Accel\n"),
+		("a.cmd", "commands a on C\nf32 Cmd.Gain = 1\n")
 	};
 
 	[TestMethod]
-	public void EachNodeLowersToItsSixUnitsAndTheModelToTwo()
+	public void EachNodeLowersToItsSixUnitsAndTheModelToThree()
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		IrProgram program = Lowering.Lower(result.Model);
-		Assert.AreEqual(3 * 6 + 2, program.Units.Count);
+		Assert.AreEqual(3 * 6 + 3, program.Units.Count);
 		Unit specs = program.Units.Single(i => i.Node?.Name == "a" && i.Kind == UnitKind.Specs);
-		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "M", "Telemetry", "command" }, specs.Decls.Select(Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "LISTENS", "At", "M", "command" }, specs.Decls.Select(Name).ToArray());
 	}
 
 	private static string Name(Decl decl) => decl switch
@@ -37,7 +38,7 @@ public class EmitTest
 	public void TheFilesAreEveryNodesHeadersThenTheModelsIndexRoundTripsAndJson()
 	{
 		GeneratorResult result = Harness.Clean(Model);
-		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a/State.h", "t/a/Specs.h", "t/a/Messages.h", "t/a/Machines.h", "t/a/Node.h", "t/Model.h", "t/RoundTrip.h", "t/model.json" }, result.Files.Keys.ToArray());
+		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a/State.h", "t/a/Specs.h", "t/a/Messages.h", "t/a/Machines.h", "t/a/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/model.json" }, result.Files.Keys.ToArray());
 	}
 
 	[TestMethod]
@@ -56,7 +57,7 @@ public class EmitTest
 		StringAssert.Contains(messages, "static_assert(control::WIRE_SIZE<float[3]> == 12, \"ctlgen and control::Put disagree on float[3]\");");
 		StringAssert.Contains(messages, "control::Put(&frame[52], state.Mode);");
 		StringAssert.Contains(messages, "control::Put(&frame[56], state.Imu.Accel);");
-		StringAssert.Contains(messages, "transport.Send(::t::b::INDEX, frame, sizeof(frame));");
+		StringAssert.Contains(messages, "transport.Send(M::SERVICE, frame, sizeof(frame));");
 		StringAssert.Contains(messages, "case command::Cmd_Gain::HASH:");
 	}
 
@@ -103,6 +104,8 @@ public class EmitTest
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		CppFile file = Codegen.Generate(Lowering.Lower(result.Model)).Single(i => i.Path == "t/a/Messages.h");
-		CollectionAssert.IsSubsetOf(new[] { "\"control/Command.h\"", "\"control/Frame.h\"", "\"control/Transport.h\"", "\"control/Wire.h\"", "\"t/b/Specs.h\"", "\"t/a/State.h\"" }, file.Includes.ToArray());
+		CollectionAssert.IsSubsetOf(new[] { "\"control/Command.h\"", "\"control/Frame.h\"", "\"control/Transport.h\"", "\"control/Wire.h\"", "\"t/a/Specs.h\"", "\"t/a/State.h\"" }, file.Includes.ToArray());
+		CppFile receiver = Codegen.Generate(Lowering.Lower(result.Model)).Single(i => i.Path == "t/b/Messages.h");
+		CollectionAssert.Contains(receiver.Includes.ToArray(), "\"t/a/Specs.h\"");
 	}
 }

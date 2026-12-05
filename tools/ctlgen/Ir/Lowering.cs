@@ -31,6 +31,7 @@ public sealed class Lowering
 			units.Add(lowering.Machines(node));
 			units.Add(lowering.NodeUnit(node));
 		}
+		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
 		return new IrProgram(model, units);
@@ -55,6 +56,14 @@ public sealed class Lowering
 	private static Param NowParam(string doc = "The cycle's time.") => new(B(Builtin.Time), "now", doc);
 
 	private static Stmt Do(Runtime function, params Expr[] args) => new Eval(new Call(function, args));
+
+	private static Expr ServiceIndex(Service service) => new Constant(new Symbol(null, "service", service.Name));
+
+	private static Outcome Accepted => new(RxOutcome.Accepted);
+
+	private static Outcome Ignored => new(RxOutcome.Ignored);
+
+	private static Outcome Rejected => new(RxOutcome.Rejected);
 
 	//The type parameter a function sending frames takes for its link, so the link's own type is known where it compiles.
 	private static readonly TypeParam TransportType = new("T_transport", Interface.Transport, "The link's type.");
@@ -115,7 +124,8 @@ public sealed class Lowering
 		List<Decl> decls = new()
 		{
 			new ConstDecl(B(Builtin.Size), "INDEX", new Number(node.Index), $"{node.Name}'s place among the model's nodes, which a transport addresses it by."),
-			new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new FixedText(node.Name, Frame.NodeSize), $"{node.Name}'s name as every frame's header carries it.")
+			new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new FixedText(node.Name, Frame.NodeSize), $"{node.Name}'s name as every frame's header carries it."),
+			new ConstDecl(new ListType(B(Builtin.Size), node.Listens.Count), "LISTENS", new Aggregate(node.Listens.Select(ServiceIndex).ToList()), $"The services carrying a frame for {node.Name}, which it listens on.")
 		};
 
 		foreach (Message message in node.Sends)
@@ -128,6 +138,7 @@ public sealed class Lowering
 				new ConstDecl(new TableType(B(Builtin.Byte), message.Stream.Length), "SCHEMA", new Bytes(message.Stream)),
 				new ConstDecl(B(Builtin.Size), "SIZE", new Number(message.FrameSize)),
 				new ConstDecl(B(Builtin.Cycle), "DIVIDER", new Number(message.Divider)),
+				new ConstDecl(B(Builtin.Size), "SERVICE", ServiceIndex(message.Service)),
 				new ConstDecl(B(Builtin.FrameSpec), "SPEC", new Aggregate(new Expr[]
 				{
 					new Constant(new Symbol(node, null, "NODE_NAME")),
@@ -136,7 +147,7 @@ public sealed class Lowering
 					new Number(message.Fragments),
 					L("SIZE")
 				}))
-			}, $"The {message.Name} frame {node.Name} sends to {to}, {message.Rate} times a second.", true));
+			}, $"The {message.Name} frame {node.Name} sends to {to} on {message.Service.Name}, every {message.Period} ns.", true));
 		}
 
 		if (node.Commands.Count > 0)
@@ -149,14 +160,14 @@ public sealed class Lowering
 					new AliasDecl("type", new DataType(command.Type)),
 					new ConstDecl(B(Builtin.Text), "NAME", new Text(command.Name)),
 					new ConstDecl(new DataType(U32Type), "HASH", new Literal(U32Type, new BigInteger(command.Hash))),
-					new ConstDecl(B(Builtin.Size), "NODE", new Constant(new Symbol(node, null, "INDEX"))),
+					new ConstDecl(B(Builtin.Size), "SERVICE", ServiceIndex(node.CommandService)),
 					new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new Constant(new Symbol(node, null, "NODE_NAME")))
 				}, $"The {command.Name} command.", true));
 			}
 			decls.Add(new ScopeDecl("command", tags, $"A tag per command {node.Name} takes, which control::SendCommand packs a frame from.", false));
 		}
 
-		return new Unit(node, UnitKind.Specs, decls, Array.Empty<(Node, UnitKind)>());
+		return new Unit(node, UnitKind.Specs, decls, new[] { ((Node)null, UnitKind.Services) });
 	}
 
 	private Unit Messages(Node node)
@@ -194,13 +205,12 @@ public sealed class Lowering
 				new Declare(new BufferType(new Constant(new Symbol(node, message.Name, "SIZE"))), "frame"),
 				new Eval(new Invoke(new Symbol(node, null, $"Pack{message.Name}"), new Expr[] { L("frame"), L("state"), L("in"), L("now"), new Binary(Op.Divide, L("cycle"), divider) }))
 			};
-			foreach (Node receiver in message.Receivers)
-				due.Add(Do(Runtime.Send, L("transport"), new Constant(new Symbol(receiver, null, "INDEX")), L("frame"), new SizeOf(L("frame"))));
+			due.Add(Do(Runtime.Send, L("transport"), new Constant(new Symbol(node, message.Name, "SERVICE")), L("frame"), new SizeOf(L("frame"))));
 			send.Add(new If(new Binary(Op.Equal, new Binary(Op.Modulo, L("cycle"), divider), new Number(0)), due));
 		}
 		decls.Add(new FunctionDecl("Send", B(Builtin.Void),
 			new[] { TransportParam(), new Param(B(Builtin.Cycle), "cycle", $"{node.Name}'s cycle count."), NowParam(), StateParam(node), InputsParam(node) },
-			send, "Sends each message due on a cycle to each of its receivers.", TypeParams: new[] { TransportType }));
+			send, "Sends each message due on a cycle to its service, which carries it to its receivers.", TypeParams: new[] { TransportType }));
 
 		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
 		if (node.Commands.Count > 0)
@@ -210,7 +220,7 @@ public sealed class Lowering
 			{
 				cases.Add(new Case(new Constant(new Symbol(node, $"command.{command.Flat}", "HASH")), new Stmt[]
 				{
-					new If(new Call(Runtime.TakeCommand, new[] { L("frame"), Access(command) }), new Stmt[] { new Increment(In("Rx.Commands.Valid")), new Return(new Outcome(true)) })
+					new If(new Call(Runtime.TakeCommand, new[] { L("frame"), Access(command) }), new Stmt[] { new Increment(In("Rx.Commands.Valid")), new Return(Accepted) })
 				}));
 			}
 
@@ -218,17 +228,30 @@ public sealed class Lowering
 			{
 				new Switch(new Call(Runtime.CommandHash, new[] { L("frame") }), cases, true),
 				new Increment(In("Rx.Commands.Invalid")),
-				new Return(new Outcome(false))
+				new Return(Rejected)
 			}, $"Takes a command addressed to {node.Name} into its inputs, refusing an unknown name, a wrong type or a value that is not a number.", "Accepted when a command took the value."));
 		}
 
-		List<Stmt> receive = new();
+		List<Stmt> addressed = new()
+		{
+			new If(new Not(new Call(Runtime.IsFor, new Expr[] { L("frame"), new Constant(new Symbol(node, null, "NODE_NAME")) })), new Stmt[] { new Return(Ignored) })
+		};
 		if (node.Commands.Count > 0)
 		{
-			receive.Add(new If(new Call(Runtime.IsCommandFor, new Expr[] { L("frame"), L("length"), new Constant(new Symbol(node, null, "NODE_NAME")) }),
-				new Stmt[] { new Return(new Invoke(new Symbol(node, null, "ReceiveCommand"), new Expr[] { L("frame"), L("in") })) }));
-			receive.Add(new Gap());
+			addressed.Add(new Return(new Invoke(new Symbol(node, null, "ReceiveCommand"), new Expr[] { L("frame"), L("in") })));
 		}
+		else
+		{
+			addressed.Add(new Increment(In("Rx.Rejected")));
+			addressed.Add(new Return(Rejected));
+		}
+		List<Stmt> receive = new()
+		{
+			new Note("Step 1: Take a command addressed to this node, and leave one addressed to another."),
+			new If(new Call(Runtime.IsCommand, new Expr[] { L("frame"), L("length") }), addressed),
+			new Gap(),
+			new Note("Step 2: Take each message this node receives.")
+		};
 		foreach (Message message in node.Receives)
 		{
 			List<Stmt> take = new();
@@ -239,18 +262,30 @@ public sealed class Lowering
 				offset += field.Type.Size;
 			}
 			take.Add(Do(Runtime.Received, L("frame"), In($"Rx.{message.Sender.Name}.{message.Name}"), L("now")));
-			take.Add(new Return(new Outcome(true)));
+			take.Add(new Return(Accepted));
 
 			receive.Add(new If(new Call(Runtime.Matches, new Expr[] { L("frame"), L("length"), new Constant(new Symbol(message.Sender, message.Name, "SPEC")) }), take));
-			receive.Add(new Gap());
 		}
+
+		List<Message> others = _model.Messages.Where(i => node.Listens.Contains(i.Service) && !node.Receives.Contains(i)).ToList();
+		if (others.Count > 0)
+		{
+			Expr known = others.Select(i => (Expr)new Call(Runtime.Matches, new Expr[] { L("frame"), L("length"), new Constant(new Symbol(i.Sender, i.Name, "SPEC")) })).Aggregate((i, j) => new Binary(Op.Or, i, j));
+			receive.Add(new Gap());
+			receive.Add(new Note("Step 3: Leave a message the model sends another node on a service this one listens on, its own among them."));
+			receive.Add(new If(known, new Stmt[] { new Return(Ignored) }));
+		}
+
+		receive.Add(new Gap());
+		receive.Add(new Note("Step 4: Count anything else, which no node of this model sent."));
 		receive.Add(new Increment(In("Rx.Rejected")));
-		receive.Add(new Return(new Outcome(false)));
+		receive.Add(new Return(Rejected));
 		decls.Add(new FunctionDecl("Receive", B(Builtin.RxResult),
 			new[] { bytes, new Param(B(Builtin.Size), "length", "The frame's length in bytes."), InputsParam(node, true), NowParam("The time it arrived.") },
-			receive, $"Takes one frame from a peer or the ground into {node.Name}'s inputs.", "Accepted when a message or command took it."));
+			receive, $"Takes one frame from a service {node.Name} listens on into its inputs.", "Accepted when a message or command took it, Ignored when it was for another node, Rejected when nothing in the model sent it."));
 
-		IEnumerable<(Node, UnitKind)> uses = node.Sends.SelectMany(i => i.Receivers).Concat(node.Receives.Select(i => i.Sender)).Append(node).Distinct().Select(i => (i, UnitKind.Specs)).Append((node, UnitKind.State));
+		IEnumerable<Node> peers = node.Receives.Concat(others).Select(i => i.Sender).Append(node).Distinct();
+		IEnumerable<(Node, UnitKind)> uses = peers.Select(i => (i, UnitKind.Specs)).Append((node, UnitKind.State));
 		return new Unit(node, UnitKind.Messages, decls, uses.ToList());
 	}
 
@@ -423,9 +458,11 @@ public sealed class Lowering
 				new ConstDecl(B(Builtin.Size), "INDEX", new Constant(new Symbol(node, null, "INDEX"))),
 				new ConstDecl(new DataType(U32Type), "RATE", new Literal(U32Type, new BigInteger(node.Rate))),
 				new ConstDecl(B(Builtin.Time), "PERIOD", new Number(node.Period)),
+				new ConstDecl(new ViewType(B(Builtin.Service)), "SERVICES", new Constant(new Symbol(null, null, "SERVICES"))),
+				new ConstDecl(new ViewType(B(Builtin.Size)), "LISTENS", new Constant(new Symbol(node, null, "LISTENS"))),
 				new FunctionDecl("Receive", B(Builtin.RxResult), new[] { bytes, length, InputsParam(node, true), NowParam("The time it arrived.") },
 					new Stmt[] { new Return(new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), L("length"), L("in"), L("now") })) },
-					$"Takes one frame into {node.Name}'s inputs.", "Accepted when a message or command took it."),
+					$"Takes one frame into {node.Name}'s inputs.", "Accepted when a message or command took it, Ignored when it was for another node, Rejected when nothing in the model sent it."),
 				new FunctionDecl("Run", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node, true), NowParam() }, run,
 					"Runs the machines that go before Step, then Step, then the machines that go after it."),
 				new FunctionDecl("Send", B(Builtin.Void), new[] { TransportParam(), cycle, NowParam(), StateParam(node), InputsParam(node) },
@@ -435,7 +472,26 @@ public sealed class Lowering
 		};
 
 		UnitKind[] kinds = { UnitKind.Machines, UnitKind.Messages, UnitKind.Specs, UnitKind.State };
-		return new Unit(node, UnitKind.Node, decls, kinds.Select(i => (node, i)).ToList());
+		return new Unit(node, UnitKind.Node, decls, kinds.Select(i => (node, i)).Append(((Node)null, UnitKind.Services)).ToList());
+	}
+
+	//Every service: an index per name, and a table of each one's name, address and port, which a transport opens.
+	private Unit ServicesUnit()
+	{
+		List<Decl> indices = _model.Services.Select(i => (Decl)new ConstDecl(B(Builtin.Size), i.Name, new Number(i.Index), $"The {i.Name} service, at {i.Endpoint}.")).ToList();
+		List<Expr> entries = _model.Services.Select(i => (Expr)new Aggregate(new Expr[]
+		{
+			new Text(i.Name),
+			new Aggregate(i.Address.Select(j => (Expr)new Number(j)).ToList()),
+			new Number(i.Port)
+		})).ToList();
+
+		List<Decl> decls = new()
+		{
+			new ScopeDecl("service", indices, "An index per service, which a frame's spec and a node's listens name it by.", false),
+			new ConstDecl(new ListType(B(Builtin.Service), _model.Services.Count), "SERVICES", new Aggregate(entries), "Every service's name, address and port, by index.")
+		};
+		return new Unit(null, UnitKind.Services, decls, Array.Empty<(Node, UnitKind)>());
 	}
 
 	private Unit Index()
@@ -480,7 +536,7 @@ public sealed class Lowering
 				body.Add(new Gap());
 				body.Add(new Declare(InputsType(receiver), "out", Zeroed: true));
 				body.Add(new Declare(B(Builtin.Int), "failures", new Number(0)));
-				body.Add(new If(new Binary(Op.NotEqual, new Invoke(new Symbol(receiver, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("out"), new Number(456) }), new Outcome(true)), new[] { fail }));
+				body.Add(new If(new Binary(Op.NotEqual, new Invoke(new Symbol(receiver, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("out"), new Number(456) }), Accepted), new[] { fail }));
 				foreach (Field field in message.Fields)
 				{
 					Expr mirror = new Member(L("out"), $"{message.Sender.Name}.{field.Name}");
@@ -516,7 +572,7 @@ public sealed class Lowering
 					new Gap(),
 					new Declare(InputsType(node), "in", Zeroed: true),
 					new Declare(B(Builtin.Int), "failures", new Number(0)),
-					new If(new Binary(Op.NotEqual, new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("in"), new Number(456) }), new Outcome(true)), new[] { fail }),
+					new If(new Binary(Op.NotEqual, new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("in"), new Number(456) }), Accepted), new[] { fail }),
 					new If(new Binary(Op.Or, new Binary(Op.NotEqual, Access(command), L("value")), new Binary(Op.NotEqual, In("Rx.Commands.Valid"), new Number(1))), new[] { fail })
 				};
 				body.AddRange(Report($"RoundTrip: {node.Name}'s {command.Name}: "));

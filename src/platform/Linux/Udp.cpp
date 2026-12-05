@@ -2,6 +2,7 @@
 #include <arpa/inet.h>
 #include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -9,56 +10,152 @@
 
 namespace
 {
-	sockaddr_in loopback(const uint16_t port)
+	in_addr to_in_addr(const std::array<uint8_t, 4>& address)
+	{
+		in_addr in;
+		memcpy(&in.s_addr, address.data(), sizeof(in.s_addr));
+		return in;
+	}
+
+	sockaddr_in endpoint(const control::service_t& service)
 	{
 		sockaddr_in address = {};
 		address.sin_family = AF_INET;
-		address.sin_port = htons(port);
-		address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+		address.sin_port = htons(service.port);
+		address.sin_addr = to_in_addr(service.address);
 		return address;
+	}
+
+	/**
+	 * Reads the interface multicast goes out on and joins on: CONTROL_MULTICAST_IF, else the loopback.
+	 */
+	in_addr multicast_interface()
+	{
+		in_addr in;
+		const char* const named = getenv("CONTROL_MULTICAST_IF");
+		if (named == nullptr || *named == '\0' || inet_pton(AF_INET, named, &in) != 1)
+			inet_pton(AF_INET, "127.0.0.1", &in);
+		return in;
+	}
+
+	/**
+	 * Reads how far multicast travels: CONTROL_MULTICAST_TTL, else 0, which keeps it on the host.
+	 */
+	int multicast_ttl()
+	{
+		const char* const named = getenv("CONTROL_MULTICAST_TTL");
+		return named == nullptr || *named == '\0' ? 0 : atoi(named);
+	}
+
+	bool option(const int fd, const int level, const int name, const void* const value, const socklen_t length, const char* const what)
+	{
+		if (setsockopt(fd, level, name, value, length) == 0)
+			return true;
+		fprintf(stderr, "%s: %s\n", what, strerror(errno));
+		return false;
 	}
 }
 
-control::Udp::Udp(const size_t self, const uint16_t base) :
-	self(self),
-	base(base),
-	socket_fd(-1)
+control::Udp::Udp(const std::span<const service_t> services, const std::span<const size_t> listens) :
+	services(services),
+	listens(listens),
+	send_fd(-1),
+	listen_fds(),
+	next()
 {
+	listen_fds.fill(-1);
 }
 
 control::Udp::~Udp()
 {
-	if (socket_fd >= 0)
-		close(socket_fd);
+	if (send_fd >= 0)
+		close(send_fd);
+	for (const int fd : listen_fds)
+	{
+		if (fd >= 0)
+			close(fd);
+	}
 }
 
 bool control::Udp::Open()
 {
-	socket_fd = socket(AF_INET, SOCK_DGRAM, 0);
-	if (socket_fd < 0)
+	/*
+	 * Step 1: Open the socket every frame goes out on, multicast leaving by the chosen interface and going no further than its TTL.
+	 */
+	const in_addr interface = multicast_interface();
+	const int ttl = multicast_ttl();
+	const int on = 1;
+	send_fd = socket(AF_INET, SOCK_DGRAM, 0);
+	if (send_fd < 0)
 	{
 		perror("socket");
 		return false;
 	}
-
-	const sockaddr_in address = loopback(static_cast<uint16_t>(base + self));
-	if (bind(socket_fd, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0)
-	{
-		fprintf(stderr, "bind 127.0.0.1:%u: %s\n", base + static_cast<unsigned>(self), strerror(errno));
+	if (!option(send_fd, IPPROTO_IP, IP_MULTICAST_IF, &interface, sizeof(interface), "IP_MULTICAST_IF") ||
+		!option(send_fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof(ttl), "IP_MULTICAST_TTL") ||
+		!option(send_fd, IPPROTO_IP, IP_MULTICAST_LOOP, &on, sizeof(on), "IP_MULTICAST_LOOP"))
 		return false;
+
+	/*
+	 * Step 2: Listen on each service: a multicast one by joining its group on its port, which other nodes share, a unicast one by binding its address.
+	 */
+	if (listens.size() > MAX_LISTENS)
+	{
+		fprintf(stderr, "a node listens on at most %zu services, not %zu\n", MAX_LISTENS, listens.size());
+		return false;
+	}
+	for (size_t i = 0; i < listens.size(); i++)
+	{
+		const service_t& service = services[listens[i]];
+		const int fd = socket(AF_INET, SOCK_DGRAM, 0);
+		listen_fds[i] = fd;
+		if (fd < 0 || !option(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on), "SO_REUSEADDR"))
+			return false;
+
+		sockaddr_in address = endpoint(service);
+		if (service.IsMulticast())
+			address.sin_addr.s_addr = htonl(INADDR_ANY);
+		if (bind(fd, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0)
+		{
+			fprintf(stderr, "bind %s on port %u: %s\n", service.name, service.port, strerror(errno));
+			return false;
+		}
+
+		if (service.IsMulticast())
+		{
+			ip_mreq membership = {};
+			membership.imr_multiaddr = to_in_addr(service.address);
+			membership.imr_interface = interface;
+			const int off = 0;
+			if (!option(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &membership, sizeof(membership), service.name) ||
+				!option(fd, IPPROTO_IP, IP_MULTICAST_ALL, &off, sizeof(off), "IP_MULTICAST_ALL"))
+				return false;
+		}
 	}
 
 	return true;
 }
 
-bool control::Udp::Send(const size_t node, const uint8_t* const frame, const size_t length)
+bool control::Udp::Send(const size_t service, const uint8_t* const frame, const size_t length)
 {
-	const sockaddr_in address = loopback(static_cast<uint16_t>(base + node));
-	return sendto(socket_fd, frame, length, 0, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == static_cast<ssize_t>(length);
+	if (service >= services.size())
+		return false;
+
+	const sockaddr_in address = endpoint(services[service]);
+	return sendto(send_fd, frame, length, 0, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == static_cast<ssize_t>(length);
 }
 
 size_t control::Udp::Receive(uint8_t* const buffer, const size_t length)
 {
-	const ssize_t received = recv(socket_fd, buffer, length, MSG_DONTWAIT);
-	return received > 0 ? static_cast<size_t>(received) : 0;
+	for (size_t tried = 0; tried < listens.size(); tried++)
+	{
+		const size_t i = (next + tried) % listens.size();
+		const ssize_t received = recv(listen_fds[i], buffer, length, MSG_DONTWAIT);
+		if (received > 0)
+		{
+			next = (i + 1) % listens.size();
+			return static_cast<size_t>(received);
+		}
+	}
+	return 0;
 }

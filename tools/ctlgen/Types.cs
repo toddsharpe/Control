@@ -220,6 +220,7 @@ public sealed class Value
 
 	private static bool TryParseInteger(string text, out BigInteger value)
 	{
+		text = text.Replace("_", "");
 		if (text.StartsWith("0x") || text.StartsWith("0X"))
 			return BigInteger.TryParse("0" + text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
 		return BigInteger.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);

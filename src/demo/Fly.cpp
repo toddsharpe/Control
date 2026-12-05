@@ -34,12 +34,12 @@ namespace
 void demo::Fly(const control::nano_t duration)
 {
 	/*
-	 * Step 1: Put each node on the bus, and the operator on a port past them that only sends.
+	 * Step 1: Put each node on the bus, subscribed to the services it listens on, and the operator on a port past them that only sends.
 	 */
 	static bus_t bus;
-	bus_t::Port fc_port = bus.Attach(fc::INDEX);
-	bus_t::Port ground_port = bus.Attach(ground::INDEX);
-	bus_t::Port pyro_port = bus.Attach(pyro::INDEX);
+	bus_t::Port fc_port = bus.Attach(fc::INDEX, fc::LISTENS);
+	bus_t::Port ground_port = bus.Attach(ground::INDEX, ground::LISTENS);
+	bus_t::Port pyro_port = bus.Attach(pyro::INDEX, pyro::LISTENS);
 	bus_t::Port operator_port = bus.Attach(NODE_COUNT);
 
 	auto fc = control::MakeNode<fc::Node>(fc_port);

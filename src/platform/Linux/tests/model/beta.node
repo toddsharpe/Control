@@ -1,4 +1,8 @@
 node beta 50Hz
 
+telemetry BetaTelemetry
+telemetry Health
+share Back
+
 u32   Count
 bool  Seen
