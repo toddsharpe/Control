@@ -1,0 +1,8 @@
+{
+	"Name": "Demo",
+	"Extends": "Linux/Base",
+	# The platform owns main and runs the program its header names.
+	"Sources": [ "demo/*.cpp", "platform/Linux/Main.cpp" ],
+	"Defines": [ "CONTROL_PROGRAM=\"demo/Program.h\"" ],
+	"PreBuild": [ "$Bash: tools/scripts/generate.sh src/demo/model demo" ]
+}

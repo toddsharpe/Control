@@ -1,18 +1,20 @@
 #pragma once
 
+#include "control/Platform.h"
 #include <cstdio>
+#include <cstring>
 #include <type_traits>
 
 namespace control
 {
 	/**
-	 * Prints text as it is.
+	 * Prints text as it is, to the platform's console.
 	 *
 	 * @param text The text.
 	 */
 	inline void PrintText(const char* const text)
 	{
-		fputs(text, stdout);
+		platform::Write(text, strlen(text));
 	}
 
 	/**
@@ -40,11 +42,16 @@ namespace control
 			PrintText(Name(value));
 		else if constexpr (std::is_same_v<T, bool>)
 			PrintText(value ? "true" : "false");
-		else if constexpr (std::is_floating_point_v<T>)
-			printf("%g", static_cast<double>(value));
-		else if constexpr (std::is_signed_v<T>)
-			printf("%lld", static_cast<long long>(value));
 		else
-			printf("%llu", static_cast<unsigned long long>(value));
+		{
+			char text[32];
+			if constexpr (std::is_floating_point_v<T>)
+				snprintf(text, sizeof(text), "%g", static_cast<double>(value));
+			else if constexpr (std::is_signed_v<T>)
+				snprintf(text, sizeof(text), "%lld", static_cast<long long>(value));
+			else
+				snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(value));
+			PrintText(text);
+		}
 	}
 }

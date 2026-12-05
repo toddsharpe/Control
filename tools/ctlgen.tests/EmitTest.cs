@@ -70,6 +70,14 @@ public class EmitTest
 	}
 
 	[TestMethod]
+	public void TheModelListsItsNodesForAPlatformsMainToPickFrom()
+	{
+		string model = Harness.Clean(Model).Files["t/Model.h"];
+		StringAssert.Contains(model, "using Nodes = control::NodeList<::t::a::Node, ::t::b::Node, ::t::ground::Node>;");
+		StringAssert.Contains(model, "#include \"control/NodeList.h\"");
+	}
+
+	[TestMethod]
 	public void AnUnusedParameterIsMarkedSo()
 	{
 		string messages = Harness.Clean(Model).Files["t/b/Messages.h"];

@@ -50,6 +50,9 @@ public sealed record TableType(IrType Element, int Length) : IrType;
 //A parameter or result that aliases what it names rather than copying it.
 public sealed record ReferenceType(IrType Target, bool Const) : IrType;
 
+//Every node of the model as one type, from which a platform's main picks the node it runs.
+public sealed record NodeListType(IReadOnlyList<Node> Nodes) : IrType;
+
 //A generated name: a node's unit (null for the model's), an optional scope inside it such as a message or tag, and the name.
 public sealed record Symbol(Node Node, string Scope, string Name);
 
@@ -188,7 +191,7 @@ public sealed record TableDecl(string Name, UnitType Holder, IReadOnlyList<Field
 public sealed record ConstDecl(IrType Type, string Name, Expr Value, string Description = null) : Decl(Description);
 
 //A name for a type within a scope.
-public sealed record AliasDecl(string Name, IrType Type) : Decl((string)null);
+public sealed record AliasDecl(string Name, IrType Type, string Description = null) : Decl(Description);
 
 //A scope of declarations: a type holding static members when Static is set, else a namespace.
 public sealed record ScopeDecl(string Name, IReadOnlyList<Decl> Members, string Description, bool Static) : Decl(Description);
