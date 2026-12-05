@@ -27,7 +27,7 @@ Messages between nodes and telemetry to the ground are the same frame, so one de
   elements end to end, row by row.
 - **The stream** is the text as raw DEFLATE, zero-padded to whole 16-byte fragments. Frame *n* of a message
   carries fragment *n* mod the count, so a listener has the whole schema after one rotation.
-- **ctlgen computes all of it** (the text, the MD5, the stream), and the generated spec holds it as constants.
+- **ctrlgen computes all of it** (the text, the MD5, the stream), and the generated spec holds it as constants.
   A node computes nothing at run time.
 - **The hash is the message's identity.** A receiver takes a frame when its length, type, sender and hash are
   a message it expects; a frame from a node built from a different model carries a different hash, and is

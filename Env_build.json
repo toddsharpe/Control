@@ -3,7 +3,7 @@
 	"Sources": "src",
 	"Exes": "exes",
 
-	# What ctlgen writes, so a source includes a node's headers as "demo/fc/Node.h", and the root, so it includes the demo's own as "demo/Fly.h".
+	# What ctrlgen writes, so a source includes a node's headers as "demo/fc/Node.h", and the root, so it includes the demo's own as "demo/Fly.h".
 	"IncludeDirs": [ "build/gen", "." ],
 
 	"Projects": [

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send a node commands: Nighthawk's command frame, one per datagram, typed and addressed by the model ctlgen resolved.
+"""Send a node commands: Nighthawk's command frame, one per datagram, typed and addressed by the model ctrlgen resolved.
 
   python3 tools/command.py fc Cmd.Arm=1                      the demo's flight computer armed
   python3 tools/command.py fc Cmd.Delay=1.5 Cmd.Arm=true     two datagrams, in the order given
@@ -52,7 +52,7 @@ def main():
     parser = argparse.ArgumentParser(description="send commands to a node of a Control model")
     parser.add_argument("node", help="the node the commands are for")
     parser.add_argument("commands", nargs="+", metavar="Name=value", help="a command and its value")
-    parser.add_argument("--model", default=os.path.join(here, "..", "build", "gen", "demo", "model.json"), help="the model.json ctlgen wrote")
+    parser.add_argument("--model", default=os.path.join(here, "..", "build", "gen", "demo", "model.json"), help="the model.json ctrlgen wrote")
     args = parser.parse_args()
 
     with open(args.model) as f:

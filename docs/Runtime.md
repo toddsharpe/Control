@@ -7,7 +7,7 @@ each platform under [src/platform](../src/platform) defines ([Platforms.md](Plat
 | File | |
 |---|---|
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
-| `Wire.h` | `Put`, `Get` and `Same` for every field type, and `WIRE_SIZE<T>`, which generated code checks against ctlgen's count |
+| `Wire.h` | `Put`, `Get` and `Same` for every field type, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |

@@ -163,7 +163,7 @@ rather than before it.
 
 ## Generating the text
 
-A file named `<name>.<ext>.gen` is any program, given a `#!` line and made executable. ctlgen runs it from its own
+A file named `<name>.<ext>.gen` is any program, given a `#!` line and made executable. ctrlgen runs it from its own
 folder and reads what it prints as `<name>.<ext>`. The expanded file lands at the same place under
 `build/gen/<namespace>/configs/`, where errors point and where it can be read:
 
