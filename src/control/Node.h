@@ -3,52 +3,48 @@
 #include "control/Frame.h"
 #include "control/Time.h"
 #include "control/Transport.h"
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 
 namespace control
 {
 	/**
-	 * Something a loop runs once a period: a node, whatever its generated type.
+	 * Something a loop runs once a period: it has a Cycle taking the cycle's time, and a PERIOD fixed when it compiles.
+	 *
+	 * @tparam T The runner's type.
 	 */
-	class Runner
+	template <typename T>
+	concept Runner = requires(T runner, const nano_t now)
 	{
-	public:
-		virtual ~Runner() = default;
-
-		/**
-		 * Runs one cycle.
-		 *
-		 * @param now The cycle's time.
-		 */
-		virtual void Cycle(const nano_t now) = 0;
-
-		/**
-		 * Gives the time between cycles.
-		 *
-		 * @return The period.
-		 */
-		virtual nano_t Period() const = 0;
+		runner.Cycle(now);
+		{ T::PERIOD } -> std::convertible_to<nano_t>;
 	};
 
 	/**
 	 * A generated node as it runs: its fields, its link and its cycle count.
 	 *
-	 * @tparam T_node The node's generated Node, which supplies its types, rate, Receive, Run and Send.
+	 * @tparam T_node The node's generated Node, which supplies its types, period, Receive, Run and Send.
+	 * @tparam T_transport The node's link.
 	 */
-	template <class T_node>
-	class Node : public Runner
+	template <class T_node, Transport T_transport>
+	class Node
 	{
 	public:
 		using state_t = typename T_node::state_t;
 		using inputs_t = typename T_node::inputs_t;
 
 		/**
+		 * The time between cycles, which the loop running the node schedules it by.
+		 */
+		static constexpr nano_t PERIOD = T_node::PERIOD;
+
+		/**
 		 * Starts every field at its default.
 		 *
 		 * @param transport The node's link.
 		 */
-		explicit Node(Transport& transport) :
+		explicit Node(T_transport& transport) :
 			state(),
 			inputs(),
 			transport(transport),
@@ -61,7 +57,7 @@ namespace control
 		 *
 		 * @param now The cycle's time.
 		 */
-		void Cycle(const nano_t now) override
+		void Cycle(const nano_t now)
 		{
 			uint8_t frame[MAX_FRAME];
 			size_t length;
@@ -71,11 +67,6 @@ namespace control
 			T_node::Run(state, inputs, now);
 			T_node::Send(transport, cycle, now, state, inputs);
 			cycle++;
-		}
-
-		nano_t Period() const override
-		{
-			return T_node::PERIOD;
 		}
 
 		/**
@@ -111,7 +102,21 @@ namespace control
 	private:
 		state_t state;
 		inputs_t inputs;
-		Transport& transport;
+		T_transport& transport;
 		uint64_t cycle;
 	};
+
+	/**
+	 * Makes a generated node on a link, the link's type taken from the link.
+	 *
+	 * @tparam T_node The node's generated Node.
+	 * @param transport The node's link.
+	 *
+	 * @return The node.
+	 */
+	template <class T_node, Transport T_transport>
+	Node<T_node, T_transport> MakeNode(T_transport& transport)
+	{
+		return Node<T_node, T_transport>(transport);
+	}
 }

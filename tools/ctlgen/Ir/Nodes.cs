@@ -14,7 +14,6 @@ public enum Builtin
 	Time,
 	Cycle,
 	Text,
-	Transport,
 	RxResult,
 	NodeName,
 	Hash,
@@ -38,6 +37,9 @@ public sealed record UnitType(Node Node, string Name) : IrType;
 
 //A type the enclosing scope names, such as a tag's alias.
 public sealed record LocalType(string Name) : IrType;
+
+//A function's type parameter, standing for whatever type a caller's argument has.
+public sealed record ParamType(string Name) : IrType;
 
 //A byte buffer whose length is a constant.
 public sealed record BufferType(Expr Length) : IrType;
@@ -191,8 +193,18 @@ public sealed record AliasDecl(string Name, IrType Type) : Decl((string)null);
 //A scope of declarations: a type holding static members when Static is set, else a namespace.
 public sealed record ScopeDecl(string Name, IReadOnlyList<Decl> Members, string Description, bool Static) : Decl(Description);
 
-//A function; a null body declares one the node's own sources define.
-public sealed record FunctionDecl(string Name, IrType Returns, IReadOnlyList<Param> Params, IReadOnlyList<Stmt> Body, string Description, string ReturnDoc = null, bool Constant = false, bool OneLine = false) : Decl(Description);
+//A function, generic over its type parameters when it has any; a null body declares one the node's own sources define.
+public sealed record FunctionDecl(string Name, IrType Returns, IReadOnlyList<Param> Params, IReadOnlyList<Stmt> Body, string Description, string ReturnDoc = null, bool Constant = false, bool OneLine = false, IReadOnlyList<TypeParam> TypeParams = null) : Decl(Description);
+
+//What a type parameter's type must offer, which a target spells as its own constraint.
+public enum Interface
+{
+	//Send a frame to a node's index and Receive the next one waiting, as control::Transport names it.
+	Transport
+}
+
+//A function's type parameter and the interface its type must offer.
+public sealed record TypeParam(string Name, Interface Interface, string Doc);
 
 //How a function uses a parameter it takes by reference.
 public enum ParamMode

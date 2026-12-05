@@ -20,23 +20,46 @@ namespace control
 	{
 	public:
 		/**
-		 * One node's end of the bus: it sends into the others' inboxes and receives from its own.
+		 * One node's end of the bus, a Transport: it sends into the others' inboxes and receives from its own.
 		 */
-		class Port : public Transport
+		class Port
 		{
 		public:
+			/**
+			 * Joins a node to the bus.
+			 *
+			 * @param bus The bus.
+			 * @param self The node's index.
+			 */
 			Port(Bus& bus, const size_t self) :
 				bus(bus),
 				self(self)
 			{
 			}
 
-			bool Send(const size_t node, const uint8_t* const frame, const size_t length) override
+			/**
+			 * Sends one frame into a node's inbox.
+			 *
+			 * @param node The node's index.
+			 * @param frame The frame.
+			 * @param length The frame's length in bytes.
+			 *
+			 * @return false when the inbox is full, the frame too long or the node unknown.
+			 */
+			bool Send(const size_t node, const uint8_t* const frame, const size_t length)
 			{
 				return bus.Push(node, frame, length);
 			}
 
-			size_t Receive(uint8_t* const buffer, const size_t length) override
+			/**
+			 * Takes the next frame in this node's inbox.
+			 *
+			 * @param[out] buffer Where the frame goes.
+			 * @param length The buffer's length in bytes.
+			 *
+			 * @return The frame's length, 0 when none waits.
+			 */
+			size_t Receive(uint8_t* const buffer, const size_t length)
 			{
 				return bus.Pop(self, buffer, length);
 			}
@@ -125,4 +148,6 @@ namespace control
 		std::array<inbox_t, T_nodes> inboxes;
 		size_t dropped;
 	};
+
+	static_assert(Transport<Bus<1>::Port>);
 }

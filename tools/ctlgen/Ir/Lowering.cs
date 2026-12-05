@@ -56,6 +56,11 @@ public sealed class Lowering
 
 	private static Stmt Do(Runtime function, params Expr[] args) => new Eval(new Call(function, args));
 
+	//The type parameter a function sending frames takes for its link, so the link's own type is known where it compiles.
+	private static readonly TypeParam TransportType = new("T_transport", Interface.Transport, "The link's type.");
+
+	private static Param TransportParam() => new(new ReferenceType(new ParamType(TransportType.Name), false), "transport", "The link the frames go out on.");
+
 	private Unit Types(Node node)
 	{
 		List<Decl> decls = node.Enums.Select(i => (Decl)new EnumDecl(i, EnumDescription(node, i))).ToList();
@@ -194,8 +199,8 @@ public sealed class Lowering
 			send.Add(new If(new Binary(Op.Equal, new Binary(Op.Modulo, L("cycle"), divider), new Number(0)), due));
 		}
 		decls.Add(new FunctionDecl("Send", B(Builtin.Void),
-			new[] { new Param(new ReferenceType(B(Builtin.Transport), false), "transport", "The link the frames go out on."), new Param(B(Builtin.Cycle), "cycle", $"{node.Name}'s cycle count."), NowParam(), StateParam(node), InputsParam(node) },
-			send, "Sends each message due on a cycle to each of its receivers."));
+			new[] { TransportParam(), new Param(B(Builtin.Cycle), "cycle", $"{node.Name}'s cycle count."), NowParam(), StateParam(node), InputsParam(node) },
+			send, "Sends each message due on a cycle to each of its receivers.", TypeParams: new[] { TransportType }));
 
 		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
 		if (node.Commands.Count > 0)
@@ -396,7 +401,6 @@ public sealed class Lowering
 	{
 		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
 		Param length = new(B(Builtin.Size), "length", "The frame's length in bytes.");
-		Param transport = new(new ReferenceType(B(Builtin.Transport), false), "transport", "The link the frames go out on.");
 		Param cycle = new(B(Builtin.Cycle), "cycle", "The node's cycle count.");
 
 		List<Stmt> run = new();
@@ -424,9 +428,9 @@ public sealed class Lowering
 					$"Takes one frame into {node.Name}'s inputs.", "Accepted when a message or command took it."),
 				new FunctionDecl("Run", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node, true), NowParam() }, run,
 					"Runs the machines that go before Step, then Step, then the machines that go after it."),
-				new FunctionDecl("Send", B(Builtin.Void), new[] { transport, cycle, NowParam(), StateParam(node), InputsParam(node) },
+				new FunctionDecl("Send", B(Builtin.Void), new[] { TransportParam(), cycle, NowParam(), StateParam(node), InputsParam(node) },
 					new Stmt[] { new Eval(new Invoke(new Symbol(node, null, "Send"), new Expr[] { L("transport"), L("cycle"), L("now"), L("state"), L("in") })) },
-					"Sends each message due on a cycle.")
+					"Sends each message due on a cycle.", TypeParams: new[] { TransportType })
 			}, $"{node.Name} as control::Node runs it.", true)
 		};
 

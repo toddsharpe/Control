@@ -58,12 +58,11 @@ namespace
 		bus_t::Port pyro_port = bus.Attach(demo::pyro::INDEX);
 		bus_t::Port operator_port = bus.Attach(demo::NODE_COUNT);
 
-		control::Node<demo::fc::Node> fc(fc_port);
-		control::Node<demo::ground::Node> ground(ground_port);
-		control::Node<demo::pyro::Node> pyro(pyro_port);
-		control::Runner* const runners[] = { &fc, &ground, &pyro };
+		auto fc = control::MakeNode<demo::fc::Node>(fc_port);
+		auto ground = control::MakeNode<demo::ground::Node>(ground_port);
+		auto pyro = control::MakeNode<demo::pyro::Node>(pyro_port);
 
-		control::Simulate(runners, seconds * control::SECOND, [&](const control::nano_t now)
+		const auto operate = [&](const control::nano_t now)
 		{
 			if (now == 500 * control::MILLISECOND)
 				control::SendCommand<demo::fc::command::Cmd_Delay>(operator_port, 1.5f, now);
@@ -72,7 +71,8 @@ namespace
 				control::SendCommand<demo::pyro::command::Cmd_Arm>(operator_port, true, now);
 				control::SendCommand<demo::fc::command::Cmd_Arm>(operator_port, true, now);
 			}
-		});
+		};
+		control::Simulate(seconds * control::SECOND, operate, fc, ground, pyro);
 
 		printf("\n");
 		dump("ground's inputs at the end, by the generated field table:", demo::ground::INPUT_FIELDS, &ground.Inputs());
@@ -95,7 +95,7 @@ namespace
 			return 1;
 
 		setvbuf(stdout, nullptr, _IOLBF, 0);
-		control::Node<T_node> node(udp);
+		auto node = control::MakeNode<T_node>(udp);
 		fprintf(stderr, "%s: 127.0.0.1:%zu at %u Hz\n", T_node::NAME, BASE_PORT + T_node::INDEX, T_node::RATE);
 		const uint64_t cycles = control::posix::Run(node, seconds * control::SECOND);
 		fprintf(stderr, "%s: %llu cycles\n", T_node::NAME, static_cast<unsigned long long>(cycles));
