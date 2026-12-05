@@ -1,0 +1,18 @@
+#!/bin/sh
+# Writes motors.node: two motor controllers, motor1 on pitch and motor2 on yaw, alike but for where each starts.
+for unit in 1:2.0 2:-1.5; do
+	n=${unit%%:*}
+	start=${unit#*:}
+	cat <<NODE
+node motor$n 100Hz
+
+telemetry MotorTelemetry
+share MotorStatus
+
+f32   Axis.Position = $start
+f32   Axis.Velocity
+f32   Axis.Current
+bool  Axis.Homed
+
+NODE
+done

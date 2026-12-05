@@ -12,10 +12,14 @@ By convention:
 ```
 demo/configs/
   services.svc
-  fc/        fc.node  fc.cmd  fc.sm  FcTelemetry.telem  FcStatus.share
-  pyro/      pyro.node.gen  pyro.cmd  pyro.sm  PyroTelemetry.telem.gen  PyroStatus.share
+  fc/        fc.node  fc.cmd  fc.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
+  motor/     motors.node.gen  motors.sm.gen  MotorTelemetry.telem  MotorStatus.share
+  pyro/      pyro.node  pyro.cmd  pyro.sm  PyroTelemetry.telem  PyroStatus.share
   ground/    ground.node
 ```
+
+Two nodes of one type, such as the demo's two motor controllers, share a folder: a loop in a `.gen` writes a node
+for each, and both list the same telemetry and shares.
 
 | File | Holds |
 |---|---|
@@ -165,9 +169,13 @@ folder and reads what it prints as `<name>.<ext>`. The expanded file lands at th
 
 ```sh
 #!/bin/sh
-echo "node pyro 50Hz"
-for channel in 0 1 2 3; do
-	echo "bool Channel$channel.Continuity = true"
-	echo "bool Channel$channel.Fired"
+# Writes motors.node: two motor controllers, alike but for where each starts.
+for unit in 1:2.0 2:-1.5; do
+	cat <<NODE
+node motor${unit%%:*} 100Hz
+telemetry MotorTelemetry
+share MotorStatus
+f32   Axis.Position = ${unit#*:}
+NODE
 done
 ```

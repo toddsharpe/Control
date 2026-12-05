@@ -1,5 +1,5 @@
-# What the ground can set on the flight computer: arming, and seconds from arming to ignition.
+# What the ground can set on the flight computer.
 commands fc on Commands
 
 bool Cmd.Arm
-f32  Cmd.Delay = 2
+bool Cmd.Launch

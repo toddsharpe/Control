@@ -1,0 +1,8 @@
+# The pyro board: it lights the engine's igniter when the flight computer calls for ignition.
+node pyro 50Hz
+
+telemetry PyroTelemetry
+share PyroStatus
+
+bool  Igniter.Continuity = true
+bool  Igniter.Fired

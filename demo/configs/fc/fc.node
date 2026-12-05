@@ -1,19 +1,37 @@
-# The flight computer: it flies a simulated rocket, and its Flight machine decides the flight's phase.
+# The flight computer: its Flight machine runs the flight, and its guidance, navigation and control fly it.
 node fc 100Hz
 
 telemetry FcTelemetry
+share GimbalCommand
 share FcStatus
 
+# The simulated vehicle the flight computer flies: the truth, which only the sensors read.
 bool    Sim.Lit
 f32     Sim.Burn
 f32     Sim.Altitude
 f32     Sim.Velocity
+f32[2]  Sim.Angle
+f32[2]  Sim.Rate
+
+# The sensors, read off the vehicle each cycle.
 f32     Baro.Altitude
 f32     Baro.Pressure = 101325
-f32     Baro.Velocity
 f32[3]  Imu.Accel = { 0, 0, 9.81 }
-bool    Detect.Launch
+f32[2]  Imu.Gyro
+
+# Navigation: altitude and climb from the barometer, pitch and yaw from the gyros.
+f32     Nav.Altitude
+f32     Nav.Velocity
+f32[2]  Nav.Angle
+f32[2]  Nav.Rate
+
+# Guidance's pitch and yaw targets, and control's gimbal command to each motor.
+f32[2]  Gnc.Target
+f32[2]  Gnc.Gimbal
+
+bool    Detect.Liftoff
 bool    Detect.Burnout
 bool    Detect.Apogee
 bool    Detect.Landed
 f32     Stats.Apogee
+f32     Stats.BoostTime

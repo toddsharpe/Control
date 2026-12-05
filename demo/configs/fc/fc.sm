@@ -1,12 +1,13 @@
-# The flight's phases; Step runs only the detector the current phase enables.
+# The flight's phases; Step runs guidance, control and each detector only in the phase that enables it.
 machine Flight fc
 
 output bool Recovery.Beacon
 
 trigger go       -> GO
-trigger arm      -> ARM      when Cmd.Arm == true and pyro.Seq.CurrentState == Armed
-trigger launch   -> LAUNCH   when Detect.Launch == true
+trigger arm      -> ARM      when Cmd.Arm == true and pyro.Seq.CurrentState == Armed and motor1.Drive.CurrentState == Ready and motor2.Drive.CurrentState == Ready
+trigger launch   -> LAUNCH   when Cmd.Launch == true
 trigger disarm   -> DISARM   when Cmd.Arm == false
+trigger liftoff  -> LIFTOFF  when Detect.Liftoff == true
 trigger burnout  -> BURNOUT  when Detect.Burnout == true
 trigger apogee   -> APOGEE   when Detect.Apogee == true
 trigger landed   -> LANDED   when Detect.Landed == true
@@ -17,10 +18,16 @@ state Init phase Pad
 state Pad phase Pad
 	ARM -> Armed
 
-# Launch is listed before disarm, so a launch on the cycle the ground disarms still goes to Boost.
-state Armed phase Armed
-	LAUNCH -> Boost
+# Launch is listed before disarm, so a launch on the cycle the ground disarms still lights the engine.
+state Armed phase Pad
+	LAUNCH -> Ignition
 	DISARM -> Pad
+
+# The engine has three seconds to light, or the flight is called off.
+state Ignition phase Ignition
+	LIFTOFF -> Boost
+	NOLIGHT -> Abort
+	at 300 timeout NOLIGHT
 
 state Boost phase Boost
 	BURNOUT -> Coast
@@ -32,15 +39,12 @@ state Descent phase Descent
 	LANDED -> Landed
 
 state Landed
-	SAFE -> Safed
 	at 0 Recovery.Beacon = true
-	at 300 timeout SAFE
 
-state Safed
-	at 0 Recovery.Beacon = false
+state Abort
 
 phase Pad: pad
-phase Armed: launch
-phase Boost: burnout
+phase Ignition: liftoff
+phase Boost: guidance control burnout
 phase Coast: apogee
 phase Descent: landed

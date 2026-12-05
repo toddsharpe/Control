@@ -1,0 +1,11 @@
+# What the pyro board tells the ground, ten times a second.
+telemetry PyroTelemetry 100_000_000ns
+	Seq.CurrentState
+	Seq.Igniter.Fire
+	Igniter.Continuity
+	Igniter.Fired
+	fc.Flight.CurrentState
+	Rx.Commands.Valid
+	Rx.Commands.Invalid
+	Rx.fc.FcStatus.Count
+	Rx.Rejected

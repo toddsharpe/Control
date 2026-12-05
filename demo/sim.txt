@@ -1,51 +1,82 @@
-    0.1 s  fc Pad      pyro Safe    alt     0.0 m  apogee     0.0 m  drogue 0  main 0  beacon 0
-    1.1 s  fc Armed    pyro Armed   alt     0.0 m  apogee     0.0 m  drogue 0  main 0  beacon 0
-    2.6 s  fc Boost    pyro Armed   alt     0.3 m  apogee     0.3 m  drogue 0  main 0  beacon 0
-    4.2 s  fc Coast    pyro Armed   alt    86.9 m  apogee    86.9 m  drogue 0  main 0  beacon 0
-   14.0 s  fc Descent  pyro Armed   alt   553.4 m  apogee   553.4 m  drogue 0  main 0  beacon 0
-   14.1 s  fc Descent  pyro Drogue  alt   553.3 m  apogee   553.4 m  drogue 1  main 0  beacon 0
-   29.1 s  fc Descent  pyro Main    alt   145.1 m  apogee   553.4 m  drogue 1  main 1  beacon 0
-   30.1 s  fc Descent  pyro Done    alt   129.4 m  apogee   553.4 m  drogue 1  main 1  beacon 0
-   46.2 s  fc Landed   pyro Done    alt     0.0 m  apogee   553.4 m  drogue 1  main 1  beacon 1
-   49.2 s  fc Safed    pyro Done    alt     0.0 m  apogee   553.4 m  drogue 1  main 1  beacon 0
+   0.1 s  fc Pad      m1 Homing m2 Homing pyro Safe    alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  1.90 -1.40
+   0.3 s  fc Pad      m1 Ready  m2 Ready  pyro Safe    alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   0.6 s  fc Pad      m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   1.0 s  fc Armed    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   2.0 s  fc Ignition m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   2.1 s  fc Boost    m1 Active m2 Active pyro Firing  alt    0.2 m  pitch  0.00/ 0.0  yaw  0.38  gimbal  0.00  0.00
+   2.4 s  fc Boost    m1 Active m2 Active pyro Firing  alt    2.5 m  pitch  0.04/ 0.0  yaw  0.85  gimbal -0.11 -1.42
+   2.7 s  fc Boost    m1 Active m2 Active pyro Spent   alt    7.5 m  pitch  0.24/ 3.0  yaw  0.74  gimbal  2.44 -0.46
+   2.9 s  fc Boost    m1 Active m2 Active pyro Spent   alt   12.3 m  pitch  0.81/ 3.0  yaw  0.56  gimbal  0.79 -0.10
+   3.4 s  fc Boost    m1 Active m2 Active pyro Spent   alt   29.6 m  pitch  2.33/ 3.0  yaw  0.16  gimbal -0.71  0.17
+   3.9 s  fc Boost    m1 Active m2 Active pyro Spent   alt   54.4 m  pitch  3.07/ 3.0  yaw -0.00  gimbal -0.59  0.11
+   4.4 s  fc Boost    m1 Active m2 Active pyro Spent   alt   86.8 m  pitch  3.23/ 3.0  yaw -0.03  gimbal -0.29  0.03
+   4.6 s  fc Coast    m1 Active m2 Active pyro Spent   alt  101.6 m  pitch  3.22/ 3.0  yaw -0.02  gimbal -0.21  0.01
+   4.7 s  fc Coast    m1 Safe   m2 Safe   pyro Spent   alt  109.0 m  pitch  3.22/ 3.0  yaw -0.02  gimbal  0.00  0.00
+  12.2 s  fc Descent  m1 Safe   m2 Safe   pyro Spent   alt  383.5 m  pitch  3.13/ 3.0  yaw  0.03  gimbal  0.00  0.00
+  44.7 s  fc Landed   m1 Safe   m2 Safe   pyro Spent   alt    0.0 m  pitch  3.12/ 3.0  yaw  0.04  gimbal  0.00  0.00
 
 ground's inputs at the end, by the generated field table:
-  fc.Flight.CurrentState         Safed
+  fc.Flight.CurrentState         Landed
   fc.Flight.CurrentPhase         None
-  fc.Flight.Recovery.Beacon      false
-  fc.Baro.Altitude               0
+  fc.Flight.Recovery.Beacon      true
+  fc.Nav.Altitude                0
+  fc.Nav.Velocity                0
+  fc.Nav.Angle                   [3.12147, 0.0394499]
+  fc.Gnc.Target                  [3, 0]
+  fc.Gnc.Gimbal                  [0, 0]
   fc.Baro.Pressure               101325
-  fc.Baro.Velocity               0
-  fc.Imu.Accel                   [0, 0, 9.81]
-  fc.Stats.Apogee                553.381
+  fc.Stats.Apogee                383.5
   fc.Cmd.Arm                     true
-  fc.Cmd.Delay                   1.5
-  fc.pyro.Seq.CurrentState       Done
-  fc.Rx.pyro.PyroStatus.Count    599
-  pyro.Seq.CurrentState          Done
-  pyro.Seq.Drogue.Fire           false
-  pyro.Seq.Main.Fire             false
-  pyro.Channel0.Continuity       true
-  pyro.Channel0.Fired            true
-  pyro.Channel1.Continuity       true
-  pyro.Channel1.Fired            true
-  pyro.Channel2.Continuity       true
-  pyro.Channel2.Fired            false
-  pyro.Channel3.Continuity       true
-  pyro.Channel3.Fired            false
-  pyro.fc.Flight.CurrentState    Safed
-  pyro.Rx.Rejected               0
+  fc.Cmd.Launch                  true
+  fc.pyro.Seq.CurrentState       Spent
+  fc.motor1.Drive.CurrentState   Safe
+  fc.motor2.Drive.CurrentState   Safe
+  fc.motor1.Axis.Position        0
+  fc.motor2.Axis.Position        0
+  fc.Rx.motor1.MotorStatus.Count 4990
+  fc.Rx.motor2.MotorStatus.Count 4990
+  fc.Rx.pyro.PyroStatus.Count    2495
+  motor1.Drive.CurrentState      Safe
+  motor1.Drive.CurrentPhase      Hold
+  motor1.Axis.Position           0
+  motor1.Axis.Velocity           0
+  motor1.Axis.Current            0.2
+  motor1.Axis.Homed              true
+  motor1.fc.Gnc.Gimbal           [0, 0]
+  motor1.fc.Flight.CurrentState  Landed
+  motor1.Rx.fc.GimbalCommand.Count 4981
+  motor1.Rx.Rejected             0
+  motor2.Drive.CurrentState      Safe
+  motor2.Drive.CurrentPhase      Hold
+  motor2.Axis.Position           0
+  motor2.Axis.Velocity           0
+  motor2.Axis.Current            0.2
+  motor2.Axis.Homed              true
+  motor2.fc.Gnc.Gimbal           [0, 0]
+  motor2.fc.Flight.CurrentState  Landed
+  motor2.Rx.fc.GimbalCommand.Count 4981
+  motor2.Rx.Rejected             0
+  pyro.Seq.CurrentState          Spent
+  pyro.Seq.Igniter.Fire          false
+  pyro.Igniter.Continuity        true
+  pyro.Igniter.Fired             true
+  pyro.fc.Flight.CurrentState    Landed
   pyro.Rx.Commands.Valid         1
   pyro.Rx.Commands.Invalid       0
-  pyro.Rx.fc.FcStatus.Count      2991
-  pyro.Rx.fc.FcStatus.Time       59800000000
-  pyro.Rx.fc.FcStatus.Stamp      59800000000
+  pyro.Rx.fc.FcStatus.Count      2491
+  pyro.Rx.Rejected               0
   Rx.Rejected                    0
-  Rx.fc.FcTelemetry.Count        600
-  Rx.fc.FcTelemetry.Time         59900000000
-  Rx.fc.FcTelemetry.Stamp        59900000000
-  Rx.pyro.PyroTelemetry.Count    599
-  Rx.pyro.PyroTelemetry.Time     59900000000
-  Rx.pyro.PyroTelemetry.Stamp    59800000000
+  Rx.fc.FcTelemetry.Count        500
+  Rx.fc.FcTelemetry.Time         49900000000
+  Rx.fc.FcTelemetry.Stamp        49900000000
+  Rx.motor1.MotorTelemetry.Count 499
+  Rx.motor1.MotorTelemetry.Time  49900000000
+  Rx.motor1.MotorTelemetry.Stamp 49800000000
+  Rx.motor2.MotorTelemetry.Count 499
+  Rx.motor2.MotorTelemetry.Time  49900000000
+  Rx.motor2.MotorTelemetry.Stamp 49800000000
+  Rx.pyro.PyroTelemetry.Count    499
+  Rx.pyro.PyroTelemetry.Time     49900000000
+  Rx.pyro.PyroTelemetry.Stamp    49800000000
 
 frames dropped: 0
