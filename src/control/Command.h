@@ -149,14 +149,15 @@ namespace control
 	 * Sends a command to the node its tag names.
 	 *
 	 * @tparam T_command The tag, with type, HASH, NODE and NODE_NAME.
+	 * @tparam T_transport The link's type.
 	 * @param transport The link the frame goes out on.
 	 * @param value The value.
 	 * @param now The time the frame is stamped with.
 	 *
 	 * @return false when the frame could not be sent.
 	 */
-	template <class T_command>
-	inline bool SendCommand(Transport& transport, const typename T_command::type value, const nano_t now)
+	template <class T_command, Transport T_transport>
+	inline bool SendCommand(T_transport& transport, const typename T_command::type value, const nano_t now)
 	{
 		uint8_t frame[COMMAND_SIZE];
 		PackCommand<T_command>(frame, value, now);

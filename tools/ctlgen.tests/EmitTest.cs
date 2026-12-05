@@ -73,7 +73,21 @@ public class EmitTest
 	public void AnUnusedParameterIsMarkedSo()
 	{
 		string messages = Harness.Clean(Model).Files["t/b/Messages.h"];
-		StringAssert.Contains(messages, "inline void Send([[maybe_unused]] control::Transport& transport");
+		StringAssert.Contains(messages, "void Send([[maybe_unused]] T_transport& transport");
+	}
+
+	[TestMethod]
+	public void ALinkIsATypeParameterTheTransportConceptConstrains()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		FunctionDecl send = Lowering.Lower(result.Model).Units.Single(i => i.Node?.Name == "a" && i.Kind == UnitKind.Messages).Decls.OfType<FunctionDecl>().Single(i => i.Name == "Send");
+		Assert.AreEqual(Interface.Transport, send.TypeParams.Single().Interface);
+
+		string messages = result.Files["t/a/Messages.h"];
+		StringAssert.Contains(messages, " * @tparam T_transport The link's type.\n");
+		StringAssert.Contains(messages, "\ttemplate <control::Transport T_transport>\n\tvoid Send(T_transport& transport, const uint64_t cycle,");
+		StringAssert.Contains(result.Files["t/a/Node.h"], "\t\ttemplate <control::Transport T_transport>\n\t\tstatic void Send(T_transport& transport,");
+		Assert.IsFalse(result.Files.Values.Any(i => i.Contains("virtual")));
 	}
 
 	[TestMethod]

@@ -4,6 +4,7 @@
 #include "control/Command.h"
 #include "control/Node.h"
 #include "control/Sim.h"
+#include "control/Udp.h"
 #include <cstdio>
 #include <cstring>
 
@@ -12,7 +13,17 @@ void NodeTests()
 	using bus_t = control::Bus<check::NODE_COUNT>;
 
 	/*
-	 * Step 1: Run the three nodes on one bus for a second, an operator setting alpha's Go a fifth of the way in.
+	 * Step 1: Take a link or a runner by what it offers, with no base class: a bus port and a socket are links, a node a runner.
+	 */
+	static_assert(control::Transport<bus_t::Port>);
+	static_assert(control::Transport<control::Udp>);
+	static_assert(!control::Transport<check::alpha::State>);
+	static_assert(control::Runner<control::Node<check::alpha::Node, bus_t::Port>>);
+	static_assert(!control::Runner<bus_t::Port>);
+	static_assert(control::Gcd<10 * control::MILLISECOND, 20 * control::MILLISECOND, 100 * control::MILLISECOND>() == 10 * control::MILLISECOND);
+
+	/*
+	 * Step 2: Run the three nodes on one bus for a second, an operator setting alpha's Go a fifth of the way in.
 	 */
 	static bus_t bus;
 	bus_t::Port alpha_port = bus.Attach(check::alpha::INDEX);
@@ -20,18 +31,18 @@ void NodeTests()
 	bus_t::Port ground_port = bus.Attach(check::ground::INDEX);
 	bus_t::Port operator_port = bus.Attach(check::NODE_COUNT);
 
-	control::Node<check::alpha::Node> alpha(alpha_port);
-	control::Node<check::beta::Node> beta(beta_port);
-	control::Node<check::ground::Node> ground(ground_port);
-	control::Runner* const runners[] = { &alpha, &beta, &ground };
+	auto alpha = control::MakeNode<check::alpha::Node>(alpha_port);
+	auto beta = control::MakeNode<check::beta::Node>(beta_port);
+	auto ground = control::MakeNode<check::ground::Node>(ground_port);
 
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");
-	control::Simulate(runners, control::SECOND, [&](const control::nano_t now)
+	const auto operate = [&](const control::nano_t now)
 	{
 		if (now == 200 * control::MILLISECOND)
 			control::SendCommand<check::alpha::command::Cmd_Go>(operator_port, true, now);
-	});
+	};
+	control::Simulate(control::SECOND, operate, alpha, beta, ground);
 	fclose(stdout);
 	stdout = console;
 
@@ -41,7 +52,7 @@ void NodeTests()
 	AssertEqual(bus.Dropped(), 0u);
 
 	/*
-	 * Step 2: Deliver every frame on its schedule: Data on alpha's even cycles, Back every fifth of beta's, telemetry ten a second.
+	 * Step 3: Deliver every frame on its schedule: Data on alpha's even cycles, Back every fifth of beta's, telemetry ten a second.
 	 */
 	AssertEqual(beta.Inputs().Rx.alpha.Data.Count, 50u);
 	AssertEqual(beta.Inputs().Rx.alpha.Data.Stamp, 980 * control::MILLISECOND);
@@ -51,7 +62,7 @@ void NodeTests()
 	AssertEqual(beta.Inputs().Rx.Rejected, 0u);
 
 	/*
-	 * Step 3: Copy what the sender held when it packed the frame: alpha's 99th Step had counted to 7 + 99.
+	 * Step 4: Copy what the sender held when it packed the frame: alpha's 99th Step had counted to 7 + 99.
 	 */
 	AssertEqual(beta.Inputs().alpha.All.U32, 106u);
 	Assert(beta.Inputs().alpha.All.Mode == check::alpha::Mode::Run);
@@ -61,24 +72,23 @@ void NodeTests()
 	AssertEqual(alpha.Inputs().Rx.Commands.Valid, 1u);
 
 	/*
-	 * Step 4: Forward what a node received: beta's telemetry carries alpha's state on to the ground.
+	 * Step 5: Forward what a node received: beta's telemetry carries alpha's state on to the ground.
 	 */
 	Assert(ground.Inputs().beta.alpha.Seq.CurrentState == beta.Inputs().alpha.Seq.CurrentState);
 	Assert(ground.Inputs().alpha.Seq.CurrentState != check::alpha::Seq_State::Start);
 
 	/*
-	 * Step 5: Run an after-Step machine on what Step wrote this cycle: beta's Step saw Data at 0 ms and Watch left Waiting then.
+	 * Step 6: Run an after-Step machine on what Step wrote this cycle: beta's Step saw Data at 0 ms and Watch left Waiting then.
 	 */
 	{
 		static bus_t first;
 		bus_t::Port a = first.Attach(check::alpha::INDEX);
 		bus_t::Port b = first.Attach(check::beta::INDEX);
-		control::Node<check::alpha::Node> sender(a);
-		control::Node<check::beta::Node> watcher(b);
-		control::Runner* const pair[] = { &sender, &watcher };
+		auto sender = control::MakeNode<check::alpha::Node>(a);
+		auto watcher = control::MakeNode<check::beta::Node>(b);
 		FILE* const shown = stdout;
 		stdout = fopen("/dev/null", "w");
-		control::Simulate(pair, 10 * control::MILLISECOND, [](const control::nano_t) {});
+		control::Simulate(10 * control::MILLISECOND, [](const control::nano_t) {}, sender, watcher);
 		fclose(stdout);
 		stdout = shown;
 		Assert(watcher.Inputs().Watch.CurrentState == check::beta::Watch_State::Watching);
@@ -87,7 +97,7 @@ void NodeTests()
 	Assert(beta.Inputs().Watch.CurrentState == check::beta::Watch_State::Done);
 
 	/*
-	 * Step 6: Refuse a frame from a model whose fields differ, by its hash, leaving the copies as they were.
+	 * Step 7: Refuse a frame from a model whose fields differ, by its hash, leaving the copies as they were.
 	 */
 	check::alpha::State state{};
 	check::alpha::Inputs in{};

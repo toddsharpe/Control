@@ -98,6 +98,8 @@ public static class CppRenderer
 	private static void Function(CodeWriter w, CppFunction f)
 	{
 		string signature = Join(f.Specifiers, f.Returns, $"{f.Name}({string.Join(", ", f.Params)})");
+		if (f.Template != null)
+			w.Line(f.Template);
 		if (f.Body == null)
 		{
 			w.Line(signature + ";");

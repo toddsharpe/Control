@@ -206,7 +206,9 @@ public sealed class Codegen
 
 	private CppDecl Function(FunctionDecl f)
 	{
-		string specifiers = f.Body == null ? null : _static > 0 ? (f.Constant ? "static constexpr" : "static") : (f.Constant ? "constexpr" : "inline");
+		bool generic = f.TypeParams is { Count: > 0 };
+		string free = f.Constant ? "constexpr" : generic ? null : "inline";
+		string specifiers = f.Body == null ? null : _static > 0 ? (f.Constant ? "static constexpr" : "static") : free;
 		HashSet<string> used = f.Body == null ? null : Names(f.Body);
 
 		List<string> parameters = new();
@@ -221,9 +223,26 @@ public sealed class Codegen
 			parameters.Add(text);
 		}
 
-		List<string> tags = f.Params.Where(p => p.Doc != null).Select(p => $"@param{Mode(p.Mode)} {p.Name} {p.Doc}").ToList();
+		IReadOnlyList<TypeParam> generics = f.TypeParams ?? Array.Empty<TypeParam>();
+		string template = generics.Count == 0 ? null : $"template <{string.Join(", ", generics.Select(i => $"{Constraint(i.Interface)} {i.Name}"))}>";
+
+		List<string> tags = generics.Select(i => $"@tparam {i.Name} {i.Doc}").ToList();
+		tags.AddRange(f.Params.Where(p => p.Doc != null).Select(p => $"@param{Mode(p.Mode)} {p.Name} {p.Doc}"));
 		List<CppStmt> body = f.Body?.Select(Stmt).ToList();
-		return new CppFunction(specifiers, Spell(f.Returns), f.Name, parameters, body, Dox(f.Description, tags, f.ReturnDoc), f.OneLine);
+		return new CppFunction(specifiers, Spell(f.Returns), f.Name, parameters, body, Dox(f.Description, tags, f.ReturnDoc), f.OneLine, template);
+	}
+
+	//The concept a type parameter's interface is in the control runtime.
+	private string Constraint(Interface @interface)
+	{
+		switch (@interface)
+		{
+			case Interface.Transport:
+				_includes.Add("\"control/Transport.h\"");
+				return "control::Transport";
+			default:
+				throw new InvalidOperationException($"no C++ concept for {@interface}");
+		}
 	}
 
 	private static string Mode(ParamMode mode) => mode switch
@@ -446,6 +465,8 @@ public sealed class Codegen
 				return Qualified(u.Node, u.Name.Replace(".", "::"));
 			case LocalType l:
 				return l.Name;
+			case ParamType p:
+				return p.Name;
 			case ReferenceType r:
 				return $"{(r.Const ? "const " : "")}{Spell(r.Target)}&";
 			case TableType t:
@@ -462,9 +483,6 @@ public sealed class Codegen
 			case Builtin.Time:
 				_includes.Add("\"control/Time.h\"");
 				return "control::nano_t";
-			case Builtin.Transport:
-				_includes.Add("\"control/Transport.h\"");
-				return "control::Transport";
 			case Builtin.RxResult:
 			case Builtin.NodeName:
 			case Builtin.Hash:

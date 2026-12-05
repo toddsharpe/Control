@@ -7,9 +7,9 @@
 namespace control
 {
 	/**
-	 * UDP between the nodes of one host: node i listens on 127.0.0.1 at the base port plus i, and nothing leaves the loopback.
+	 * A Transport over UDP between the nodes of one host: node i listens on 127.0.0.1 at the base port plus i, and nothing leaves the loopback.
 	 */
-	class Udp : public Transport
+	class Udp
 	{
 	public:
 		/**
@@ -20,7 +20,7 @@ namespace control
 		 */
 		Udp(const size_t self, const uint16_t base);
 
-		~Udp() override;
+		~Udp();
 
 		Udp(const Udp&) = delete;
 
@@ -33,13 +33,32 @@ namespace control
 		 */
 		bool Open();
 
-		bool Send(const size_t node, const uint8_t* const frame, const size_t length) override;
+		/**
+		 * Sends one frame to a node's port.
+		 *
+		 * @param node The node's index.
+		 * @param frame The frame.
+		 * @param length The frame's length in bytes.
+		 *
+		 * @return false when the datagram could not be sent whole.
+		 */
+		bool Send(const size_t node, const uint8_t* const frame, const size_t length);
 
-		size_t Receive(uint8_t* const buffer, const size_t length) override;
+		/**
+		 * Takes the next datagram waiting on this node's port, without blocking.
+		 *
+		 * @param[out] buffer Where the frame goes.
+		 * @param length The buffer's length in bytes.
+		 *
+		 * @return The frame's length, 0 when none waits.
+		 */
+		size_t Receive(uint8_t* const buffer, const size_t length);
 
 	private:
 		const size_t self;
 		const uint16_t base;
 		int socket_fd;
 	};
+
+	static_assert(Transport<Udp>);
 }

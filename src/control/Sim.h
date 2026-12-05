@@ -3,32 +3,54 @@
 #include "control/Node.h"
 #include "control/Time.h"
 #include <numeric>
-#include <span>
 
 namespace control
 {
 	/**
-	 * Runs nodes in one process on simulated time, each on its own period, in the order given, so a run repeats exactly.
+	 * Finds the step that lands on every period's cycles: the periods' greatest common divisor.
 	 *
-	 * @param runners The nodes.
-	 * @param duration How long to run.
-	 * @param tick Called with the time before each step's nodes run, for whatever the run does from outside, such as an operator's commands.
+	 * @tparam T_periods The periods.
+	 *
+	 * @return The step.
 	 */
-	template <typename T_tick>
-	inline void Simulate(const std::span<Runner* const> runners, const nano_t duration, T_tick&& tick)
+	template <nano_t... T_periods>
+	consteval nano_t Gcd()
 	{
 		nano_t step = 0;
-		for (const Runner* const runner : runners)
-			step = std::gcd(step, runner->Period());
+		((step = std::gcd(step, T_periods)), ...);
+		return step;
+	}
+
+	/**
+	 * Cycles a runner when a time falls on its period.
+	 *
+	 * @param runner The runner.
+	 * @param now The time.
+	 */
+	template <Runner T_runner>
+	inline void CycleIfDue(T_runner& runner, const nano_t now)
+	{
+		if (now % T_runner::PERIOD == 0)
+			runner.Cycle(now);
+	}
+
+	/**
+	 * Runs nodes in one process on simulated time, each on its own period, in the order given, so a run repeats exactly.
+	 *
+	 * @param duration How long to run.
+	 * @param tick Called with the time before each step's nodes run, for whatever the run does from outside, such as an operator's commands.
+	 * @param runners The nodes.
+	 */
+	template <typename T_tick, Runner... T_runners>
+	inline void Simulate(const nano_t duration, T_tick&& tick, T_runners&... runners)
+	{
+		constexpr nano_t step = Gcd<T_runners::PERIOD...>();
+		static_assert(step > 0, "a simulation runs at least one node");
 
 		for (nano_t now = 0; now < duration; now += step)
 		{
 			tick(now);
-			for (Runner* const runner : runners)
-			{
-				if (now % runner->Period() == 0)
-					runner->Cycle(now);
-			}
+			(CycleIfDue(runners, now), ...);
 		}
 	}
 }

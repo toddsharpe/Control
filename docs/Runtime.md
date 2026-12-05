@@ -1,7 +1,8 @@
 # The runtime
 
 [src/control](../src/control) is what generated code calls and what runs a node. It allocates nothing and uses
-no exceptions or RTTI, so it can move to a microcontroller with only the transport and the run loop new.
+no exceptions, RTTI or virtual functions, so it can move to a microcontroller with only the transport and the run
+loop new.
 
 | File | |
 |---|---|
@@ -11,16 +12,34 @@ no exceptions or RTTI, so it can move to a microcontroller with only the transpo
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses |
-| `Transport.h` | `Transport`: send a frame to a node's index, take the next frame waiting |
+| `Transport.h` | the `Transport` concept: send a frame to a node's index, take the next frame waiting |
 | `Bus.h` | every node's inbox in one process, for simulation and tests |
 | `Udp.h` | UDP on 127.0.0.1: node *i* listens on a base port plus *i* |
-| `Node.h` | `Runner`, and `Node<T>`, which runs a generated node |
+| `Node.h` | the `Runner` concept, and `Node<T_node, T_transport>`, which runs a generated node on a link |
 | `Sim.h` | `Simulate`: nodes on simulated time, each on its period, so a run repeats exactly |
 | `Linux.h` | `posix::Run`: one node on the monotonic clock, each deadline from the schedule, until Ctrl-C |
 
+## Concepts, not base classes
+
+Every call is resolved at compile time: a link's or a node's type is a template parameter rather than a base
+class.
+
+- **`Transport`** is anything with `bool Send(node, frame, length)` and `size_t Receive(buffer, length)`.
+  `Bus::Port` and `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
+- **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `control::Node` has.
+- **`Simulate(duration, tick, nodes...)`** takes its nodes as a pack. It finds the step from their periods when
+  it compiles, and cycles them in the order given.
+- **`posix::Run(node, duration)`** is a template over the node.
+
+```cpp
+auto fc = control::MakeNode<demo::fc::Node>(fc_port);       // control::Node<demo::fc::Node, bus_t::Port>
+auto pyro = control::MakeNode<demo::pyro::Node>(pyro_port);
+control::Simulate(60 * control::SECOND, operate, fc, pyro);
+```
+
 ## A node's cycle
 
-`control::Node<demo::fc::Node>` holds the node's `State` and `Inputs` and counts its cycles. Each cycle:
+`control::Node<demo::fc::Node, T_transport>` holds the node's `State` and `Inputs` and counts its cycles. Each cycle:
 
 1. takes in every waiting frame through the generated `Receive`
 2. runs the machines declared to go before `Step`, then `Step`, then those that go after it
