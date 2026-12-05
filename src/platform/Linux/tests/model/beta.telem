@@ -1,5 +1,0 @@
-telemetry beta 10Hz
-	Count
-	Watch.CurrentState
-	alpha.Seq.CurrentState
-	Rx.*

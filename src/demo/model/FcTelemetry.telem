@@ -1,0 +1,14 @@
+# What the flight computer tells the ground, ten times a second.
+telemetry FcTelemetry 100_000_000ns
+	Flight.CurrentState
+	Flight.CurrentPhase
+	Flight.Recovery.Beacon
+	Baro.Altitude
+	Baro.Pressure
+	Baro.Velocity
+	Imu.Accel
+	Stats.Apogee
+	Cmd.Arm
+	Cmd.Delay
+	pyro.Seq.CurrentState
+	Rx.pyro.PyroStatus.Count

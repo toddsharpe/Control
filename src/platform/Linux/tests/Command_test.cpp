@@ -49,18 +49,28 @@ void CommandTests()
 	AssertEqual(in.Rx.Commands.Invalid, 3u);
 
 	/*
-	 * Step 4: Leave another node's command, and a short one, to the receive count rather than the commands'.
+	 * Step 4: Leave a command addressed to another node, which a shared service brings, uncounted; count a short one as nothing the model sends.
 	 */
 	control::PackCommand<check::alpha::command::Cmd_Go>(frame, true, 0);
 	frame[1] = 'b';
-	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Rejected);
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Ignored);
+	AssertEqual(in.Rx.Commands.Invalid, 3u);
 	frame[1] = 'a';
 	Assert(check::alpha::Receive(frame, sizeof(frame) - 1, in, 0) == control::rx_e::Rejected);
-	AssertEqual(in.Rx.Rejected, 2u);
+	AssertEqual(in.Rx.Rejected, 1u);
 	Assert(!in.Cmd.Go);
 
 	/*
-	 * Step 5: Carry a signed value at its own width.
+	 * Step 5: Refuse a command addressed to a node that takes none.
+	 */
+	control::PackCommand<check::alpha::command::Cmd_Go>(frame, true, 0);
+	memcpy(&frame[1], "beta\0\0\0", 7);
+	check::beta::Inputs beta{};
+	Assert(check::beta::Receive(frame, sizeof(frame), beta, 0) == control::rx_e::Rejected);
+	AssertEqual(beta.Rx.Rejected, 1u);
+
+	/*
+	 * Step 6: Carry a signed value at its own width.
 	 */
 	control::PackCommand<check::alpha::command::Cmd_Offset>(frame, -300, 0);
 	AssertEqual(frame[20], 6);

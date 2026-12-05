@@ -48,49 +48,51 @@ public class ResolverTest
 	}
 
 	[TestMethod]
-	public void AMessageGoesBetweenNodesAtARateItsSenderRuns()
+	public void AShareGoesBetweenNodesEveryWholeNumberOfItsSendersCycles()
 	{
-		Harness.Fails("goes to 'z', which is not a node", Harness.With("m.msg", "message M a -> z 10Hz\n\tCount\n"));
-		Harness.Fails("which does not divide a's 100 Hz", Harness.With("m.msg", "message M a -> b 30Hz\n\tCount\n"));
-		Harness.Fails("a sends two messages named 'M'", Harness.With("m.msg", "message M a -> b 10Hz\n\tCount\nmessage M a -> b 10Hz\n\tBaro.Altitude\n"));
+		Harness.Fails("share 'M' goes to 'z', which is not a node", Harness.Model("share M\n", ("M.share", "share M -> z 100_000_000ns on S\n\tCount\n")));
+		Harness.Fails("a.M is sent every 15000000 ns, which is not a whole number of a's 10000000 ns cycles", Harness.Model("share M\n", ("M.share", "share M -> b 15_000_000ns on S\n\tCount\n")));
+		Harness.Fails("a cannot send 'M' to itself", Harness.Model("share M\n", ("M.share", "share M -> a 100_000_000ns on S\n\tCount\n")));
 	}
 
 	[TestMethod]
-	public void APatternMatchesAFieldAndAMisspellingIsSuggested()
+	public void AFieldIsNamedExactlyAndAMisspellingIsSuggested()
 	{
-		Harness.Fails("'Baro.Altitde' matches no field of a (did you mean 'Baro.Altitude'?)", Harness.With("m.msg", "message M a -> b 10Hz\n\tBaro.Altitde\n"));
-		Harness.Fails("a wildcard is * alone", Harness.With("m.msg", "message M a -> b 10Hz\n\tBa*\n"));
+		Harness.Fails("'Baro.Altitde' is not a field of a, which sends M (did you mean 'Baro.Altitude'?)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tBaro.Altitde\n")));
+		Harness.Fails("M names 'Count' twice", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n\tCount\n")));
 	}
 
 	[TestMethod]
 	public void AReceivedFieldHasOneWriter()
 	{
-		Harness.Fails("b's 'a.Count' would be written by both a.M and a.N", Harness.With("m.msg", "message M a -> b 10Hz\n\tCount\nmessage N a -> b 10Hz\n\tCount\n\tBaro.Altitude\n"));
+		Harness.Fails("b's 'a.Count' would be written by both a.M and a.N", Harness.Model("share M\nshare N\n",
+			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"), ("N.share", "share N -> b 100_000_000ns on S\n\tCount\n\tBaro.Altitude\n")));
 	}
 
 	[TestMethod]
-	public void TwoMessagesAReceiverCannotTellApartAreRefused()
+	public void TwoMessagesFromOneSenderWithTheSameFieldsAreRefused()
 	{
-		Harness.Fails("carry the same fields, so b cannot tell their frames apart", Harness.With("m.msg", "message M a -> b 10Hz\n\tCount\nmessage N a -> b, ground 10Hz\n\tBaro.Altitude\nmessage P a -> b 50Hz\n\tBaro.Altitude\n"));
+		Harness.Fails("a.N and a.P carry the same fields, so no node can tell their frames apart", Harness.Model("share N\nshare P\n",
+			("N.share", "share N -> ground 100_000_000ns on S\n\tBaro.Altitude\n"), ("P.share", "share P -> b 20_000_000ns on S\n\tBaro.Altitude\n")));
 	}
 
 	[TestMethod]
 	public void TelemetryNeedsAGround()
 	{
-		Harness.Fails("telemetry goes to the node named 'ground', and the model has none", ("a.node", "node a 10Hz\nu8 X\n"), ("a.telem", "telemetry a 10Hz\n\tX\n"));
+		Harness.Fails("telemetry goes to the node named 'ground', and the model has none", ("a.node", "node a 10Hz\ntelemetry At\nu8 X\n"), ("net.svc", Harness.Services), ("At.telem", "telemetry At 100_000_000ns\n\tX\n"));
 	}
 
 	[TestMethod]
 	public void AFrameFitsADatagram()
 	{
-		Harness.Fails("past the 1472 bytes a datagram carries", ("a.node", "node a 10Hz\nf64[200] Big\n\nnode ground 10Hz\n"), ("a.telem", "telemetry a 10Hz\n\tBig\n"));
+		Harness.Fails("past the 1472 bytes a datagram carries", ("a.node", "node a 10Hz\ntelemetry Bt\nf64[200] Big\n\nnode ground 10Hz\n"), ("net.svc", Harness.Services), ("Bt.telem", "telemetry Bt 100_000_000ns\n\tBig\n"));
 	}
 
 	[TestMethod]
 	public void ACommandIsOnePrimitiveDeclaredOnce()
 	{
-		Harness.Fails("a command is one primitive", Harness.With("a.cmd", "commands a\nf32[2] Cmd.Pair\n"));
-		Harness.Fails("a's commands are listed twice", Harness.With("a.cmd", "commands a\nbool Cmd.Go\ncommands a\nbool Cmd.Stop\n"));
-		Harness.Fails("commands for 'z', which is not a node", Harness.With("a.cmd", "commands z\nbool Cmd.Go\n"));
+		Harness.Fails("a command is one primitive", Harness.With("a.cmd", "commands a on C\nf32[2] Cmd.Pair\n"));
+		Harness.Fails("a's commands are listed twice", Harness.With("a.cmd", "commands a on C\nbool Cmd.Go\ncommands a on C\nbool Cmd.Stop\n"));
+		Harness.Fails("commands for 'z', which is not a node", Harness.With("a.cmd", "commands z on C\nbool Cmd.Go\n"));
 	}
 }

@@ -11,6 +11,9 @@ public sealed class Resolver
 	//The node telemetry goes to.
 	public const string Ground = "ground";
 
+	//The service telemetry goes on.
+	public const string TelemetryService = "Telemetry";
+
 	private static readonly Regex IdentifierPattern = new("^[A-Za-z][A-Za-z0-9_]*$");
 
 	private static readonly HashSet<string> CppKeywords = new()
@@ -51,6 +54,7 @@ public sealed class Resolver
 	public static Model Resolve(ModelSyntax syntax, string ns, int mtu, Diagnostics diagnostics)
 	{
 		Resolver resolver = new(ns, mtu, diagnostics);
+		resolver.Services(syntax);
 		resolver.Nodes(syntax);
 		resolver.Enums(syntax);
 		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
@@ -61,7 +65,77 @@ public sealed class Resolver
 		resolver.MachineLogic(machines);
 		resolver.Names();
 		resolver.Schemas();
+		resolver.Listens();
 		return resolver._model;
+	}
+
+	//The most services a model has: an in-process bus keeps a node's subscriptions as one 64-bit mask.
+	private const int MaxServices = 64;
+
+	private void Services(ModelSyntax syntax)
+	{
+		foreach (ServiceSyntax s in syntax.Services)
+		{
+			if (!CheckIdentifier(s.Name, s.Location, "service name"))
+				continue;
+
+			Service named = _model.Services.FirstOrDefault(i => i.Name == s.Name);
+			if (named != null)
+			{
+				_d.Error(s.Location, $"service '{s.Name}' is declared twice, first at {named.Location}");
+				continue;
+			}
+
+			//A socket bound to a port takes every group joined on it, so two services sharing a port would hear each other.
+			Service sharing = _model.Services.FirstOrDefault(i => i.Port == s.Port);
+			if (sharing != null)
+			{
+				_d.Error(s.Location, $"services '{sharing.Name}' and '{s.Name}' share port {s.Port}; give each its own");
+				continue;
+			}
+
+			Service service = new() { Name = s.Name, Address = s.Address, Port = s.Port, Location = s.Location, Index = _model.Services.Count };
+			if (service.Address[0] == 0 || service.Address[0] >= 240)
+				_d.Error(s.Location, $"service '{s.Name}' is at {service.Endpoint}, which no node can listen on");
+			_model.Services.Add(service);
+		}
+
+		if (_model.Services.Count > MaxServices)
+			_d.Error(syntax.Services[MaxServices].Location, $"a model has at most {MaxServices} services");
+	}
+
+	//The service a block names with on, which every message, telemetry and commands block must.
+	private Service FindService(string name, Location location, string what)
+	{
+		if (name == null)
+		{
+			_d.Error(location, $"{what} names no service; end its line with on <Service>{ServiceList()}");
+			return null;
+		}
+
+		Service service = _model.Services.FirstOrDefault(i => i.Name == name);
+		if (service == null)
+			_d.Error(location, $"{what} goes on '{name}', which is not a service{ServiceList()}");
+		return service;
+	}
+
+	private string ServiceList() => _model.Services.Count == 0 ? "; a .svc file declares them" : $" ({string.Join(", ", _model.Services.Select(i => i.Name))})";
+
+	//Each node listens on every service carrying a frame for it, and a unicast service can have only one listener.
+	private void Listens()
+	{
+		foreach (Node node in _model.Nodes)
+		{
+			IEnumerable<Service> carrying = node.Receives.Select(i => i.Service).Append(node.CommandService).Where(i => i != null);
+			node.Listens.AddRange(carrying.Distinct().OrderBy(i => i.Index));
+		}
+
+		foreach (Service service in _model.Services.Where(i => !i.IsMulticast))
+		{
+			List<Node> listeners = _model.Nodes.Where(i => i.Listens.Contains(service)).ToList();
+			if (listeners.Count > 1)
+				_d.Error(service.Location, $"'{service.Name}' is unicast at {service.Endpoint}, so only one node can listen on it, but {string.Join(" and ", listeners.Select(i => i.Name))} receive on it; give it a multicast group");
+		}
 	}
 
 	private void Nodes(ModelSyntax syntax)
@@ -81,6 +155,8 @@ public sealed class Resolver
 				_d.Error(n.Location, $"node name '{n.Name}' is longer than the {Frame.NodeSize} characters a frame header carries");
 			if (n.Name == "Rx")
 				_d.Error(n.Location, "'Rx' holds every node's receive counts, so no node may be called it");
+			if (n.Name == "service")
+				_d.Error(n.Location, "'service' names the model's service indices, so no node may be called it");
 			if (n.Rate <= 0 || 1_000_000_000 % n.Rate != 0)
 				_d.Error(n.Location, $"node '{n.Name}' runs at {n.Rate} Hz, which is not a whole number of nanoseconds a cycle");
 
@@ -235,6 +311,7 @@ public sealed class Resolver
 				_d.Error(c.Location, $"{node.Name}'s commands are listed twice; keep them in one commands block");
 				continue;
 			}
+			node.CommandService = FindService(c.Service, c.Location, $"{node.Name}'s commands");
 
 			Dictionary<uint, Field> hashes = new();
 			foreach (FieldSyntax f in c.Commands)
@@ -363,18 +440,55 @@ public sealed class Resolver
 		return field;
 	}
 
+	//Makes a message for each telemetry and share a node's file lists, each defined once in a file of its own.
 	private void Messages(ModelSyntax syntax)
 	{
+		Dictionary<string, MessageSyntax> definitions = new();
 		foreach (MessageSyntax m in syntax.Messages)
 		{
-			Message message = Declare(m);
-			if (message == null)
+			if (!CheckIdentifier(m.Name, m.Location, m.Telemetry ? "telemetry name" : "share name"))
+				continue;
+			if (definitions.TryGetValue(m.Name, out MessageSyntax first))
+			{
+				_d.Error(m.Location, $"'{m.Name}' is defined twice, first at {first.Location}");
+				continue;
+			}
+			definitions[m.Name] = m;
+		}
+
+		HashSet<string> listed = new();
+		foreach (NodeSyntax n in syntax.Nodes)
+		{
+			Node node = Owner(n);
+			if (node == null)
 				continue;
 
-			message.Sender.Sends.Add(message);
-			foreach (Node receiver in message.Receivers)
-				receiver.Receives.Add(message);
-			_model.Messages.Add(message);
+			foreach ((ReferenceSyntax reference, bool telemetry) in n.Telemetry.Select(i => (i, true)).Concat(n.Shares.Select(i => (i, false))))
+			{
+				string kind = telemetry ? "telemetry" : "share";
+				if (!definitions.TryGetValue(reference.Name, out MessageSyntax m) || m.Telemetry != telemetry)
+				{
+					IEnumerable<string> names = definitions.Values.Where(i => i.Telemetry == telemetry).Select(i => i.Name);
+					_d.Error(reference.Location, $"{node.Name} lists {kind} '{reference.Name}', which no {(telemetry ? ".telem" : ".share")} file defines{SuggestName(reference.Name, names)}");
+					continue;
+				}
+
+				listed.Add(m.Name);
+				Message message = Declare(m, node, reference.Location);
+				if (message == null)
+					continue;
+
+				node.Sends.Add(message);
+				foreach (Node receiver in message.Receivers)
+					receiver.Receives.Add(message);
+				_model.Messages.Add(message);
+			}
+		}
+
+		foreach (MessageSyntax m in definitions.Values.Where(i => !listed.Contains(i.Name)))
+		{
+			string kind = m.Telemetry ? "telemetry" : "share";
+			_d.Error(m.Location, $"{kind} '{m.Name}' is listed by no node; add `{kind} {m.Name}` to its sender's node file");
 		}
 
 		//A message may carry what another delivers, so fields settle over passes; each pass only adds, so the end is the same in any order.
@@ -406,12 +520,13 @@ public sealed class Resolver
 			message.Fields = Expand(message, true);
 	}
 
-	private Message Declare(MessageSyntax m)
+	//A telemetry or share as the node listing it sends it.
+	private Message Declare(MessageSyntax m, Node sender, Location listed)
 	{
-		Node sender = _model.Find(m.Sender);
-		if (sender == null)
+		string full = $"{sender.Name}.{m.Name}";
+		if (sender.Sends.Any(i => i.Name == m.Name))
 		{
-			_d.Error(m.Location, $"'{m.Sender}' is not a node");
+			_d.Error(listed, $"{sender.Name} lists '{m.Name}' twice");
 			return null;
 		}
 
@@ -426,30 +541,22 @@ public sealed class Resolver
 			}
 			if (sender == ground)
 			{
-				_d.Error(m.Location, "the ground sends no telemetry to itself");
+				_d.Error(listed, "the ground sends no telemetry to itself");
 				return null;
 			}
 			receivers.Add(ground);
 		}
 		else
 		{
-			if (!CheckIdentifier(m.Name, m.Location, "message name"))
-				return null;
-			if (m.Name == "Telemetry")
-			{
-				_d.Error(m.Location, "'Telemetry' names a node's telemetry; call the message something else");
-				return null;
-			}
-
 			foreach (string name in m.Receivers)
 			{
 				Node receiver = _model.Find(name);
 				if (receiver == null)
-					_d.Error(m.Location, $"message '{m.Name}' goes to '{name}', which is not a node");
+					_d.Error(m.Location, $"share '{m.Name}' goes to '{name}', which is not a node");
 				else if (receiver == sender)
-					_d.Error(m.Location, $"{sender.Name} cannot send '{m.Name}' to itself");
+					_d.Error(listed, $"{sender.Name} cannot send '{m.Name}' to itself");
 				else if (receivers.Contains(receiver))
-					_d.Error(m.Location, $"message '{m.Name}' lists '{name}' twice");
+					_d.Error(m.Location, $"share '{m.Name}' lists '{name}' twice");
 				else
 					receivers.Add(receiver);
 			}
@@ -457,24 +564,22 @@ public sealed class Resolver
 				return null;
 		}
 
-		string full = $"{sender.Name}.{m.Name}";
-		if (m.Rate <= 0 || sender.Rate % m.Rate != 0)
+		if (m.Period <= 0 || m.Period % sender.Period != 0)
 		{
-			_d.Error(m.Location, $"{full} is sent at {m.Rate} Hz, which does not divide {sender.Name}'s {sender.Rate} Hz");
-			return null;
-		}
-
-		Message existing = sender.Sends.FirstOrDefault(i => i.Name == m.Name);
-		if (existing != null)
-		{
-			_d.Error(m.Location, m.Telemetry
-				? $"{sender.Name}'s telemetry is declared twice, first at {existing.Location}"
-				: $"{sender.Name} sends two messages named '{m.Name}', the first at {existing.Location}");
+			_d.Error(m.Location, $"{full} is sent every {m.Period} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
 		if (m.Patterns.Count == 0)
 		{
-			_d.Error(m.Location, $"{full} carries no fields");
+			_d.Error(m.Location, $"{m.Name} carries no fields");
+			return null;
+		}
+
+		Service service = m.Telemetry ? _model.Services.FirstOrDefault(i => i.Name == TelemetryService) : FindService(m.Service, m.Location, m.Name);
+		if (service == null)
+		{
+			if (m.Telemetry)
+				_d.Error(m.Location, $"telemetry goes on the service named '{TelemetryService}', and the model has none; add it to the .svc file");
 			return null;
 		}
 
@@ -483,8 +588,9 @@ public sealed class Resolver
 			Name = m.Name,
 			Sender = sender,
 			Receivers = receivers,
-			Rate = m.Rate,
+			Period = m.Period,
 			Telemetry = m.Telemetry,
+			Service = service,
 			Location = m.Location,
 			Patterns = m.Patterns
 		};
@@ -550,43 +656,26 @@ public sealed class Resolver
 		return field;
 	}
 
-	//The sender's fields a message's patterns name, in pattern order, each once.
+	//The sender's fields a message names, in order, each named exactly.
 	private List<Field> Expand(Message message, bool report)
 	{
 		List<Field> fields = new();
 		foreach (PatternSyntax pattern in message.Patterns)
 		{
-			string text = pattern.Text;
-			List<Field> matches;
-			if (text == "*")
-			{
-				matches = message.Sender.Own.ToList();
-			}
-			else if (text.EndsWith(".*") && text.IndexOf('*') == text.Length - 1)
-			{
-				string prefix = text[..^1];
-				matches = message.Sender.Fields.Where(i => i.Name.StartsWith(prefix, StringComparison.Ordinal)).ToList();
-			}
-			else if (text.Contains('*'))
+			Field field = message.Sender.Find(pattern.Text);
+			if (field == null)
 			{
 				if (report)
-					_d.Error(pattern.Location, $"'{text}': a wildcard is * alone, for every field {message.Sender.Name}'s code writes, or a trailing .*");
+					_d.Error(pattern.Location, $"'{pattern.Text}' is not a field of {message.Sender.Name}, which sends {message.Name}{Suggest(pattern.Text, message.Sender)}");
 				continue;
 			}
-			else
+			if (fields.Contains(field))
 			{
-				Field field = message.Sender.Find(text);
-				matches = field == null ? new List<Field>() : new List<Field> { field };
+				if (report)
+					_d.Error(pattern.Location, $"{message.Name} names '{pattern.Text}' twice");
+				continue;
 			}
-
-			if (matches.Count == 0 && report)
-				_d.Error(pattern.Location, $"'{text}' matches no field of {message.Sender.Name}{Suggest(text, message.Sender)}");
-
-			foreach (Field field in matches)
-			{
-				if (!fields.Contains(field))
-					fields.Add(field);
-			}
+			fields.Add(field);
 		}
 
 		return fields;
@@ -813,14 +902,12 @@ public sealed class Resolver
 				_d.Error(message.Location, $"{message}'s schema needs {message.Fragments} fragments, past the {Frame.MaxFragments} decode.py accepts");
 		}
 
-		foreach (Node receiver in _model.Nodes)
+		//A frame says only its sender and its schema's hash, and a service carries it to every node listening there.
+		foreach (IGrouping<string, Message> group in _model.Messages.GroupBy(i => $"{i.Sender.Name}:{Convert.ToHexString(i.Hash)}"))
 		{
-			foreach (IGrouping<string, Message> group in receiver.Receives.GroupBy(i => $"{i.Sender.Name}:{Convert.ToHexString(i.Hash)}"))
-			{
-				List<Message> same = group.ToList();
-				if (same.Count > 1)
-					_d.Error(same[1].Location, $"{same[0]} and {same[1]} carry the same fields, so {receiver.Name} cannot tell their frames apart");
-			}
+			List<Message> same = group.ToList();
+			if (same.Count > 1)
+				_d.Error(same[1].Location, $"{same[0]} and {same[1]} carry the same fields, so no node can tell their frames apart");
 		}
 	}
 
@@ -880,6 +967,12 @@ public sealed class Resolver
 			return false;
 		}
 		return true;
+	}
+
+	private static string SuggestName(string name, IEnumerable<string> names)
+	{
+		string best = names.OrderBy(i => Distance(name, i)).FirstOrDefault();
+		return best != null && Distance(name, best) < 4 ? $" (did you mean '{best}'?)" : "";
 	}
 
 	private static string Suggest(string name, Node node)

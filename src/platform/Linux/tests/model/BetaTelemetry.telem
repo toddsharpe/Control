@@ -1,0 +1,7 @@
+telemetry BetaTelemetry 100_000_000ns
+	Count
+	Watch.CurrentState
+	alpha.Seq.CurrentState
+	Rx.alpha.Data.Count
+	Rx.alpha.Data.Time
+	Rx.alpha.Data.Stamp

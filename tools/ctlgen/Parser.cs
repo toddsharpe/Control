@@ -68,9 +68,47 @@ public sealed class Parser
 		{
 			Token token = Next(expected);
 			int value = 0;
-			if (token.Kind != TokenKind.Number || !int.TryParse(token.Text, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+			if (token.Kind != TokenKind.Number || !int.TryParse(token.Text.Replace("_", ""), NumberStyles.None, CultureInfo.InvariantCulture, out value))
 				Fail($"expected {expected}, found '{token.Text}'");
 			return value;
+		}
+
+		//on <Service>, which ends a message's, telemetry's or commands' line, or null when the line has none.
+		public string Service()
+		{
+			if (!Accept("on"))
+				return null;
+			return Word("the service it goes on");
+		}
+
+		//An IPv4 address and port, 239.255.47.1:47200.
+		public (byte[] Address, int Port) Endpoint()
+		{
+			Token address = Next("an address such as 239.255.47.1");
+			string[] octets = address.Text.Split('.');
+			byte[] bytes = new byte[4];
+			bool valid = address.Kind == TokenKind.Number && octets.Length == 4;
+			for (int i = 0; valid && i < 4; i++)
+				valid = byte.TryParse(octets[i], NumberStyles.None, CultureInfo.InvariantCulture, out bytes[i]);
+			if (!valid)
+				Fail($"expected an IPv4 address such as 239.255.47.1, found '{address.Text}'");
+
+			Expect(":");
+			int port = Integer("a port");
+			if (port < 1 || port > 65535)
+				Fail($"port {port} is not between 1 and 65535");
+			return (bytes, port);
+		}
+
+		//A period in nanoseconds, such as 20_000_000ns.
+		public long Period()
+		{
+			Token token = Next("a period such as 20000000ns");
+			string text = token.Text;
+			long period = 0;
+			if (token.Kind != TokenKind.Number || !text.EndsWith("ns") || !long.TryParse(text[..^2].Replace("_", ""), NumberStyles.None, CultureInfo.InvariantCulture, out period))
+				Fail($"expected a period in nanoseconds such as 20000000ns, found '{text}'");
+			return period;
 		}
 
 		public int Rate()
@@ -99,6 +137,8 @@ public sealed class Parser
 	private static readonly HashSet<string> Ops = new() { "==", "!=", "<", "<=", ">", ">=" };
 
 	private readonly Diagnostics _diagnostics;
+	private string _file;
+	private int _definitions;
 	private NodeSyntax _node;
 	private MessageSyntax _message;
 	private CommandsSyntax _commands;
@@ -115,6 +155,8 @@ public sealed class Parser
 	//Parses one file, each file starting outside any block.
 	public void Parse(SourceFile file)
 	{
+		_file = file.Name;
+		_definitions = 0;
 		Enter();
 		string[] lines = file.Text.Split('\n');
 		for (int i = 0; i < lines.Length; i++)
@@ -134,10 +176,10 @@ public sealed class Parser
 		}
 	}
 
-	private void Enter(NodeSyntax node = null, MessageSyntax message = null, CommandsSyntax commands = null, MachineSyntax machine = null)
+	private void Enter(NodeSyntax node = null, CommandsSyntax commands = null, MachineSyntax machine = null)
 	{
 		_node = node;
-		_message = message;
+		_message = null;
 		_commands = commands;
 		_machine = machine;
 		_state = null;
@@ -150,17 +192,21 @@ public sealed class Parser
 			case "node":
 				NodeStatement(c);
 				return;
-			case "message":
-				MessageStatement(c, false);
-				return;
 			case "telemetry":
-				MessageStatement(c, true);
+			case "share":
+				if (_node != null)
+					Reference(c);
+				else
+					Definition(c, c.Peek().Is("telemetry"));
 				return;
 			case "commands":
 				CommandsStatement(c);
 				return;
 			case "machine":
 				MachineStatement(c);
+				return;
+			case "service":
+				ServiceStatement(c);
 				return;
 		}
 
@@ -173,7 +219,18 @@ public sealed class Parser
 		else if (_machine != null)
 			MachineLine(c);
 		else
-			c.Fail($"'{c.Peek().Text}' is not a statement here; a block starts with node, message, telemetry, commands or machine");
+			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, or a block with node, telemetry, share, commands or machine");
+	}
+
+	//service <Name> <address>:<port>, a line of its own outside any block.
+	private void ServiceStatement(Cursor c)
+	{
+		c.Next("service");
+		string name = c.Word("the service's name");
+		(byte[] address, int port) = c.Endpoint();
+		c.End();
+		Model.Services.Add(new ServiceSyntax(name, address, port, c.Location));
+		Enter();
 	}
 
 	//node <name> <rate>Hz
@@ -208,42 +265,63 @@ public sealed class Parser
 		_node.Enums.Add(new EnumSyntax(name, members, c.Location));
 	}
 
-	//message <Name> <sender> -> <receiver>[, <receiver>...] <rate>Hz, or telemetry <sender> <rate>Hz
-	private void MessageStatement(Cursor c, bool telemetry)
+	//telemetry <Name> or share <Name> in a node's block: a telemetry or share the node sends.
+	private void Reference(Cursor c)
 	{
-		c.Next("message");
-		MessageSyntax message;
-		if (telemetry)
-		{
-			message = new MessageSyntax { Name = "Telemetry", Sender = c.Word("the sending node"), Rate = c.Rate(), Telemetry = true, Location = c.Location };
-		}
-		else
-		{
-			string name = c.Word("the message's name");
-			string sender = c.Word("the sending node");
-			c.Expect("->");
-			List<string> receivers = new() { c.Word("a receiving node") };
-			while (c.Accept(","))
-				receivers.Add(c.Word("a receiving node"));
-			message = new MessageSyntax { Name = name, Sender = sender, Receivers = receivers, Rate = c.Rate(), Location = c.Location };
-		}
+		bool telemetry = c.Peek().Is("telemetry");
+		c.Next("telemetry");
+		string name = c.Word(telemetry ? "the telemetry's name" : "the share's name");
 		c.End();
-		Model.Messages.Add(message);
-		Enter(message: message);
+		(telemetry ? _node.Telemetry : _node.Shares).Add(new ReferenceSyntax(name, c.Location));
 	}
 
+	//telemetry <Name> <period>ns, or share <Name> -> <receiver>[, <receiver>...] <period>ns on <Service>, alone in its own file.
+	private void Definition(Cursor c, bool telemetry)
+	{
+		string kind = telemetry ? "telemetry" : "share";
+		string extension = telemetry ? ".telem" : ".share";
+		if (!_file.EndsWith(extension))
+			c.Fail($"a {kind} goes in a {extension} file of its own");
+		if (_definitions++ > 0)
+			c.Fail($"a {extension} file holds one {kind}; give this one a file of its own");
+
+		c.Next(kind);
+		string name = c.Word($"the {kind}'s name");
+		List<string> receivers = new();
+		if (!telemetry)
+		{
+			c.Expect("->");
+			receivers.Add(c.Word("a receiving node"));
+			while (c.Accept(","))
+				receivers.Add(c.Word("a receiving node"));
+		}
+		long period = c.Period();
+		if (telemetry && c.PeekIs("on"))
+			c.Fail($"telemetry always goes on the service named {Resolver.TelemetryService}, so a .telem file names none");
+		string service = telemetry ? null : c.Service();
+		c.End();
+
+		MessageSyntax message = new() { Name = name, Receivers = receivers, Period = period, Service = service, Telemetry = telemetry, Location = c.Location };
+		Model.Messages.Add(message);
+		Enter();
+		_message = message;
+	}
+
+	//A field the telemetry or share carries, named in full.
 	private void PatternLine(Cursor c)
 	{
-		string pattern = c.Word("a field name or pattern");
+		string pattern = c.Word("a field's name");
+		if (pattern.Contains('*'))
+			c.Fail($"'{pattern}': a telemetry or share names each field it carries, so write the fields out");
 		c.End();
 		_message.Patterns.Add(new PatternSyntax(pattern, c.Location));
 	}
 
-	//commands <node>
+	//commands <node> on <Service>
 	private void CommandsStatement(Cursor c)
 	{
 		c.Next("commands");
-		CommandsSyntax commands = new() { Node = c.Word("the commanded node"), Location = c.Location };
+		CommandsSyntax commands = new() { Node = c.Word("the commanded node"), Service = c.Service(), Location = c.Location };
 		c.End();
 		Model.Commands.Add(commands);
 		Enter(commands: commands);

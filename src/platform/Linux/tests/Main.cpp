@@ -8,6 +8,7 @@ void FieldTests();
 void MachineTests();
 void NodeTests();
 void RoundTripTests();
+void UdpTests();
 
 int main()
 {
@@ -18,6 +19,7 @@ int main()
 	MachineTests();
 	NodeTests();
 	RoundTripTests();
+	UdpTests();
 
 	printf("tests: %d checks, %d failed\n", tests::checks, tests::failures);
 	return tests::failures == 0 ? 0 : 1;

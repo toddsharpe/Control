@@ -4,7 +4,7 @@
 #
 # Usage: tools/scripts/demo_udp.sh [seconds] [--decode]
 #
-# With --decode, decode.py takes the ground's port in place of the ground and prints fc's telemetry from its schema alone.
+# With --decode, decode.py joins the Telemetry group beside the ground and prints fc's telemetry from its schema alone.
 
 set -euo pipefail
 
@@ -23,10 +23,9 @@ trap cleanup EXIT
 if [ "${2:-}" = "--decode" ]; then
 	python3 "$root/tools/decode.py" --node fc --frames 5 &
 	pids+=($!)
-else
-	"$demo" ground "$seconds" &
-	pids+=($!)
 fi
+"$demo" ground "$seconds" &
+pids+=($!)
 "$demo" pyro "$seconds" &
 pids+=($!)
 "$demo" fc "$seconds" &

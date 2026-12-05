@@ -1,0 +1,4 @@
+# The flight's phase and altitude, which the pyro board fires on, fifty times a second.
+share FcStatus -> pyro 20_000_000ns on Links
+	Flight.CurrentState
+	Baro.Altitude

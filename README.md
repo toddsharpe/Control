@@ -7,8 +7,8 @@ that holds and moves it, so a misspelt field, a type two nodes disagree on or a 
 a build error, never a surprise on a running node.
 
 ```
-fc.node, links.msg, fc.telem, fc.cmd, fc.sm  ──►  ctlgen  ──►  demo/fc/State.h, Messages.h, Machines.h, ...
-pyro.node.gen ──► pyro.node                     (C#)         node code + the control runtime ──► a program
+services.svc, fc.node, FcTelemetry.telem, FcStatus.share, fc.cmd, fc.sm  ──►  ctlgen  ──►  demo/fc/State.h, Messages.h, ...
+PyroTelemetry.telem.gen ──► PyroTelemetry.telem                            (C#)      node code + runtime ──► a program
 ```
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
@@ -20,8 +20,8 @@ reads any of them knowing nothing in advance. Commands are Nighthawk's command f
 ```
 ./test.sh                          # the generator's tests, a build, the C++ tests and the demo's flight
 build/exe/Linux/Demo/Demo sim      # fly the demo in one process, on simulated time
-tools/scripts/demo_udp.sh          # fly it as three processes over UDP on 127.0.0.1
-tools/scripts/demo_udp.sh 8 --decode   # with decode.py in the ground's place
+tools/scripts/demo_udp.sh          # fly it as three processes over UDP, on multicast kept to this host
+tools/scripts/demo_udp.sh 8 --decode   # with decode.py listening beside the ground
 ```
 
 `./build.sh` builds with [UBuild](https://github.com/toddsharpe/UBuild), fetching a release into `build/` when no
@@ -31,23 +31,30 @@ Python 3, and Graphviz draws each machine as a PDF when it is installed.
 ## A model
 
 ```
-# fc.node
+# services.svc
+service Links      239.255.47.1:47200
+service Telemetry  239.255.47.2:47201
+service Commands   239.255.47.3:47202
+
+# fc.node: its fields, and everything it sends
 node fc 100Hz
+telemetry FcTelemetry
+share FcStatus
 f32     Baro.Altitude
 f32[3]  Imu.Accel = { 0, 0, 9.81 }
 
-# links.msg
-message Status fc -> pyro 50Hz
+# FcTelemetry.telem: every 100 ms, each field written out
+telemetry FcTelemetry 100_000_000ns
+	Baro.Altitude
+	pyro.Seq.CurrentState
+
+# FcStatus.share: every 20 ms
+share FcStatus -> pyro 20_000_000ns on Links
 	Flight.CurrentState
 	Baro.Altitude
 
-# fc.telem
-telemetry fc 10Hz
-	Baro.*
-	pyro.Seq.CurrentState
-
 # fc.cmd
-commands fc
+commands fc on Commands
 bool Cmd.Arm
 ```
 

@@ -1,6 +1,9 @@
 # The flight computer: it flies a simulated rocket, and its Flight machine decides the flight's phase.
 node fc 100Hz
 
+telemetry FcTelemetry
+share FcStatus
+
 bool    Sim.Lit
 f32     Sim.Burn
 f32     Sim.Altitude

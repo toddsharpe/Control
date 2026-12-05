@@ -5,7 +5,7 @@ A frame carries one fragment of the schema, rotating, so a listener that catches
 name and type every byte of the payload without being configured. That is the whole point of the
 format: this program is told a port number and nothing else.
 
-    decode.py [--group 127.0.0.1] [--port 47201] [--frames N] [--node fc]
+    decode.py [--group 239.255.47.2] [--port 47201] [--frames N] [--node fc]
 
 Every Control frame, telemetry and node-to-node alike, is Nighthawk's telemetry frame, so this is Nighthawk's
 decode.py, listening on a unicast address as well as a multicast group. Frame layout, all integers little-endian:
@@ -165,7 +165,8 @@ def collect(group, port, wanted, only_node=None):
 
         # The interface to join on. A sender's egress and a receiver's join are two independent choices the
         # OS makes, so on a host with more than one adapter they can differ and every frame is missed.
-        named = os.environ.get("ORION_MULTICAST_IF", "")
+        # Control's nodes join on the loopback unless told otherwise, so by default this does too.
+        named = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
         interface = struct.pack("=l", socket.INADDR_ANY)
         if named:
             try:
@@ -173,7 +174,7 @@ def collect(group, port, wanted, only_node=None):
             except OSError:
                 # Reported and fallen back on, exactly as Linux.cpp does, so the two ends stay in step.
                 named = ""
-                print("ORION_MULTICAST_IF is not an IPv4 address; letting the OS choose", file=sys.stderr)
+                print("CONTROL_MULTICAST_IF is not an IPv4 address; letting the OS choose", file=sys.stderr)
 
         sock.setsockopt(
             socket.IPPROTO_IP,
@@ -246,9 +247,9 @@ def collect(group, port, wanted, only_node=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Decode Control's UDP frames.")
-    # The demo's ground: node i listens on 47200 + i, and ground sorts second of fc, ground and pyro.
+    # The demo's Telemetry service, from src/demo/model/services.svc.
     parser.add_argument("--port", type=int, default=47201)
-    parser.add_argument("--group", default="127.0.0.1", help="a unicast address to bind, or a multicast group to join")
+    parser.add_argument("--group", default="239.255.47.2", help="a multicast group to join, or a unicast address to bind")
     parser.add_argument("--frames", type=int, default=1, help="frames to wait for before decoding")
     parser.add_argument("--node", help="decode only this node's frames; one service now carries several")
     args = parser.parse_args()

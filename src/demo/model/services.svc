@@ -1,0 +1,5 @@
+# Every service frames travel on: its name, then the address and port they go to.
+# Organization-local multicast groups, which several nodes join at once; the demo's interface and TTL keep them on the host.
+service Links      239.255.47.1:47200
+service Telemetry  239.255.47.2:47201
+service Commands   239.255.47.3:47202

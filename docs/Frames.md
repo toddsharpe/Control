@@ -33,7 +33,16 @@ Messages between nodes and telemetry to the ground are the same frame, so one de
   a message it expects; a frame from a node built from a different model carries a different hash, and is
   refused and counted in `Rx.Rejected`.
 
-[tools/decode.py](../tools/decode.py) is Nighthawk's decoder, taught to bind a unicast port.
+[tools/decode.py](../tools/decode.py) is Nighthawk's decoder. It joins a service's multicast group, or binds a
+unicast one, and by default listens on the demo's Telemetry service.
+
+## Where frames go
+
+Each frame goes to the service its share or commands block names, or for telemetry to the service named `Telemetry`, from the model's `.svc` file ([Model.md](Model.md)).
+A multicast service delivers it to every node listening there. Each receiver then sorts what it hears:
+- **taken:** a message it receives, or a command addressed to it
+- **ignored:** a frame the model sends to someone else, its own echo among them
+- **rejected and counted:** anything else, which no node of this model sent
 
 ## The command frame
 

@@ -96,11 +96,13 @@ void FrameTests()
 	 * Step 4: Inflate every message's schema stream back to its text, as decode.py will.
 	 */
 	schema_inflates<check::alpha::Data>();
-	schema_inflates<check::alpha::Telemetry>();
+	schema_inflates<check::alpha::AlphaTelemetry>();
+	schema_inflates<check::alpha::Health>();
 	schema_inflates<check::beta::Back>();
-	schema_inflates<check::beta::Telemetry>();
-	schema_inflates<demo::fc::Status>();
-	schema_inflates<demo::fc::Telemetry>();
-	schema_inflates<demo::pyro::Status>();
-	schema_inflates<demo::pyro::Telemetry>();
+	schema_inflates<check::beta::BetaTelemetry>();
+	schema_inflates<check::beta::Health>();
+	schema_inflates<demo::fc::FcStatus>();
+	schema_inflates<demo::fc::FcTelemetry>();
+	schema_inflates<demo::pyro::PyroStatus>();
+	schema_inflates<demo::pyro::PyroTelemetry>();
 }

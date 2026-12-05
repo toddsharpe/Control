@@ -1,0 +1,4 @@
+# Two multicast services and a unicast one, which only alpha listens on.
+service Links      239.255.48.1:47210
+service Telemetry  239.255.48.2:47211
+service Commands   127.0.0.1:47212

@@ -70,19 +70,29 @@ namespace control
 	}
 
 	/**
-	 * Checks a frame is a whole command addressed to a node.
+	 * Checks a frame is a whole command, for whichever node.
 	 *
 	 * @param frame The frame.
 	 * @param length The frame's length in bytes.
+	 *
+	 * @return true when the frame is a command.
+	 */
+	inline bool IsCommand(const uint8_t* const frame, const size_t length)
+	{
+		return length == COMMAND_SIZE && frame[0] == static_cast<uint8_t>(frame_type_e::Command);
+	}
+
+	/**
+	 * Checks the node a frame's header names: the commanded node in a command, the sender in any other.
+	 *
+	 * @param frame The frame.
 	 * @param node The node's name as the header carries it.
 	 *
-	 * @return true when the frame is a command for the node.
+	 * @return true when the header names the node.
 	 */
-	inline bool IsCommandFor(const uint8_t* const frame, const size_t length, const node_name_t& node)
+	inline bool IsFor(const uint8_t* const frame, const node_name_t& node)
 	{
-		return length == COMMAND_SIZE &&
-			frame[0] == static_cast<uint8_t>(frame_type_e::Command) &&
-			memcmp(&frame[NODE_OFFSET], node.data(), NODE_SIZE) == 0;
+		return memcmp(&frame[NODE_OFFSET], node.data(), NODE_SIZE) == 0;
 	}
 
 	/**
@@ -146,9 +156,9 @@ namespace control
 	}
 
 	/**
-	 * Sends a command to the node its tag names.
+	 * Sends a command to the node its tag names, on the service its commands go on.
 	 *
-	 * @tparam T_command The tag, with type, HASH, NODE and NODE_NAME.
+	 * @tparam T_command The tag, with type, HASH, SERVICE and NODE_NAME.
 	 * @tparam T_transport The link's type.
 	 * @param transport The link the frame goes out on.
 	 * @param value The value.
@@ -161,6 +171,6 @@ namespace control
 	{
 		uint8_t frame[COMMAND_SIZE];
 		PackCommand<T_command>(frame, value, now);
-		return transport.Send(T_command::NODE, frame, sizeof(frame));
+		return transport.Send(T_command::SERVICE, frame, sizeof(frame));
 	}
 }

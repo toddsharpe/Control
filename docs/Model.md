@@ -1,10 +1,38 @@
 # The model
 
 A model is a directory of text files, read in name order. A line holds one statement, a `#` starts a comment,
-and indentation is only for the reader. A block starts with `node`, `message`, `telemetry`, `commands` or
-`machine` and runs until the next one; a file starts outside any block. By convention a node's fields go in
-`<node>.node`, messages in `*.msg`, telemetry in `<node>.telem`, commands in `<node>.cmd` and machines in
-`*.sm`, and any other extension is an error.
+and indentation is only for the reader. A block starts with `node`, `telemetry`, `share`, `commands` or `machine`
+and runs until the next one; a file starts outside any block.
+
+| File | Holds |
+|---|---|
+| `<node>.node` | a node's fields, and the telemetry and shares it sends, by name |
+| `<Name>.telem` | one telemetry |
+| `<Name>.share` | one share |
+| `<node>.cmd` | a node's commands |
+| `*.sm` | state machines |
+| `*.svc` | the services |
+
+Any other extension is an error.
+
+## Services
+
+```
+service Links      239.255.47.1:47200
+service Telemetry  239.255.47.2:47201
+service Commands   239.255.47.3:47202
+```
+
+A service is where frames go: a name, then an IPv4 address and port.
+- **A multicast group** (224.0.0.0 to 239.255.255.255) can have any number of nodes listening, and several can
+  send to it.
+- **A unicast address** can have one node listening, which binds it.
+- **Ports:** each service has a port of its own, since a socket bound to a port hears every group joined on it.
+
+Every share and every commands block names the service it goes on, and all telemetry goes on the service named
+`Telemetry`. Each node listens on every service that carries a frame for it: the services of the messages it
+receives, and of its commands. A frame on a shared
+service meant for another node, its own echo among them, is ignored and not counted.
 
 ## Nodes and fields
 
@@ -32,45 +60,65 @@ pyro.Seq_State  Shown.Seq
 - **Names** are C++ identifiers that are not keywords and do not end in `_t`. A field's first part may not be
   `Rx`, a node's name or one of the node's machines, which name the fields generated code adds.
 
-## Messages and telemetry
+## Telemetry and shares
 
 ```
-message Status fc -> pyro, ground 50Hz
+# FcTelemetry.telem
+telemetry FcTelemetry 100_000_000ns
 	Flight.CurrentState
-	Baro.*
-
-telemetry fc 10Hz
-	*
+	Baro.Altitude
 	pyro.Seq.CurrentState
-	Rx.pyro.Status.Count
+	Rx.pyro.PyroStatus.Count
+
+# FcStatus.share
+share FcStatus -> pyro, ground 20_000_000ns on Links
+	Flight.CurrentState
+	Baro.Altitude
 ```
 
-- **A message** goes from a sender to one or more receivers at a rate that divides the sender's. Its name is
-  the sender's to give: `fc.Status` and `pyro.Status` are two messages.
-- **Telemetry** is a message named `Telemetry` to the node called `ground`, which the model must have.
-- **Each line names fields** of the sender:
-  - A name, exactly.
-  - `*` alone: every field the sender's own code writes.
-  - `X.*`: every field under `X.`, those generated code writes included.
-  
-  Frame order is line order, and a field named twice travels once.
+Each telemetry and each share is defined once, in a `.telem` or `.share` file of its own.
+- **A telemetry** goes to the node called `ground`, on the service called `Telemetry`; the model must have both.
+- **A share** goes to the nodes after `->`, on the service its `on <Service>` names.
+- **The period** is in nanoseconds and must be a whole number of the sending node's cycles. An underscore may
+  separate digits.
+- **Each field is written out**, by its full name, once: no wildcards, so the file says exactly what travels.
+  Frame order is line order.
+- **No two of a sender's frames may carry the same fields**, since a frame names only its sender and its schema's
+  hash.
+
+A node sends what its node file lists, so `fc.node` holds every telemetry and share fc has:
+
+```
+node fc 100Hz
+
+telemetry FcTelemetry
+share FcStatus
+```
+
+- **Every definition is listed by some node.** One listed by several, such as a health telemetry, is each one's
+  own message, made from that node's fields.
+- **The message takes the definition's name** under its sender: `fc.FcStatus`.
 - **A receiver keeps a copy** of each field under the sender's name, `in.fc.Baro.Altitude`, with the sender's
-  type and default. It also gets a receipt per message, `in.Rx.fc.Status.Count`, `.Time` (when it came) and
-  `.Stamp` (when it was sent), and `in.Rx.Rejected`, which counts frames nothing took.
+  type and default. It also gets a receipt per message:
+  - `in.Rx.fc.FcStatus.Count`
+  - `.Time`, when it came
+  - `.Stamp`, when it was sent
+
+  `in.Rx.Rejected` counts frames nothing in the model sent.
 - **A received field can be sent on**: `pyro.Seq.CurrentState` above forwards what pyro told fc, and the ground
   gets it as `fc.pyro.Seq.CurrentState`.
 
 ## Commands
 
 ```
-commands fc
+commands fc on Commands
 bool Cmd.Arm
 f32  Cmd.Delay = 2
 ```
 
 Each command is a channel the ground sets by name: one primitive, no enum and no array, held in `in.Cmd.Arm`
-until the next. A node takes one commands block. It gets `in.Rx.Commands.Valid` and `.Invalid`, and a tag per
-command that `control::SendCommand` packs a frame from.
+until the next. A node takes one commands block, on the service the ground sends them to. It gets
+`in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `control::SendCommand` packs a frame from.
 
 ## Machines
 

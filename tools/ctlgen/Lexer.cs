@@ -90,13 +90,13 @@ public static class Lexer
 		return c == '-' && next && (char.IsAsciiDigit(line[at + 1]) || line[at + 1] == '.');
 	}
 
-	//A sign, digits with an optional fraction and exponent, then any letters, so 100Hz is one token.
+	//A sign, digits with an optional fraction and exponent, then any letters, so 100Hz is one token; an underscore between digits separates them.
 	private static int ScanNumber(string line, int at)
 	{
 		int i = at;
 		if (line[i] == '-')
 			i++;
-		while (i < line.Length && (char.IsAsciiDigit(line[i]) || line[i] == '.'))
+		while (i < line.Length && (char.IsAsciiDigit(line[i]) || line[i] == '.' || (line[i] == '_' && i + 1 < line.Length && char.IsAsciiDigit(line[i + 1]))))
 			i++;
 
 		if (i + 1 < line.Length && (line[i] == 'e' || line[i] == 'E'))

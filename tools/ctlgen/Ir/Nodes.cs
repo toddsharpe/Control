@@ -20,6 +20,7 @@ public enum Builtin
 	FrameSpec,
 	FieldInfo,
 	FrameBytes,
+	Service,
 	Void
 }
 
@@ -46,6 +47,12 @@ public sealed record BufferType(Expr Length) : IrType;
 
 //A fixed table of entries.
 public sealed record TableType(IrType Element, int Length) : IrType;
+
+//A fixed list of entries, which may be empty.
+public sealed record ListType(IrType Element, int Length) : IrType;
+
+//A read-only view of a list held elsewhere.
+public sealed record ViewType(IrType Element) : IrType;
 
 //A parameter or result that aliases what it names rather than copying it.
 public sealed record ReferenceType(IrType Target, bool Const) : IrType;
@@ -92,8 +99,21 @@ public sealed record Constant(Symbol Symbol) : Expr;
 //A member of an enum.
 public sealed record EnumMember(EnumType Enum, string Member) : Expr;
 
-//What taking a frame did: Accepted or Rejected.
-public sealed record Outcome(bool Accepted) : Expr;
+//What taking a frame did.
+public enum RxOutcome
+{
+	//A message or command the node takes.
+	Accepted,
+
+	//A frame for another node, or the node's own, which a shared service carries to every listener.
+	Ignored,
+
+	//A frame nothing in the model sends, such as one from a node built from another model.
+	Rejected
+}
+
+//What taking a frame did.
+public sealed record Outcome(RxOutcome Value) : Expr;
 
 //A call to the runtime, with a type argument where the function takes one.
 public sealed record Call(Runtime Function, IReadOnlyList<Expr> Args, IrType TypeArgument = null) : Expr;
@@ -136,7 +156,8 @@ public enum Runtime
 	Get,
 	Matches,
 	Received,
-	IsCommandFor,
+	IsCommand,
+	IsFor,
 	CommandHash,
 	TakeCommand,
 	PackCommand,
@@ -232,6 +253,7 @@ public enum UnitKind
 	Messages,
 	Machines,
 	Node,
+	Services,
 	Model,
 	RoundTrip
 }

@@ -200,6 +200,13 @@ public sealed class Codegen
 			return new CppVariable(specifiers, element, $"{decl.Name}[]", Expr(decl.Value), Dox(decl.Description));
 		}
 
+		//std::array holds its elements in one aggregate, so a list's braces are doubled, and an empty one is {}.
+		if (decl.Type is ListType && decl.Value is Aggregate list)
+		{
+			string items = list.Items.Count == 0 ? "{}" : "{ { " + string.Join(", ", list.Items.Select(Expr)) + " } }";
+			return new CppVariable(specifiers, Spell(decl.Type), decl.Name, items, Dox(decl.Description));
+		}
+
 		(string type, string declarator) = Declarator(decl.Type, decl.Name);
 		return new CppVariable(specifiers, type, declarator, Expr(decl.Value), Dox(decl.Description));
 	}
@@ -342,7 +349,7 @@ public sealed class Codegen
 				return $"{EnumSpelling(m.Enum)}::{m.Member}";
 			case Outcome o:
 				_includes.Add(Frame);
-				return o.Accepted ? "control::rx_e::Accepted" : "control::rx_e::Rejected";
+				return $"control::rx_e::{o.Value}";
 			case Call c:
 				return Call(c);
 			case Invoke i:
@@ -405,7 +412,8 @@ public sealed class Codegen
 				_includes.Add(Wire);
 				return $"control::{call.Function}({list})";
 
-			case Runtime.IsCommandFor:
+			case Runtime.IsCommand:
+			case Runtime.IsFor:
 			case Runtime.TakeCommand:
 				_includes.Add(Command);
 				return $"control::{call.Function}({list})";
@@ -474,6 +482,12 @@ public sealed class Codegen
 				return $"{(r.Const ? "const " : "")}{Spell(r.Target)}&";
 			case TableType t:
 				return $"{Spell(t.Element)}[{t.Length}]";
+			case ListType l:
+				_includes.Add("<array>");
+				return $"std::array<{Spell(l.Element)}, {l.Length}>";
+			case ViewType v:
+				_includes.Add("<span>");
+				return $"std::span<const {Spell(v.Element)}>";
 			default:
 				throw new InvalidOperationException($"no C++ spelling for {type.GetType().Name}");
 		}
@@ -501,6 +515,9 @@ public sealed class Codegen
 			case Builtin.FieldInfo:
 				_includes.Add("\"control/Field.h\"");
 				return "control::field_t";
+			case Builtin.Service:
+				_includes.Add("\"control/Service.h\"");
+				return "control::service_t";
 			case Builtin.Size:
 				_includes.Add("<cstddef>");
 				return "size_t";

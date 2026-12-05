@@ -32,7 +32,8 @@ The schema text, its MD5 and its DEFLATE'd stream are computed while resolving (
 
 Everything [Model.md](Model.md) says a model must be, and these across the whole system:
 
-- **Patterns:** every pattern matches a field of its sender, and a misspelling gets the nearest name.
+- **Fields:** every field a telemetry or share names is a field of each node listing it, named once and in full, and a misspelling gets the nearest name.
+- **Definitions:** every telemetry and share is alone in its file, defined once, listed by some node, and sent every whole number of that node's cycles.
 - **One writer per received field:** two messages carrying the same field to the same receiver are refused.
 - **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
 - **Frame size:** every frame fits the MTU (1472 bytes by default), and every schema fits the fragments
@@ -50,12 +51,12 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 |---|---|
 | `Types.h` | the node's enums, its machines' among them, each with its members' names and a `Name()` |
 | `State.h` | `State`, what the node's code writes, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
-| `Specs.h` | the node's index and header name, a spec per message it sends (schema, hash, size, divider), and a tag per command |
+| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends (schema, hash, size, divider, service), and a tag per command |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Node.h` | the declaration of `Step`, which the node's sources define, and `Node`, which `control::Node` runs |
 
-And per model: `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, the list a platform's `main` picks from), `RoundTrip.h`, `model.json`, and a `.dot`
+And per model: `Services.h` (an index per service and the `SERVICES` table), `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, the list a platform's `main` picks from), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).
 
 `RoundTrip.h` holds a check per message and receiver and per command. Each packs values unlike every default,
@@ -64,6 +65,6 @@ construction.
 
 ## Tests
 
-`dotnet test tools/ctlgen.tests` covers the parser, every check, the model's copies and wildcards, the three
+`dotnet test tools/ctlgen.tests` covers the parser, every check, services, definitions, the model's copies, the three
 emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.

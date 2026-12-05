@@ -1,0 +1,18 @@
+share Data -> beta 20_000_000ns on Links
+	All.B
+	All.U8
+	All.U16
+	All.U32
+	All.U64
+	All.I8
+	All.I16
+	All.I32
+	All.I64
+	All.F32
+	All.F64
+	All.Mode
+	Grid
+	Modes
+	Ramp
+	Seq.CurrentState
+	Seq.Lamps

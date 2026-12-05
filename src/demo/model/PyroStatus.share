@@ -1,0 +1,5 @@
+# The sequence's state and which chutes fired, which slow the flight computer's fall, ten times a second.
+share PyroStatus -> fc 100_000_000ns on Links
+	Seq.CurrentState
+	Channel0.Fired
+	Channel1.Fired

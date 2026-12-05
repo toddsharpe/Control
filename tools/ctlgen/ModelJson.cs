@@ -14,11 +14,21 @@ public static class ModelJson
 		var document = new
 		{
 			@namespace = model.Namespace,
+			services = model.Services.Select(service => new
+			{
+				name = service.Name,
+				index = service.Index,
+				address = string.Join(".", service.Address),
+				port = service.Port,
+				multicast = service.IsMulticast
+			}),
 			nodes = model.Nodes.Select(node => new
 			{
 				name = node.Name,
 				index = node.Index,
 				rate = node.Rate,
+				listens = node.Listens.Select(i => i.Name),
+				command_service = node.CommandService?.Name,
 				fields = node.Fields.Select(field => new { name = field.Name, type = field.Type.Schema, kind = field.Kind.ToString().ToLowerInvariant() }),
 				commands = node.Commands.Select(command => new
 				{
@@ -40,7 +50,8 @@ public static class ModelJson
 				sender = message.Sender.Name,
 				receivers = message.Receivers.Select(i => i.Name),
 				telemetry = message.Telemetry,
-				rate = message.Rate,
+				service = message.Service.Name,
+				period = message.Period,
 				size = message.FrameSize,
 				fragments = message.Fragments,
 				hash = Convert.ToHexString(message.Hash).ToLowerInvariant(),
