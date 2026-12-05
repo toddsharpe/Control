@@ -7,7 +7,7 @@ using System.Text.RegularExpressions;
 
 namespace Ctlgen;
 
-//The command line: ctlgen <model-dir> -o <out-dir> -n <namespace> [--mtu <bytes>].
+//The command line: ctlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>].
 public static class Program
 {
 	public static int Main(string[] args)
@@ -33,13 +33,13 @@ public static class Program
 		}
 
 		if (modelDir == null || outDir == null || ns == null)
-			return Usage("a model directory, -o and -n are all needed");
+			return Usage("a configs directory, -o and -n are all needed");
 		if (!Regex.IsMatch(ns, "^[a-z][a-z0-9_]*$"))
 			return Usage($"namespace '{ns}' is not lowercase letters, digits and underscores");
 
 		Diagnostics diagnostics = new();
 		string root = Path.Combine(outDir, ns);
-		List<SourceFile> sources = Expander.Load(modelDir, Path.Combine(root, "model"), diagnostics);
+		List<SourceFile> sources = Expander.Load(modelDir, Path.Combine(root, "configs"), diagnostics);
 		GeneratorResult result = Generator.Run(sources, ns, mtu, diagnostics);
 		if (diagnostics.Failed)
 		{
@@ -62,14 +62,14 @@ public static class Program
 	private static int Usage(string problem)
 	{
 		Console.Error.WriteLine($"ctlgen: {problem}");
-		Console.Error.WriteLine("usage: ctlgen <model-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]");
+		Console.Error.WriteLine("usage: ctlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]");
 		return 2;
 	}
 
-	//Deletes what an earlier run generated and this one did not, such as a renamed node's headers, keeping the expanded model files.
+	//Deletes what an earlier run generated and this one did not, such as a renamed node's headers, keeping the expanded configs.
 	private static void RemoveStale(string root, HashSet<string> keep)
 	{
-		string expanded = Path.GetFullPath(Path.Combine(root, "model")) + Path.DirectorySeparatorChar;
+		string expanded = Path.GetFullPath(Path.Combine(root, "configs")) + Path.DirectorySeparatorChar;
 		foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
 		{
 			string full = Path.GetFullPath(file);

@@ -247,7 +247,7 @@ def collect(group, port, wanted, only_node=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Decode Control's UDP frames.")
-    # The demo's Telemetry service, from src/demo/model/services.svc.
+    # The demo's Telemetry service, from demo/configs/services.svc.
     parser.add_argument("--port", type=int, default=47201)
     parser.add_argument("--group", default="239.255.47.2", help="a multicast group to join, or a unicast address to bind")
     parser.add_argument("--frames", type=int, default=1, help="frames to wait for before decoding")

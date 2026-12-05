@@ -2,7 +2,7 @@
 #
 # Generates one model's C++ into build/gen, building ctlgen first when its sources are newer than the last build.
 #
-# Usage: tools/scripts/generate.sh <model-dir> <namespace>
+# Usage: tools/scripts/generate.sh <configs-dir> <namespace>
 #
 # Exes build at once, so the build and the run hold a lock: one exe builds ctlgen while the others wait for it.
 #

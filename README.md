@@ -77,8 +77,8 @@ peers sent and how many frames came. See [docs/](docs/README.md).
 |---|---|
 | [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
 | [src/control/](src/control) | the portable runtime: wire packing, frames, commands, the in-process bus, the node and run loops, simulation |
-| [src/demo/](src/demo) | the demo: a flight computer, a pyro board and a ground station, its model, its program header and its transcript |
-| [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their model |
+| [demo/](demo) | the demo: its configs, a folder per node type with that node's code, the code they share, its program header and its transcript |
+| [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their configs |
 | [tools/ctlgen/](tools/ctlgen) | the generator, in C# |
 | [tools/ctlgen.tests/](tools/ctlgen.tests) | the generator's tests |
 | [tools/](tools) | `decode.py`, `command.py`, and the scripts the build and demo run |

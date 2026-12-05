@@ -3,7 +3,7 @@
 `ctlgen` is a C# program in [tools/ctlgen](../tools/ctlgen):
 
 ```
-ctlgen <model-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]
+ctlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]
 ```
 
 It writes `<out-dir>/<namespace>/`, and the build includes it as `"demo/fc/Node.h"`.
@@ -18,7 +18,7 @@ renders text. ctlgen keeps the same three steps after its front end:
 
 | Stage | Where | What it does |
 |---|---|---|
-| Expand | `Expander.cs` | runs each `*.gen` and reads every model file in name order |
+| Expand | `Expander.cs` | runs each `*.gen` and reads every model file below the configs directory in path order |
 | Parse | `Lexer.cs`, `Parser.cs` | one statement per line into declarations, `Syntax.cs` |
 | Resolve | `Resolver.cs` | types every field, makes each receiver's copies and receipts, checks every rule, `Model.cs` |
 | Lower | `Ir/Lowering.cs` | the model as units of declarations, statements and expressions, `Ir/Nodes.cs` |

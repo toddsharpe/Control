@@ -10,7 +10,7 @@ namespace Ctlgen;
 //One model file's text and the name diagnostics call it by.
 public sealed record SourceFile(string Name, string Text);
 
-//Gathers a model directory's files, running each *.gen and taking what it prints as the file its name says.
+//Gathers a configs directory's files, its subfolders' too, running each *.gen and taking what it prints as the file its name says.
 public static class Expander
 {
 	//The extensions a model file carries; a *.gen file's name with .gen removed must end in one.
@@ -18,21 +18,25 @@ public static class Expander
 
 	private static readonly TimeSpan GenTimeout = TimeSpan.FromSeconds(60);
 
-	//Reads every model file in name order, writing each generated one under expandDir so its errors point somewhere real.
+	//Reads every model file below the directory in path order, writing each generated one at the same place under expandDir so its errors point somewhere real.
 	public static List<SourceFile> Load(string modelDir, string expandDir, Diagnostics diagnostics)
 	{
 		List<SourceFile> sources = new();
 		if (!Directory.Exists(modelDir))
 		{
-			diagnostics.Error(null, $"no model directory '{modelDir}'");
+			diagnostics.Error(null, $"no configs directory '{modelDir}'");
 			return sources;
 		}
 
-		IEnumerable<string> paths = Directory.GetFiles(modelDir).OrderBy(i => Path.GetFileName(i), StringComparer.Ordinal);
-		foreach (string path in paths)
+		IEnumerable<string> paths = Directory.GetFiles(modelDir, "*", SearchOption.AllDirectories)
+			.Select(i => Path.GetRelativePath(modelDir, i).Replace('\\', '/'))
+			.Where(i => !i.Split('/').Any(j => j.StartsWith('.')))
+			.OrderBy(i => i, StringComparer.Ordinal);
+		foreach (string relative in paths)
 		{
+			string path = Path.Combine(modelDir, relative);
 			string name = Path.GetFileName(path);
-			if (name.StartsWith('.') || name.EndsWith(".md"))
+			if (name.EndsWith(".md"))
 				continue;
 
 			Location location = new(Relative(path), 1);
@@ -45,12 +49,11 @@ public static class Expander
 					continue;
 				}
 
-				string text = Run(path, modelDir, location, diagnostics);
+				string text = Run(path, Path.GetDirectoryName(path), location, diagnostics);
 				if (text == null)
 					continue;
 
-				Directory.CreateDirectory(expandDir);
-				string expanded = Path.Combine(expandDir, produced);
+				string expanded = Path.Combine(expandDir, Path.GetDirectoryName(relative), produced);
 				Files.WriteIfChanged(expanded, text);
 				sources.Add(new SourceFile(Relative(expanded), text));
 			}
@@ -69,12 +72,12 @@ public static class Expander
 
 	public static bool IsModelFile(string name) => Extensions.Any(name.EndsWith);
 
-	//Runs one *.gen from the model directory and returns what it printed, or null after reporting why it failed.
-	private static string Run(string path, string modelDir, Location location, Diagnostics diagnostics)
+	//Runs one *.gen from its own directory and returns what it printed, or null after reporting why it failed.
+	private static string Run(string path, string directory, Location location, Diagnostics diagnostics)
 	{
 		ProcessStartInfo start = new(Path.GetFullPath(path))
 		{
-			WorkingDirectory = modelDir,
+			WorkingDirectory = directory,
 			RedirectStandardOutput = true,
 			RedirectStandardError = true,
 			UseShellExecute = false

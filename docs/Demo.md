@@ -1,6 +1,8 @@
 # The demo
 
-[src/demo](../src/demo) flies a model rocket across three nodes:
+[demo](../demo) flies a model rocket across three nodes. Its configs are in [demo/configs](../demo/configs), a
+subfolder per node type; each node type's code is in a folder of its own, [demo/fc](../demo/fc),
+[demo/pyro](../demo/pyro) and [demo/ground](../demo/ground); and the code they share is at the demo's root.
 
 | Node | Rate | |
 |---|---|---|
@@ -21,10 +23,10 @@ build/exe/Linux/Demo/Demo sim [seconds]
 ```
 
 `demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
-program header, [src/demo/Program.h](../src/demo/Program.h). A `control::Bus` carries every frame, and the operator is
+program header, [demo/Program.h](../demo/Program.h). A `control::Bus` carries every frame, and the operator is
 a port that only sends. The run is on simulated time,
 so it repeats exactly. At the end it prints the ground's inputs by their generated field table.
-[src/demo/sim.txt](../src/demo/sim.txt) holds the transcript `./test.sh` compares against.
+[demo/sim.txt](../demo/sim.txt) holds the transcript `./test.sh` compares against.
 
 ## Over UDP
 
@@ -33,7 +35,7 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
 - **Three processes:** `Demo fc`, `Demo pyro` and `Demo ground`, on the services in
-  [services.svc](../src/demo/model/services.svc), each on the monotonic clock.
+  [services.svc](../demo/configs/services.svc), each on the monotonic clock.
   - **Links** (239.255.47.1:47200) carries fc's and pyro's messages to each other.
   - **Telemetry** (239.255.47.2:47201) carries both nodes' telemetry to the ground.
   - **Commands** (239.255.47.3:47202) carries the operator's commands.
