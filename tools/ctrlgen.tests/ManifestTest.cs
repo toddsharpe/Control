@@ -59,7 +59,8 @@ public class ManifestTest
 	[TestMethod]
 	public void EveryPhysicalNodeOfANodeGetsItsMachinesAndCommandsAndSharesItsEnums()
 	{
-		GeneratorResult result = Harness.Clean(Model(Rocket, ("Motor_sm.yaml", "name: Run\ntriggers: [{ name: go, command: GO }]\nstates: [{ name: Off, transitions: { GO: On } }, { name: On }]\n"), ("Motor_cmd.yaml", "name: Motor\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
+		GeneratorResult result = Harness.Clean(Model(Rocket, ("Run_sm.yaml", "name: Run\ntriggers: [{ name: go, command: GO }]\nstates: [{ name: Off, transitions: { GO: On } }, { name: On }]\n"), ("Motor_cmd.yaml", "name: Motor\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n"))
+			.Select(i => i.Item1 == "Motor_node.yaml" ? (i.Item1, i.Item2.Replace("rate: 100Hz\n", "rate: 100Hz\nmachines: [Run]\ncommands: Motor\n")) : i).ToArray());
 		EnumType states = result.Model.Find("motor1").Machines.Single().States;
 		Assert.AreSame(states, result.Model.Find("motor3").Machines.Single().States);
 		Assert.AreEqual("Motor.Run_State", states.SchemaName);
@@ -73,14 +74,13 @@ public class ManifestTest
 	[TestMethod]
 	public void AManifestIsOneVehiclesListOfPhysicalNodesWhichCtrlgenNames()
 	{
-		Harness.Fails("the manifest lists node 'Mtor', which no _node.yaml file defines (did you mean 'Motor'?)", Model(Rocket.Replace("  - node: Motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: Mtor\n    overrides: { Drive: { Start: 3 } }\n")));
+		Harness.Fails("node 'Mtor' would be node/Mtor_node.yaml, and there is no such file", Model(Rocket.Replace("  - node: Motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: Mtor\n    overrides: { Drive: { Start: 3 } }\n")));
 		Harness.Fails("'name' is not one of a manifest's node's properties: node, count, overrides, calcs, telemetry, share_tx, share_rx", Model(Rocket.Replace("  - node: Ground\n", "  - node: Ground\n    name: gs\n")));
 		Harness.Fails("0 nodes of Motor: a manifest's node stands for one physical node at least", Model(Rocket.Replace("count: 2", "count: 0")));
-		Harness.Fails("the model has two vehicles, the first at Rocket_manifest.yaml:1", Model(Rocket, ("Other_manifest.yaml", "vehicle: Other\n")));
-		Harness.Fails("node 'Motor' is defined twice, first at Motor_node.yaml:1", Model(Rocket, ("extra_node.yaml", "name: Motor\nrate: 10Hz\n")));
+		Harness.Fails("'Motor' is not its file's name; extra_node.yaml defines extra, since a file is found by the name it defines", Model(Rocket.Replace("  - node: Ground\n", "  - node: Ground\n  - node: extra\n"), ("extra_node.yaml", "name: Motor\nrate: 10Hz\n")));
 		Harness.Fails("node 'Servo' is in no manifest; add it to the nodes of the vehicle's manifest", Model(Rocket, ("Servo_node.yaml", "name: Servo\nrate: 10Hz\n")));
 		Harness.Fails("'machines' is not one of a manifest's node's properties", Model(Rocket.Replace("  - node: Fc\n", "  - node: Fc\n    machines: [Run]\n")));
-		Harness.Fails("node name 'groundstation1' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("node: Ground", "node: Groundstation"), ("Gs_node.yaml", "name: Groundstation\nrate: 10Hz\n")).Where(i => i.Item1 != "Ground_node.yaml").ToArray());
+		Harness.Fails("node name 'groundstation1' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("node: Ground", "node: Groundstation"), ("Groundstation_node.yaml", "name: Groundstation\nrate: 10Hz\n")).Where(i => i.Item1 != "Ground_node.yaml").ToArray());
 		Harness.Fails("share 'Motor_to_Motor' from motor1 goes to no node", Model("vehicle: Rocket\nnodes: [{ node: Fc }, { node: Motor }, { node: Ground }]\n", Harness.Share("Motor_to_Motor", "10_000_000ns", "{ name: Position, type: f32 }"))
 			.Select(i => i.Item1 == "Motor_node.yaml" ? (i.Item1, i.Item2.Replace("share_tx: [Motor_to_Fc]\nshare_rx: [Fc_to_Motor]\n", "share_tx: [Motor_to_Fc, Motor_to_Motor]\nshare_rx: [Fc_to_Motor, Motor_to_Motor]\n")) : i).ToArray());
 	}

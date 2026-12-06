@@ -1,6 +1,0 @@
-# Landing: navigation's altitude reaches the ground.
-name: LandedDetect
-inputs:
-  - { name: Nav.Altitude, type: Meters }
-outputs:
-  - { name: Detect.Landed, type: bool }

@@ -38,10 +38,10 @@ public class EnumTest
 	[TestMethod]
 	public void AModelEnumIsDefinedOnceAndHiddenByNoNodesEnum()
 	{
-		Harness.Fails("enum 'Band' is defined twice, first at Band_enum.yaml:1", Model(("Two_enum.yaml", "name: Band\nmembers: [A, B]\n")));
+		Harness.Fails("'Band' is not its file's name; Two_enum.yaml defines Two, since a file is found by the name it defines", Model(("Two_enum.yaml", "name: Band\nmembers: [A, B]\n")));
 		Harness.Fails("enum 'Nodes' takes a name the model's namespace already holds", Model(("Nodes_enum.yaml", "name: Nodes\nmembers: [A, B]\n")));
 		Harness.Fails("enum 'B' takes a name the model's namespace already holds", Model(("B_enum.yaml", "name: B\nmembers: [X, Y]\n")));
-		Harness.Fails("a's enum 'Band' would hide the model's, at Band_enum.yaml:1, wherever a names it alone", Model("enums: [{ name: Band, members: [X, Y] }]\n", ""));
+		Harness.Fails("a's enum 'Band' would hide the model's, at enum/Band_enum.yaml:1, wherever a names it alone", Model("enums: [{ name: Band, members: [X, Y] }]\n", ""));
 		Harness.Fails("enum 'Band' lists 'Mid' twice", Model().Select(i => i.Item1 == "Band_enum.yaml" ? (i.Item1, "name: Band\nmembers: [Low, Mid, Mid]\n") : i).ToArray());
 	}
 
@@ -53,15 +53,15 @@ public class EnumTest
 		Assert.AreEqual(2, (int)command.Default.Elements[0]);
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (Control::TakeCommand(frame, in.Cmd.Band, 3))");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"code\": 3,\\s*\"members\": \\[\\s*\"Low\""));
-		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model(("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Bands, type: \"Band[2]\" }]\n")));
-		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model(("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Band, type: Band, default: Top }]\n")));
+		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model("", "commands: b\n", ("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Bands, type: \"Band[2]\" }]\n")));
+		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model("", "commands: b\n", ("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Band, type: Band, default: Top }]\n")));
 	}
 
 	[TestMethod]
 	public void AMachineWritesAnEnumAndATriggerComparesOneOrABoolOnlyForEquality()
 	{
 		const string machine = "name: M\noutputs: [{ name: Gear, type: Band, default: Low }]\ntriggers: [{ name: up, command: UP, when: [Level != Low, b1.Seen == true] }]\nstates:\n  - { name: Down, transitions: { UP: Up } }\n  - { name: Up, sequence: [{ time: 0, set: { Gear: High } }] }\n";
-		static (string, string)[] Sharing(string text) => Model("share_rx: [b_to_a]\n", "share_tx: [b_to_a]\n", ("a_sm.yaml", text), Harness.Share("b_to_a", "100_000_000ns", "{ name: Seen, type: bool }"));
+		static (string, string)[] Sharing(string text) => Model("share_rx: [b_to_a]\n", "share_tx: [b_to_a]\n", ("M_sm.yaml", text), Harness.Share("b_to_a", "100_000_000ns", "{ name: Seen, type: bool }"));
 		GeneratorResult result = Harness.Clean(Sharing(machine));
 		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.M.Gear = ::T::Band::High;");

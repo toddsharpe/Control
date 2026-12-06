@@ -46,11 +46,10 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 
 | | |
 |---|---|
-| [demo/configs](../demo/configs) | the model: a subfolder per node, and at the root the services (the radio and the log among them, two sinks), the manifest, `Rocket_const.yaml`'s shared values (the telemetry period, the PID gains, gravity), the `Axes`, `BoardInputs` and `BoardOutputs` structs and the `Meters` typedef |
-| [demo/configs/fc](../demo/configs/fc) | the flight computer's nine calc instances, run in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`, whose angles and rates are `Axes`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid`, each wired to its axis's members, as `Nav.Angle.Pitch`; and a detector per event, each run only in its phase |
+| [demo/configs](../demo/configs) | the model: the manifest, which every build starts from, and a folder per kind of file, each file found by its name: the services (the radio and the log among them, two sinks), `Rocket_const.yaml`'s shared values (the telemetry period, the PID gains, gravity), the `Axes`, `BoardInputs` and `BoardOutputs` structs and the `Meters` typedef |
+| [demo/configs/node](../demo/configs/node) | a file per node, each naming what the node has. `Fc` runs nine calc instances in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`, whose angles and rates are `Axes`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid`, each wired to its axis's members, as `Nav.Angle.Pitch`; and a detector per event, each run only in its phase. `Motor` sends `MotorTelemetry` and `Motor_to_Fc`, runs the `Drive` machine and instances `Actuator`; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
 | [demo/configs/share](../demo/configs/share) | every share, each named for its route: `Fc_to_Motor`, `Fc_to_Pyro`, `Motor_to_Fc` and `Pyro_to_Fc` |
-| [demo/configs/motor](../demo/configs/motor) | the `Motor` node, which sends `MotorTelemetry` and `Motor_to_Fc`, runs the `Drive` machine in `Drive_sm.yaml` and instances `Actuator`; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
-| [demo/calcs](../demo/calcs) | every calc the nodes instance |
+| [demo/configs/calc](../demo/configs/calc) | every calc the nodes instance |
 | [demo/fc](../demo/fc) | the bodies of the flight computer's own calcs: `Vehicle.cpp`, `Gnc.cpp` for navigation and guidance, and `Detect.cpp` |
 | [demo/motor](../demo/motor) | `Actuator`'s body, which both controllers run |
 | [demo/pyro](../demo/pyro) | the pyro board's `Board.h`, its hardware as `Read` and `Write`, simulated in `Board.cpp`, and the bodies of `BoardRead`, `Latch` and `BoardWrite` |
@@ -79,7 +78,7 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
 
 - **An exe per node:** `fc1`, `pyro1`, `motor1`, `motor2` and `ground1`, each built as
   `build/exe/Linux/Rocket/<node>/<node>` with its identity fixed, on the services in
-  [services_svc.yaml](../demo/configs/services_svc.yaml), each on the monotonic clock.
+  [services_svc.yaml](../demo/configs/svc/services_svc.yaml), each on the monotonic clock.
   - **Links** (239.255.47.1:47200) carries the nodes' frames to each other.
   - **Telemetry** (239.255.47.2:47201) carries every node's telemetry to the ground.
   - **Commands** (239.255.47.3:47202) carries the operator's commands.

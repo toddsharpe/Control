@@ -2,7 +2,7 @@
 #
 # Generates one model's C++ into build/gen, building ctrlgen first when its sources are newer than the last build.
 #
-# Usage: tools/scripts/generate.sh <configs-dir> <Namespace>, which is PascalCase and writes build/gen/<namespace, lowercased>
+# Usage: tools/scripts/generate.sh <manifest> <Namespace>, which is PascalCase and writes build/gen/<namespace, lowercased>
 #
 # Exes build at once, so the build and the run hold a lock: one exe builds ctrlgen while the others wait for it.
 #
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-model="$1"
+manifest="$1"
 namespace="$2"
 tool="$root/build/tools/ctrlgen"
 
@@ -27,4 +27,4 @@ if [ ! -f "$tool/ctrlgen.dll" ] || [ -n "$(find "$root/tools/ctrlgen" "$root/too
 fi
 
 cd "$root"
-dotnet "$tool/ctrlgen.dll" "$model" -o build/gen -n "$namespace" 9>&-
+dotnet "$tool/ctrlgen.dll" "$manifest" -o build/gen -n "$namespace" 9>&-

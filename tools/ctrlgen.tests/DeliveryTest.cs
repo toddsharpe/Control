@@ -81,8 +81,7 @@ public class DeliveryTest
 		Harness.Clean(Harness.Model("share_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", share, ("s_svc.yaml", small.Replace("56", "57"))));
 		Harness.Fails("a frame of 40 bytes at most: a service's frames hold the 52-byte header", ("s_svc.yaml", "services: [{ name: Tiny, address: 239.255.1.9, port: 40009, max: 40 }]\n"));
 
-		Diagnostics alone = new();
-		Generator.Standalone(new List<SourceFile> { new("s_svc.yaml", small), new(share.Name, share.Text) }, "T", Generator.DefaultMtu, alone);
+		(_, Diagnostics alone) = Harness.Render(share.Name, ("s_svc.yaml", small), share);
 		Assert.IsTrue(alone.Errors.Any(i => i.Message == "a_to_b is a 57-byte frame, past the 56 bytes 'Small' carries"), string.Join("\n", alone.Errors));
 	}
 

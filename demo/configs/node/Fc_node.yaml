@@ -1,0 +1,40 @@
+# The flight computer: its Flight machine runs the flight, and its calcs fly the simulated rocket, navigate, guide, control each axis and detect each event, in this order.
+name: Fc
+imports: [Rocket_const]
+rate: 100Hz
+commands: FcCommands
+machines: [Flight]
+telemetry: [FcTelemetry, FcRadio, FcLog]
+share_tx: [Fc_to_Motor, Fc_to_Pyro]
+share_rx: [Pyro_to_Fc, Motor_to_Fc]
+calcs:
+  - calc: Vehicle
+  - calc: Nav
+  - calc: Guide
+  # A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
+  - calc: Pid
+    name: PitchPid
+    bind:
+      Kp: PidKp
+      Kd: PidKd
+      Limit: GimbalLimit
+      Active: Flight.Enabled.Guide
+      Setpoint: Gnc.Target.Pitch
+      Measurement: Nav.Angle.Pitch
+      Rate: Nav.Rate.Pitch
+      Command: Gnc.Gimbal.Pitch
+  - calc: Pid
+    name: YawPid
+    bind:
+      Kp: PidKp
+      Kd: PidKd
+      Limit: GimbalLimit
+      Active: Flight.Enabled.Guide
+      Setpoint: Gnc.Target.Yaw
+      Measurement: Nav.Angle.Yaw
+      Rate: Nav.Rate.Yaw
+      Command: Gnc.Gimbal.Yaw
+  - calc: LiftoffDetect
+  - calc: BurnoutDetect
+  - calc: ApogeeDetect
+  - calc: LandedDetect

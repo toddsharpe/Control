@@ -4,7 +4,7 @@ Each is a short read.
 
 | | |
 |---|---|
-| [Model.md](Model.md) | the YAML format and its file names: services, calcs and the nodes that instance them, the vehicle's manifest, fields, enums, telemetry, shares, commands, machines and `*.gen` files |
+| [Model.md](Model.md) | the YAML format, its file names and how ctrlgen finds them: services, calcs and the nodes that instance them, the vehicle's manifest, fields, enums, telemetry, shares, commands, machines and `*.gen` files |
 | [Generator.md](Generator.md) | what `ctrlgen` checks, its stages, and the C++ it writes per node |
 | [Frames.md](Frames.md) | the telemetry frame every message uses, and the command frame |
 | [StateMachines.md](StateMachines.md) | the machine's cycle, and how it matches Orion's |
@@ -17,6 +17,8 @@ Where each mistake is caught:
 | Mistake | Caught by |
 |---|---|
 | A property a file's kind does not take, or one it needs left out | ctrlgen, at its file and line |
+| A file named but missing from its path, or a `name` that is not its file's | ctrlgen, where it is named |
+| A service, constant, type or node enum a file names without importing what declares it | ctrlgen, naming the import |
 | A misspelt field, type or enum member in a model file | ctrlgen, at its file and line; a misspelt field gets the nearest name |
 | Sender and receiver disagreeing on a field's type | nothing to catch: a receiver's copy takes the sender's type |
 | Two calc instances wired to one field, or one wired to a command's or machine's | ctrlgen, naming both writers |

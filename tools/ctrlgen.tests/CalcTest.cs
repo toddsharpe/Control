@@ -12,7 +12,7 @@ public class CalcTest
 	{
 		Harness.Fails("a1's 'Count' would be written by both calc C and calc A", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\noutputs: [{ name: Count, type: u8 }]\n")));
 		Harness.Fails("'fields' is not one of a node's properties", ("a_node.yaml", "name: a\nrate: 10Hz\nfields: [X]\n"));
-		Harness.Fails("fc1 has two fields named 'Cmd.Go'", ("fc_node.yaml", "name: fc\nrate: 10Hz\ncalcs: [{ calc: W }]\n"), ("W_calc.yaml", "name: W\noutputs: [{ name: Cmd.Go, type: bool }]\n"), ("net_svc.yaml", Harness.Services), ("fc_cmd.yaml", "name: fc\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
+		Harness.Fails("fc1 has two fields named 'Cmd.Go'", ("fc_node.yaml", "name: fc\nrate: 10Hz\ncommands: fc\ncalcs: [{ calc: W }]\n"), ("W_calc.yaml", "name: W\noutputs: [{ name: Cmd.Go, type: bool }]\n"), ("net_svc.yaml", Harness.Services), ("fc_cmd.yaml", "name: fc\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 	}
 
 	[TestMethod]
@@ -34,20 +34,19 @@ public class CalcTest
 		Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, prev: true }]\noutputs: [{ name: X, type: bool }]\n")));
 		Harness.Fails("calc 'C' reads 'Count' with prev, but on a1 it is written before C runs", After(("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, prev: true }]\noutputs: [{ name: X, type: bool }]\n")));
 		Harness.Fails("calc 'C' reads 'Cmd.Go' with prev, but on a1 it is written before C runs", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Cmd.Go, type: bool, prev: true }]\noutputs: [{ name: X, type: bool }]\n"), ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
-		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nafter: true\nstates: [{ name: S }]\n")));
-		Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
+		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nafter: true\nstates: [{ name: S }]\n")));
+		Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
 	}
 
 	[TestMethod]
 	public void ACalcIsDefinedOnceAndInstancedByTheNodesThatRunIt()
 	{
-		Harness.Fails("a1 instances calc 'Q', which no _calc.yaml file defines", Harness.Model("calcs: [{ calc: Q }]\n"));
-		Harness.Fails("calc 'C' is instanced by no node; add it to the calcs of each node that runs it", Harness.Model(("C_calc.yaml", "name: C\noutputs: [{ name: X, type: bool }]\n")));
-		Harness.Fails("calc 'A' is defined twice, first at A_calc.yaml:1", Harness.Model(("D_calc.yaml", "name: A\noutputs: [{ name: X, type: bool }]\n")));
-		Harness.Fails("a1 has two calc instances named 'A', the first at a_node.yaml:3; give this one a name of its own", Harness.Model("calcs: [{ calc: A }]\n"));
-		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model(("Run_calc.yaml", "name: Run\n")));
-		Harness.Fails("'take' is not one of a calc's properties: name, init, params, inputs, outputs, state", Harness.Model(("C_calc.yaml", "name: C\ntake: [{ name: Count, type: u8 }]\n")));
-		Harness.Fails("'Count' is read from the field another writer owns, so an input takes no default", Harness.Model(("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, default: 1 }]\n")));
+		Harness.Fails("calc 'Q' would be calc/Q_calc.yaml, and there is no such file", Harness.Model("calcs: [{ calc: Q }]\n"));
+		Harness.Fails("'A' is not its file's name; D_calc.yaml defines D, since a file is found by the name it defines", Harness.Model("calcs: [{ calc: D }]\n", ("D_calc.yaml", "name: A\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("a1 has two calc instances named 'A', the first at node/a_node.yaml:3; give this one a name of its own", Harness.Model("calcs: [{ calc: A }]\n"));
+		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model("calcs: [{ calc: Run }]\n", ("Run_calc.yaml", "name: Run\n")));
+		Harness.Fails("'take' is not one of a calc's properties: name, init, params, inputs, outputs, state, imports", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ntake: [{ name: Count, type: u8 }]\n")));
+		Harness.Fails("'Count' is read from the field another writer owns, so an input takes no default", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, default: 1 }]\n")));
 	}
 
 	[TestMethod]
@@ -59,7 +58,7 @@ public class CalcTest
 		Harness.Fails("calc 'C' has no port or param 'Gian' (did you mean 'Gain'?)", Harness.Model(Bound("Gian: 1"), ("C_calc.yaml", calc)));
 		Harness.Fails("256 does not fit a u8", Harness.Model(Bound("Gain: 1, Lane: 256"), ("C_calc.yaml", calc)));
 		Harness.Fails("param 'Gain' is a f32[2], so its list needs 2 values, not 3", Harness.Model(Bound("Gain: [1, 2, 3]"), ("C_calc.yaml", "name: C\nparams: [{ name: Gain, type: \"f32[2]\" }]\n")));
-		Harness.Fails("output 'Level' is a u8 but starts at param 'Gain', a f32", Harness.Model(("C_calc.yaml", "name: C\nparams: [{ name: Gain, type: f32 }]\noutputs: [{ name: Level, type: u8, default: Gain }]\n")));
+		Harness.Fails("output 'Level' is a u8 but starts at param 'Gain', a f32", Harness.Model(Bound("Gain: 1"), ("C_calc.yaml", "name: C\nparams: [{ name: Gain, type: f32 }]\noutputs: [{ name: Level, type: u8, default: Gain }]\n")));
 
 		GeneratorResult result = Harness.Clean(Harness.Model(Bound("Gain: 1.5"), Bound("Gain: -2"), ("C_calc.yaml", calc)));
 		Assert.AreEqual(1.5, (double)result.Model.Find("a1").Find("Level").Default.Elements[0]);
@@ -82,16 +81,16 @@ public class CalcTest
 	[TestMethod]
 	public void APhaseGatesTheCalcsItNamesAndAnyOtherNameIsAFlagSomethingReads()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.Enabled.slow, type: bool }]\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A, slow] }\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.Enabled.slow, type: bool }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A, slow] }\n")));
 		Node a = result.Model.Find("a1");
 		CalcUse gated = a.Calcs.Single(i => i.Calc.Name == "A");
 		Assert.AreEqual("M", gated.Gate.Name);
 		Assert.AreEqual("M.Enabled.A", gated.Flag.Name);
 		Assert.IsNull(a.Calcs.Single(i => i.Calc.Name == "C").Gate);
 
-		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Aa] }\n"));
-		Harness.Clean(Harness.Model("calcs: [{ calc: C, name: Fast }]\n", ("C_calc.yaml", "name: C\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Fast] }\n")));
-		Harness.Fails("calc 'A' is gated by both machine N and machine M", Harness.Model("machines: [N]\n", ("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A] }\n"), ("n_sm.yaml", "name: N\nstates: [{ name: S, phase: P }]\nphases: { P: [A] }\n")));
+		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Aa] }\n"));
+		Harness.Clean(Harness.Model("calcs: [{ calc: C, name: Fast }]\n", ("C_calc.yaml", "name: C\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Fast] }\n")));
+		Harness.Fails("calc 'A' is gated by both machine N and machine M", Harness.Model("machines: [N]\n", ("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A] }\n"), ("N_sm.yaml", "name: N\nstates: [{ name: S, phase: P }]\nphases: { P: [A] }\n")));
 	}
 
 	//A PID recipe, its ports named for itself.

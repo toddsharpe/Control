@@ -1,0 +1,12 @@
+# Members of struct fields, on a sink, a third of the way into each period, while the beacon is on.
+name: AlphaLog
+imports: [services_svc, units_type]
+period: 30ms
+phase: 10ms
+service: Flash
+gates: [Seq.Beacon]
+devices:
+  - { name: All.Pose.Height, type: Meters }
+  - { name: All.Pose.Pair.Low, type: u8 }
+  - { name: Seq.Signal.Count, type: i32 }
+  - { name: Seq.Beacon, type: bool }

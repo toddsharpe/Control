@@ -11,19 +11,14 @@ public class StandaloneTest
 	private static readonly (string, string)[] Model = Harness.Model("enums: [{ name: Mode, members: [Idle, Run] }]\nmachines: [Seq]\ncommands: a\ntelemetry: [At]\nshare_tx: [a_to_b]\ncalcs: [{ calc: P }]\n", "share_rx: [a_to_b]\n",
 		("units_type.yaml", "types:\n  Meters: f32\n"),
 		("k_const.yaml", "constants:\n  Every: 20ms\n"),
-		("a_sm.yaml", "name: Seq\nstates: [{ name: Go }]\n"),
+		("Seq_sm.yaml", "name: Seq\nstates: [{ name: Go }]\n"),
 		("P_calc.yaml", "name: P\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Height, type: Meters }\n"),
 		Harness.Telem("At", "Every * 5", "{ name: Mode, type: a.Mode }, { name: Height, type: Meters }, { name: Seq.CurrentState, type: a.Seq_State }, { name: Rx.Rejected, type: u32 }"),
 		Harness.Share("a_to_b", "Every", "{ name: Height, type: Meters }"),
 		("a_cmd.yaml", "name: a\nservice: C\ncommands:\n  - { name: Cmd.Mode, type: a.Mode, default: Run }\n  - { name: Cmd.Floor, type: Meters, default: 2 }\n"));
 
-	//Renders one file alone, as ctrlgen --telem and its kin do, from it and the files among the others that declare constants and types.
-	private static (GeneratorResult Result, Diagnostics Diagnostics) Render(string file, params (string Name, string Text)[] files)
-	{
-		Diagnostics diagnostics = new();
-		List<SourceFile> sources = files.Where(i => i.Name == file || Expander.Declaring.Contains(Expander.KindOf(i.Name))).Select(i => new SourceFile(i.Name, i.Text)).ToList();
-		return (Generator.Standalone(sources, "T", Generator.DefaultMtu, diagnostics), diagnostics);
-	}
+	//Renders one file alone, as ctrlgen does a file that is not a manifest, from it and what it imports.
+	private static (GeneratorResult Result, Diagnostics Diagnostics) Render(string file, params (string Name, string Text)[] files) => Harness.Render(file, files);
 
 	//The base model with a1 sending b1 a share of the devices given, and more files.
 	private static (string, string)[] Sharing(string devices, params (string, string)[] more) =>

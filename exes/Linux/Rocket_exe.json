@@ -5,5 +5,5 @@
 	"Sources": [ "../demo/Pid.cpp", "../demo/fc/*.cpp", "../demo/motor/*.cpp", "../demo/pyro/*.cpp", "../demo/ground/*.cpp", "platform/Linux/NodeMain.cpp" ],
 	"Flags": [ "-ffunction-sections", "-fdata-sections" ],
 	"LinkFlags": [ "-Wl,--gc-sections" ],
-	"PreBuild": [ "$Bash: tools/scripts/generate.sh demo/configs Demo" ]
+	"PreBuild": [ "$Bash: tools/scripts/generate.sh demo/configs/Rocket_manifest.yaml Demo" ]
 }

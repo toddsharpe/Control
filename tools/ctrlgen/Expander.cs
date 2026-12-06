@@ -4,23 +4,21 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Ctrlgen;
 
 //One model file's text and the name diagnostics call it by.
 public sealed record SourceFile(string Name, string Text);
 
-//Gathers a configs directory's files and the calcs directory's beside it, their subfolders' too, running each *.gen and taking what it prints as the file its name says.
+//Reads a model from one root file, a manifest, a node or a file that stands alone, and every file it names in turn, each found at the path its kind and name fix under the configs directory; it reads no other file.
 public static class Expander
 {
-	//The kinds a configs file holds, each named by its file's suffix, as Pyro_node.yaml holds a node; a *.gen file's name with .gen removed must end in one.
-	public static readonly string[] Kinds = { "svc", "manifest", "const", "type", "enum", "struct", "node", "telem", "share", "cmd", "sm" };
+	//The kinds a model file holds, each named by its file's suffix and kept in a folder of that name under the configs, as node/Pyro_node.yaml holds a node; a *.gen file's name with .gen removed must end in one.
+	public static readonly string[] Kinds = { "svc", "manifest", "const", "type", "enum", "struct", "node", "telem", "share", "cmd", "sm", "calc" };
 
-	//The kind every file in the calcs directory holds.
-	public const string CalcKind = "calc";
-
-	//The kinds of the files that declare the constants, types and services a file that stands alone may name, which a render of one file reads from the configs.
-	public static readonly string[] Declaring = { "svc", "const", "type", "enum", "struct", "node", "sm" };
+	//The kinds a file may import, which declare the services, constants, types and node enums it names.
+	public static readonly string[] Importable = { "svc", "const", "type", "enum", "struct", "node" };
 
 	//What each kind is called where an error names one.
 	private static readonly Dictionary<string, string> Names = new()
@@ -39,6 +37,8 @@ public static class Expander
 		["calc"] = "calc"
 	};
 
+	private static readonly Regex Plain = new("^[A-Za-z_][A-Za-z0-9_]*$");
+
 	//The kind a file's name says it holds, <name>_<kind>.yaml, or null for none.
 	public static string KindOf(string name)
 	{
@@ -53,120 +53,100 @@ public static class Expander
 	//What a kind is called where an error names one.
 	public static string Describe(string kind) => Names.GetValueOrDefault(kind ?? "", "model");
 
+	//Where a file of a kind and name is under the configs: <kind>/<name>_<kind>.yaml.
+	public static string PathOf(string kind, string name) => $"{kind}/{name}_{kind}.yaml";
+
 	private static readonly TimeSpan GenTimeout = TimeSpan.FromSeconds(60);
 
-	//Reads every model file below the configs directory, then every calc below the calcs directory when there is one, each in path order, writing each generated one at the same place under its expand directory so its errors point somewhere real.
-	public static List<SourceFile> Load(string modelDir, string expandDir, Diagnostics diagnostics, string calcsDir = null, string calcsExpandDir = null)
+	//Reads the root file, then each file it names, wholly when a manifest or node names it and only for what it declares when imported, until nothing names a file unread.
+	public static ModelSyntax Load(ModelFiles files, string root, Diagnostics diagnostics)
 	{
-		List<SourceFile> sources = new();
-		Read(modelDir, expandDir, false, sources, diagnostics);
-		if (calcsDir != null)
-			Read(calcsDir, calcsExpandDir, true, sources, diagnostics);
-		return sources;
-	}
+		Parser parser = new(diagnostics);
+		Dictionary<string, (SourceFile Source, IReadOnlyList<FileReference> References, bool Whole)> read = new();
+		Queue<(string Path, bool Whole)> queue = new();
 
-	//Reads the configs a render of one file needs from the configs directory: only the files that declare constants and types, and never the file it renders.
-	public static List<SourceFile> LoadDeclaring(string modelDir, string expandDir, string rendered, Diagnostics diagnostics)
-	{
-		List<SourceFile> sources = new();
-		Read(modelDir, expandDir, false, sources, diagnostics, Declaring, Path.GetFullPath(rendered));
-		return sources;
-	}
-
-	//Reads one file a render stands alone on, running it when it is a *.gen, which must make a file of the kind given.
-	public static SourceFile LoadOne(string path, string kind, string expandDir, Diagnostics diagnostics)
-	{
-		string name = Path.GetFileName(path);
-		string produced = name.EndsWith(".gen") ? name[..^4] : name;
-		Location location = new(Relative(path), 1);
-		if (KindOf(produced) != kind)
+		void Follow(IEnumerable<FileReference> references, bool whole)
 		{
-			diagnostics.Error(location, $"'{name}' is not a {Describe(kind)} file, <name>_{kind}.yaml");
-			return null;
-		}
-		if (!File.Exists(path))
-		{
-			diagnostics.Error(null, $"no file '{path}'");
-			return null;
-		}
-		if (!name.EndsWith(".gen"))
-			return new SourceFile(Relative(path), File.ReadAllText(path));
-
-		string text = Run(path, Path.GetDirectoryName(Path.GetFullPath(path)), location, diagnostics);
-		if (text == null)
-			return null;
-		string expanded = Path.Combine(expandDir, produced);
-		Files.WriteIfChanged(expanded, text);
-		return new SourceFile(Relative(expanded), text);
-	}
-
-	//Reads a directory's model files, only those of a kind in only when it is given, leaving out the file at skip.
-	private static void Read(string dir, string expandDir, bool calcs, List<SourceFile> sources, Diagnostics diagnostics, string[] only = null, string skip = null)
-	{
-		if (!Directory.Exists(dir))
-		{
-			diagnostics.Error(null, $"no {(calcs ? "calcs" : "configs")} directory '{dir}'");
-			return;
-		}
-
-		IEnumerable<string> paths = Directory.GetFiles(dir, "*", SearchOption.AllDirectories)
-			.Select(i => Path.GetRelativePath(dir, i).Replace('\\', '/'))
-			.Where(i => !i.Split('/').Any(j => j.StartsWith('.')))
-			.OrderBy(i => i, StringComparer.Ordinal);
-		foreach (string relative in paths)
-		{
-			string path = Path.Combine(dir, relative);
-			string name = Path.GetFileName(path);
-			if (name.EndsWith(".md"))
-				continue;
-
-			Location location = new(Relative(path), 1);
-			string produced = name.EndsWith(".gen") ? name[..^4] : name;
-			string kind = KindOf(produced);
-			if ((only != null && !only.Contains(kind)) || Path.GetFullPath(path) == skip)
-				continue;
-			if (!calcs && kind == CalcKind)
+			foreach (FileReference r in references)
 			{
-				diagnostics.Error(location, $"'{name}' is a calc, which goes in the calcs directory beside the configs");
-				continue;
-			}
-			if (calcs && kind != CalcKind)
-			{
-				diagnostics.Error(location, $"'{name}' is not a calc; the calcs directory holds only <name>_calc.yaml and <name>_calc.yaml.gen files");
-				continue;
-			}
-
-			if (name.EndsWith(".gen"))
-			{
-				if (kind == null)
+				if (!Plain.IsMatch(r.Name))
 				{
-					diagnostics.Error(location, $"'{name}' names no model file; call it <name>_node.yaml.gen, <name>_share.yaml.gen and so on");
+					diagnostics.Error(r.Location, $"'{r.Name}' is not a plain name; a file is named by one, and found at {PathOf(r.Kind, "<name>")}");
 					continue;
 				}
-
-				string text = Run(path, Path.GetDirectoryName(path), location, diagnostics);
-				if (text == null)
+				string path = PathOf(r.Kind, r.Name);
+				if (!files.Exists(path))
+				{
+					diagnostics.Error(r.Location, $"{(r.Import ? $"import '{r.Name}_{r.Kind}'" : $"{Describe(r.Kind)} '{r.Name}'")} would be {path}, and there is no such file");
 					continue;
-
-				string expanded = Path.Combine(expandDir, Path.GetDirectoryName(relative), produced);
-				Files.WriteIfChanged(expanded, text);
-				sources.Add(new SourceFile(Relative(expanded), text));
-			}
-			else if (kind != null)
-			{
-				sources.Add(new SourceFile(Relative(path), File.ReadAllText(path)));
-			}
-			else
-			{
-				diagnostics.Error(location, $"'{name}' is not a model file, <name>_<kind>.yaml with a kind of {string.Join(", ", Kinds)} or {CalcKind}, or a .gen making one");
+				}
+				queue.Enqueue((path, whole && !r.Import));
 			}
 		}
+
+		if (!files.Exists(root))
+		{
+			diagnostics.Error(null, $"no file '{files.Show(root)}'");
+			return parser.Model;
+		}
+		queue.Enqueue((root, true));
+		while (queue.Count > 0)
+		{
+			(string path, bool whole) = queue.Dequeue();
+			if (read.TryGetValue(path, out var known))
+			{
+				if (whole && !known.Whole)
+				{
+					read[path] = (known.Source, known.References, true);
+					Follow(known.References.Where(i => !i.Declaring), true);
+				}
+				continue;
+			}
+
+			SourceFile source = files.Read(path, diagnostics);
+			IReadOnlyList<FileReference> references = source == null ? Array.Empty<FileReference>() : parser.Parse(source);
+			read[path] = (source, references, whole);
+			Follow(references.Where(i => whole || i.Declaring), whole);
+		}
+
+		foreach ((SourceFile source, IReadOnlyList<FileReference> references, _) in read.Values.Where(i => i.Source != null))
+		{
+			parser.Model.Imports[source.Name] = references.Where(i => i.Import)
+				.Select(i => read.GetValueOrDefault(PathOf(i.Kind, i.Name)).Source?.Name)
+				.Where(i => i != null)
+				.ToList();
+		}
+		return parser.Model;
 	}
 
-	public static bool IsModelFile(string name) => KindOf(name) != null;
+	//Finds the configs directory a root file is under and the file's path there: a manifest sits at the configs' top, and every other file in the folder its kind names.
+	public static bool Locate(string file, out string configs, out string path, Diagnostics diagnostics)
+	{
+		string name = Path.GetFileName(file);
+		string produced = name.EndsWith(".gen") ? name[..^4] : name;
+		string kind = KindOf(produced);
+		string folder = Path.GetDirectoryName(Path.GetFullPath(file));
+		configs = folder;
+		path = produced;
+		if (kind == null)
+		{
+			diagnostics.Error(null, $"'{name}' is not a model file, <name>_<kind>.yaml with a kind of {string.Join(", ", Kinds)}, or a .gen making one");
+			return false;
+		}
+		if (kind == "manifest")
+			return true;
+		if (Path.GetFileName(folder) != kind)
+		{
+			diagnostics.Error(null, $"'{file}' is not in a {kind} folder; a {Describe(kind)} file is found at <configs>/{PathOf(kind, "<name>")}");
+			return false;
+		}
+		configs = Path.GetDirectoryName(folder);
+		path = $"{kind}/{produced}";
+		return true;
+	}
 
 	//Runs one *.gen from its own directory and returns what it printed, or null after reporting why it failed.
-	private static string Run(string path, string directory, Location location, Diagnostics diagnostics)
+	internal static string Run(string path, string directory, Location location, Diagnostics diagnostics)
 	{
 		ProcessStartInfo start = new(Path.GetFullPath(path))
 		{
@@ -204,7 +184,67 @@ public static class Expander
 		}
 	}
 
-	private static string Relative(string path) => Path.GetRelativePath(Environment.CurrentDirectory, path);
+	internal static string Relative(string path) => Path.GetRelativePath(Environment.CurrentDirectory, path);
+}
+
+//Where a load reads a model's files, each by its path under the configs directory, as share/Fc_to_Pyro_share.yaml.
+public abstract class ModelFiles
+{
+	//Whether the configs hold the file at a path, or a *.gen that makes it.
+	public abstract bool Exists(string path);
+
+	//The file at a path, run from its *.gen when that is what the configs hold, or null after saying why it could not be.
+	public abstract SourceFile Read(string path, Diagnostics diagnostics);
+
+	//A path as an error shows it.
+	public virtual string Show(string path) => path;
+}
+
+//A configs directory on disk, each *.gen's output written at its path under the expand directory so its errors point somewhere real.
+public sealed class DiskFiles : ModelFiles
+{
+	private readonly string _configs;
+	private readonly string _expand;
+
+	public DiskFiles(string configs, string expand)
+	{
+		_configs = configs;
+		_expand = expand;
+	}
+
+	public override bool Exists(string path) => File.Exists(Path.Combine(_configs, path)) || File.Exists(Path.Combine(_configs, path + ".gen"));
+
+	public override SourceFile Read(string path, Diagnostics diagnostics)
+	{
+		string full = Path.Combine(_configs, path);
+		if (File.Exists(full))
+			return new SourceFile(Expander.Relative(full), File.ReadAllText(full));
+
+		string gen = full + ".gen";
+		string text = Expander.Run(gen, Path.GetDirectoryName(Path.GetFullPath(gen)), new Location(Expander.Relative(gen), 1), diagnostics);
+		if (text == null)
+			return null;
+		string expanded = Path.Combine(_expand, path);
+		Files.WriteIfChanged(expanded, text);
+		return new SourceFile(Expander.Relative(expanded), text);
+	}
+
+	public override string Show(string path) => Expander.Relative(Path.Combine(_configs, path));
+}
+
+//A model's files in memory, each by its path under the configs, as a test gives them.
+public sealed class MemoryFiles : ModelFiles
+{
+	private readonly IReadOnlyDictionary<string, string> _files;
+
+	public MemoryFiles(IReadOnlyDictionary<string, string> files)
+	{
+		_files = files;
+	}
+
+	public override bool Exists(string path) => _files.ContainsKey(path);
+
+	public override SourceFile Read(string path, Diagnostics diagnostics) => new(path, _files[path]);
 }
 
 //Writes generated files only when their text changes, so an unchanged model leaves timestamps alone.

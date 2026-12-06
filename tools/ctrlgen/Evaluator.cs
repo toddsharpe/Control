@@ -27,14 +27,16 @@ public sealed class Evaluator
 	private static readonly Dictionary<string, long> Units = new() { ["ns"] = 1, ["us"] = 1_000, ["ms"] = 1_000_000, ["s"] = 1_000_000_000 };
 
 	private readonly Diagnostics _d;
+	private readonly Visibility _visibility;
 	private readonly Dictionary<string, ConstantSyntax> _constants = new();
 	private readonly Dictionary<string, object> _values = new();
 	private readonly HashSet<string> _failed = new();
 	private readonly List<string> _evaluating = new();
 
-	public Evaluator(Diagnostics diagnostics)
+	public Evaluator(Diagnostics diagnostics, Visibility visibility)
 	{
 		_d = diagnostics;
+		_visibility = visibility;
 	}
 
 	public IEnumerable<ConstantSyntax> Constants => _constants.Values;
@@ -66,6 +68,11 @@ public sealed class Evaluator
 			case NumberSyntax n:
 				return Number(n.Text, out error);
 			case NameSyntax n:
+				if (_constants.TryGetValue(n.Name, out ConstantSyntax named) && !_visibility.Sees(n.Location, named.Location))
+				{
+					error = Visibility.Hidden($"constant '{n.Name}'", named.Location);
+					return null;
+				}
 				return Lookup(n.Name, out error);
 			case UnarySyntax u:
 			{

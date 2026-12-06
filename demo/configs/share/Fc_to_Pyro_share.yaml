@@ -1,5 +1,6 @@
 # The flight's phase, which the pyro board lights the engine on, fifty times a second.
 name: Fc_to_Pyro
+imports: [services_svc, Fc_node]
 period: 20ms
 service: Links
 devices:

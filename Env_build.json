@@ -15,7 +15,7 @@
 			]
 		},
 		{
-			# An exe per node of the vehicle, which tools/manifest.py writes from demo/configs/Rocket.manifest; change the manifest, not this list.
+			# An exe per node of the vehicle, which tools/manifest.py writes from demo/configs/Rocket_manifest.yaml; change the manifest, not this list.
 			"Name": "Rocket",
 			"Exes": [
 				{ "Name": "Linux/Rocket/fc1", "Toolchain": "Host" },

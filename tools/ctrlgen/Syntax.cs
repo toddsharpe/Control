@@ -253,8 +253,14 @@ public sealed class MachineSyntax
 }
 
 //Everything a model's files declare, in file order.
+//A model file one file names: the kind and name that fix its path, where it is named, whether it is an import, and whether it is read even when the file naming it is read only for what it declares.
+public sealed record FileReference(string Kind, string Name, Location Location, bool Import, bool Declaring);
+
 public sealed class ModelSyntax
 {
+	//The files each file imports, each by the name diagnostics call it.
+	public Dictionary<string, List<string>> Imports { get; } = new();
+
 	public List<ServiceSyntax> Services { get; } = new();
 
 	//The nodes the node files define.
@@ -263,19 +269,19 @@ public sealed class ModelSyntax
 	//The manifest's entries, each listing physical nodes of a node.
 	public List<NodeSyntax> Nodes { get; } = new();
 
-	//The vehicle manifests, of which a model has one at most.
+	//The vehicle's manifest, the root a whole build reads, of which a model has one at most.
 	public List<VehicleSyntax> Vehicles { get; } = new();
 
-	//The enums the model declares, each in a file of its own, which any node or calc names alone.
+	//The enums the model declares, each in a file of its own, which a file importing it names alone.
 	public List<EnumSyntax> Enums { get; } = new();
 
-	//The constants the model declares, which any expression names alone.
+	//The constants the model declares, which an expression in a file importing them names alone.
 	public List<ConstantSyntax> Constants { get; } = new();
 
-	//The typedefs the model declares, which any node or calc names alone.
+	//The typedefs the model declares, which a file importing them names alone.
 	public List<AliasSyntax> Aliases { get; } = new();
 
-	//The structs the model declares, each in a file of its own, which any node or calc names alone.
+	//The structs the model declares, each in a file of its own, which a file importing it names alone.
 	public List<StructSyntax> Structs { get; } = new();
 
 	public List<CalcSyntax> Calcs { get; } = new();

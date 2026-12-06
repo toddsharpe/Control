@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -65,46 +66,79 @@ internal static class Harness
 	{
 		if (files.Any(i => i.Name.EndsWith("_manifest.yaml")))
 			return Enumerable.Empty<(string Name, string Text)>();
-		IEnumerable<string> nodes = files.Where(i => i.Name.EndsWith("_node.yaml")).Select(i => Regex.Match(i.Text, @"(?m)^name: (\w+)")).Where(i => i.Success).Select(i => i.Groups[1].Value).Distinct();
-		return new[] { ("test_manifest.yaml", "vehicle: Test\nnodes:\n" + string.Concat(nodes.Select(i => $"  - node: {i}\n"))) };
+		IEnumerable<string> nodes = files.Where(i => i.Name.EndsWith("_node.yaml")).Select(i => i.Name[..^"_node.yaml".Length]).Distinct();
+		return new[] { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n" + string.Concat(nodes.Select(i => $"  - node: {i}\n"))) };
 	}
 
-	//The files with each node's file listing the machine or commands a file named after the node defines, as a_sm.yaml, as a test means by naming it so.
+	//The files with each machine or commands file no node lists listed by a, as a test means by giving it.
 	private static (string Name, string Text)[] Listed((string Name, string Text)[] files)
 	{
 		List<(string Name, string Text)> listed = files.ToList();
-		foreach ((string name, string text) in files.Where(i => i.Name.EndsWith("_sm.yaml") || i.Name.EndsWith("_cmd.yaml")))
+		int at = listed.FindIndex(i => i.Name == "a_node.yaml");
+		foreach ((string name, _) in files.Where(i => i.Name.EndsWith("_sm.yaml") || i.Name.EndsWith("_cmd.yaml")))
 		{
-			Match defined = Regex.Match(text, @"(?m)^name: (\w+)");
-			if (!defined.Success)
-				continue;
 			bool machine = name.EndsWith("_sm.yaml");
-			string node = name[..name.LastIndexOf('_')];
-			int at = listed.FindIndex(i => i.Name == $"{node}_node.yaml");
-			if (at < 0)
+			string defined = name[..name.LastIndexOf('_')];
+			string key = machine ? "machines" : "commands";
+			if (at < 0 || files.Any(i => i.Name.EndsWith("_node.yaml") && Regex.IsMatch(i.Text, $@"(?m)^{key}: .*\b{defined}\b")))
 				continue;
 
 			string file = listed[at].Text;
-			string key = machine ? "machines" : "commands";
 			Match existing = Regex.Match(file, $@"(?m)^{key}: (.*)$");
-			if (existing.Success && Regex.IsMatch(existing.Groups[1].Value, $@"\b{defined.Groups[1].Value}\b"))
-				continue;
 			Match rate = Regex.Match(file, @"(?m)^rate: .*\n");
 			if (!existing.Success)
-				file = file.Insert(rate.Index + rate.Length, machine ? $"machines: [{defined.Groups[1].Value}]\n" : $"commands: {defined.Groups[1].Value}\n");
+				file = file.Insert(rate.Index + rate.Length, machine ? $"machines: [{defined}]\n" : $"commands: {defined}\n");
 			else if (machine)
-				file = file.Remove(existing.Index, existing.Length).Insert(existing.Index, $"machines: [{existing.Groups[1].Value.Trim('[', ']')}, {defined.Groups[1].Value}]");
+				file = file.Remove(existing.Index, existing.Length).Insert(existing.Index, $"machines: [{existing.Groups[1].Value.Trim('[', ']')}, {defined}]");
 			listed[at] = (listed[at].Name, file);
 		}
 		return listed.ToArray();
 	}
 
+	//The files with each that lists no imports importing every services, constants, types, enum, struct and node file the test gives, so a test names what it likes; one that lists its own tests them.
+	private static (string Name, string Text)[] Imported((string Name, string Text)[] files)
+	{
+		string[] declaring = files.Select(i => i.Name).Where(i => Expander.Importable.Contains(Expander.KindOf(Path.GetFileName(i)))).Select(i => Path.GetFileName(i)[..^5]).Distinct().ToArray();
+		return files.Select(i =>
+		{
+			string own = Path.GetFileName(i.Name)[..^5];
+			string[] imports = declaring.Where(j => j != own).ToArray();
+			if (imports.Length == 0 || Regex.IsMatch(i.Text, "(?m)^imports:") || !Regex.IsMatch(i.Text, "(?m)^[a-z_]+:"))
+				return i;
+			return (i.Name, (i.Text.EndsWith('\n') ? i.Text : i.Text + "\n") + $"imports: [{string.Join(", ", imports)}]\n");
+		}).ToArray();
+	}
+
+	//Where a test's file goes under the configs: in its kind's folder, but a manifest at the top and a path the test gives as it is.
+	internal static string PathOf(string name)
+	{
+		string kind = Expander.KindOf(Path.GetFileName(name));
+		return name.Contains('/') || kind == null || kind == "manifest" ? name : $"{kind}/{name}";
+	}
+
+	//A test's files as a load reads them, each at its path under the configs, the last given winning.
+	internal static MemoryFiles Tree(IEnumerable<(string Name, string Text)> files)
+	{
+		Dictionary<string, string> tree = new();
+		foreach ((string name, string text) in files)
+			tree[PathOf(name)] = text;
+		return new MemoryFiles(tree);
+	}
+
 	internal static (GeneratorResult Result, Diagnostics Diagnostics) Generate(params (string Name, string Text)[] files)
 	{
 		Diagnostics diagnostics = new();
-		files = Listed(files);
-		List<SourceFile> sources = files.Concat(Manifest(files)).Select(i => new SourceFile(i.Name, i.Text)).ToList();
-		GeneratorResult result = Generator.Run(sources, "T", Generator.DefaultMtu, diagnostics);
+		files = Imported(Listed(files).Concat(Manifest(files)).ToArray());
+		string manifest = files.First(i => i.Name.EndsWith("_manifest.yaml")).Name;
+		GeneratorResult result = Generator.Run(Tree(files), PathOf(manifest), "T", Generator.DefaultMtu, diagnostics);
+		return (result, diagnostics);
+	}
+
+	//Renders one of the files alone, as ctrlgen does a file that is not a manifest, reading only what it names.
+	internal static (GeneratorResult Result, Diagnostics Diagnostics) Render(string file, params (string Name, string Text)[] files)
+	{
+		Diagnostics diagnostics = new();
+		GeneratorResult result = Generator.Standalone(Tree(Imported(files)), PathOf(file), "T", Generator.DefaultMtu, diagnostics);
 		return (result, diagnostics);
 	}
 

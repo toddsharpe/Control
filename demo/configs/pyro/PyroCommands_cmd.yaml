@@ -1,5 +1,0 @@
-# What the ground can set on the pyro board.
-name: PyroCommands
-service: Commands
-commands:
-  - { name: Cmd.Arm, type: bool }

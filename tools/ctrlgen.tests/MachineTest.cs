@@ -9,12 +9,12 @@ public class MachineTest
 	private const string Good = "name: M\noutputs: [{ name: Gear, type: i32 }]\ntriggers:\n  - { name: go, command: GO }\n  - { name: low, command: LOW, when: [Count <= 1, M.Enabled.nav == true] }\nstates:\n  - { name: Start, phase: Fly, transitions: { GO: Down } }\n  - { name: Down, phase: Fly, transitions: { LOW: Safe }, sequence: [{ time: 0, set: { Gear: 1 } }] }\n  - { name: Safe, sequence: [{ time: 2, set: { Gear: 0 } }] }\nphases: { Fly: [A, nav] }\n";
 
 	//The base model with a running the machine given.
-	private static (string, string)[] Running(string machine) => Harness.With("a_sm.yaml", "name: M\n" + machine);
+	private static (string, string)[] Running(string machine) => Harness.With("M_sm.yaml", "name: M\n" + machine);
 
 	[TestMethod]
 	public void AMachineGeneratesItsEnumsAndFields()
 	{
-		GeneratorResult result = Harness.Clean(Harness.With("a_sm.yaml", Good));
+		GeneratorResult result = Harness.Clean(Harness.With("M_sm.yaml", Good));
 		Machine machine = result.Model.Machines.Single();
 		CollectionAssert.AreEqual(new[] { "Start", "Down", "Safe" }, machine.States.Members.ToArray());
 		CollectionAssert.AreEqual(new[] { "NoCmd", "GO", "LOW" }, machine.Commands.Members.ToArray());
@@ -50,8 +50,8 @@ public class MachineTest
 	public void ATriggerReadsAScalarFieldAgainstALiteralOfItsType()
 	{
 		Harness.Fails("trigger 'go' reads 'Cuont', which is not a field of a1 (did you mean 'Count'?)", Running("triggers: [{ name: go, command: GO, when: [Cuont > 1] }]\nstates: [{ name: A, transitions: { GO: A } }]\n"));
-		Harness.Fails("'yes' is not a bool", Harness.Model("share_rx: [b_to_a]\n", "share_tx: [b_to_a]\n", ("a_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [b1.Seen == yes] }]\nstates: [{ name: A, transitions: { GO: A } }]\n"), Harness.Share("b_to_a", "100_000_000ns", "{ name: Seen, type: bool }")));
-		Harness.Fails("a f32[3]; compare one value", Harness.Lone("outputs: [{ name: V, type: \"f32[3]\" }]\n").Append(("a_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [V > 1] }]\nstates: [{ name: A, transitions: { GO: A } }]\n")).ToArray());
+		Harness.Fails("'yes' is not a bool", Harness.Model("share_rx: [b_to_a]\n", "share_tx: [b_to_a]\n", ("M_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [b1.Seen == yes] }]\nstates: [{ name: A, transitions: { GO: A } }]\n"), Harness.Share("b_to_a", "100_000_000ns", "{ name: Seen, type: bool }")));
+		Harness.Fails("a f32[3]; compare one value", Harness.Lone("outputs: [{ name: V, type: \"f32[3]\" }]\n").Append(("M_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [V > 1] }]\nstates: [{ name: A, transitions: { GO: A } }]\n")).ToArray());
 	}
 
 	[TestMethod]
@@ -64,7 +64,7 @@ public class MachineTest
 	[TestMethod]
 	public void AnotherNodesMachineTypesAField()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model(("c_node.yaml", "name: c\nrate: 10Hz\ncalcs: [{ calc: S }]\n"), ("S_calc.yaml", "name: S\noutputs: [{ name: Shown, type: a.M_State }]\n"), ("a_sm.yaml", Good)));
+		GeneratorResult result = Harness.Clean(Harness.Model(("c_node.yaml", "name: c\nrate: 10Hz\ncalcs: [{ calc: S }]\n"), ("S_calc.yaml", "name: S\noutputs: [{ name: Shown, type: a.M_State }]\n"), ("M_sm.yaml", Good)));
 		Assert.AreEqual("a.M_State", result.Model.Find("c1").Own.Single().Type.Schema);
 	}
 }
