@@ -22,11 +22,11 @@ public class EmitTest
 	};
 
 	[TestMethod]
-	public void EachPhysicalNodeLowersToSevenUnitsEachNodeToOneTheModelToFourAndEachDefinitionToOne()
+	public void EachPhysicalNodeLowersToSevenUnitsEachNodeToOneTheModelToFourEachDefinitionToOneAndEachCalcWithParamsToItsInstances()
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		IrProgram program = Lowering.Lower(result.Model);
-		Assert.AreEqual(3 * 7 + 3 + 4 + 3 + 2 + 1, program.Units.Count);
+		Assert.AreEqual(3 * 7 + 3 + 4 + 3 + 2 + 1 + 1, program.Units.Count);
 		Unit specs = program.Units.Single(i => i.Node?.Name == "a1" && i.Kind == UnitKind.Specs);
 		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "LISTENS", "At", "M", "Command" }, specs.Decls.Select(Name).ToArray());
 	}
@@ -84,7 +84,7 @@ public class EmitTest
 		StringAssert.Contains(fuse, "\t\t\tfloat& Fused;\n");
 		StringAssert.Contains(fuse, "\t\t\tfloat Sum = 0.0f;\n");
 		StringAssert.Contains(fuse, "\t\t\tfloat Gain = 1.0f;\n");
-		StringAssert.Contains(fuse, "static void Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const Control::cycle_t& cycle);");
+		StringAssert.Contains(fuse, "template <Params param>\n\t\tstatic void Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle);");
 		StringAssert.Contains(fuse, "#include \"t/a/Types.h\"");
 		StringAssert.Contains(Harness.Clean(Model).Files["t/calc/Sense.h"], "static void Run(const Outputs& out, const Control::cycle_t& cycle);");
 	}
@@ -97,8 +97,7 @@ public class EmitTest
 		StringAssert.Contains(calcs, "::T::Calc::Fuse::State Fuse = {};");
 		StringAssert.Contains(calcs, "::T::Calc::Fuse::Inputs inputs = { { state.Imu.Accel }, state.Mode };");
 		StringAssert.Contains(calcs, "::T::Calc::Fuse::Outputs outputs = { state.Fused };");
-		StringAssert.Contains(calcs, "::T::Calc::Fuse::Params params = { 0.5f };");
-		StringAssert.Contains(calcs, "::T::Calc::Fuse::Run(inputs, outputs, memory.Fuse, params, cycle);");
+		StringAssert.Contains(calcs, "::T::Calc::Fuse::Run<::T::Calc::Fuse::Params{ 0.5f }>(inputs, outputs, memory.Fuse, cycle);");
 
 		string node = result.Files["t/a1/Node.h"];
 		StringAssert.Contains(node, "Control::cycle_t cycle = { now, PERIOD };\n\t\t\t::T::A1::RunM(state, in, now);\n\t\t\t::T::A1::RunSense(state, in, memory, cycle);\n\t\t\tif (in.M.Enabled.Fuse)\n\t\t\t\t::T::A1::RunFuse(state, in, memory, cycle);\n");

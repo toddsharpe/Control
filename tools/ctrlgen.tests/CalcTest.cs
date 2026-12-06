@@ -47,7 +47,7 @@ public class CalcTest
 		Harness.Fails("a calc goes in a .calc file of its own", Harness.Model(("C.node", "calc C\n")));
 		Harness.Fails("a .calc file holds one calc; give this one a file of its own", Harness.Model(("C.calc", "calc C\noutput bool X\ncalc D\noutput bool Y\n")));
 		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model(("Run.calc", "calc Run\n")));
-		Harness.Fails("'take' is not a calc statement; expected param, input, prev, output or state", Harness.Model(("C.calc", "calc C\ntake u8 Count\n")));
+		Harness.Fails("'take' is not a calc statement; expected param, input, prev, output, state or init", Harness.Model(("C.calc", "calc C\ntake u8 Count\n")));
 		Harness.Fails("an input line takes no default", Harness.Model(("C.calc", "calc C\ninput u8 Count = 1\n")));
 	}
 
@@ -121,9 +121,36 @@ public class CalcTest
 		StringAssert.Contains(calcs, "inline void RunYaw(State& state, [[maybe_unused]] const Inputs& in, Memory& memory, const Control::cycle_t& cycle)");
 		StringAssert.Contains(calcs, "::T::Calc::Pid::Inputs inputs = { state.Target[1], state.Angle[1] };");
 		StringAssert.Contains(calcs, "::T::Calc::Pid::Outputs outputs = { state.Out.Yaw };");
-		StringAssert.Contains(calcs, "::T::Calc::Pid::Run(inputs, outputs, memory.Yaw, params, cycle);");
+		StringAssert.Contains(calcs, "::T::Calc::Pid::Run<::T::Calc::Pid::Params{ 2.0f }>(inputs, outputs, memory.Yaw, cycle);");
 		StringAssert.Contains(result.Files["t/calc/Pid.h"], "const float& Setpoint;");
 		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::A1::RunPitch(state, in, memory, cycle);\n\t\t\t::T::A1::RunYaw(state, in, memory, cycle);");
+	}
+
+	[TestMethod]
+	public void ACalcsParamsAreItsInitsAndRunsTemplateArgumentAndEachSetIsInstancedOnce()
+	{
+		const string roll = "calc Pid Roll\n\tKp = 2\n\tSetpoint = Target[0]\n\tMeasurement = Angle[1]\n\tCommand = Out.Roll\n";
+		GeneratorResult result = Harness.Clean(Harness.Model("calc Sense\n" + Loops + roll, ("Pid.calc", Pid + "init\n"), ("Sense.calc", Sensed)));
+		string header = result.Files["t/calc/Pid.h"];
+		StringAssert.Contains(header, "template <Params param>\n\t\tstatic void Init(const Inputs& in, const Outputs& out, State& self);");
+		StringAssert.Contains(header, "template <Params param>\n\t\tstatic void Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle);");
+		StringAssert.Contains(header, "@tparam param The values its instance set, constant where it compiles.");
+
+		string instances = result.Files["t/calc/instances/Pid.h"];
+		StringAssert.Contains(instances, "#include \"t/calc/Pid.h\"");
+		StringAssert.Contains(instances, "template void ::T::Calc::Pid::Init<::T::Calc::Pid::Params{ 1.5f }>(const ::T::Calc::Pid::Inputs&, const ::T::Calc::Pid::Outputs&, ::T::Calc::Pid::State&);");
+		StringAssert.Contains(instances, "template void ::T::Calc::Pid::Run<::T::Calc::Pid::Params{ 2.0f }>(const ::T::Calc::Pid::Inputs&, const ::T::Calc::Pid::Outputs&, ::T::Calc::Pid::State&, const Control::cycle_t&);");
+		Assert.AreEqual(2, instances.Split("::Run<").Length - 1);
+		Assert.AreEqual(2, instances.Split("::Init<").Length - 1);
+
+		string calcs = result.Files["t/a1/Calcs.h"];
+		StringAssert.Contains(calcs, "inline void InitRoll(State& state, [[maybe_unused]] const Inputs& in, Memory& memory)");
+		StringAssert.Contains(calcs, "::T::Calc::Pid::Init<::T::Calc::Pid::Params{ 2.0f }>(inputs, outputs, memory.Roll);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::A1::InitPitch(state, in, memory);\n\t\t\t::T::A1::InitYaw(state, in, memory);\n\t\t\t::T::A1::InitRoll(state, in, memory);");
+
+		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
+		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");
+		Harness.Fails("calc 'Pid' says init twice", Harness.Model("calc Sense\n" + Loops, ("Pid.calc", Pid + "init\ninit\n"), ("Sense.calc", Sensed)));
 	}
 
 	[TestMethod]

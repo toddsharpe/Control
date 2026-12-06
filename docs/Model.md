@@ -127,6 +127,25 @@ calc Pid YawPid
   - `state` is what it keeps between cycles, apart for each instance.
   - `param` is a value each instance sets or leaves at its default. An output may start at a param, as the
     demo's `Actuator` does with `output f32 Position = Start`.
+  - `init`, a line alone, gives the calc an `Init`, which each instance runs once before its node's first cycle,
+    in the node's order, as the demo's `BoardWrite` drives its board safe.
+- **Its code** is C++ the calc's sources define: `Run`, and `Init` with `init`, each taking only the parts the calc
+  has. A calc with params takes them as its functions' template argument, an instance's own values constant where
+  it compiles, so `if constexpr (param.Ki != 0.0f)` leaves out what an instance never does:
+
+  ```cpp
+  template <Demo::Calc::Pid::Params param>
+  void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
+  {
+  	...
+  }
+
+  #include "demo/calc/instances/Pid.h"
+  ```
+
+  ctrlgen writes `calc/instances/<Calc>.h`, which instances `Init` and `Run` for each set of params the model's
+  instances give, once however many share it; the sources include it after defining them. A test may instance
+  them for values of its own the same way.
 - **An instance**, `calc <Calc> [<Name>]` in a node's file, is followed by its lines, `<local> = <global>`:
   - **A port** is wired to the node's field by name. An input may read one element of an array field, as
     `Imu.Gyro[0]`, or one member of a struct field, as `Nav.Angle.Pitch`. An output writes a whole field, so it
@@ -134,8 +153,8 @@ calc Pid YawPid
     for one node, such as `Nav`.
   - **A param** is given a value of its type ([Constants and expressions](#constants-and-expressions)).
   - **The name** is the calc's when left out, and must be given to instance a calc twice. Each instance gets a
-    generated function, `RunPitchPid`, which binds its wiring and calls the calc's one `Run`, and keeps its own
-    state.
+    generated function, `RunPitchPid`, which binds its wiring and calls the calc's `Run` with its params, and with
+    `init` an `InitPitchPid`, and keeps its own state.
   - **A wire is checked:** each field must exist on the node with the port's type, so a rename or retype that
     misses a wire fails at the wire's line, or at the port's line when it is wired by name.
 - **A node** has a rate whose period is a whole number of nanoseconds, and its physical nodes have names of at most
@@ -154,7 +173,7 @@ calc Pid YawPid
   each struct member's own default.
 - **Names** are C++ identifiers that are not keywords and do not end in `_t`. A field's first part may not be
   `Rx`, a node's name or one of the node's machines, which name the fields generated code adds. A calc may not be
-  called `Inputs`, `Outputs`, `State`, `Params` or `Run`, which its header declares, no node may be called
+  called `Inputs`, `Outputs`, `State`, `Params`, `Init` or `Run`, which its header declares, no node may be called
   `calc`, and a node's instances have names of their own.
 
 ## Constants and expressions

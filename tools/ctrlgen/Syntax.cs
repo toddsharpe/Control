@@ -152,6 +152,9 @@ public sealed class CalcSyntax
 
 	public Location Location { get; init; }
 
+	//Whether the calc has an Init, which each instance runs once before its first cycle.
+	public bool Init { get; set; }
+
 	public List<FieldSyntax> Params { get; } = new();
 
 	public List<InputSyntax> Inputs { get; } = new();

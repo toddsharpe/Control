@@ -35,7 +35,8 @@ namespace
 	constexpr float PER_RATE = 0.05f;
 }
 
-void Demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Params&, const Control::cycle_t& cycle)
+template <Demo::Calc::Actuator::Params>
+void Demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 
@@ -64,3 +65,5 @@ void Demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Param
 
 	out.Current = IDLE + PER_RATE * std::fabs(out.Velocity);
 }
+
+#include "demo/calc/instances/Actuator.h"

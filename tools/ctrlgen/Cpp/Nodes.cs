@@ -27,6 +27,9 @@ public sealed record CppAlias(string Name, string Type, CppDox Dox = null) : Cpp
 
 public sealed record CppStaticAssert(string Condition, string Message) : CppDecl((CppDox)null);
 
+//An explicit instantiation of a function template: template void <Function>(<Params>);.
+public sealed record CppInstantiation(string Function, IReadOnlyList<string> Params) : CppDecl((CppDox)null);
+
 //A function; a null body declares it, OneLine puts a single-statement body on the signature's line, and Template heads a generic one.
 public sealed record CppFunction(string Specifiers, string Returns, string Name, IReadOnlyList<string> Params, IReadOnlyList<CppStmt> Body, CppDox Dox, bool OneLine = false, string Template = null) : CppDecl(Dox);
 
