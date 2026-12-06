@@ -81,7 +81,8 @@ or a machine. A rename that misses a reader fails at that reader, in ctrlgen or 
 | | |
 |---|---|
 | [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
-| [src/control/](src/control) | the portable runtime: wire packing, frames, commands, the in-process bus, the node and run loops, simulation |
+| [src/control/](src/control) | the portable runtime: wire packing, frames, commands, and the node and run loops |
+| [src/sim/](src/sim) | what only a simulation uses: the in-process bus and simulated time |
 | [demo/](demo) | the demo: its configs, a folder per node type with its calcs' code, the code they share, its program header and its transcript |
 | [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their configs |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |

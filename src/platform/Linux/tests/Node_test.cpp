@@ -1,16 +1,16 @@
 #include "Asserts.h"
 #include "check/Model.h"
-#include "control/Bus.h"
 #include "control/Command.h"
 #include "control/Node.h"
-#include "control/Sim.h"
 #include "platform/Linux/Udp.h"
+#include "sim/Bus.h"
+#include "sim/Sim.h"
 #include <cstdio>
 #include <cstring>
 
 void NodeTests()
 {
-	using bus_t = control::Bus<check::NODE_COUNT>;
+	using bus_t = sim::Bus<check::NODE_COUNT>;
 
 	/*
 	 * Step 1: Take a link or a runner by what it offers, with no base class: a bus port and a socket are links, a node a runner.
@@ -20,7 +20,7 @@ void NodeTests()
 	static_assert(!control::Transport<check::alpha::State>);
 	static_assert(control::Runner<control::Node<check::alpha::Node, bus_t::Port>>);
 	static_assert(!control::Runner<bus_t::Port>);
-	static_assert(control::Gcd<10 * control::MILLISECOND, 20 * control::MILLISECOND, 100 * control::MILLISECOND>() == 10 * control::MILLISECOND);
+	static_assert(sim::Gcd<10 * control::MILLISECOND, 20 * control::MILLISECOND, 100 * control::MILLISECOND>() == 10 * control::MILLISECOND);
 
 	/*
 	 * Step 2: Listen on each service carrying a frame for the node: alpha on Links for Back and Commands for its commands, beta on Links, the ground on Telemetry.
@@ -51,7 +51,7 @@ void NodeTests()
 		if (now == 200 * control::MILLISECOND)
 			control::SendCommand<check::alpha::command::Cmd_Go>(operator_port, true, now);
 	};
-	control::Simulate(control::SECOND, operate, alpha, beta, ground);
+	sim::Simulate(control::SECOND, operate, alpha, beta, ground);
 	fclose(stdout);
 	stdout = console;
 
@@ -107,7 +107,7 @@ void NodeTests()
 		auto watcher = control::MakeNode<check::beta::Node>(b);
 		FILE* const shown = stdout;
 		stdout = fopen("/dev/null", "w");
-		control::Simulate(10 * control::MILLISECOND, [](const control::nano_t) {}, sender, watcher);
+		sim::Simulate(10 * control::MILLISECOND, [](const control::nano_t) {}, sender, watcher);
 		fclose(stdout);
 		stdout = shown;
 		Assert(watcher.Inputs().Watch.CurrentState == check::beta::Watch_State::Watching);

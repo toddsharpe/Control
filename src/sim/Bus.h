@@ -8,7 +8,7 @@
 #include <cstring>
 #include <span>
 
-namespace control
+namespace sim
 {
 	/**
 	 * Every node's inbox in one process, so a whole model runs in one program with no sockets: a frame sent to a service lands in each inbox subscribed to it.
@@ -112,7 +112,7 @@ namespace control
 		struct slot_t
 		{
 			size_t length;
-			uint8_t bytes[MAX_FRAME];
+			uint8_t bytes[control::MAX_FRAME];
 		};
 
 		struct inbox_t
@@ -131,7 +131,7 @@ namespace control
 					continue;
 
 				inbox_t& inbox = inboxes[node];
-				if (length > MAX_FRAME || inbox.write - inbox.read == T_depth)
+				if (length > control::MAX_FRAME || inbox.write - inbox.read == T_depth)
 				{
 					dropped++;
 					sent = false;
@@ -166,5 +166,5 @@ namespace control
 		size_t dropped;
 	};
 
-	static_assert(Transport<Bus<1>::Port>);
+	static_assert(control::Transport<Bus<1>::Port>);
 }
