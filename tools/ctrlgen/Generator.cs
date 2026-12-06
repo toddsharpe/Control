@@ -14,13 +14,10 @@ public static class Generator
 	//The largest UDP payload an Ethernet frame carries unfragmented.
 	public const int DefaultMtu = 1472;
 
-	public static GeneratorResult Run(IReadOnlyList<SourceFile> sources, string ns, int mtu, Diagnostics diagnostics)
+	//Generates the vehicle a manifest lists: every node it names and every file they name in turn.
+	public static GeneratorResult Run(ModelFiles sources, string manifest, string ns, int mtu, Diagnostics diagnostics)
 	{
-		Parser parser = new(diagnostics);
-		foreach (SourceFile source in sources)
-			parser.Parse(source);
-
-		Model model = Resolver.Resolve(parser.Model, ns, mtu, diagnostics);
+		Model model = Resolver.Resolve(Expander.Load(sources, manifest, diagnostics), ns, mtu, diagnostics);
 		Dictionary<string, string> files = new();
 		if (diagnostics.Failed)
 			return new GeneratorResult(model, files);
@@ -36,14 +33,10 @@ public static class Generator
 		return new GeneratorResult(model, files);
 	}
 
-	//Renders the header of each file among the sources that stands alone, a telemetry, share, commands block or calc, from the constants and types the rest declare, with no node or manifest in view.
-	public static GeneratorResult Standalone(IReadOnlyList<SourceFile> sources, string ns, int mtu, Diagnostics diagnostics)
+	//Renders the header of a file that stands alone, a telemetry, share, commands block or calc, or of each such file a node names, from what their imports declare, with no manifest in view.
+	public static GeneratorResult Standalone(ModelFiles sources, string root, string ns, int mtu, Diagnostics diagnostics)
 	{
-		Parser parser = new(diagnostics);
-		foreach (SourceFile source in sources)
-			parser.Parse(source);
-
-		Model model = Resolver.Standalone(parser.Model, ns, mtu, diagnostics);
+		Model model = Resolver.Standalone(Expander.Load(sources, root, diagnostics), ns, mtu, diagnostics);
 		Dictionary<string, string> files = new();
 		if (diagnostics.Failed)
 			return new GeneratorResult(model, files);

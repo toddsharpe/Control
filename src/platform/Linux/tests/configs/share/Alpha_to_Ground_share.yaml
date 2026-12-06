@@ -1,5 +1,6 @@
 # Members of a struct field to the ground, on alpha's odd cycles once the ground has set Go.
 name: Alpha_to_Ground
+imports: [services_svc]
 period: 20ms
 phase: 10ms
 service: Telemetry

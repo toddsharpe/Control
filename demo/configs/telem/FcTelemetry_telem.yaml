@@ -1,0 +1,27 @@
+# What the flight computer tells the ground, ten times a second.
+name: FcTelemetry
+imports: [services_svc, Rocket_const, units_type, Axes_struct, Fc_node, Motor_node, Pyro_node]
+period: TelemetryPeriod
+service: Telemetry
+devices:
+  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Flight.CurrentPhase, type: Fc.Flight_Phase }
+  - { name: Flight.Recovery.Beacon, type: bool }
+  - { name: Nav.Altitude, type: Meters }
+  - { name: Nav.Velocity, type: f32 }
+  - { name: Nav.Angle, type: Axes }
+  - { name: Gnc.Target, type: Axes }
+  - { name: Gnc.Gimbal.Pitch, type: f32 }
+  - { name: Gnc.Gimbal.Yaw, type: f32 }
+  - { name: Baro.Pressure, type: f32 }
+  - { name: Stats.Apogee, type: Meters }
+  - { name: Cmd.Arm, type: bool }
+  - { name: Cmd.Launch, type: bool }
+  - { name: pyro1.Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: motor1.Drive.CurrentState, type: Motor.Drive_State }
+  - { name: motor2.Drive.CurrentState, type: Motor.Drive_State }
+  - { name: motor1.Axis.Position, type: f32 }
+  - { name: motor2.Axis.Position, type: f32 }
+  - { name: Rx.motor1.Motor_to_Fc.Count, type: u32 }
+  - { name: Rx.motor2.Motor_to_Fc.Count, type: u32 }
+  - { name: Rx.pyro1.Pyro_to_Fc.Count, type: u32 }

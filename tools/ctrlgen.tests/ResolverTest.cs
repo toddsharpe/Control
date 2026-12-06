@@ -12,14 +12,14 @@ public class ResolverTest
 	[TestMethod]
 	public void ANodeNameFitsTheHeader()
 	{
-		Harness.Fails("longer than the 7 characters a frame header carries", ("a_node.yaml", "name: toolongname\nrate: 10Hz\n"));
+		Harness.Fails("longer than the 7 characters a frame header carries", ("toolongname_node.yaml", "name: toolongname\nrate: 10Hz\n"));
 	}
 
 	[TestMethod]
-	public void ANodeIsDeclaredOnce()
+	public void ANodeIsNamedByItsFileAndApartFromEveryOther()
 	{
-		Harness.Fails("node 'a' is defined twice, first at x_node.yaml:1", ("x_node.yaml", "name: a\nrate: 10Hz\n"), ("y_node.yaml", "name: a\nrate: 10Hz\n"));
-		Harness.Fails("nodes 'a' and 'A' would share the namespace A", ("x_node.yaml", "name: a\nrate: 10Hz\n"), ("y_node.yaml", "name: A\nrate: 10Hz\n"));
+		Harness.Fails("'a' is not its file's name; x_node.yaml defines x, since a file is found by the name it defines", ("x_node.yaml", "name: a\nrate: 10Hz\n"));
+		Harness.Fails("nodes 'a' and 'A' would share the namespace A", ("a_node.yaml", "name: a\nrate: 10Hz\n"), ("A_node.yaml", "name: A\nrate: 10Hz\n"));
 	}
 
 	[TestMethod]
@@ -113,12 +113,10 @@ public class ResolverTest
 		Assert.IsNotNull(result.Model.Find("a1").Find("Cmd.Go"));
 		Assert.IsFalse(result.Model.Find("b1").Machines.Any());
 
-		Harness.Fails("a lists machine 'Q', which no _sm.yaml file defines", Harness.Model("machines: [Q]\n"));
-		Harness.Fails("machine 'M' is listed by no node; add it to the machines of each node that runs it", Harness.Model(("M_sm.yaml", machine)));
-		Harness.Fails("machine 'M' is defined twice, first at M_sm.yaml:1", Harness.Model("machines: [M]\n", ("M_sm.yaml", machine), ("N_sm.yaml", machine)));
+		Harness.Fails("machine 'Q' would be sm/Q_sm.yaml, and there is no such file", Harness.Model("machines: [Q]\n"));
+		Harness.Fails("'M' is not its file's name; N_sm.yaml defines N, since a file is found by the name it defines", Harness.Model("machines: [M, N]\n", ("M_sm.yaml", machine), ("N_sm.yaml", machine)));
 		Harness.Fails("a machine file holds one document; give the second a file of its own", Harness.Model("machines: [M]\n", ("M_sm.yaml", machine + "---\nname: N\nstates: [{ name: S }]\n")));
-		Harness.Fails("a lists commands 'Q', which no _cmd.yaml file defines", Harness.Model("commands: Q\n"));
-		Harness.Fails("commands 'Cmds' are listed by no node; name it as the commands of each node that takes them", Harness.Model(("Cmds_cmd.yaml", commands)));
+		Harness.Fails("commands 'Q' would be cmd/Q_cmd.yaml, and there is no such file", Harness.Model("commands: Q\n"));
 		Harness.Fails("expected the commands block the node takes, one at most", Harness.Model("commands: [X, Y]\n", ("X_cmd.yaml", "name: X\nservice: C\ncommands: [{ name: Cmd.A, type: bool }]\n"), ("Y_cmd.yaml", "name: Y\nservice: C\ncommands: [{ name: Cmd.B, type: bool }]\n")));
 	}
 }

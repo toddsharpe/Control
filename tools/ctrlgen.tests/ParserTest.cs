@@ -16,7 +16,7 @@ public class ParserTest
 	public void AnErrorNamesItsFileAndLine()
 	{
 		(GeneratorResult _, Diagnostics diagnostics) = Harness.Generate(Harness.Lone("outputs:\n  - { name: X, type: f32 }\n  - { name: Y, type: f32, default: $1 }\n"));
-		Assert.AreEqual("W_calc.yaml:4: error: unexpected character '$'", diagnostics.Errors[0].ToString());
+		Assert.AreEqual("calc/W_calc.yaml:4: error: unexpected character '$'", diagnostics.Errors[0].ToString());
 	}
 
 	[TestMethod]
@@ -31,7 +31,7 @@ public class ParserTest
 		Harness.Fails("'speed' is not one of a node's properties: name, rate, console, commands, machines, telemetry, share_tx, share_rx, enums, calcs", ("a_node.yaml", "name: a\nrate: 10Hz\nspeed: 3\n"));
 		Harness.Fails("a node needs 'rate'", ("a_node.yaml", "name: a\n"));
 		Harness.Fails("a telemetry needs 'service'", Harness.Model("telemetry: [At]\n", ("At_telem.yaml", "name: At\nperiod: 100ms\ndevices: [{ name: Count, type: u8 }]\n")));
-		Harness.Fails("a sequence's entry sets outputs at its time, or ends the state with a timeout", Harness.With("a_sm.yaml", "name: M\nstates:\n  - { name: S, sequence: [{ time: 1 }] }\n"));
+		Harness.Fails("a sequence's entry sets outputs at its time, or ends the state with a timeout", Harness.With("M_sm.yaml", "name: M\nstates:\n  - { name: S, sequence: [{ time: 1 }] }\n"));
 	}
 
 	[TestMethod]

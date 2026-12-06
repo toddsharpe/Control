@@ -28,18 +28,18 @@ public class DefinitionTest
 	}
 
 	[TestMethod]
-	public void EachDefinitionIsDefinedOnce()
+	public void EachDefinitionIsNamedByItsFile()
 	{
-		Harness.Fails("'a_to_b' is defined twice, first at a_to_b_share.yaml:1", Harness.Model("share_tx: [a_to_b]\n", "share_rx: [a_to_b]\n",
-			Harness.Share("a_to_b", "100ms", Count), ("again_share.yaml", "name: a_to_b\nperiod: 100ms\nservice: S\ndevices: [" + Count + "]\n")));
+		Harness.Fails("'a_to_c' is not its file's name; a_to_b_share.yaml defines a_to_b, since a file is found by the name it defines", Harness.Model("share_tx: [a_to_b]\n", "share_rx: [a_to_b]\n",
+			("a_to_b_share.yaml", "name: a_to_c\nperiod: 100ms\nservice: S\ndevices: [" + Count + "]\n")));
 	}
 
 	[TestMethod]
 	public void EveryDefinitionIsSentAndEveryListingDefined()
 	{
 		Harness.Fails("share 'a_to_b' is sent by no node; add it to its sender's share_tx", Harness.Model("", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
-		Harness.Fails("a1 lists share 'a_to_bx', which no _share.yaml file defines (did you mean 'a_to_b'?)", Harness.Model("share_tx: [a_to_bx]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
-		Harness.Fails("a1 lists telemetry 'a_to_b', which no _telem.yaml file defines", Harness.Model("telemetry: [a_to_b]\nshare_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
+		Harness.Fails("share 'a_to_bx' would be share/a_to_bx_share.yaml, and there is no such file", Harness.Model("share_tx: [a_to_bx]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
+		Harness.Fails("telemetry 'a_to_b' would be telem/a_to_b_telem.yaml, and there is no such file", Harness.Model("telemetry: [a_to_b]\nshare_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 		Harness.Fails("a1 lists 'a_to_b' twice", Harness.Model("share_tx: [a_to_b, a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 	}
 
@@ -49,11 +49,24 @@ public class DefinitionTest
 		GeneratorResult result = Harness.Clean(Harness.Model("share_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 		CollectionAssert.AreEqual(new[] { "b1" }, result.Model.Messages.Single().Receivers.Select(i => i.Name).ToArray());
 
-		Harness.Fails("share 'Status' is named for no route; name it <Sender>_to_<Receiver> after the nodes it goes between, as a_to_b", Harness.Model("share_tx: [Status]\n", "share_rx: [Status]\n", Harness.Share("Status", "100ms", Count)));
+		Harness.Fails("share 'Status' is named for no route; name it <Sender>_to_<Receiver> after the nodes it goes between, as a_to_b, or <Sender>_to_<Receiver>_<Label> for another share on the route, as a_to_b_Status", Harness.Model("share_tx: [Status]\n", "share_rx: [Status]\n", Harness.Share("Status", "100ms", Count)));
 		Harness.Fails("b lists 'a_to_b' in its share_tx, which by its name a sends", Harness.Model("share_rx: [a_to_b]\n", "share_tx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 		Harness.Fails("a lists 'a_to_b' in its share_rx, which by its name goes to b", Harness.Model("share_tx: [a_to_b]\nshare_rx: [a_to_b]\n", "", Harness.Share("a_to_b", "100ms", Count)));
 		Harness.Fails("share 'a_to_b' goes to b, whose node file lists it in no share_rx", Harness.Model("share_tx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
-		Harness.Fails("b lists share 'c_to_b' in its share_rx, which no _share.yaml file defines", Harness.Model("", "share_rx: [c_to_b]\n"));
+		Harness.Fails("share 'c_to_b' would be share/c_to_b_share.yaml, and there is no such file", Harness.Model("", "share_rx: [c_to_b]\n"));
+	}
+
+	[TestMethod]
+	public void ARouteCarriesAnotherShareUnderALabelAfterItsReceiver()
+	{
+		GeneratorResult result = Harness.Clean(Harness.Model("share_tx: [a_to_b, a_to_b_Slow]\n", "share_rx: [a_to_b, a_to_b_Slow]\n",
+			Harness.Share("a_to_b", "100ms", Count), Harness.Share("a_to_b_Slow", "1s", "{ name: Baro.Altitude, type: f32 }")));
+		CollectionAssert.AreEqual(new[] { "a1.a_to_b", "a1.a_to_b_Slow" }, result.Model.Messages.Select(i => i.FullName).ToArray());
+		Assert.IsTrue(result.Model.Messages.All(i => i.Receivers.Single().Name == "b1"));
+		Assert.AreEqual(1_000_000_000L, result.Model.Messages[1].Period);
+
+		Harness.Fails("share 'a_to_b_x' could go from a to b or from a to b_x; name it so only one route reads from it",
+			Harness.Model("share_tx: [a_to_b_x]\n", "", Harness.Share("a_to_b_x", "100ms", Count), ("b_x_node.yaml", "name: b_x\nrate: 10Hz\nshare_rx: [a_to_b_x]\n")));
 	}
 
 	[TestMethod]

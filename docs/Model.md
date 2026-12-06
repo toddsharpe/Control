@@ -1,7 +1,6 @@
 # The model
 
-A model is a `configs` directory of YAML files and, beside it, a `calcs` directory of the calcs its nodes instance,
-their subfolders' included, each read in path order. A file is named `<name>_<kind>.yaml`, its kind saying what it
+A model is a `configs` directory of YAML files. A file is named `<name>_<kind>.yaml`, its kind saying what it
 holds, and is one YAML document: a mapping of named properties. A property its kind does not take is an error, and
 so is one it needs and lacks. A `#` starts a comment.
 - **A scalar** holds an expression, a type or a field's name, as `period: TelemetryPeriod / 2`.
@@ -10,54 +9,63 @@ so is one it needs and lacks. A `#` starts a comment.
   `{ name: Imu.Accel, type: "f32[3]" }`.
 - **An error** names the file and the line of the property or item it is about.
 
-By convention:
-- **A subfolder per node** holds that node's files: its `_node.yaml`, its commands and machines, and the telemetry it
-  sends.
-- **`share/`** holds every share, each named for its route, `<Sender>_to_<Receiver>`, with the nodes' names as
-  their files write them: `Fc_to_Pyro_share.yaml` goes from `Fc` to `Pyro`.
-- **The configs root** holds what no one node owns: the services, the vehicle's manifest, the model's constants,
-  enums, typedefs and structs, and any telemetry several nodes list.
-- **The calcs directory** holds every calc, a recipe no node owns, which any node may instance.
+## How ctrlgen finds the files
+
+ctrlgen never looks through a directory. It starts from one file and reads only what that file names, and what
+those files name in turn:
+- **The vehicle's manifest** is the root of a whole build. It names its nodes, each node's file names the commands,
+  machines, telemetry, shares and calcs it has, and each of those names the files it imports.
+- **A name fixes a path.** A file of a kind is at `<kind>/<name>_<kind>.yaml` under the configs, so a node's
+  `share_tx: [Fc_to_Pyro]` is `share/Fc_to_Pyro_share.yaml` and its `calcs: [{ calc: Pid }]` is
+  `calc/Pid_calc.yaml`. The manifest sits at the top of the configs. A name with no file is an error where it is
+  named.
+- **A file's `name` is its file's**, `name: Fc_to_Pyro` in `Fc_to_Pyro_share.yaml`, since the name is how it is
+  found.
+- **A file sees what it declares and what it imports.** `imports: [services_svc, Rocket_const, Fc_node]` names the
+  services, constants, types, enum, struct and node files whose declarations the file names, each by its name and
+  kind, and their imports in turn. Naming a service, constant, typedef, struct or enum another file declares without
+  importing it is an error naming the import, and so is naming a node's enum, `Fc.Flight_State`, without importing
+  the node. So every file that stands alone renders from its imports alone.
+- **A file nothing names is never read**, whatever it holds.
 
 ```
 demo/configs/
-  services_svc.yaml  Rocket_manifest.yaml  Rocket_const.yaml  units_type.yaml
-  Axes_struct.yaml  BoardInputs_struct.yaml  BoardOutputs_struct.yaml
-  fc/        Fc_node.yaml  FcCommands_cmd.yaml  Flight_sm.yaml  FcTelemetry_telem.yaml  FcRadio_telem.yaml  FcLog_telem.yaml
-  motor/     Motor_node.yaml  Drive_sm.yaml  MotorTelemetry_telem.yaml
-  pyro/      Pyro_node.yaml  PyroCommands_cmd.yaml  Seq_sm.yaml  PyroTelemetry_telem.yaml
-  ground/    Ground_node.yaml
-  share/     Fc_to_Motor_share.yaml  Fc_to_Pyro_share.yaml  Motor_to_Fc_share.yaml  Pyro_to_Fc_share.yaml
-demo/calcs/
-  Vehicle_calc.yaml  Nav_calc.yaml  Guide_calc.yaml  Pid_calc.yaml  *Detect_calc.yaml  Actuator_calc.yaml
-  BoardRead_calc.yaml  Latch_calc.yaml  BoardWrite_calc.yaml  Print_calc.yaml
+  Rocket_manifest.yaml
+  svc/      services_svc.yaml
+  const/    Rocket_const.yaml
+  type/     units_type.yaml
+  struct/   Axes_struct.yaml  BoardInputs_struct.yaml  BoardOutputs_struct.yaml
+  node/     Fc_node.yaml  Motor_node.yaml  Pyro_node.yaml  Ground_node.yaml
+  cmd/      FcCommands_cmd.yaml  PyroCommands_cmd.yaml
+  sm/       Flight_sm.yaml  Drive_sm.yaml  Seq_sm.yaml
+  telem/    FcTelemetry_telem.yaml  FcRadio_telem.yaml  FcLog_telem.yaml  MotorTelemetry_telem.yaml  PyroTelemetry_telem.yaml
+  share/    Fc_to_Motor_share.yaml  Fc_to_Pyro_share.yaml  Motor_to_Fc_share.yaml  Pyro_to_Fc_share.yaml
+  calc/     Vehicle_calc.yaml  Nav_calc.yaml  Guide_calc.yaml  Pid_calc.yaml  *Detect_calc.yaml  Actuator_calc.yaml
+            BoardRead_calc.yaml  Latch_calc.yaml  BoardWrite_calc.yaml  Print_calc.yaml
 ```
 
-A `_node.yaml` file defines a node, and the vehicle's manifest lists the physical nodes, two of `Motor` for the
-demo's two motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
+A node file defines a node, and the vehicle's manifest lists the physical nodes, two of `Motor` for the demo's two
+motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 
-| File | Holds |
-|---|---|
-| `<Vehicle>_manifest.yaml` | the vehicle and its physical nodes, by node ([Nodes and the vehicle](#nodes-and-the-vehicle)) |
-| `<Node>_node.yaml` | a node: its enums, calc instances, and the telemetry and shares it sends and receives |
-| `<name>_const.yaml` | constants, any number ([Constants and expressions](#constants-and-expressions)) |
-| `<Name>_enum.yaml` | one enum of the model's ([Enums](#enums)) |
-| `<name>_type.yaml` | typedefs, any number ([Structs and typedefs](#structs-and-typedefs)) |
-| `<Name>_struct.yaml` | one struct of the model's ([Structs and typedefs](#structs-and-typedefs)) |
-| `calcs/<Name>_calc.yaml` | one calc; a calc in the configs, or anything else in the calcs, is an error |
-| `<Name>_telem.yaml` | one telemetry |
-| `<Sender>_to_<Receiver>_share.yaml` | one share, named for its route |
-| `<Name>_cmd.yaml` | one commands block, which each node naming it takes |
-| `<Name>_sm.yaml` | one state machine, which each node listing it runs |
-| `<name>_svc.yaml` | the services |
-
-Any other file is an error. What a file defines takes the name its `name` property gives, which its file's name
-repeats by convention.
+| File | Holds | Named by |
+|---|---|---|
+| `<Vehicle>_manifest.yaml` | the vehicle and its physical nodes, by node ([Nodes and the vehicle](#nodes-and-the-vehicle)) | the command line |
+| `node/<Node>_node.yaml` | a node: its enums, calc instances, and the telemetry and shares it sends and receives | the manifest |
+| `const/<name>_const.yaml` | constants, any number ([Constants and expressions](#constants-and-expressions)) | imports |
+| `enum/<Name>_enum.yaml` | one enum of the model's ([Enums](#enums)) | imports |
+| `type/<name>_type.yaml` | typedefs, any number ([Structs and typedefs](#structs-and-typedefs)) | imports |
+| `struct/<Name>_struct.yaml` | one struct of the model's ([Structs and typedefs](#structs-and-typedefs)) | imports |
+| `calc/<Name>_calc.yaml` | one calc | a node's `calcs` |
+| `telem/<Name>_telem.yaml` | one telemetry | a node's `telemetry` |
+| `share/<Sender>_to_<Receiver>[_<Label>]_share.yaml` | one share, named for its route | a node's `share_tx` and `share_rx` |
+| `cmd/<Name>_cmd.yaml` | one commands block, which each node naming it takes | a node's `commands` |
+| `sm/<Name>_sm.yaml` | one state machine, which each node listing it runs | a node's `machines` |
+| `svc/<name>_svc.yaml` | the services | imports |
 
 ## Services
 
 ```yaml
-# configs/services_svc.yaml
+# configs/svc/services_svc.yaml
 services:
   - { name: Links, address: 239.255.47.1, port: 47200 }
   - { name: Telemetry, address: 239.255.47.2, port: 47201 }
@@ -78,7 +86,7 @@ A service is where frames go: a `name`, then an IPv4 `address` and a `port`.
   receiver, cannot go on one.
 
 Every telemetry, share and commands block names the `service` it goes on, and a console goes on the service named
-`Telemetry` unless it names another. Each node listens on every service that carries a frame for it: the services
+`Telemetry` unless it names another; each imports the services file declaring it. Each node listens on every service that carries a frame for it: the services
 of the messages it receives, of the consoles it shows, and of its commands. A frame on a shared service meant for
 another node, its own echo among them, is ignored and not counted.
 
@@ -88,7 +96,7 @@ A calc is a recipe: its ports by names of its own, and the code its `Run` gives 
 each port to one of its fields, as often as it likes; the demo's flight computer runs one PID as two loops.
 
 ```yaml
-# calcs/Pid_calc.yaml
+# configs/calc/Pid_calc.yaml
 name: Pid
 params:
   - { name: Kp, type: f32 }
@@ -105,9 +113,10 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# configs/fc/Fc_node.yaml
+# configs/node/Fc_node.yaml
 name: Fc
 rate: 100Hz
+imports: [Rocket_const]
 enums:
   - { name: Mode, members: [Idle, Run, Halt] }
 calcs:
@@ -131,8 +140,8 @@ calcs:
       Command: Gnc.Gimbal.Yaw
 ```
 
-- **A calc** is defined once, in a `_calc.yaml` file of its own in the calcs directory: its `name` and its ports,
-  each a `name`, a `type` and an optional `default`.
+- **A calc** is defined in a `_calc.yaml` file of its own: its `name` and its ports, each a `name`, a `type` and an
+  optional `default`.
   - `outputs` are fields it writes, which only it writes. Two instances wired to one field, or one wired to a
     field a command or machine also declares, is an error naming both.
   - `inputs` are fields it reads: another instance's output, a peer's copy, a receipt, a command or a machine's
@@ -196,19 +205,20 @@ calcs:
 ## Constants and expressions
 
 ```yaml
-# configs/Rocket_const.yaml
+# configs/const/Rocket_const.yaml
 constants:
   TelemetryPeriod: 100ms
   PidKp: 1.0
   G: 9.81
 
-# calcs/Vehicle_calc.yaml
+# configs/calc/Vehicle_calc.yaml
+imports: [Rocket_const]
 outputs:
   - { name: Imu.Accel, type: "f32[3]", default: [0, 0, G] }
 ```
 
 A constant names an exact value once, so every config that uses it says so. A `_const.yaml` file's `constants`
-mapping holds any number of them, and any expression names any constant, in any order.
+mapping holds any number of them, and an expression names any constant its file imports, in any order.
 - **An expression** is a number, a name or `true`/`false`, joined by `+`, `-`, `*`, `/` and `%`, with
   parentheses. One goes wherever a value does: a default, a param, an array's extent, a trigger's threshold, a
   sequence's time and value, and a message's period and phase.
@@ -227,22 +237,22 @@ mapping holds any number of them, and any expression names any constant, in any 
 ## Enums
 
 ```yaml
-# configs/Band_enum.yaml
+# configs/enum/Band_enum.yaml
 name: Band
 members: [Low, Mid, High]
 
-# configs/fc/Fc_node.yaml
+# configs/node/Fc_node.yaml
 enums:
   - { name: Mode, members: [Idle, Run, Halt] }
 ```
 
 An enum is a type like any other: a field, a calc's port or param, a machine's output or a command can be one, and
 each frame names it in its schema.
-- **The model's own**, in an `_enum.yaml` file of its own at the configs root, is named alone anywhere: `Band`. A
+- **The model's own**, in an `_enum.yaml` file of its own, is named alone by any file that imports it: `Band`. A
   node's enum may not take its name, since it would hide it.
 - **A node's**, in its file's `enums`, its machines' among them, is named alone in its node's machines and as
-  `<Node>.<Enum>` elsewhere, a calc, telemetry, share or commands block among them: `Fc.Mode`. Every physical node of
-  the node shares it ([Nodes and the vehicle](#nodes-and-the-vehicle)).
+  `<Node>.<Enum>` elsewhere, a calc, telemetry, share or commands block among them, which imports the node: `Fc.Mode`.
+  Every physical node of the node shares it ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 - **A machine's** states, commands and phases are its node's enums `<Machine>_State`,
   `<Machine>_Command` and `<Machine>_Phase`.
 - **On the wire** an enum travels as its u32 ordinal, in a frame or a command, and the schema spells its members,
@@ -253,17 +263,18 @@ each frame names it in its schema.
 ## Structs and typedefs
 
 ```yaml
-# configs/Axes_struct.yaml
+# configs/struct/Axes_struct.yaml
 name: Axes
 members:
   - { name: Pitch, type: f32 }
   - { name: Yaw, type: f32 }
 
-# configs/units_type.yaml
+# configs/type/units_type.yaml
 types:
   Meters: f32
 
-# calcs/Nav_calc.yaml
+# configs/calc/Nav_calc.yaml
+imports: [units_type, Axes_struct]
 inputs:
   - { name: Baro.Altitude, type: Meters }
 outputs:
@@ -272,8 +283,8 @@ outputs:
 ```
 
 A struct is a type of the model's: its `members`, each a name, a type and an optional default.
-- **Defined once,** in a `_struct.yaml` file of its own, and named alone anywhere. A member is a primitive, or an
-  enum, typedef or struct of the model's, perhaps with extents. No struct holds itself, through any number of
+- **Defined once,** in a `_struct.yaml` file of its own, and named alone by any file that imports it. A member is a
+  primitive, or an enum, typedef or struct of the model's its file imports, perhaps with extents. No struct holds itself, through any number of
   others.
 - **A whole field:** a struct is a field's type, a port's, a param's or a machine output's, and a calc writes it
   whole. An input or a trigger may read one member, `Nav.Angle.Pitch`. A command is never a struct, since its
@@ -297,7 +308,7 @@ the model's.
 ## Nodes and the vehicle
 
 ```yaml
-# configs/motor/Motor_node.yaml
+# configs/node/Motor_node.yaml
 name: Motor
 rate: 100Hz
 machines: [Drive]
@@ -310,7 +321,7 @@ calcs:
       Home: Drive.Enabled.home
       Position: Axis.Position
 
-# configs/Rocket_manifest.yaml
+# configs/Rocket_manifest.yaml, the vehicle's root
 vehicle: Rocket
 nodes:
   - node: Fc
@@ -334,8 +345,8 @@ many of it the vehicle has.
   takes (`commands: FcCommands`), the machines it runs (`machines: [Flight]`), the telemetry it sends, the shares it
   sends and receives (`share_tx` and `share_rx`), and its calc instances, with its enums. Each physical node of it
   gets all of them.
-- **The manifest,** a `_manifest.yaml` file of its own and one per model, names the `vehicle` and lists its
-  physical nodes as its `nodes`, each a `node` and an optional `count`. An entry's `overrides`,
+- **The manifest,** a `_manifest.yaml` file at the top of the configs and the root ctrlgen starts from, names the
+  `vehicle` and lists its physical nodes as its `nodes`, each a `node` and an optional `count`. An entry's `overrides`,
   `<Instance>: { <local>: <value> }`, replace the node file's binding for that port or param of that calc instance,
   or add one; any `calcs`, `telemetry`, `share_tx` or `share_rx` the entry lists are that entry's own.
 - **A physical node's name** is its node's, lowercased, and its place among that node's in the manifest's order:
@@ -357,8 +368,9 @@ many of it the vehicle has.
 ## Telemetry and shares
 
 ```yaml
-# configs/fc/FcTelemetry_telem.yaml
+# configs/telem/FcTelemetry_telem.yaml
 name: FcTelemetry
+imports: [services_svc, Rocket_const, units_type, Fc_node, Pyro_node]
 period: TelemetryPeriod
 service: Telemetry
 devices:
@@ -369,13 +381,15 @@ devices:
 
 # configs/share/Fc_to_Pyro_share.yaml
 name: Fc_to_Pyro
+imports: [services_svc, Fc_node]
 period: 20ms
 service: Links
 devices:
   - { name: Flight.CurrentState, type: Fc.Flight_State }
 
-# configs/fc/FcRadio_telem.yaml
+# configs/telem/FcRadio_telem.yaml
 name: FcRadio
+imports: [services_svc, Rocket_const, units_type, Fc_node, Pyro_node]
 period: TelemetryPeriod
 phase: TelemetryPeriod / 2
 service: Radio
@@ -393,9 +407,10 @@ its `devices`.
   goes to no node.
 - **A share** goes along the route its name says, `<Sender>_to_<Receiver>`, each a node's name as its file writes
   it: from each physical node of the sender, whose file lists it in `share_tx`, to every physical node of the
-  receiver, whose file lists it in `share_rx`, but the sender itself. A name that is no route, a node listing a
-  share whose name says another sends or receives it, and a receiver whose file does not list it are each an error.
-  A route carries one share, since the share is named for it.
+  receiver, whose file lists it in `share_rx`, but the sender itself. Another share on the route takes a label
+  after the receiver, `Fc_to_Pyro_Status`, and a file of its own, with its own period, phase and gates. A name that
+  is no route or could be two, a node listing a share whose name says another sends or receives it, and a receiver
+  whose file does not list it are each an error.
 - **The period** is a time, `20ms` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles.
 - **The phase**, `phase: 50ms`, is how far into each period it goes, so frames sharing a period can take turns: a
   time less than the period, a whole number of the sender's cycles. It is 0 when left out, and its header names it
@@ -441,9 +456,10 @@ share_rx: [Pyro_to_Fc, Motor_to_Fc]
 ## Consoles
 
 ```yaml
-# configs/pyro/Pyro_node.yaml
+# configs/node/Pyro_node.yaml
 name: Pyro
 rate: 50Hz
+imports: [services_svc]
 console: true
 ```
 
@@ -461,14 +477,15 @@ A node whose file says `console: true` sends what its console is written, a mach
 ## Commands
 
 ```yaml
-# configs/fc/FcCommands_cmd.yaml
+# configs/cmd/FcCommands_cmd.yaml
 name: FcCommands
+imports: [services_svc]
 service: Commands
 commands:
   - { name: Cmd.Arm, type: bool }
   - { name: Cmd.Launch, type: bool }
 
-# configs/fc/Fc_node.yaml
+# configs/node/Fc_node.yaml
 commands: FcCommands
 ```
 
@@ -483,7 +500,7 @@ gets `in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `Control:
 ## Machines
 
 ```yaml
-# configs/fc/Flight_sm.yaml
+# configs/sm/Flight_sm.yaml
 name: Flight
 outputs:
   - { name: Recovery.Beacon, type: bool }
@@ -511,11 +528,11 @@ than before them.
 
 ## Generating the text
 
-A manifest and constants cover what most models would loop for. For anything else, a file named
-`<name>_<kind>.yaml.gen` is any program, given a `#!` line and made executable. ctrlgen runs it from its own folder
-and reads what it prints as `<name>_<kind>.yaml`. The expanded file lands at the same place under
-`build/gen/<namespace, lowercased>/configs/`, or `calcs/` for a `_calc.yaml.gen`, where errors point and where it
-can be read:
+A manifest and constants cover what most models would loop for. For anything else, where a file would be, a file
+named `<name>_<kind>.yaml.gen` may be instead: any program, given a `#!` line and made executable. When ctrlgen
+reads `calc/Channels_calc.yaml` and finds only `calc/Channels_calc.yaml.gen`, it runs that from its own folder and
+reads what it prints. The expanded file lands at the same path under `build/gen/<namespace, lowercased>/configs/`,
+where errors point and where it can be read:
 
 ```sh
 #!/bin/sh

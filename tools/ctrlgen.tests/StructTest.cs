@@ -22,7 +22,7 @@ public class StructTest
 	private static (string, string)[] With(string calc, string more = "", string bind = "", params (string, string)[] files) => Harness.Lone(calc, more, bind).Concat(Types).Concat(files).ToArray();
 
 	//A struct of the model's in a file of its own, given its properties.
-	private static (string, string)[] Struct(string text) => With("outputs: [{ name: X, type: f32 }]\n", "", "", ("Q_struct.yaml", text));
+	private static (string, string)[] Struct(string text, string name = "Q") => With("outputs: [{ name: X, type: f32 }]\n", "", "", ($"{name}_struct.yaml", text));
 
 	//Node a running calc P, which writes, then calc W, which reads, wired by what W binds, with any more of a's properties, the types and more files.
 	private static (string, string)[] Reading(string writer, string reader, string bind, string more = "", params (string, string)[] files) =>
@@ -102,7 +102,7 @@ public class StructTest
 	public void AMachineWritesAStructOutputWholeAndACommandIsNeverOne()
 	{
 		const string machine = "name: M\noutputs: [{ name: Aim, type: Vec, default: [2, 3] }]\nstates: [{ name: A, sequence: [{ time: 1, set: { Aim: [4, 5] } }] }]\n";
-		GeneratorResult result = Harness.Clean(Harness.Model(("a_sm.yaml", machine)).Concat(Types).ToArray());
+		GeneratorResult result = Harness.Clean(Harness.Model(("M_sm.yaml", machine)).Concat(Types).ToArray());
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.M.Aim.X = 4.0f;");
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.M.Aim.Y = 5.0f;");
 
@@ -114,14 +114,14 @@ public class StructTest
 	[TestMethod]
 	public void AStructIsDefinedOnceAndHoldsNeitherItselfNorANodesEnum()
 	{
-		Harness.Fails("type 'Vec' is declared twice, first at Vec_struct.yaml:1", Struct("name: Vec\nmembers: [{ name: Z, type: f32 }]\n"));
+		Harness.Fails("'Vec' is not its file's name; Q_struct.yaml defines Q, since a file is found by the name it defines", Struct("name: Vec\nmembers: [{ name: Z, type: f32 }]\n"));
 		Harness.Fails("struct 'Q' has two members named 'Z'", Struct("name: Q\nmembers: [{ name: Z, type: f32 }, { name: Z, type: u8 }]\n"));
 		Harness.Fails("struct 'Q' has a member named Each", Struct("name: Q\nmembers: [{ name: Each, type: f32 }]\n"));
 		Harness.Fails("struct 'Q' has no members", Struct("name: Q\n"));
 		Harness.Fails("type 'Q' holds itself, through Q and R and Q", With("outputs: [{ name: X, type: f32 }]\n", "", "", ("Q_struct.yaml", "name: Q\nmembers: [{ name: In, type: R }]\n"), ("R_struct.yaml", "name: R\nmembers: [{ name: Out, type: Q }]\n")));
 		Harness.Fails("member 'Mode' is a a.Mode, a node's enum", With("outputs: [{ name: X, type: f32 }]\n", "enums: [{ name: Mode, members: [Go, Halt] }]\n", "", ("Q_struct.yaml", "name: Q\nmembers: [{ name: Mode, type: a.Mode }]\n")));
-		Harness.Fails("struct 'Band' takes the name of an enum of the model's", Struct("name: Band\nmembers: [{ name: Z, type: f32 }]\n"));
-		Harness.Fails("struct 'f32' takes the name of a primitive", Struct("name: f32\nmembers: [{ name: Z, type: f32 }]\n"));
+		Harness.Fails("struct 'Band' takes the name of an enum of the model's", Struct("name: Band\nmembers: [{ name: Z, type: f32 }]\n", "Band"));
+		Harness.Fails("struct 'f32' takes the name of a primitive", Struct("name: f32\nmembers: [{ name: Z, type: f32 }]\n", "f32"));
 		Harness.Fails("a's enum 'Vec' would hide the model's struct", With("outputs: [{ name: X, type: f32 }]\n", "enums: [{ name: Vec, members: [A, B] }]\n"));
 	}
 
@@ -139,7 +139,7 @@ public class StructTest
 		Harness.Fails("calc 'W' reads 'Top' as a f32, but a1's is a Meters", Reading("outputs: [{ name: Top, type: Meters }]\n", "inputs: [{ name: Floor, type: f32 }]\n", "Floor: Top\n"));
 		Harness.Fails("typedef 'Row' is a f32[3]; a typedef names one value", With("outputs: [{ name: X, type: f32 }]\n", "", "", ("row_type.yaml", "types:\n  Row: f32[3]\n")));
 		Harness.Fails("typedef 'Mine' names a.Mode, a node's enum", With("outputs: [{ name: X, type: f32 }]\n", "enums: [{ name: Mode, members: [Go, Halt] }]\n", "", ("mine_type.yaml", "types:\n  Mine: a.Mode\n")));
-		Harness.Fails("type 'Meters' is declared twice, first at units_type.yaml:2", With("outputs: [{ name: X, type: f32 }]\n", "", "", ("more_type.yaml", "types:\n  Meters: f64\n")));
+		Harness.Fails("type 'Meters' is declared twice, first at type/units_type.yaml:2", With("outputs: [{ name: X, type: f32 }]\n", "", "", ("more_type.yaml", "types:\n  Meters: f64\n")));
 		Harness.Fails("type 'Up' holds itself, through Up and Down and Up", With("outputs: [{ name: X, type: f32 }]\n", "", "", ("loop_type.yaml", "types:\n  Up: Down\n  Down: Up\n")));
 	}
 }

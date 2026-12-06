@@ -68,18 +68,22 @@ public sealed class Resolver
 	private readonly Dictionary<string, MachineSyntax> _machines = new();
 	private readonly Dictionary<(NodeDefinition, string), Machine> _shared = new();
 
-	private Resolver(string ns, int mtu, Diagnostics diagnostics)
+	//What each file sees of the declarations, by its imports.
+	private readonly Visibility _visibility;
+
+	private Resolver(ModelSyntax syntax, string ns, int mtu, Diagnostics diagnostics)
 	{
 		_d = diagnostics;
 		_mtu = mtu;
 		_model = new Model { Namespace = ns };
-		_evaluator = new Evaluator(diagnostics);
+		_visibility = new Visibility(syntax.Imports);
+		_evaluator = new Evaluator(diagnostics, _visibility);
 	}
 
 	//Resolves and checks a model; the result is only fit to emit when the diagnostics hold no errors.
 	public static Model Resolve(ModelSyntax syntax, string ns, int mtu, Diagnostics diagnostics)
 	{
-		Resolver resolver = new(ns, mtu, diagnostics);
+		Resolver resolver = new(syntax, ns, mtu, diagnostics);
 		resolver.Services(syntax);
 		resolver.Constants(syntax);
 		resolver.Definitions(syntax);
@@ -106,10 +110,10 @@ public sealed class Resolver
 		return resolver._model;
 	}
 
-	//Resolves the files a render of one file reads: that telemetry, share, commands block or calc, and the constants and types the rest define, with no physical node, manifest or service in view.
+	//Resolves the files a render reads: a telemetry, share, commands block or calc, or each one a node names, and the services, constants and types their imports declare, with no physical node or manifest in view.
 	public static Model Standalone(ModelSyntax syntax, string ns, int mtu, Diagnostics diagnostics)
 	{
-		Resolver resolver = new(ns, mtu, diagnostics);
+		Resolver resolver = new(syntax, ns, mtu, diagnostics);
 		resolver.Services(syntax);
 		resolver.Constants(syntax);
 		resolver.Definitions(syntax);
@@ -172,6 +176,8 @@ public sealed class Resolver
 		Service service = _model.Services.FirstOrDefault(i => i.Name == name);
 		if (service == null)
 			_d.Error(location, $"{what} goes on '{name}', which is not a service{ServiceList()}");
+		else if (!_visibility.Sees(location, service.Location))
+			_d.Error(location, Visibility.Hidden($"service '{name}'", service.Location));
 		return service;
 	}
 
@@ -234,10 +240,7 @@ public sealed class Resolver
 		{
 			NodeDefinition definition = _model.Definitions.FirstOrDefault(i => i.Name == n.Definition);
 			if (definition == null)
-			{
-				_d.Error(n.Location, $"the manifest lists node '{n.Definition}', which no _node.yaml file defines{SuggestName(n.Definition, _model.Definitions.Select(i => i.Name))}");
 				continue;
-			}
 
 			for (int i = 0; i < n.Count; i++)
 			{
@@ -521,10 +524,7 @@ public sealed class Resolver
 			foreach (ReferenceSyntax r in _definitions[definition].Machines)
 			{
 				if (!_machines.TryGetValue(r.Name, out MachineSyntax m))
-				{
-					_d.Error(r.Location, $"{definition.Name} lists machine '{r.Name}', which no _sm.yaml file defines{SuggestName(r.Name, _machines.Keys)}");
 					continue;
-				}
 				if (_shared.ContainsKey((definition, m.Name)))
 					continue;
 
@@ -876,10 +876,7 @@ public sealed class Resolver
 			{
 				Calc calc = _model.Calcs.FirstOrDefault(i => i.Name == u.Calc);
 				if (calc == null)
-				{
-					_d.Error(u.Location, $"{node.Name} instances calc '{u.Calc}', which no _calc.yaml file defines{SuggestName(u.Calc, _model.Calcs.Select(i => i.Name))}");
 					continue;
-				}
 
 				string name = u.Name ?? calc.Name;
 				if (!CheckIdentifier(name, u.Location, "calc instance name"))
@@ -1119,10 +1116,7 @@ public sealed class Resolver
 				continue;
 			CommandBlock block = _model.CommandBlocks.FirstOrDefault(i => i.Name == r.Name);
 			if (block == null)
-			{
-				_d.Error(r.Location, $"{definition.Name} lists commands '{r.Name}', which no _cmd.yaml file defines{SuggestName(r.Name, _model.CommandBlocks.Select(i => i.Name))}");
 				continue;
-			}
 			listed.Add(block.Name);
 			blocks.AddRange(definition.Instances.Select(i => (block, i)));
 		}
@@ -1252,14 +1246,9 @@ public sealed class Resolver
 
 			foreach ((ReferenceSyntax reference, bool telemetry) in n.Telemetry.Select(i => (i, true)).Concat(n.ShareTx.Select(i => (i, false))))
 			{
-				string kind = telemetry ? "telemetry" : "share";
 				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == reference.Name && i.Telemetry == telemetry);
 				if (definition == null)
-				{
-					IEnumerable<string> names = _model.MessageDefinitions.Where(i => i.Telemetry == telemetry).Select(i => i.Name);
-					_d.Error(reference.Location, $"{node.Name} lists {kind} '{reference.Name}', which no _{(telemetry ? "telem" : "share")}.yaml file defines{SuggestName(reference.Name, names)}");
 					continue;
-				}
 
 				listed.Add(definition.Name);
 				Message message = Declare(definition, node, reference.Location);
@@ -1316,20 +1305,27 @@ public sealed class Resolver
 	{
 		foreach (MessageDefinition share in _model.MessageDefinitions.Where(i => !i.Telemetry))
 		{
-			(NodeDefinition, NodeDefinition)? route = null;
+			List<(NodeDefinition Sender, NodeDefinition Receiver)> routes = new();
 			for (int at = share.Name.IndexOf("_to_", StringComparison.Ordinal); at > 0; at = share.Name.IndexOf("_to_", at + 1, StringComparison.Ordinal))
 			{
 				NodeDefinition from = _model.Definitions.FirstOrDefault(i => i.Name == share.Name[..at]);
-				NodeDefinition to = _model.Definitions.FirstOrDefault(i => i.Name == share.Name[(at + 4)..]);
-				if (from != null && to != null)
-					route = (from, to);
+				string rest = share.Name[(at + 4)..];
+				if (from != null)
+					routes.AddRange(_model.Definitions.Where(i => rest == i.Name || rest.StartsWith(i.Name + "_", StringComparison.Ordinal)).Select(i => (from, i)));
 			}
-			if (route == null)
+			if (routes.Count == 0)
 			{
-				_d.Error(share.Location, $"share '{share.Name}' is named for no route; name it <Sender>_to_<Receiver> after the nodes it goes between, as {_model.Definitions.FirstOrDefault()?.Name ?? "Fc"}_to_{_model.Definitions.Skip(1).FirstOrDefault()?.Name ?? "Pyro"}");
+				string a = _model.Definitions.FirstOrDefault()?.Name ?? "Fc";
+				string b = _model.Definitions.Skip(1).FirstOrDefault()?.Name ?? "Pyro";
+				_d.Error(share.Location, $"share '{share.Name}' is named for no route; name it <Sender>_to_<Receiver> after the nodes it goes between, as {a}_to_{b}, or <Sender>_to_<Receiver>_<Label> for another share on the route, as {a}_to_{b}_Status");
 				continue;
 			}
-			_routes[share] = route.Value;
+			if (routes.Count > 1)
+			{
+				_d.Error(share.Location, $"share '{share.Name}' could go {string.Join(" or ", routes.Select(i => $"from {i.Sender.Name} to {i.Receiver.Name}"))}; name it so only one route reads from it");
+				continue;
+			}
+			_routes[share] = routes[0];
 		}
 
 		foreach (NodeSyntax n in _nodes)
@@ -1347,9 +1343,7 @@ public sealed class Resolver
 			foreach (ReferenceSyntax reference in n.ShareRx)
 			{
 				MessageDefinition share = _model.MessageDefinitions.FirstOrDefault(i => !i.Telemetry && i.Name == reference.Name);
-				if (share == null)
-					_d.Error(reference.Location, $"{node.Definition.Name} lists share '{reference.Name}' in its share_rx, which no _share.yaml file defines{SuggestName(reference.Name, _model.MessageDefinitions.Where(i => !i.Telemetry).Select(i => i.Name))}");
-				else if (_routes.TryGetValue(share, out var route) && route.Receiver != node.Definition)
+				if (share != null && _routes.TryGetValue(share, out var route) && route.Receiver != node.Definition)
 					_d.Error(reference.Location, $"{node.Definition.Name} lists '{share.Name}' in its share_rx, which by its name goes to {route.Receiver.Name}");
 			}
 		}
@@ -1389,6 +1383,8 @@ public sealed class Resolver
 					_d.Error(c.Location, $"a console goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to a _svc.yaml file");
 				continue;
 			}
+			if (c.Service == null && !_visibility.Sees(c.Location, service.Location))
+				_d.Error(c.Location, Visibility.Hidden($"service '{TelemetryService}', which a console goes on unless it names another,", service.Location));
 			if (Frame.ConsoleSize > _mtu)
 				_d.Error(c.Location, $"a console frame is {Frame.ConsoleSize} bytes, past the {_mtu} bytes a datagram carries");
 			if (service.Max > 0 && Frame.ConsoleSize > service.Max)
@@ -1870,22 +1866,39 @@ public sealed class Resolver
 		EnumType type;
 		int dot = t.Name.IndexOf('.');
 		if (dot < 0)
-			type = node?.FindEnum(t.Name) ?? _model.FindEnum(t.Name);
+		{
+			type = node?.FindEnum(t.Name);
+			if (type == null)
+				type = Seen(_model.FindEnum(t.Name), t, i => i.Location);
+		}
 		else
-			type = (_model.Find(t.Name[..dot]) ?? _model.Definitions.FirstOrDefault(i => i.Name == t.Name[..dot])?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
+		{
+			NodeDefinition owner = _model.Find(t.Name[..dot])?.Definition ?? _model.Definitions.FirstOrDefault(i => i.Name == t.Name[..dot]);
+			type = (_model.Find(t.Name[..dot]) ?? owner?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
+			if (type != null && owner != null && !_visibility.Sees(t.Location, owner.Location))
+				_d.Error(t.Location, Visibility.Hidden($"node {owner.Name}'s enum '{t.Name}'", owner.Location));
+		}
 		if (type != null)
 			return new FieldType(Primitive.U32, type, extents);
 
-		AliasType alias = dot < 0 ? _model.FindAlias(t.Name) : null;
+		AliasType alias = dot < 0 ? Seen(_model.FindAlias(t.Name), t, i => i.Location) : null;
 		if (alias != null)
 			return new FieldType(alias, extents);
-		StructType @struct = dot < 0 ? _model.FindStruct(t.Name) : null;
+		StructType @struct = dot < 0 ? Seen(_model.FindStruct(t.Name), t, i => i.Location) : null;
 		if (@struct != null)
 			return new FieldType(@struct, extents);
 
 		string enums = node == null ? "an enum of the model's, or <Node>.<Enum>, the way a calc names a node's" : $"an enum of {node.Name}'s or the model's, or <Node>.<Enum>";
 		_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, a typedef or struct of the model's, {enums}");
 		return null;
+	}
+
+	//A type of the model's a type names, reporting it when the naming file does not import the one declaring it.
+	private T Seen<T>(T declared, TypeSyntax t, Func<T, Location> location) where T : class
+	{
+		if (declared != null && !_visibility.Sees(t.Location, location(declared)))
+			_d.Error(t.Location, Visibility.Hidden($"type '{t.Name}'", location(declared)));
+		return declared;
 	}
 
 	private bool CheckPath(string name, Location location, string what)

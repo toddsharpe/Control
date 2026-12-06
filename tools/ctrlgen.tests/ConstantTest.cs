@@ -63,11 +63,11 @@ public class ConstantTest
 	public void ASequencesTimeIsACountOfCyclesOrATimeThatIsAWholeNumberOfThem()
 	{
 		const string machine = "name: M\noutputs: [{ name: Lamp, type: bool }]\nstates:\n  - name: A\n    sequence:\n      - { time: Dwell, set: { Lamp: true } }\n      - { time: 2 * Dwell + 10ms, set: { Lamp: false } }\n";
-		GeneratorResult result = Harness.Clean(Harness.Model(("a_sm.yaml", machine), ("k_const.yaml", "constants:\n  Dwell: 30ms\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model(("M_sm.yaml", machine), ("k_const.yaml", "constants:\n  Dwell: 30ms\n")));
 		CollectionAssert.AreEqual(new[] { 3, 7 }, result.Model.Find("a1").Machines.Single().StateList[0].Events.Select(i => i.Tick).ToArray());
 
-		Harness.Fails("a sequence's time is 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model(("a_sm.yaml", "name: M\noutputs: [{ name: Lamp, type: bool }]\nstates: [{ name: A, sequence: [{ time: 15ms, set: { Lamp: true } }] }]\n")));
-		Harness.Fails("a sequence's time is '(0 - 1)', which is not a count of cycles", Harness.Model(("a_sm.yaml", "name: M\noutputs: [{ name: Lamp, type: bool }]\nstates: [{ name: A, sequence: [{ time: 0 - 1, set: { Lamp: true } }] }]\n")));
+		Harness.Fails("a sequence's time is 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model(("M_sm.yaml", "name: M\noutputs: [{ name: Lamp, type: bool }]\nstates: [{ name: A, sequence: [{ time: 15ms, set: { Lamp: true } }] }]\n")));
+		Harness.Fails("a sequence's time is '(0 - 1)', which is not a count of cycles", Harness.Model(("M_sm.yaml", "name: M\noutputs: [{ name: Lamp, type: bool }]\nstates: [{ name: A, sequence: [{ time: 0 - 1, set: { Lamp: true } }] }]\n")));
 	}
 
 	[TestMethod]
@@ -88,8 +88,8 @@ public class ConstantTest
 	[TestMethod]
 	public void AConstantIsDeclaredOnceAndNamedAsDeclared()
 	{
-		Harness.Fails("constant 'G' is declared twice, first at k_const.yaml:2", With("outputs: [{ name: X, type: f32 }]\n", "  G: 9.81\n").Append(("j_const.yaml", "constants:\n  G: 10\n")).ToArray());
-		Harness.Fails("constant 'A': constant 'B', at k_const.yaml:3, has no value", With("outputs: [{ name: X, type: f32 }]\n", "  A: B + 1\n  B: A\n"));
+		Harness.Fails("constant 'G' is declared twice, first at const/k_const.yaml:2", With("outputs: [{ name: X, type: f32 }]\n", "  G: 9.81\n").Append(("j_const.yaml", "constants:\n  G: 10\n")).ToArray());
+		Harness.Fails("constant 'A': constant 'B', at const/k_const.yaml:3, has no value", With("outputs: [{ name: X, type: f32 }]\n", "  A: B + 1\n  B: A\n"));
 		Harness.Fails("constant 'B': constant 'A' is defined in terms of itself", With("outputs: [{ name: X, type: f32 }]\n", "  A: B + 1\n  B: A\n"));
 		Harness.Fails("constant 'Bad': '(true * 2)': 'true' is not a number", With("outputs: [{ name: X, type: f32 }]\n", "  Bad: true * 2\n"));
 		Harness.Fails("param 'Gain': 'Kpp' names no constant (did you mean 'Kp'?)", With("params: [{ name: Gain, type: f32 }]\noutputs: [{ name: X, type: f32 }]\n", "  Kp: 1\n", "Gain: Kpp"));

@@ -42,7 +42,7 @@ public class ModelTest
 	[TestMethod]
 	public void NodesAreIndexedInNameOrder()
 	{
-		GeneratorResult result = Harness.Clean(("z_node.yaml", "name: zed\nrate: 10Hz\n"), ("a_node.yaml", "name: alpha\nrate: 10Hz\n"));
+		GeneratorResult result = Harness.Clean(("zed_node.yaml", "name: zed\nrate: 10Hz\n"), ("alpha_node.yaml", "name: alpha\nrate: 10Hz\n"));
 		CollectionAssert.AreEqual(new[] { "alpha1", "zed1" }, result.Model.Nodes.Select(i => i.Name).ToArray());
 		Assert.AreEqual(1, result.Model.Find("zed1").Index);
 	}

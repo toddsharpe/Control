@@ -98,6 +98,15 @@ public sealed class Parser
 	private readonly Diagnostics _diagnostics;
 	private string _file;
 
+	//The file's name less its kind, Fc for Fc_node.yaml, which what it defines is named by.
+	private string _stem;
+
+	//The file's own mapping, whose properties take imports beside its kind's.
+	private YamlNode _root;
+
+	//The model files the file names, which a load reads next.
+	private List<FileReference> _references;
+
 	public Parser(Diagnostics diagnostics)
 	{
 		_diagnostics = diagnostics;
@@ -105,11 +114,14 @@ public sealed class Parser
 
 	public ModelSyntax Model { get; } = new();
 
-	//Parses one file, as the kind its name ends in says: one YAML document, a mapping of that kind's named properties.
-	public void Parse(SourceFile file)
+	//Parses one file, as the kind its name ends in says: one YAML document, a mapping of that kind's named properties, and returns the model files it names.
+	public IReadOnlyList<FileReference> Parse(SourceFile file)
 	{
 		_file = file.Name;
-		string kind = Expander.KindOf(Path.GetFileName(file.Name));
+		_references = new List<FileReference>();
+		string name = Path.GetFileName(file.Name);
+		string kind = Expander.KindOf(name);
+		_stem = kind == null ? null : name[..^(kind.Length + 6)];
 		YamlStream stream = new();
 		try
 		{
@@ -118,18 +130,20 @@ public sealed class Parser
 		catch (YamlException e)
 		{
 			_diagnostics.Error(new Location(_file, (int)e.Start.Line), $"not YAML: {YamlPosition.Replace(e.Message, "")}");
-			return;
+			return _references;
 		}
 
 		if (stream.Documents.Count == 0)
 		{
 			_diagnostics.Error(new Location(_file, 1), $"holds nothing; a {Expander.Describe(kind)} file holds one mapping of named properties");
-			return;
+			return _references;
 		}
 		if (stream.Documents.Count > 1)
 			_diagnostics.Error(Locate(stream.Documents[1].RootNode), $"a {Expander.Describe(kind)} file holds one document; give the second a file of its own");
 
 		YamlNode root = stream.Documents[0].RootNode;
+		_root = root;
+		Guard(() => Imports(root));
 		Guard(() =>
 		{
 			switch (kind)
@@ -147,7 +161,7 @@ public sealed class Parser
 					Aliases(root);
 					break;
 				case "enum":
-					Model.Enums.Add(Enum(root, "an enum"));
+					Model.Enums.Add(Enum(root, "an enum", true));
 					break;
 				case "struct":
 					Struct(root);
@@ -172,6 +186,44 @@ public sealed class Parser
 					throw new InvalidOperationException($"no reader for '{file.Name}'");
 			}
 		});
+		return _references;
+	}
+
+	//imports: the files declaring what this one names, each by its name and kind, as Rocket_const, which every kind of file may list.
+	private void Imports(YamlNode root)
+	{
+		if (root is not YamlMappingNode map)
+			return;
+		YamlNode key = map.Children.Keys.FirstOrDefault(i => (i as YamlScalarNode)?.Value == "imports");
+		if (key == null)
+			return;
+
+		YamlNode list = map.Children[key];
+		map.Children.Remove(key);
+		foreach (YamlNode item in Items(list, "its imports"))
+		{
+			Guard(() =>
+			{
+				string import = Scalar(item, "a file to import, as Rocket_const");
+				int at = import.LastIndexOf('_');
+				string kind = at < 1 ? null : import[(at + 1)..];
+				if (!Expander.Importable.Contains(kind))
+					Fail(item, $"'{import}' is no file to import: an import is a {string.Join(", ", Expander.Importable[..^1].Select(Expander.Describe))} or {Expander.Describe(Expander.Importable[^1])} file, named by its name and kind, as Rocket_const or Fc_node");
+				_references.Add(new FileReference(kind, import[..at], Locate(item), true, true));
+			});
+		}
+	}
+
+	//A model file this one names, which a load reads, the declaring ones even when this file is read only for what it declares.
+	private void Refer(string kind, string name, Location location, bool declaring = false) => _references.Add(new FileReference(kind, name, location, false, declaring));
+
+	//The name of what a file defines, which is its file's, so a file is found by the name it defines.
+	private string Named(YamlNode node, string what)
+	{
+		string name = Scalar(node, what);
+		if (_stem != null && name != _stem)
+			_diagnostics.Error(Locate(node), $"'{name}' is not its file's name; {Path.GetFileName(_file)} defines {_stem}, since a file is found by the name it defines");
+		return _stem ?? name;
 	}
 
 	//services: each a name, an IPv4 address and a port, and optionally the most bytes a frame on it may have and whether it is a sink.
@@ -216,7 +268,9 @@ public sealed class Parser
 			Guard(() =>
 			{
 				Dictionary<string, YamlNode> p = Properties(item, "a manifest's node", "node", "count", "overrides", "calcs", "telemetry", "share_tx", "share_rx");
-				string definition = Scalar(Need(p, "node", item, "a manifest's node"), "the node the physical nodes are");
+				YamlNode definitionNode = Need(p, "node", item, "a manifest's node");
+				string definition = Scalar(definitionNode, "the node the physical nodes are");
+				Refer("node", definition, Locate(definitionNode));
 				int count = 1;
 				if (p.TryGetValue("count", out YamlNode countNode))
 				{
@@ -256,11 +310,12 @@ public sealed class Parser
 			Guard(() => Model.Aliases.Add(new AliasSyntax(name, TypeOf(value), location)));
 	}
 
-	//name and members: an enum of the model's, or of a node's in its enums.
-	private EnumSyntax Enum(YamlNode node, string what)
+	//name and members: an enum of the model's, in a file of its own, or of a node's in its enums.
+	private EnumSyntax Enum(YamlNode node, string what, bool own = false)
 	{
 		Dictionary<string, YamlNode> p = Properties(node, what, "name", "members");
-		string name = Scalar(Need(p, "name", node, what), "the enum's name");
+		YamlNode nameNode = Need(p, "name", node, what);
+		string name = own ? Named(nameNode, "the enum's name") : Scalar(nameNode, "the enum's name");
 		List<string> members = p.TryGetValue("members", out YamlNode list) ? Items(list, $"enum {name}'s members").Select(i => Scalar(i, "an enum member")).ToList() : new List<string>();
 		return new EnumSyntax(name, members, Locate(node));
 	}
@@ -269,7 +324,7 @@ public sealed class Parser
 	private void Struct(YamlNode root)
 	{
 		Dictionary<string, YamlNode> p = Properties(root, "a struct", "name", "members");
-		StructSyntax @struct = new() { Name = Scalar(Need(p, "name", root, "a struct"), "the struct's name"), Location = Locate(root) };
+		StructSyntax @struct = new() { Name = Named(Need(p, "name", root, "a struct"), "the struct's name"), Location = Locate(root) };
 		if (p.TryGetValue("members", out YamlNode members))
 		{
 			foreach (YamlNode item in Items(members, $"struct {@struct.Name}'s members"))
@@ -282,7 +337,7 @@ public sealed class Parser
 	private void Node(YamlNode root)
 	{
 		Dictionary<string, YamlNode> p = Properties(root, "a node", "name", "rate", "console", "commands", "machines", "telemetry", "share_tx", "share_rx", "enums", "calcs");
-		string name = Scalar(Need(p, "name", root, "a node"), "the node's name");
+		string name = Named(Need(p, "name", root, "a node"), "the node's name");
 		NodeSyntax node = new() { Name = name, Rate = Rate(Need(p, "rate", root, "a node")), Location = Locate(root) };
 
 		if (p.TryGetValue("console", out YamlNode console))
@@ -292,9 +347,9 @@ public sealed class Parser
 				node.Console = new ConsoleSyntax(text == "true" ? null : text, Locate(console));
 		}
 		if (p.TryGetValue("commands", out YamlNode commands))
-			node.Commands.Add(new ReferenceSyntax(Scalar(commands, "the commands block the node takes, one at most"), Locate(commands)));
+			node.Commands.Add(References(commands, "the commands block the node takes, one at most", "cmd", one: true).Single());
 		if (p.TryGetValue("machines", out YamlNode machines))
-			node.Machines.AddRange(References(machines, "the machines the node runs"));
+			node.Machines.AddRange(References(machines, "the machines the node runs", "sm", true));
 		if (p.TryGetValue("enums", out YamlNode enums))
 		{
 			foreach (YamlNode item in Items(enums, "a node's enums"))
@@ -308,11 +363,11 @@ public sealed class Parser
 	private void Lists(NodeSyntax node, Dictionary<string, YamlNode> p)
 	{
 		if (p.TryGetValue("telemetry", out YamlNode telemetry))
-			node.Telemetry.AddRange(References(telemetry, "the telemetry a node sends"));
+			node.Telemetry.AddRange(References(telemetry, "the telemetry a node sends", "telem"));
 		if (p.TryGetValue("share_tx", out YamlNode tx))
-			node.ShareTx.AddRange(References(tx, "the shares a node sends"));
+			node.ShareTx.AddRange(References(tx, "the shares a node sends", "share"));
 		if (p.TryGetValue("share_rx", out YamlNode rx))
-			node.ShareRx.AddRange(References(rx, "the shares a node receives"));
+			node.ShareRx.AddRange(References(rx, "the shares a node receives", "share"));
 		if (p.TryGetValue("calcs", out YamlNode calcs))
 		{
 			foreach (YamlNode item in Items(calcs, "a node's calcs"))
@@ -324,12 +379,14 @@ public sealed class Parser
 	private CalcUseSyntax CalcUse(YamlNode item)
 	{
 		Dictionary<string, YamlNode> p = Properties(item, "a calc instance", "calc", "name", "bind");
+		YamlNode calcNode = Need(p, "calc", item, "a calc instance");
 		CalcUseSyntax use = new()
 		{
-			Calc = Scalar(Need(p, "calc", item, "a calc instance"), "the calc's name"),
+			Calc = Scalar(calcNode, "the calc's name"),
 			Name = p.TryGetValue("name", out YamlNode name) ? Scalar(name, "the instance's name") : null,
 			Location = Locate(item)
 		};
+		Refer("calc", use.Calc, Locate(calcNode));
 		if (p.TryGetValue("bind", out YamlNode bind))
 		{
 			foreach ((string local, YamlNode value, Location location) in Entries(bind, $"what {use.Name ?? use.Calc} binds"))
@@ -345,7 +402,7 @@ public sealed class Parser
 		Dictionary<string, YamlNode> p = Properties(root, kind, "name", "period", "phase", "service", "gates", "devices");
 		MessageSyntax message = new()
 		{
-			Name = Scalar(Need(p, "name", root, kind), "its name"),
+			Name = Named(Need(p, "name", root, kind), "its name"),
 			Period = Expression(Need(p, "period", root, kind), "its period"),
 			Phase = p.TryGetValue("phase", out YamlNode phase) ? Expression(phase, "its phase") : null,
 			Service = Scalar(Need(p, "service", root, kind), "the service it goes on"),
@@ -381,7 +438,7 @@ public sealed class Parser
 		Dictionary<string, YamlNode> p = Properties(root, "a commands block", "name", "service", "commands");
 		CommandsSyntax commands = new()
 		{
-			Name = Scalar(Need(p, "name", root, "a commands block"), "its name"),
+			Name = Named(Need(p, "name", root, "a commands block"), "its name"),
 			Service = p.TryGetValue("service", out YamlNode service) ? Scalar(service, "the service they go on") : null,
 			Location = Locate(root)
 		};
@@ -399,7 +456,7 @@ public sealed class Parser
 		Dictionary<string, YamlNode> p = Properties(root, "a machine", "name", "after", "trace", "outputs", "triggers", "states", "phases");
 		MachineSyntax machine = new()
 		{
-			Name = Scalar(Need(p, "name", root, "a machine"), "its name"),
+			Name = Named(Need(p, "name", root, "a machine"), "its name"),
 			After = p.TryGetValue("after", out YamlNode after) && Flag(after, "after"),
 			Trace = p.TryGetValue("trace", out YamlNode trace) && Flag(trace, "trace"),
 			Location = Locate(root)
@@ -497,7 +554,7 @@ public sealed class Parser
 		Dictionary<string, YamlNode> p = Properties(root, "a calc", "name", "init", "params", "inputs", "outputs", "state");
 		CalcSyntax calc = new()
 		{
-			Name = Scalar(Need(p, "name", root, "a calc"), "the calc's name"),
+			Name = Named(Need(p, "name", root, "a calc"), "the calc's name"),
 			Init = p.TryGetValue("init", out YamlNode init) && Flag(init, "init"),
 			Location = Locate(root)
 		};
@@ -691,8 +748,9 @@ public sealed class Parser
 	//A mapping's properties by key, refusing a key the mapping does not take.
 	private Dictionary<string, YamlNode> Properties(YamlNode node, string what, params string[] keys)
 	{
+		string listed = string.Join(", ", node == _root ? keys.Append("imports") : keys);
 		if (node is not YamlMappingNode map)
-			Fail(node, $"{what} is a mapping of named properties: {string.Join(", ", keys)}");
+			Fail(node, $"{what} is a mapping of named properties: {listed}");
 
 		Dictionary<string, YamlNode> properties = new();
 		foreach ((YamlNode key, YamlNode value) in ((YamlMappingNode)node).Children)
@@ -700,7 +758,7 @@ public sealed class Parser
 			string name = (key as YamlScalarNode)?.Value;
 			if (name == null || !keys.Contains(name))
 			{
-				_diagnostics.Error(Locate(key), $"'{name ?? key.ToString()}' is not one of {what}'s properties: {string.Join(", ", keys)}");
+				_diagnostics.Error(Locate(key), $"'{name ?? key.ToString()}' is not one of {what}'s properties: {listed}");
 				continue;
 			}
 			properties[name] = value;
@@ -746,7 +804,14 @@ public sealed class Parser
 		return null;
 	}
 
-	private IEnumerable<ReferenceSyntax> References(YamlNode node, string what) => Items(node, what).Select(i => new ReferenceSyntax(Scalar(i, "a name"), Locate(i))).ToList();
+	//A list of the files of a kind a node names, or one when only one may be, each also a file a load reads.
+	private List<ReferenceSyntax> References(YamlNode node, string what, string kind, bool declaring = false, bool one = false)
+	{
+		List<ReferenceSyntax> references = (one ? new[] { node } : Items(node, what)).Select(i => new ReferenceSyntax(Scalar(i, one ? what : "a name"), Locate(i))).ToList();
+		foreach (ReferenceSyntax reference in references)
+			Refer(kind, reference.Name, reference.Location, declaring);
+		return references;
+	}
 
 	//One plain value.
 	private string Scalar(YamlNode node, string what)

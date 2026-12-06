@@ -1,5 +1,6 @@
 # The flight's phase and each axis's gimbal command, which the motor controllers drive to, every cycle.
 name: Fc_to_Motor
+imports: [services_svc, Fc_node]
 period: 10ms
 service: Links
 devices:

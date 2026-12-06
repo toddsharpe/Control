@@ -1,5 +1,6 @@
 # Each motor controller's state and where its axis is, which the flight computer's vehicle moves by, every cycle.
 name: Motor_to_Fc
+imports: [services_svc, Motor_node]
 period: 10ms
 service: Links
 devices:

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Ctrlgen.Tests;
 
-//A model is a configs directory and the calcs directory beside it, and a *.gen file is any program whose output is a model file, which is how a model gets loops.
+//A model is what its root file names, and what those files name in turn, each at the path its kind and name fix; a *.gen file is any program whose output is the model file its name says, which is how a model gets loops.
 [TestClass]
 public class ExpanderTest
 {
@@ -14,8 +14,7 @@ public class ExpanderTest
 	public void Setup()
 	{
 		_dir = Path.Combine(Path.GetTempPath(), "ctrlgen-" + Guid.NewGuid().ToString("N"));
-		Directory.CreateDirectory(Path.Combine(_dir, "model"));
-		Directory.CreateDirectory(Path.Combine(_dir, "calcs"));
+		Directory.CreateDirectory(Path.Combine(_dir, "configs"));
 	}
 
 	[TestCleanup]
@@ -24,115 +23,129 @@ public class ExpanderTest
 		Directory.Delete(_dir, true);
 	}
 
-	//Writes a file under the test's directory: model/ for the configs and calcs/ for the calcs.
+	//Writes a file under the test's configs directory.
 	private string Write(string name, string text, bool executable = false)
 	{
-		string path = Path.Combine(_dir, name);
+		string path = Path.Combine(_dir, "configs", name);
+		Directory.CreateDirectory(Path.GetDirectoryName(path));
 		File.WriteAllText(path, text);
 		if (executable && !OperatingSystem.IsWindows())
 			File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
 		return path;
 	}
 
-	[TestMethod]
-	public void AGenFilesOutputIsTheModelFileItsNameSays()
-	{
-		Write("model/a_node.yaml", "name: a\nrate: 10Hz\ncalcs: [{ calc: W }]\n");
-		Write("model/t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }]\n");
-		Write("calcs/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho 'outputs:'\nfor i in 0 1 2; do echo \"  - { name: Ch$i.Fired, type: bool }\"; done\n", true);
-		Diagnostics diagnostics = new();
-		var sources = Load(diagnostics);
-		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		CollectionAssert.AreEqual(new[] { "a_node.yaml", "t_manifest.yaml", "W_calc.yaml" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
-		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "calcs", "W_calc.yaml")));
+	private DiskFiles Files => new(Path.Combine(_dir, "configs"), Path.Combine(_dir, "out", "configs"));
 
-		GeneratorResult result = Generator.Run(sources, "T", Generator.DefaultMtu, diagnostics);
-		CollectionAssert.AreEqual(new[] { "Ch0.Fired", "Ch1.Fired", "Ch2.Fired" }, result.Model.Nodes[0].Own.Select(i => i.Name).ToArray());
+	//The names of the files a load from a root read.
+	private string[] Read(string root, Diagnostics diagnostics) => Expander.Load(Files, root, diagnostics).Imports.Keys.Select(Path.GetFileName).ToArray();
+
+	[TestMethod]
+	public void AGenFilesOutputIsTheModelFileItsNameSaysAndItRunsFromItsOwnFolder()
+	{
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }]\n");
+		Write("node/a_node.yaml", "name: a\nrate: 10Hz\ncalcs: [{ calc: W }]\n");
+		Write("calc/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho 'outputs:'\nfor i in 0 1 2; do echo \"  - { name: Ch$i.Fired, type: bool }\"; done\necho \"  - { name: In.$(basename \"$PWD\"), type: bool }\"\n", true);
+		Diagnostics diagnostics = new();
+		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
+		CollectionAssert.AreEqual(new[] { "Ch0.Fired", "Ch1.Fired", "Ch2.Fired", "In.calc" }, result.Model.Nodes[0].Own.Select(i => i.Name).ToArray());
+		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "configs", "calc", "W_calc.yaml")));
 	}
 
 	[TestMethod]
-	public void SubfoldersAreReadInPathOrderAndAGenRunsFromItsOwnFolder()
+	public void ALoadReadsOnlyTheFilesItsRootNamesAndNeverLooksForOthers()
 	{
-		Directory.CreateDirectory(Path.Combine(_dir, "model", "a"));
-		Directory.CreateDirectory(Path.Combine(_dir, "model", "b"));
-		Directory.CreateDirectory(Path.Combine(_dir, "calcs", "a"));
-		Write("model/services_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n");
-		Write("model/t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: b }]\n");
-		Write("model/b/b_node.yaml", "name: b\nrate: 10Hz\n");
-		Write("model/a/a_node.yaml", "name: a\nrate: 10Hz\ncalcs: [{ calc: W }]\n");
-		Write("calcs/a/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho \"outputs: [{ name: In.$(basename \"$PWD\"), type: bool }]\"\n", true);
-
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }]\n");
+		Write("node/a_node.yaml", "name: a\nrate: 10Hz\nimports: [k_const]\ncalcs: [{ calc: W }]\n");
+		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32, default: G }]\n");
+		Write("const/k_const.yaml", "constants: { G: 9.81 }\n");
+		Write("node/b_node.yaml", "not: [yaml\n");
+		Write("share/a_to_b_share.yaml", "not: [yaml\n");
+		Write("calc/V_calc.yaml.gen", "#!/bin/sh\nexit 1\n", true);
+		Write("README.md", "notes\n");
+		Write("notes.txt", "notes\n");
 		Diagnostics diagnostics = new();
-		var sources = Load(diagnostics);
+		CollectionAssert.AreEquivalent(new[] { "t_manifest.yaml", "a_node.yaml", "W_calc.yaml", "k_const.yaml" }, Read("t_manifest.yaml", diagnostics));
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		CollectionAssert.AreEqual(new[] { "a_node.yaml", "b_node.yaml", "services_svc.yaml", "t_manifest.yaml", "W_calc.yaml" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
-		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "calcs", "a", "W_calc.yaml")));
+		Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		StringAssert.Contains(diagnostics.Errors.Single().Message, "constant 'G' is declared in");
+		StringAssert.Contains(diagnostics.Errors.Single().Message, "k_const.yaml, which this file does not import; add k_const to its imports");
 
-		GeneratorResult result = Generator.Run(sources, "T", Generator.DefaultMtu, diagnostics);
-		Assert.AreEqual("In.a", result.Model.Find("a1").Own.Single().Name);
+		diagnostics = new();
+		Write("calc/W_calc.yaml", "name: W\nimports: [k_const]\noutputs: [{ name: X, type: f32, default: G }]\n");
+		Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 	}
 
 	[TestMethod]
 	public void AGenFileThatCannotRunOrFailsIsAnError()
 	{
-		Write("model/a_node.yaml.gen", "#!/bin/sh\necho hi\n");
-		Write("model/b_node.yaml.gen", "#!/bin/sh\necho broken >&2\nexit 3\n", true);
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: b }]\n");
+		Write("node/a_node.yaml.gen", "#!/bin/sh\necho hi\n");
+		Write("node/b_node.yaml.gen", "#!/bin/sh\necho broken >&2\nexit 3\n", true);
 		Diagnostics diagnostics = new();
-		Load(diagnostics);
+		Read("t_manifest.yaml", diagnostics);
 		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("could not run")));
 		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("exited with 3: broken")));
 	}
 
 	[TestMethod]
-	public void AFileThatIsNoModelFileIsAnError()
+	public void AFileNoFileHoldsIsAnErrorWhereItIsNamed()
 	{
-		Write("model/a_node.yml", "name: a\nrate: 10Hz\n");
-		Write("model/x.gen", "#!/bin/sh\n", true);
-		Write("model/README.md", "notes\n");
-		Write("calcs/README.md", "notes\n");
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: q }]\n");
+		Write("node/a_node.yaml", "name: a\nrate: 10Hz\nimports: [k_const, a_to_a_share]\ncalcs: [{ calc: ../W }]\n");
 		Diagnostics diagnostics = new();
-		Load(diagnostics);
-		Assert.AreEqual(2, diagnostics.Errors.Count, string.Join("\n", diagnostics.Errors));
-		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("'a_node.yml' is not a model file, <name>_<kind>.yaml")));
-		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("'x.gen' names no model file")));
+		Read("t_manifest.yaml", diagnostics);
+		string all = string.Join("\n", diagnostics.Errors);
+		Assert.IsTrue(all.Contains("t_manifest.yaml:2: error: node 'q' would be node/q_node.yaml, and there is no such file"), all);
+		Assert.IsTrue(all.Contains("a_node.yaml:3: error: import 'k_const' would be const/k_const.yaml, and there is no such file"), all);
+		Assert.IsTrue(all.Contains("'a_to_a_share' is no file to import: an import is a services, constants, types, enum, struct or node file"), all);
+		Assert.IsTrue(all.Contains("'../W' is not a plain name; a file is named by one, and found at calc/<name>_calc.yaml"), all);
+
+		diagnostics = new();
+		Read("nothing_manifest.yaml", diagnostics);
+		StringAssert.Contains(diagnostics.Errors.Single().Message, "no file '");
 	}
 
 	[TestMethod]
-	public void CalcsGoInTheCalcsDirectoryAndOnlyThere()
+	public void ARootFileIsAManifestAtTheConfigsTopOrAFileInItsKindsFolder()
 	{
-		Write("model/W_calc.yaml", "name: W\n");
-		Write("calcs/a_node.yaml", "name: a\nrate: 10Hz\n");
 		Diagnostics diagnostics = new();
-		Load(diagnostics);
-		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("'W_calc.yaml' is a calc, which goes in the calcs directory beside the configs")));
-		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("'a_node.yaml' is not a calc; the calcs directory holds only <name>_calc.yaml and <name>_calc.yaml.gen files")));
+		Assert.IsTrue(Expander.Locate(Path.Combine(_dir, "configs", "share", "a_to_b_share.yaml"), out string configs, out string path, diagnostics));
+		Assert.AreEqual(Path.Combine(_dir, "configs"), configs);
+		Assert.AreEqual("share/a_to_b_share.yaml", path);
+		Assert.IsTrue(Expander.Locate(Path.Combine(_dir, "configs", "t_manifest.yaml"), out configs, out path, diagnostics));
+		Assert.AreEqual("t_manifest.yaml", path);
+		Assert.IsTrue(Expander.Locate(Path.Combine(_dir, "configs", "calc", "W_calc.yaml.gen"), out _, out path, diagnostics));
+		Assert.AreEqual("calc/W_calc.yaml", path);
+		Assert.IsFalse(diagnostics.Failed);
+
+		Assert.IsFalse(Expander.Locate(Path.Combine(_dir, "configs", "fc", "a_to_b_share.yaml"), out _, out _, diagnostics));
+		StringAssert.Contains(diagnostics.Errors.Last().Message, "is not in a share folder; a share file is found at <configs>/share/<name>_share.yaml");
+		Assert.IsFalse(Expander.Locate(Path.Combine(_dir, "configs", "a_node.yml"), out _, out _, diagnostics));
+		StringAssert.Contains(diagnostics.Errors.Last().Message, "'a_node.yml' is not a model file, <name>_<kind>.yaml");
 	}
 
 	[TestMethod]
-	public void ARenderOfOneFileReadsItAndOnlyTheConfigsDeclaringConstantsAndTypes()
+	public void ARenderOfOneFileReadsItAndWhatItImportsAndANodesEachFileItNames()
 	{
-		Write("model/services_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n");
-		Write("model/t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }]\n");
-		Write("model/a_node.yaml", "name: a\nrate: 10Hz\nshare_tx: [a_to_a]\n");
-		Write("model/k_const.yaml", "constants:\n  Every: 20ms\n");
-		Write("model/units_type.yaml.gen", "#!/bin/sh\necho 'types: { Meters: f32 }'\n", true);
-		Write("model/b_to_a_share.yaml", "name: b_to_a\nperiod: Every\nservice: S\ndevices: [{ name: Count, type: u8 }]\n");
-		string rendered = Write("model/a_to_a_share.yaml", "name: a_to_a\nperiod: Every\nservice: S\ndevices: [{ name: Height, type: Meters }]\n");
+		Write("svc/services_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n");
+		Write("const/k_const.yaml", "constants:\n  Every: 20ms\n");
+		Write("type/units_type.yaml.gen", "#!/bin/sh\necho 'types: { Meters: f32 }'\n", true);
+		Write("share/b_to_a_share.yaml", "not: [yaml\n");
+		Write("share/a_to_a_share.yaml", "name: a_to_a\nimports: [services_svc, k_const, units_type]\nperiod: Every\nservice: S\ndevices: [{ name: Height, type: Meters }]\n");
 		Diagnostics diagnostics = new();
-		var sources = Expander.LoadDeclaring(Path.Combine(_dir, "model"), Path.Combine(_dir, "out", "configs"), rendered, diagnostics);
-		CollectionAssert.AreEqual(new[] { "a_node.yaml", "k_const.yaml", "services_svc.yaml", "units_type.yaml" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
-
-		sources.Add(Expander.LoadOne(rendered, "share", Path.Combine(_dir, "out", "configs"), diagnostics));
-		GeneratorResult result = Generator.Standalone(sources, "T", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Standalone(Files, "share/a_to_a_share.yaml", "T", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEqual(new[] { "t/message/a_to_a.h" }, result.Files.Keys.ToArray());
+		CollectionAssert.AreEquivalent(new[] { "a_to_a_share.yaml", "services_svc.yaml", "k_const.yaml", "units_type.yaml" }, Read("share/a_to_a_share.yaml", new Diagnostics()));
 
-		Diagnostics wrong = new();
-		Assert.IsNull(Expander.LoadOne(rendered, "telem", Path.Combine(_dir, "out", "configs"), wrong));
-		StringAssert.Contains(wrong.Errors.Single().Message, "'a_to_a_share.yaml' is not a telemetry file, <name>_telem.yaml");
+		Write("node/a_node.yaml", "name: a\nrate: 10Hz\ntelemetry: [At]\ncalcs: [{ calc: W }]\n");
+		Write("telem/At_telem.yaml", "name: At\nimports: [services_svc]\nperiod: 100ms\nservice: S\ndevices: [{ name: X, type: f32 }]\n");
+		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32 }]\n");
+		diagnostics = new();
+		result = Generator.Standalone(Files, "node/a_node.yaml", "T", Generator.DefaultMtu, diagnostics);
+		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
+		CollectionAssert.AreEquivalent(new[] { "t/message/At.h", "t/calc/W.h" }, result.Files.Keys.ToArray());
 	}
-
-	//Loads the test's configs and calcs, as ctrlgen does a model's.
-	private System.Collections.Generic.List<SourceFile> Load(Diagnostics diagnostics) =>
-		Expander.Load(Path.Combine(_dir, "model"), Path.Combine(_dir, "out", "configs"), diagnostics, Path.Combine(_dir, "calcs"), Path.Combine(_dir, "out", "calcs"));
 }

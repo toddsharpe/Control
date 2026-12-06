@@ -1,5 +1,6 @@
 # The sequence's state and whether the igniter fired, which lights the flight computer's engine, fifty times a second.
 name: Pyro_to_Fc
+imports: [services_svc, Pyro_node]
 period: 20ms
 service: Links
 devices:

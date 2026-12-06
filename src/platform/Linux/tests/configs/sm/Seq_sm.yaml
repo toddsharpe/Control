@@ -1,0 +1,51 @@
+# Orion's lander supervisor, with phases and a trace: every feature a machine has, in one.
+name: Seq
+imports: [Pair_struct]
+trace: true
+outputs:
+  - { name: Gear, type: i32 }
+  - { name: Beacon, type: bool }
+  - { name: Lamps, type: "u8[2]" }
+  - { name: Signal, type: Pair }
+triggers:
+  - { name: go, command: GO }
+  - name: near
+    command: NEAR
+    when:
+      - Level <= 60
+  - name: flare
+    command: FLARE
+    when:
+      - Level <= 10
+      - Go == true
+  - name: down
+    command: DOWN
+    when:
+      - Level <= 1
+states:
+  - name: Start
+    phase: Cruise
+    transitions: { GO: Descent }
+  - name: Descent
+    phase: Cruise
+    transitions: { NEAR: Approach }
+    sequence:
+      - { time: 0, set: { Gear: 0, Beacon: false } }
+  - name: Approach
+    phase: Final
+    transitions: { FLARE: Flare }
+    sequence:
+      - { time: 0, set: { Beacon: true } }
+      - { time: 2, set: { Gear: 1, Lamps: [1, 2], Signal: [4, -7] } }
+  - name: Flare
+    phase: Final
+    transitions: { DOWN: Landed }
+  - name: Landed
+    transitions: { SAFE: Safed }
+    sequence:
+      - { time: 0, set: { Beacon: false } }
+      - { time: 1, timeout: SAFE }
+  - name: Safed
+phases:
+  Cruise: [cruise, hold]
+  Final: [final, hold, Trim]

@@ -1,0 +1,23 @@
+# Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two.
+name: Alpha
+imports: [services_svc]
+rate: 100Hz
+console: true
+commands: AlphaCommands
+machines: [Seq]
+telemetry: [AlphaTelemetry, Health, AlphaLog]
+share_tx: [Alpha_to_Beta, Alpha_to_Ground]
+share_rx: [Beta_to_Alpha]
+enums:
+  - { name: Mode, members: [Idle, Run, Halt] }
+calcs:
+  - calc: Descend
+  - calc: Counter
+    name: Trim
+    bind:
+      Count: Trim.Count
+  - calc: Counter
+    name: Tally
+    bind:
+      Step: 2
+      Count: Tally.Count

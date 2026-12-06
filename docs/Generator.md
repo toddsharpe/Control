@@ -3,29 +3,33 @@
 `ctrlgen` is a C# program in [tools/ctrlgen](../tools/ctrlgen):
 
 ```
-ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <Namespace> [--mtu <bytes>]
-ctrlgen --telem|--share|--cmd|--calc <file> [<configs-dir>] -o <out-dir> -n <Namespace> [--mtu <bytes>]
+ctrlgen [--telem|--share|--cmd|--calc] <file> -o <out-dir> -n <Namespace> [--mtu <bytes>]
 ```
 
-The calcs are read from `--calcs`, or by default from the `calcs` directory beside the configs, when there is one.
+The file is where ctrlgen starts, and it reads only what that file names, and what those name in turn, each at the
+path its kind and name fix ([Model.md](Model.md#how-ctrlgen-finds-the-files)). It never looks through a directory.
+- **A manifest** generates the whole vehicle: every node it lists and every file they name.
+- **A node file** renders each telemetry, share, commands block and calc the node names, as each would render alone.
+- **A telemetry, share, commands block or calc** renders alone. `--telem`, `--share`, `--cmd` or `--calc` before it
+  says which kind it must be.
 
 ## One file alone
 
-A telemetry, share, commands block or calc stands alone: its file types everything it names, so its header needs
-no node, manifest or service. `--telem`, `--share`, `--cmd` and `--calc` each render that one file to the header
-the whole model writes for it, byte for byte:
+A telemetry, share, commands block or calc stands alone: its file types everything it names and imports what
+declares those types, so its header needs no manifest. ctrlgen renders it to the header the whole vehicle writes for
+it, byte for byte:
 
 ```
-ctrlgen --telem demo/configs/fc/FcTelemetry_telem.yaml demo/configs -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
-ctrlgen --cmd demo/configs/fc/FcCommands_cmd.yaml -o build/gen -n Demo                     # needs no configs: it names only primitives
+ctrlgen demo/configs/telem/FcTelemetry_telem.yaml -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
+ctrlgen demo/configs/node/Fc_node.yaml -o build/gen -n Demo              # writes the header of each file Fc names
 ```
 
-- **The configs directory** is optional. ctrlgen reads from it only the files that declare what a file may name:
-  the `_svc`, `_const`, `_type`, `_enum` and `_struct` files, and the `_node` and `_sm` files whose enums a file may
-  name, as `Fc.Flight_State`. A file naming only primitives and numbers needs none; with the services, a frame is
-  checked against its service's `max`.
-- **Only the file is checked**, and the declarations it names; a share's route is a name until the nodes list it. Every node listing it is checked against it when the whole model builds.
-- **It writes only that header**, which includes the type headers the whole model writes for what it names.
+- **It reads the file and what it imports**, and theirs in turn: the services, constants, types, enums and structs
+  it names, and the node files whose enums it names, as `Fc.Flight_State`. A file naming only primitives and
+  numbers imports nothing; one importing its services is checked against its service's `max`.
+- **Only the file is checked**, and the declarations it names; a share's route is a name until the nodes list it.
+  Every node naming it is checked against it when the whole vehicle builds.
+- **It writes only that header**, which includes the type headers the whole vehicle writes for what it names.
 
 It writes `<out-dir>/<namespace>/`, the namespace lowercased, and the build includes it as `"demo/fc1/Node.h"`.
 
@@ -53,7 +57,7 @@ renders text. ctrlgen keeps the same three steps after its front end:
 
 | Stage | Where | What it does |
 |---|---|---|
-| Expand | `Expander.cs` | runs each `*.yaml.gen` and reads every model file below the configs directory, then every calc below the calcs directory, each in path order |
+| Load | `Expander.cs` | reads the root file, then each file it names at the path its kind and name fix, running a `*.yaml.gen` where only that is there, until nothing names a file unread |
 | Parse | `Parser.cs`, `Lexer.cs` | each file's YAML, read by YamlDotNet, into declarations, its scalars' expressions and types by the lexer, `Syntax.cs` |
 | Resolve | `Resolver.cs` | types every field, makes each node's fields from its calc instances' outputs and wires their inputs, makes each receiver's copies and receipts, checks every rule, `Model.cs` |
 | Lower | `Ir/Lowering.cs` | the model as units of declarations, statements and expressions, `Ir/Nodes.cs` |
@@ -66,6 +70,9 @@ The schema text, its MD5 and its DEFLATE'd stream are computed while resolving (
 ## What it checks
 
 Everything [Model.md](Model.md) says a model must be, and these across the whole system:
+
+- **Files:** every file a file names is at its path, every file's `name` is its file's, and every service, constant,
+  type and node enum a file names is declared in the file or one it imports, through any number of others.
 
 - **Fields:** every field a telemetry or share names is a field of each node listing it, or a member of one, named
   once and in full, of the type the file gives it, a typedef's name included, and a misspelling gets the nearest
@@ -86,8 +93,7 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Wires read what exists:** every input is wired to a field of its node, a member of a struct field or an element
   in range, with the port's type, a typedef's name included, so a rename or retype fails at every wire. An input written later in the cycle needs `prev`, and
   `prev` on one written earlier is refused.
-- **Calcs are defined and instanced:** each calc is alone in its file in the calcs directory, defined once and
-  instanced by some node. Each instance has a name of its own on its node, wires only ports and params its calc
+- **Calcs are defined and instanced:** each calc is alone in its file, defined once and instanced by some node. Each instance has a name of its own on its node, wires only ports and params its calc
   has, wires an output to a whole field, and sets every param without a default.
 - **Constants:** each is declared once and evaluates exactly, with no loop through others, and no constant takes
   an enum member's name. A value is checked against the type where it is used, and a time goes only where a
@@ -167,6 +173,6 @@ construction.
 
 ## Tests
 
-`dotnet test tools/ctrlgen.tests` covers the parser, every check, calcs, nodes and the manifest, services, definitions, the model's copies,
+`dotnet test tools/ctrlgen.tests` covers the parser, loading and imports, every check, calcs, nodes and the manifest, services, definitions, the model's copies,
 the three emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.
