@@ -13,11 +13,11 @@ telemetry FcTelemetry 100_000_000ns
 	Stats.Apogee
 	Cmd.Arm
 	Cmd.Launch
-	pyro.Seq.CurrentState
+	pyro1.Seq.CurrentState
 	motor1.Drive.CurrentState
 	motor2.Drive.CurrentState
 	motor1.Axis.Position
 	motor2.Axis.Position
 	Rx.motor1.MotorStatus.Count
 	Rx.motor2.MotorStatus.Count
-	Rx.pyro.PyroStatus.Count
+	Rx.pyro1.PyroStatus.Count

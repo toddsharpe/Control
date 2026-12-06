@@ -18,7 +18,7 @@ uses is apart, in [src/sim](../src/sim) ([Simulation](#simulation)).
 | `Service.h` | `service_t`, a service's name, address and port, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport>`, which runs a generated node on a link |
-| `NodeList.h` | `NodeList`, a model's nodes as one type, which a platform's `main` picks a node from by name |
+| `NodeList.h` | `NodeList`, a model's nodes as one type, which code generic over every node can walk |
 | `Run.h` | `Run`: one node on the platform's clock, each deadline from the schedule, until the platform stops it |
 
 ## Concepts, not base classes

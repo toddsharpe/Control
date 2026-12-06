@@ -1,13 +1,14 @@
 # The demo
 
-[demo](../demo) flies a gimballed rocket with four flight nodes, which report to a ground station.
+[demo](../demo) flies a gimballed rocket with four flight nodes, which report to a ground station. Its manifest,
+[Rocket.manifest](../demo/configs/Rocket.manifest), lists them by type, and each is built as an exe of its own.
 
-| Node | Rate | |
-|---|---|---|
-| `fc` | 100 Hz | the flight computer: its `Flight` machine runs the flight, and its calcs fly the simulated rocket, navigate, guide, control each axis with a PID loop and detect each event |
-| `motor1`, `motor2` | 100 Hz | the motor controllers for the engine's gimbal, `motor1` on pitch and `motor2` on yaw: each one's `Drive` machine homes its axis, holds it centred, and tracks the flight computer's command through the boost |
-| `pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition |
-| `ground` | 10 Hz | the ground station: it prints a line whenever any node's state moves, and every half second through the boost |
+| Physical node | Node | Rate | |
+|---|---|---|---|
+| `fc1` | `Fc` | 100 Hz | the flight computer: its `Flight` machine runs the flight, and its calcs fly the simulated rocket, navigate, guide, control each axis with a PID loop and detect each event |
+| `motor1`, `motor2` | `Motor` | 100 Hz | the motor controllers for the engine's gimbal, `motor1` on pitch and `motor2` on yaw: each one's `Drive` machine homes its axis, holds it centred, and tracks the flight computer's command through the boost |
+| `pyro1` | `Pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition |
+| `ground1` | `Ground` | 10 Hz | the ground station: it prints a line whenever any node's state moves, and every half second through the boost |
 
 ## How they talk
 
@@ -37,9 +38,9 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 
 | | |
 |---|---|
-| [demo/configs](../demo/configs) | the model: a subfolder per node type, and the services at the root |
+| [demo/configs](../demo/configs) | the model: a subfolder per node, and the services and the manifest at the root |
 | [demo/configs/fc](../demo/configs/fc) | the flight computer's nine calc instances, run in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid` wired to each axis; and a detector per event, each run only in its phase |
-| [demo/configs/motor](../demo/configs/motor) | the `Motor` node type, which sends `MotorTelemetry` and `MotorStatus`, runs the `Drive` machine in `Motor.sm` and instances `Actuator`; and `motors.node`, its two nodes, each wiring `Actuator` to the gimbal command it tracks and starting it where its gimbal rests |
+| [demo/configs/motor](../demo/configs/motor) | the `Motor` node, which sends `MotorTelemetry` and `MotorStatus`, runs the `Drive` machine in `Motor.sm` and instances `Actuator`; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
 | [demo/calcs](../demo/calcs) | every calc the nodes instance |
 | [demo/fc](../demo/fc) | the bodies of the flight computer's own calcs: `Vehicle.cpp`, `Gnc.cpp` for navigation and guidance, and `Detect.cpp` |
 | [demo/motor](../demo/motor) | `Actuator`'s body, which both controllers run |
@@ -49,7 +50,7 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 ## In one process
 
 ```
-build/exe/Linux/Demo/Demo sim [seconds]
+build/exe/Linux/Demo/Demo [seconds]
 ```
 
 `demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
@@ -65,14 +66,15 @@ program header, [demo/Program.h](../demo/Program.h).
 tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
-- **A process per node:** `Demo fc`, `Demo motor1`, `Demo motor2`, `Demo pyro` and `Demo ground`, on the services
-  in [services.svc](../demo/configs/services.svc), each on the monotonic clock.
+- **An exe per node:** `fc1`, `pyro1`, `motor1`, `motor2` and `ground1`, each built as
+  `build/exe/Linux/Rocket/<node>/<node>` with its identity fixed, on the services in
+  [services.svc](../demo/configs/services.svc), each on the monotonic clock.
   - **Links** (239.255.47.1:47200) carries the nodes' frames to each other.
   - **Telemetry** (239.255.47.2:47201) carries every node's telemetry to the ground.
   - **Commands** (239.255.47.3:47202) carries the operator's commands.
 - **The operator** is [tools/command.py](../tools/command.py), sending command frames typed by
   `build/gen/demo/model.json`.
 - **With `--decode`**, [tools/decode.py](../tools/decode.py) joins the Telemetry group beside the ground, and
-  prints fc's telemetry from the schema the frames carry.
+  prints fc1's telemetry from the schema the frames carry.
 
 The groups are joined on the loopback with a TTL of 0, so nothing leaves the host.

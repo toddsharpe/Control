@@ -15,38 +15,47 @@
   12.2 s  fc Descent  m1 Safe   m2 Safe   pyro Spent   alt  383.5 m  pitch  3.13/ 3.0  yaw  0.03  gimbal  0.00  0.00
   44.7 s  fc Landed   m1 Safe   m2 Safe   pyro Spent   alt    0.0 m  pitch  3.12/ 3.0  yaw  0.04  gimbal  0.00  0.00
 
-ground's inputs at the end, by the generated field table:
-  fc.Flight.CurrentState         Landed
-  fc.Flight.CurrentPhase         None
-  fc.Flight.Recovery.Beacon      true
-  fc.Nav.Altitude                0
-  fc.Nav.Velocity                0
-  fc.Nav.Angle                   [3.12147, 0.0394499]
-  fc.Gnc.Target                  [3, 0]
-  fc.Gnc.Gimbal.Pitch            0
-  fc.Gnc.Gimbal.Yaw              0
-  fc.Baro.Pressure               101325
-  fc.Stats.Apogee                383.5
-  fc.Cmd.Arm                     true
-  fc.Cmd.Launch                  true
-  fc.pyro.Seq.CurrentState       Spent
-  fc.motor1.Drive.CurrentState   Safe
-  fc.motor2.Drive.CurrentState   Safe
-  fc.motor1.Axis.Position        0
-  fc.motor2.Axis.Position        0
-  fc.Rx.motor1.MotorStatus.Count 4990
-  fc.Rx.motor2.MotorStatus.Count 4990
-  fc.Rx.pyro.PyroStatus.Count    2495
+ground1's inputs at the end, by the generated field table:
+  fc1.Flight.CurrentState        Landed
+  fc1.Flight.CurrentPhase        None
+  fc1.Flight.Recovery.Beacon     true
+  fc1.Nav.Altitude               0
+  fc1.Nav.Velocity               0
+  fc1.Nav.Angle                  [3.12147, 0.0394499]
+  fc1.Gnc.Target                 [3, 0]
+  fc1.Gnc.Gimbal.Pitch           0
+  fc1.Gnc.Gimbal.Yaw             0
+  fc1.Baro.Pressure              101325
+  fc1.Stats.Apogee               383.5
+  fc1.Cmd.Arm                    true
+  fc1.Cmd.Launch                 true
+  fc1.pyro1.Seq.CurrentState     Spent
+  fc1.motor1.Drive.CurrentState  Safe
+  fc1.motor2.Drive.CurrentState  Safe
+  fc1.motor1.Axis.Position       0
+  fc1.motor2.Axis.Position       0
+  fc1.Rx.motor1.MotorStatus.Count 4990
+  fc1.Rx.motor2.MotorStatus.Count 4990
+  fc1.Rx.pyro1.PyroStatus.Count  2495
+  pyro1.Seq.CurrentState         Spent
+  pyro1.Seq.Igniter.Fire         false
+  pyro1.Igniter.Continuity       true
+  pyro1.Igniter.Fired            true
+  pyro1.fc1.Flight.CurrentState  Landed
+  pyro1.Rx.Commands.Valid        1
+  pyro1.Rx.Commands.Invalid      0
+  pyro1.Rx.fc1.FcStatus.Count    2491
+  pyro1.Rx.Rejected              0
   motor1.Drive.CurrentState      Safe
   motor1.Drive.CurrentPhase      Hold
   motor1.Axis.Position           0
   motor1.Axis.Velocity           0
   motor1.Axis.Current            0.2
   motor1.Axis.Homed              true
-  motor1.fc.Gnc.Gimbal.Pitch     0
-  motor1.fc.Gnc.Gimbal.Yaw       0
-  motor1.fc.Flight.CurrentState  Landed
-  motor1.Rx.fc.GimbalCommand.Count 4981
+  motor1.fc1.Gnc.Gimbal.Pitch    0
+  motor1.fc1.Gnc.Gimbal.Yaw      0
+  motor1.fc1.Flight.CurrentState Landed
+  motor1.Rx.fc1.GimbalCommand.Count 4981
   motor1.Rx.Rejected             0
   motor2.Drive.CurrentState      Safe
   motor2.Drive.CurrentPhase      Hold
@@ -54,32 +63,23 @@ ground's inputs at the end, by the generated field table:
   motor2.Axis.Velocity           0
   motor2.Axis.Current            0.2
   motor2.Axis.Homed              true
-  motor2.fc.Gnc.Gimbal.Pitch     0
-  motor2.fc.Gnc.Gimbal.Yaw       0
-  motor2.fc.Flight.CurrentState  Landed
-  motor2.Rx.fc.GimbalCommand.Count 4981
+  motor2.fc1.Gnc.Gimbal.Pitch    0
+  motor2.fc1.Gnc.Gimbal.Yaw      0
+  motor2.fc1.Flight.CurrentState Landed
+  motor2.Rx.fc1.GimbalCommand.Count 4981
   motor2.Rx.Rejected             0
-  pyro.Seq.CurrentState          Spent
-  pyro.Seq.Igniter.Fire          false
-  pyro.Igniter.Continuity        true
-  pyro.Igniter.Fired             true
-  pyro.fc.Flight.CurrentState    Landed
-  pyro.Rx.Commands.Valid         1
-  pyro.Rx.Commands.Invalid       0
-  pyro.Rx.fc.FcStatus.Count      2491
-  pyro.Rx.Rejected               0
   Rx.Rejected                    0
-  Rx.fc.FcTelemetry.Count        500
-  Rx.fc.FcTelemetry.Time         49900000000
-  Rx.fc.FcTelemetry.Stamp        49900000000
+  Rx.fc1.FcTelemetry.Count       500
+  Rx.fc1.FcTelemetry.Time        49900000000
+  Rx.fc1.FcTelemetry.Stamp       49900000000
+  Rx.pyro1.PyroTelemetry.Count   499
+  Rx.pyro1.PyroTelemetry.Time    49900000000
+  Rx.pyro1.PyroTelemetry.Stamp   49800000000
   Rx.motor1.MotorTelemetry.Count 499
   Rx.motor1.MotorTelemetry.Time  49900000000
   Rx.motor1.MotorTelemetry.Stamp 49800000000
   Rx.motor2.MotorTelemetry.Count 499
   Rx.motor2.MotorTelemetry.Time  49900000000
   Rx.motor2.MotorTelemetry.Stamp 49800000000
-  Rx.pyro.PyroTelemetry.Count    499
-  Rx.pyro.PyroTelemetry.Time     49900000000
-  Rx.pyro.PyroTelemetry.Stamp    49800000000
 
 frames dropped: 0

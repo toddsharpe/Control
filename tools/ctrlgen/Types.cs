@@ -62,7 +62,7 @@ public static class Primitives
 	public static BigInteger Max(Primitive primitive) => IsSigned(primitive) ? (BigInteger.One << (Size(primitive) * 8 - 1)) - 1 : (BigInteger.One << (Size(primitive) * 8)) - 1;
 }
 
-//An enum the model, a node or a node type declares, or a machine generates; it travels as its u32 ordinal.
+//An enum the model or a node declares, or a machine generates; it travels as its u32 ordinal.
 public sealed class EnumType
 {
 	public EnumType(Node owner, string name, IReadOnlyList<string> members, Location location)
@@ -81,7 +81,7 @@ public sealed class EnumType
 
 	public Location Location { get; }
 
-	//The enum's name in a schema: the model's alone, as Nighthawk's are, and a node's or node type's qualified by it so two never share one.
+	//The enum's name in a schema: the model's alone, as Nighthawk's are, and a node's qualified by it so two never share one.
 	public string SchemaName => Owner == null ? Name : $"{Owner.Name}.{Name}";
 }
 

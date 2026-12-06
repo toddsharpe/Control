@@ -48,8 +48,10 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Enums:** the model's are each alone in a `.enum` file, defined once, and named apart from every node, node
   type and generated name in the model's namespace, and no node's enum hides one. A trigger compares an enum or a
   bool only for equality, and an enum command's default is one of its members.
-- **Node types:** each is alone in its file, defined once, instanced by some node and named apart from every node.
-  Each line under a node of a type overrides a calc instance its type has.
+- **Nodes and the vehicle:** each node is defined once and listed by the manifest, which a model has one of at
+  most, alone in its file. The manifest lists physical nodes of nodes that exist, one at least per line, and names
+  none; the names it gives them fit a frame's header and clash with no other. Each line under a manifest's node line
+  overrides a calc instance its node has.
 - **Phases:** each instance a phase names is gated by one machine, and any other name a phase enables is read by
   something.
 - **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
@@ -62,22 +64,22 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **State machines:** every rule in [StateMachines.md](StateMachines.md).
 - **Forwarding:** fields forwarded between nodes settle; ones that forward each other in a loop are refused.
 
-## What it writes, per node
+## What it writes, per physical node
 
 | File | Holds |
 |---|---|
-| `Types.h` | the node's own enums, its machines' among them unless it is a node of a type, each with its members' names and a `Name()` |
 | `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
 | `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends (schema, hash, size, divider, service), and a tag per command |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
 | `Node.h` | `Node`, which `control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
+| `Program.h` | `program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds |
 
 And per model, `Types.h`, in the namespace `<namespace>`: the model's own enums.
 
-And per node type, `<Type>/Types.h`, in the namespace `<namespace>::<Type>`: the enums the type declares, its
-machines' among them, which every node of the type shares.
+And per node, `<Node>/Types.h`, in the namespace `<namespace>::<Node>`: the enums the node declares, its
+machines' among them, which every physical node of it shares.
 
 And per calc, `calc/<Calc>.h`, in the namespace `<namespace>::calc`:
 - `Inputs`, a `const` reference per input, and `Outputs`, a reference per output, each by the calc's own name for
@@ -89,7 +91,7 @@ And per calc, `calc/<Calc>.h`, in the namespace `<namespace>::calc`:
 Since a calc's views name no node and no field, one `Run` serves every instance, on any node, and a test can run
 it on values of its own.
 
-And per model: `Services.h` (an index per service and the `SERVICES` table), `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, the list a platform's `main` picks from), `RoundTrip.h`, `model.json`, and a `.dot`
+And per model: `Services.h` (an index per service and the `SERVICES` table), `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, every node as one type), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).
 
 `RoundTrip.h` holds a check per message and receiver and per command. Each packs values unlike every default,
@@ -98,6 +100,6 @@ construction.
 
 ## Tests
 
-`dotnet test tools/ctrlgen.tests` covers the parser, every check, calcs, node types, services, definitions, the model's copies,
+`dotnet test tools/ctrlgen.tests` covers the parser, every check, calcs, nodes and the manifest, services, definitions, the model's copies,
 the three emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.

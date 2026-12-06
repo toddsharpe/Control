@@ -10,6 +10,7 @@ void CalcTests();
 void NodeTests();
 void RoundTripTests();
 void UdpTests();
+void ProgramTests();
 
 int main()
 {
@@ -22,6 +23,7 @@ int main()
 	NodeTests();
 	RoundTripTests();
 	UdpTests();
+	ProgramTests();
 
 	printf("tests: %d checks, %d failed\n", tests::checks, tests::failures);
 	return tests::failures == 0 ? 0 : 1;

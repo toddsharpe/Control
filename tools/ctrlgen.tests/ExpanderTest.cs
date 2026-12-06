@@ -38,11 +38,12 @@ public class ExpanderTest
 	public void AGenFilesOutputIsTheModelFileItsNameSays()
 	{
 		Write("model/a.node", "node a 10Hz\ncalc W\n");
+		Write("model/t.manifest", "vehicle T\nnode a\n");
 		Write("calcs/W.calc.gen", "#!/bin/sh\necho 'calc W'\nfor i in 0 1 2; do echo \"output bool Ch$i.Fired\"; done\n", true);
 		Diagnostics diagnostics = new();
 		var sources = Load(diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		CollectionAssert.AreEqual(new[] { "a.node", "W.calc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+		CollectionAssert.AreEqual(new[] { "a.node", "t.manifest", "W.calc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
 		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "calcs", "W.calc")));
 
 		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
@@ -56,6 +57,7 @@ public class ExpanderTest
 		Directory.CreateDirectory(Path.Combine(_dir, "model", "b"));
 		Directory.CreateDirectory(Path.Combine(_dir, "calcs", "a"));
 		Write("model/services.svc", "service S 239.255.1.1:40000\n");
+		Write("model/t.manifest", "vehicle T\nnode a\nnode b\n");
 		Write("model/b/b.node", "node b 10Hz\n");
 		Write("model/a/a.node", "node a 10Hz\ncalc W\n");
 		Write("calcs/a/W.calc.gen", "#!/bin/sh\necho 'calc W'\necho \"output bool In.$(basename \"$PWD\")\"\n", true);
@@ -63,11 +65,11 @@ public class ExpanderTest
 		Diagnostics diagnostics = new();
 		var sources = Load(diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		CollectionAssert.AreEqual(new[] { "a.node", "b.node", "services.svc", "W.calc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+		CollectionAssert.AreEqual(new[] { "a.node", "b.node", "services.svc", "t.manifest", "W.calc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
 		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "calcs", "a", "W.calc")));
 
 		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
-		Assert.AreEqual("In.a", result.Model.Find("a").Own.Single().Name);
+		Assert.AreEqual("In.a", result.Model.Find("a1").Own.Single().Name);
 	}
 
 	[TestMethod]

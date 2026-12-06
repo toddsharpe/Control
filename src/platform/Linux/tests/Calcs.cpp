@@ -24,6 +24,6 @@ void check::calc::Notice::Run(const Inputs& in, const Outputs& out, const contro
 	/*
 	 * Step 1: Copy how many Data frames came, and note once any has.
 	 */
-	out.Count = in.Rx.alpha.Data.Count;
-	out.Seen = in.Rx.alpha.Data.Count > 0;
+	out.Count = in.Rx.alpha1.Data.Count;
+	out.Seen = in.Rx.alpha1.Data.Count > 0;
 }

@@ -39,7 +39,9 @@ public sealed class Codegen
 
 	private CppFile File(Unit unit)
 	{
-		_node = unit.Node;
+		//A node's program declares in the platform's namespace, so it names even its own node in full.
+		bool program = unit.Kind == UnitKind.Program;
+		_node = program ? null : unit.Node;
 		_includes = new SortedSet<string>(StringComparer.Ordinal) { "<cstdint>" };
 		foreach ((Node node, UnitKind kind) in unit.Uses)
 			_includes.Add($"\"{UnitPath(node, kind)}\"");
@@ -47,7 +49,7 @@ public sealed class Codegen
 			_includes.Add($"\"{CalcPath(calc)}\"");
 
 		List<CppDecl> members = unit.Decls.SelectMany(Decl).ToList();
-		string scope = unit.Calc != null ? $"{_ns}::calc" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Name}";
+		string scope = program ? "program" : unit.Calc != null ? $"{_ns}::calc" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Name}";
 		string path = unit.Calc != null ? CalcPath(unit.Calc) : UnitPath(unit.Node, unit.Kind);
 		return new CppFile(path, _includes.ToList(), new CppDecl[] { new CppNamespace(scope, members, null) });
 	}

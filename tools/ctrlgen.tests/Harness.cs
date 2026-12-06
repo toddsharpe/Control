@@ -1,16 +1,17 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Ctrlgen.Tests;
 
 //Runs the generator over in-memory model files, as ctrlgen would over a directory of them.
 internal static class Harness
 {
-	//The smallest model a test adds to: two nodes, each running a calc, and the ground.
-	internal const string Nodes = "node a 100Hz\ncalc A\n\nnode b 50Hz\ncalc B\n\nnode ground 10Hz\n";
+	//The smallest model a test adds to: two nodes, each running a calc, and the ground, whose physical nodes are a1, b1 and ground1.
+	internal const string Nodes = "node a 100Hz\ncalc A\n\nnode b 50Hz\ncalc B\n\nnode Ground 10Hz\n";
 
 	//The base nodes with lines added to a's and b's blocks, such as the telemetry, shares and calcs each lists, its own calc last.
-	internal static string NodesWith(string a = "", string b = "") => $"node a 100Hz\n{a}calc A\n\nnode b 50Hz\n{b}calc B\n\nnode ground 10Hz\n";
+	internal static string NodesWith(string a = "", string b = "") => $"node a 100Hz\n{a}calc A\n\nnode b 50Hz\n{b}calc B\n\nnode Ground 10Hz\n";
 
 	//The base nodes' calcs: a's writes Baro.Altitude and Count, and b's writes Seen.
 	internal static readonly (string, string)[] Calcs = { ("A.calc", "calc A\noutput f32 Baro.Altitude\noutput u8 Count = 3\n"), ("B.calc", "calc B\noutput bool Seen\n") };
@@ -31,10 +32,19 @@ internal static class Harness
 	//Three multicast services a test's shares and commands go on.
 	internal const string Services = "service S 239.255.1.1:40000\nservice Telemetry 239.255.1.2:40001\nservice C 239.255.1.3:40002\n";
 
+	//A manifest listing one physical node of each node the files define, in their order, for a test that brings none of its own.
+	private static IEnumerable<(string Name, string Text)> Manifest((string Name, string Text)[] files)
+	{
+		if (files.Any(i => i.Name.EndsWith(".manifest")))
+			return Enumerable.Empty<(string Name, string Text)>();
+		IEnumerable<string> nodes = files.SelectMany(i => Regex.Matches(i.Text, @"(?m)^node (\w+) \S*Hz").Select(m => m.Groups[1].Value)).Distinct();
+		return new[] { ("test.manifest", "vehicle Test\n" + string.Concat(nodes.Select(i => $"node {i}\n"))) };
+	}
+
 	internal static (GeneratorResult Result, Diagnostics Diagnostics) Generate(params (string Name, string Text)[] files)
 	{
 		Diagnostics diagnostics = new();
-		List<SourceFile> sources = files.Select(i => new SourceFile(i.Name, i.Text)).ToList();
+		List<SourceFile> sources = files.Concat(Manifest(files)).Select(i => new SourceFile(i.Name, i.Text)).ToList();
 		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
 		return (result, diagnostics);
 	}

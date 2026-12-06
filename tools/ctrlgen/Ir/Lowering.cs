@@ -24,15 +24,15 @@ public sealed class Lowering
 		List<Unit> units = new();
 		foreach (Node node in model.Nodes)
 		{
-			units.Add(lowering.Types(node));
 			units.Add(lowering.State(node));
 			units.Add(lowering.Specs(node));
 			units.Add(lowering.Messages(node));
 			units.Add(lowering.Machines(node));
 			units.Add(lowering.Calcs(node));
 			units.Add(lowering.NodeUnit(node));
+			units.Add(ProgramUnit(node));
 		}
-		units.AddRange(model.Types.Select(i => lowering.Types(i.Scope)));
+		units.AddRange(model.Definitions.Select(i => lowering.Types(i.Scope)));
 		units.Add(new Unit(null, UnitKind.Types, model.Enums.Select(i => (Decl)new EnumDecl(i, $"The {i.Name} enum the model declares, which any node or calc names alone.")).ToList(), Array.Empty<(Node, UnitKind)>()));
 		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
@@ -95,7 +95,7 @@ public sealed class Lowering
 			if (type == machine.Phases)
 				return $"The {machine.Name} machine's phases, None for a state in none.";
 		}
-		return node.IsScope ? $"The {type.Name} enum the {node.Name} node type declares, which each of its nodes shares." : $"The {type.Name} enum {node.Name} declares.";
+		return node.IsScope ? $"The {type.Name} enum node {node.Name} declares, which each of its physical nodes shares." : $"The {type.Name} enum {node.Name} declares.";
 	}
 
 	private Unit State(Node node)
@@ -123,7 +123,7 @@ public sealed class Lowering
 		}
 		decls.Add(new ScopeDecl("field", tags, "A tag per field, naming it and reaching it, for code generic over fields.", false));
 
-		IEnumerable<(Node, UnitKind)> uses = node.Fields.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Append(node).Distinct().Select(i => (i, UnitKind.Types));
+		IEnumerable<(Node, UnitKind)> uses = node.Fields.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().Select(i => (i, UnitKind.Types));
 		return new Unit(node, UnitKind.State, decls, uses.ToList());
 	}
 
@@ -562,6 +562,13 @@ public sealed class Lowering
 
 		UnitKind[] kinds = { UnitKind.Calcs, UnitKind.Machines, UnitKind.Messages, UnitKind.Specs, UnitKind.State };
 		return new Unit(node, UnitKind.Node, decls, kinds.Select(i => (node, i)).Append(((Node)null, UnitKind.Services)).ToList());
+	}
+
+	//The program a node's own exe is: the node, fixed when it builds, which the platform's main for one node runs.
+	private static Unit ProgramUnit(Node node)
+	{
+		Decl alias = new AliasDecl("node_t", new UnitType(node, "Node"), $"The node this program runs, {node.Name}, fixed when it builds.");
+		return new Unit(node, UnitKind.Program, new[] { alias }, new[] { (node, UnitKind.Node) });
 	}
 
 	//Every service: an index per name, and a table of each one's name, address and port, which a transport opens.

@@ -1,7 +1,7 @@
-# Copies how many Data frames beta has taken, and notes once any has.
+# Copies how many Data frames beta1 has taken, and notes once any has.
 calc Notice
 
-input  u32  Rx.alpha.Data.Count
+input  u32  Rx.alpha1.Data.Count
 
 output u32   Count
 output bool  Seen

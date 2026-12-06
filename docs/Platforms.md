@@ -11,24 +11,22 @@ Everything that touches an operating system or a board lives in `src/platform/<P
 |---|---|
 | `control/Platform.h` | its definitions of `Init`, `Write` (the console a machine's trace lands on), `GetTime`, `SleepUntil` and `Stopping` |
 | a `Transport` | a link to the model's services: Linux's is `Udp` |
-| `main` | the program's entry, which builds a node on the platform's link and runs it |
+| `main` | the program's entry: one that runs a node on the platform's link, and one that runs a simulation |
 
 The platform owns `main`; a program owns only its model, its nodes' code, and a program header.
 
 ## The program header
 
-A build names the program's header with `-D CONTROL_PROGRAM="demo/Program.h"`, as Nighthawk's Linux tests name
-theirs, and the platform's `main` includes it. The header gives namespace `program`:
+A build names the program's header with `-D CONTROL_PROGRAM="<header>"`, as Nighthawk's Linux tests name theirs,
+and the platform's `main` includes it. There are two kinds:
 
-| | |
-|---|---|
-| `nodes_t` | the nodes the program can run, the model's generated `Nodes`: a `control::NodeList` |
-| `SIM_DURATION` | how long a simulated run lasts when it is given no length |
-| `Simulate(duration)` | runs every node in one process on simulated time |
+| Header | Gives namespace `program` | Run by |
+|---|---|---|
+| ctrlgen's `<namespace>/<node>/Program.h`, one per node | `node_t`, the node, fixed when the exe builds | the `main` for one node |
+| the program's own, such as [demo/Program.h](../demo/Program.h) | `SIM_DURATION`, and `Simulate(duration)`, which runs every node in one process on simulated time | the `main` for a simulation |
 
-`NodeList::With(name, visitor)` calls the visitor with the named node's type as its template argument. So `main`
-builds `control::Node<T_node, its link>` for whichever node it is asked for, with no virtual call and no table of
-pointers.
+A node's exe builds `control::Node<program::node_t, its link>`, so it knows which node it is when it compiles and
+has no other node to choose.
 
 ## Linux
 
@@ -36,12 +34,13 @@ pointers.
 |---|---|
 | `Platform.cpp` | the monotonic clock, `clock_nanosleep`, stdout, and Ctrl-C and SIGTERM asking a run to stop |
 | `Udp.h`, `Udp.cpp` | a socket per service the node listens on, joining each multicast group, and one to send to any service |
-| `Main.cpp` | `main` |
+| `NodeMain.cpp` | `main` for one node: its exe's program names the node |
+| `Main.cpp` | `main` for a simulation |
 | `tests/` | the host tests, and in `tests/configs` the model they generate |
 
 ```
-build/exe/Linux/Demo/Demo sim [seconds]      every node in one process, on simulated time
-build/exe/Linux/Demo/Demo <node> [seconds]   one node over UDP on the model's services, until Ctrl-C with no length
+build/exe/Linux/Rocket/<node>/<node> [seconds]   one node over UDP on the model's services, until Ctrl-C with no length
+build/exe/Linux/Demo/Demo [seconds]              every node in one process, on simulated time
 ```
 
 `Udp` takes the generated `Node::SERVICES` and `Node::LISTENS`.
@@ -51,4 +50,6 @@ build/exe/Linux/Demo/Demo <node> [seconds]   one node over UDP on the model's se
 
 The recipes follow the same split: [exes/Base_exe.json](../exes/Base_exe.json) is the portable runtime,
 [exes/Linux/Base_exe.json](../exes/Linux/Base_exe.json) adds the platform, and each program under
-[exes/Linux](../exes/Linux) adds its own sources and names its program header.
+[exes/Linux](../exes/Linux) adds its own sources and names its program header. A vehicle's nodes share
+[exes/Linux/Rocket_exe.json](../exes/Linux/Rocket_exe.json), every calc body and `NodeMain.cpp`, which the linker trims
+to the calcs each node runs; `tools/manifest.py` writes each node's own recipe, naming its program, from the manifest.

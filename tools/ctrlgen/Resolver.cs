@@ -8,8 +8,8 @@ namespace Ctrlgen;
 //Turns declarations into a checked model, reporting every rule the model breaks rather than stopping at the first.
 public sealed class Resolver
 {
-	//The node telemetry goes to.
-	public const string Ground = "ground";
+	//The node whose every physical node telemetry goes to.
+	public const string Ground = "Ground";
 
 	//The service telemetry goes on.
 	public const string TelemetryService = "Telemetry";
@@ -46,11 +46,15 @@ public sealed class Resolver
 	private readonly Model _model;
 	private readonly Dictionary<(Node, string), Field> _derived = new();
 
-	//Every node's declarations, a node of a type's expanded from its type's.
+	//Every physical node's declarations, expanded from its node's.
 	private readonly List<NodeSyntax> _nodes = new();
 
-	//Each node type's declarations.
-	private readonly Dictionary<NodeType, NodeSyntax> _types = new();
+	//Each node's definition.
+	private readonly Dictionary<NodeDefinition, NodeSyntax> _definitions = new();
+
+	//The vehicle the manifest declares, and the names it gives its nodes, in its order.
+	private VehicleSyntax _vehicle;
+	private readonly List<string> _manifest = new();
 
 	//Each calc instance's lines by local name, which its inputs are wired by once every field exists.
 	private readonly Dictionary<CalcUse, Dictionary<string, BindingSyntax>> _bindings = new();
@@ -67,7 +71,7 @@ public sealed class Resolver
 	{
 		Resolver resolver = new(ns, mtu, diagnostics);
 		resolver.Services(syntax);
-		resolver.NodeTypes(syntax);
+		resolver.Definitions(syntax);
 		resolver.Nodes();
 		resolver.Enums(syntax);
 		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
@@ -121,6 +125,9 @@ public sealed class Resolver
 			_d.Error(syntax.Services[MaxServices].Location, $"a model has at most {MaxServices} services");
 	}
 
+	//The physical nodes telemetry goes to: every one of the node named Ground.
+	private List<Node> Grounds() => _model.Definitions.FirstOrDefault(i => i.Name == Ground)?.Instances ?? new List<Node>();
+
 	//The service a block names with on, which every message, telemetry and commands block must.
 	private Service FindService(string name, Location location, string what)
 	{
@@ -155,70 +162,74 @@ public sealed class Resolver
 		}
 	}
 
-	//Checks each node type, then makes every node's declarations: one declared in full as written, and one of a type with its type's calcs, telemetry and shares, its lines overriding its type's calc lines, then any of its own.
-	private void NodeTypes(ModelSyntax syntax)
+	//Checks each node's definition, then makes every physical node the manifest lists, as if written out, numbered by its node in the manifest's order so motor1 is the first Motor it lists.
+	private void Definitions(ModelSyntax syntax)
 	{
-		foreach (NodeSyntax t in syntax.Types)
+		foreach (NodeSyntax d in syntax.Definitions)
 		{
-			if (!CheckIdentifier(t.Name, t.Location, "node type name"))
+			if (!CheckIdentifier(d.Name, d.Location, "node name"))
 				continue;
-			NodeType first = _types.Keys.FirstOrDefault(i => i.Name == t.Name);
+			NodeDefinition first = _definitions.Keys.FirstOrDefault(i => i.Name == d.Name);
 			if (first != null)
 			{
-				_d.Error(t.Location, $"node type '{t.Name}' is defined twice, first at {first.Location}");
+				_d.Error(d.Location, $"node '{d.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (syntax.Nodes.Any(i => i.Name == t.Name) || t.Name is "calc" or "service" or "Rx")
+			if (d.Name is "calc" or "service" or "Rx")
 			{
-				_d.Error(t.Location, $"node type '{t.Name}' takes a name a node or the generated code already uses; a node type names a namespace of its own");
+				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own");
 				continue;
 			}
 
-			NodeType type = new() { Name = t.Name, Location = t.Location, Scope = new Node { Name = t.Name, Rate = Math.Max(t.Rate, 1), Location = t.Location, IsScope = true } };
-			_types[type] = t;
-			_model.Types.Add(type);
+			NodeDefinition definition = new() { Name = d.Name, Location = d.Location, Scope = new Node { Name = d.Name, Rate = Math.Max(d.Rate, 1), Location = d.Location, IsScope = true } };
+			_definitions[definition] = d;
+			_model.Definitions.Add(definition);
 		}
 
+		foreach (VehicleSyntax v in syntax.Vehicles.Skip(1))
+			_d.Error(v.Location, $"the model has two vehicles, the first at {syntax.Vehicles[0].Location}; a model's manifest lists one");
+		if (syntax.Vehicles.Count > 0 && CheckIdentifier(syntax.Vehicles[0].Name, syntax.Vehicles[0].Location, "vehicle name"))
+			_vehicle = syntax.Vehicles[0];
+
+		Dictionary<NodeDefinition, int> numbered = new();
 		foreach (NodeSyntax n in syntax.Nodes)
 		{
-			if (n.Type == null)
+			NodeDefinition definition = _model.Definitions.FirstOrDefault(i => i.Name == n.Definition);
+			if (definition == null)
 			{
-				_nodes.Add(n);
+				_d.Error(n.Location, $"the manifest lists node '{n.Definition}', which no .node file defines{SuggestName(n.Definition, _model.Definitions.Select(i => i.Name))}");
 				continue;
 			}
 
-			NodeType type = _model.Types.FirstOrDefault(i => i.Name == n.Type);
-			if (type == null)
+			for (int i = 0; i < n.Count; i++)
 			{
-				_d.Error(n.Location, $"node '{n.Name}' is of type '{n.Type}', which no .nodetype file defines{SuggestName(n.Type, _model.Types.Select(i => i.Name))}");
-				continue;
+				numbered[definition] = numbered.GetValueOrDefault(definition) + 1;
+				string name = $"{definition.Name.ToLowerInvariant()}{numbered[definition]}";
+				_manifest.Add(name);
+				Expand(n, definition, name);
 			}
-
-			NodeSyntax t = _types[type];
-			int rate = n.Rate > 0 ? n.Rate : t.Rate;
-			if (rate == 0)
-			{
-				_d.Error(n.Location, $"node '{n.Name}' has no rate, and its type {type.Name} gives none; end its line with one, such as 100Hz");
-				continue;
-			}
-
-			NodeSyntax node = new() { Name = n.Name, Type = n.Type, Rate = rate, Location = n.Location };
-			node.Enums.AddRange(n.Enums);
-			foreach (OverrideSyntax o in n.Overrides.Where(o => !t.Calcs.Any(u => (u.Name ?? u.Calc) == o.Instance)))
-				_d.Error(o.Binding.Location, $"{type.Name} has no calc instance '{o.Instance}'{SuggestName(o.Instance, t.Calcs.Select(u => u.Name ?? u.Calc))}");
-			foreach (CalcUseSyntax u in t.Calcs)
-			{
-				List<BindingSyntax> mine = n.Overrides.Where(o => o.Instance == (u.Name ?? u.Calc)).Select(o => o.Binding).ToList();
-				CalcUseSyntax copy = new() { Calc = u.Calc, Name = u.Name, Location = u.Location };
-				copy.Bindings.AddRange(u.Bindings.Where(b => !mine.Any(i => i.Local == b.Local)));
-				copy.Bindings.AddRange(mine);
-				node.Calcs.Add(copy);
-			}
-			node.Calcs.AddRange(n.Calcs);
-			node.Telemetry.AddRange(t.Telemetry.Concat(n.Telemetry));
-			node.Shares.AddRange(t.Shares.Concat(n.Shares));
-			_nodes.Add(node);
 		}
+	}
+
+	//A physical node as if written out: its node's calcs with the manifest line's lines overriding theirs, then its node's telemetry and shares and any of the line's own.
+	private void Expand(NodeSyntax n, NodeDefinition definition, string name)
+	{
+		NodeSyntax d = _definitions[definition];
+		NodeSyntax node = new() { Name = name, Definition = n.Definition, Rate = d.Rate, Location = n.Location, Manifest = true };
+		foreach (OverrideSyntax o in n.Overrides.Where(o => !d.Calcs.Any(u => (u.Name ?? u.Calc) == o.Instance)))
+			_d.Error(o.Binding.Location, $"{definition.Name} has no calc instance '{o.Instance}'{SuggestName(o.Instance, d.Calcs.Select(u => u.Name ?? u.Calc))}");
+		foreach (CalcUseSyntax u in d.Calcs)
+		{
+			List<BindingSyntax> mine = n.Overrides.Where(o => o.Instance == (u.Name ?? u.Calc)).Select(o => o.Binding).ToList();
+			CalcUseSyntax copy = new() { Calc = u.Calc, Name = u.Name, Location = u.Location };
+			copy.Bindings.AddRange(u.Bindings.Where(b => !mine.Any(i => i.Local == b.Local)));
+			copy.Bindings.AddRange(mine);
+			node.Calcs.Add(copy);
+		}
+		node.Calcs.AddRange(n.Calcs);
+		node.Telemetry.AddRange(d.Telemetry.Concat(n.Telemetry));
+		node.Shares.AddRange(d.Shares.Concat(n.Shares));
+		_nodes.Add(node);
 	}
 
 	private void Nodes()
@@ -236,23 +247,25 @@ public sealed class Resolver
 			CheckIdentifier(n.Name, n.Location, "node name");
 			if (n.Name.Length > Frame.NodeSize)
 				_d.Error(n.Location, $"node name '{n.Name}' is longer than the {Frame.NodeSize} characters a frame header carries");
-			if (n.Name == "Rx")
-				_d.Error(n.Location, "'Rx' holds every node's receive counts, so no node may be called it");
-			if (n.Name == "service")
-				_d.Error(n.Location, "'service' names the model's service indices, so no node may be called it");
-			if (n.Name == "calc")
-				_d.Error(n.Location, "'calc' names the namespace every calc's header declares in, so no node may be called it");
 			if (n.Rate <= 0 || 1_000_000_000 % n.Rate != 0)
 				_d.Error(n.Location, $"node '{n.Name}' runs at {n.Rate} Hz, which is not a whole number of nanoseconds a cycle");
 
-			NodeType type = _model.Types.FirstOrDefault(i => i.Name == n.Type);
-			Node node = new() { Name = n.Name, Rate = Math.Max(n.Rate, 1), Location = n.Location, Type = type };
-			type?.Instances.Add(node);
+			NodeDefinition definition = _model.Definitions.First(i => i.Name == n.Definition);
+			if (definition.Name == n.Name)
+				_d.Error(n.Location, $"node '{n.Name}' takes its node's name, and each names a namespace of its own");
+			Node node = new() { Name = n.Name, Rate = Math.Max(n.Rate, 1), Location = n.Location, Definition = definition };
+			definition.Instances.Add(node);
 			_model.Nodes.Add(node);
 		}
 
-		foreach (NodeType type in _model.Types.Where(i => i.Instances.Count == 0))
-			_d.Error(type.Location, $"node type '{type.Name}' is instanced by no node; add `node {type.Name} <name>` to a node file");
+		foreach (NodeDefinition definition in _model.Definitions.Where(i => i.Instances.Count == 0))
+			_d.Error(definition.Location, $"node '{definition.Name}' is in no manifest; add `node {definition.Name}` to the vehicle's");
+
+		if (_vehicle != null)
+		{
+			_model.Vehicle = new Vehicle { Name = _vehicle.Name, Location = _vehicle.Location };
+			_model.Vehicle.Nodes.AddRange(_manifest.Select(i => _model.Find(i)).Where(i => i != null).Distinct());
+		}
 
 		_model.Nodes.Sort((i, j) => string.CompareOrdinal(i.Name, j.Name));
 		for (int i = 0; i < _model.Nodes.Count; i++)
@@ -269,7 +282,7 @@ public sealed class Resolver
 	//The names the model's own namespace holds, which no enum of the model's may take.
 	private static readonly HashSet<string> ModelReserved = new() { "Name", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "service", "calc" };
 
-	//Makes the model's enums, then each node's and each node type's, the latter shared by every node of the type.
+	//Makes the model's enums, then each node's, which every physical node of it shares.
 	private void Enums(ModelSyntax syntax)
 	{
 		foreach (EnumSyntax e in syntax.Enums)
@@ -282,15 +295,15 @@ public sealed class Resolver
 				_d.Error(e.Location, $"enum '{e.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (ModelReserved.Contains(e.Name) || _model.Find(e.Name) != null || _model.Types.Any(i => i.Name == e.Name) || e.Name.StartsWith("RoundTrip_"))
+			if (ModelReserved.Contains(e.Name) || _model.Definitions.Any(i => i.Name == e.Name) || e.Name.StartsWith("RoundTrip_"))
 			{
-				_d.Error(e.Location, $"enum '{e.Name}' takes a name the model's namespace already holds, for a node, a node type or the generated code");
+				_d.Error(e.Location, $"enum '{e.Name}' takes a name the model's namespace already holds, for a node or the generated code");
 				continue;
 			}
 			_model.Enums.Add(new EnumType(null, e.Name, e.Members.ToList(), e.Location));
 		}
 
-		IEnumerable<(NodeSyntax, Node)> owners = _nodes.Select(i => (i, Owner(i))).Concat(_types.Select(i => (i.Value, i.Key.Scope)));
+		IEnumerable<(NodeSyntax, Node)> owners = _definitions.Select(i => (i.Value, i.Key.Scope));
 		foreach ((NodeSyntax n, Node node) in owners)
 		{
 			if (node == null)
@@ -339,20 +352,20 @@ public sealed class Resolver
 		foreach (MachineSyntax m in syntax.Machines)
 		{
 			Node node = _model.Find(m.Node);
-			NodeType type = node == null ? _model.Types.FirstOrDefault(i => i.Name == m.Node) : null;
-			if (node == null && type == null)
+			NodeDefinition definition = node == null ? _model.Definitions.FirstOrDefault(i => i.Name == m.Node) : null;
+			if (node == null && definition == null)
 			{
-				_d.Error(m.Location, $"machine '{m.Name}' runs on '{m.Node}', which is not a node or a node type");
+				_d.Error(m.Location, $"machine '{m.Name}' runs on '{m.Node}', which names no node and no physical node{SuggestName(m.Node, _model.Definitions.Select(i => i.Name))}");
 				continue;
 			}
 			if (!CheckIdentifier(m.Name, m.Location, "machine name"))
 				continue;
 
-			//A node type's machine runs on each of its nodes, and every one of them shares the machine's enums.
+			//A node's machine runs on each of its physical nodes, and every one of them shares the machine's enums.
 			Machine shared = null;
-			foreach (Node target in type?.Instances ?? new List<Node> { node })
+			foreach (Node target in definition?.Instances ?? new List<Node> { node })
 			{
-				Machine machine = MachineShell(m, target, type?.Scope ?? target, shared);
+				Machine machine = MachineShell(m, target, definition?.Scope ?? target, shared);
 				if (machine == null)
 					continue;
 				shared ??= machine;
@@ -364,57 +377,55 @@ public sealed class Resolver
 		return machines;
 	}
 
-	//One node's machine, its enums made on the owner given or, when one is given, taken from the machine another node of its type has.
+	//One physical node's machine, its enums made on the owner given or, when one is given, taken from the machine another physical node of its node has.
 	private Machine MachineShell(MachineSyntax m, Node node, Node owner, Machine shared)
 	{
+		if (node.Machines.Any(i => i.Name == m.Name))
 		{
-			if (node.Machines.Any(i => i.Name == m.Name))
-			{
-				_d.Error(m.Location, $"{node.Name} has two machines named '{m.Name}'");
-				return null;
-			}
-			if (_model.Find(m.Name) != null || m.Name == "Rx")
-			{
-				_d.Error(m.Location, $"machine '{m.Name}' would put its fields under a name {node.Name} already uses for a node's");
-				return null;
-			}
+			_d.Error(m.Location, $"{node.Name} has two machines named '{m.Name}'");
+			return null;
+		}
+		if (_model.Find(m.Name) != null || m.Name == "Rx")
+		{
+			_d.Error(m.Location, $"machine '{m.Name}' would put its fields under a name {node.Name} already uses for a node's");
+			return null;
+		}
 
-			Machine machine = new() { Name = m.Name, Node = node, After = m.After, Trace = m.Trace, Location = m.Location };
-			if (shared != null)
-			{
-				machine.States = shared.States;
-				machine.Commands = shared.Commands;
-				machine.Phases = shared.Phases;
-				return machine;
-			}
-
-			List<string> commands = new() { "NoCmd" };
-			foreach (TriggerSyntax t in m.Triggers)
-			{
-				if (!commands.Contains(t.Command))
-					commands.Add(t.Command);
-			}
-			foreach (TransitionSyntax t in m.States.SelectMany(i => i.Transitions))
-			{
-				if (!commands.Contains(t.Command))
-					commands.Add(t.Command);
-			}
-
-			machine.States = AddEnum(owner, $"{m.Name}_State", m.States.Select(i => i.Name).Distinct().ToList(), m.Location);
-			machine.Commands = AddEnum(owner, $"{m.Name}_Command", commands, m.Location);
-			if (m.Phases.Count > 0)
-			{
-				List<string> phases = new() { "None" };
-				foreach (StateSyntax s in m.States)
-				{
-					if (s.Phase != null && !phases.Contains(s.Phase))
-						phases.Add(s.Phase);
-				}
-				machine.Phases = AddEnum(owner, $"{m.Name}_Phase", phases, m.Location);
-			}
-
+		Machine machine = new() { Name = m.Name, Node = node, After = m.After, Trace = m.Trace, Location = m.Location };
+		if (shared != null)
+		{
+			machine.States = shared.States;
+			machine.Commands = shared.Commands;
+			machine.Phases = shared.Phases;
 			return machine;
 		}
+
+		List<string> commands = new() { "NoCmd" };
+		foreach (TriggerSyntax t in m.Triggers)
+		{
+			if (!commands.Contains(t.Command))
+				commands.Add(t.Command);
+		}
+		foreach (TransitionSyntax t in m.States.SelectMany(i => i.Transitions))
+		{
+			if (!commands.Contains(t.Command))
+				commands.Add(t.Command);
+		}
+
+		machine.States = AddEnum(owner, $"{m.Name}_State", m.States.Select(i => i.Name).Distinct().ToList(), m.Location);
+		machine.Commands = AddEnum(owner, $"{m.Name}_Command", commands, m.Location);
+		if (m.Phases.Count > 0)
+		{
+			List<string> phases = new() { "None" };
+			foreach (StateSyntax s in m.States)
+			{
+				if (s.Phase != null && !phases.Contains(s.Phase))
+					phases.Add(s.Phase);
+			}
+			machine.Phases = AddEnum(owner, $"{m.Name}_Phase", phases, m.Location);
+		}
+
+		return machine;
 	}
 
 	//Makes each calc from its file: its params, its ports and what it keeps, each by its local name and typed with no node in view.
@@ -719,14 +730,14 @@ public sealed class Resolver
 		IEnumerable<(CommandsSyntax, Node)> blocks = syntax.Commands.SelectMany(c =>
 		{
 			Node named = _model.Find(c.Node);
-			IEnumerable<Node> nodes = named != null ? new[] { named } : _model.Types.FirstOrDefault(i => i.Name == c.Node)?.Instances ?? new List<Node> { null };
+			IEnumerable<Node> nodes = named != null ? new[] { named } : _model.Definitions.FirstOrDefault(i => i.Name == c.Node)?.Instances ?? new List<Node> { null };
 			return nodes.Select(i => (c, i));
 		});
 		foreach ((CommandsSyntax c, Node node) in blocks)
 		{
 			if (node == null)
 			{
-				_d.Error(c.Location, $"commands for '{c.Node}', which is not a node or a node type");
+				_d.Error(c.Location, $"commands for '{c.Node}', which names no node and no physical node");
 				continue;
 			}
 			if (!seen.Add(node))
@@ -956,35 +967,60 @@ public sealed class Resolver
 		List<Node> receivers = new();
 		if (m.Telemetry)
 		{
-			Node ground = _model.Find(Ground);
-			if (ground == null)
+			List<Node> grounds = Grounds();
+			if (grounds.Count == 0)
 			{
-				_d.Error(m.Location, $"telemetry goes to the node named '{Ground}', and the model has none");
+				_d.Error(m.Location, $"telemetry goes to the physical nodes of the node named '{Ground}', and the manifest lists none");
 				return null;
 			}
-			if (sender == ground)
+			if (grounds.Contains(sender))
 			{
 				_d.Error(listed, "the ground sends no telemetry to itself");
 				return null;
 			}
-			receivers.Add(ground);
+			receivers.AddRange(grounds);
 		}
 		else
 		{
+			bool valid = true;
 			foreach (string name in m.Receivers)
 			{
-				Node receiver = _model.Find(name);
-				if (receiver == null)
-					_d.Error(m.Location, $"share '{m.Name}' goes to '{name}', which is not a node");
-				else if (receiver == sender)
+				//A node's name sends the share to every physical node of it but the sender.
+				Node node = _model.Find(name);
+				NodeDefinition definition = node == null ? _model.Definitions.FirstOrDefault(i => i.Name == name) : null;
+				if (node == null && definition == null)
+				{
+					_d.Error(m.Location, $"share '{m.Name}' goes to '{name}', which names no node and no physical node");
+					valid = false;
+					continue;
+				}
+				if (node == sender)
+				{
 					_d.Error(listed, $"{sender.Name} cannot send '{m.Name}' to itself");
-				else if (receivers.Contains(receiver))
-					_d.Error(m.Location, $"share '{m.Name}' lists '{name}' twice");
-				else
-					receivers.Add(receiver);
+					valid = false;
+					continue;
+				}
+
+				foreach (Node receiver in node != null ? new List<Node> { node } : definition.Instances.Where(i => i != sender))
+				{
+					if (receivers.Contains(receiver))
+					{
+						_d.Error(m.Location, $"share '{m.Name}' goes to '{receiver.Name}' twice");
+						valid = false;
+					}
+					else
+					{
+						receivers.Add(receiver);
+					}
+				}
 			}
-			if (receivers.Count != m.Receivers.Count)
+			if (!valid)
 				return null;
+			if (receivers.Count == 0)
+			{
+				_d.Error(listed, $"share '{m.Name}' from {sender.Name} goes to no node");
+				return null;
+			}
 		}
 
 		if (m.Period <= 0 || m.Period % sender.Period != 0)
@@ -1315,13 +1351,13 @@ public sealed class Resolver
 				Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
 		}
 
-		foreach (NodeType type in _model.Types)
+		foreach (NodeDefinition definition in _model.Definitions)
 		{
 			HashSet<string> scope = new() { "Name" };
-			foreach (EnumType e in type.Scope.Enums)
+			foreach (EnumType e in definition.Scope.Enums)
 			{
 				if (!scope.Add(e.Name) || !scope.Add($"{e.Name}_NAMES"))
-					_d.Error(e.Location, $"enum {e.Name} needs a name in node type {type.Name}'s namespace that another already has");
+					_d.Error(e.Location, $"enum {e.Name} needs a name in node {definition.Name}'s namespace that another already has");
 			}
 		}
 	}
@@ -1365,11 +1401,11 @@ public sealed class Resolver
 		if (dot < 0)
 			type = node?.FindEnum(t.Name) ?? _model.FindEnum(t.Name);
 		else
-			type = (_model.Find(t.Name[..dot]) ?? _model.Types.FirstOrDefault(i => i.Name == t.Name[..dot])?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
+			type = (_model.Find(t.Name[..dot]) ?? _model.Definitions.FirstOrDefault(i => i.Name == t.Name[..dot])?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
 
 		if (type == null)
 		{
-			string enums = node == null ? "an enum of the model's, or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names a node's" : $"an enum of {node.Name}'s or the model's, or <node>.<Enum> or <NodeType>.<Enum>";
+			string enums = node == null ? "an enum of the model's, or <Node>.<Enum>, the way a calc names a node's" : $"an enum of {node.Name}'s or the model's, or <Node>.<Enum>";
 			_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, {enums}");
 			return null;
 		}

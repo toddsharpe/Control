@@ -1,16 +1,18 @@
 #!/bin/bash
 #
-# Flies the demo as a process per node over UDP, commanding it with command.py as an operator would.
+# Flies the demo as its vehicle's nodes, each its own exe over UDP, commanding them with command.py as an operator would.
 #
 # Usage: tools/scripts/demo_udp.sh [seconds] [--decode]
 #
-# With --decode, decode.py joins the Telemetry group beside the ground and prints fc's telemetry from its schema alone.
+# The nodes are the ones the Rocket manifest lists, each built by ./build.sh as build/exe/Linux/Rocket/<node>/<node>.
+#
+# With --decode, decode.py joins the Telemetry group beside the ground and prints fc1's telemetry from its schema alone.
 
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 seconds="${1:-50}"
-demo="$root/build/exe/Linux/Demo/Demo"
+nodes=$(python3 -c "import json, sys; print(' '.join(json.load(open(sys.argv[1]))['vehicle']['nodes']))" "$root/build/gen/demo/model.json")
 pids=()
 
 cleanup() {
@@ -21,24 +23,18 @@ cleanup() {
 trap cleanup EXIT
 
 if [ "${2:-}" = "--decode" ]; then
-	python3 "$root/tools/decode.py" --node fc --frames 5 &
+	python3 "$root/tools/decode.py" --node fc1 --frames 5 &
 	pids+=($!)
 fi
-"$demo" ground "$seconds" &
-pids+=($!)
-"$demo" pyro "$seconds" &
-pids+=($!)
-"$demo" motor1 "$seconds" &
-pids+=($!)
-"$demo" motor2 "$seconds" &
-pids+=($!)
-"$demo" fc "$seconds" &
-pids+=($!)
+for node in $nodes; do
+	"$root/build/exe/Linux/Rocket/$node/$node" "$seconds" &
+	pids+=($!)
+done
 
 sleep 1
-python3 "$root/tools/command.py" pyro Cmd.Arm=1
-python3 "$root/tools/command.py" fc Cmd.Arm=1
+python3 "$root/tools/command.py" pyro1 Cmd.Arm=1
+python3 "$root/tools/command.py" fc1 Cmd.Arm=1
 sleep 1
-python3 "$root/tools/command.py" fc Cmd.Launch=1
+python3 "$root/tools/command.py" fc1 Cmd.Launch=1
 
 wait "${pids[@]}"

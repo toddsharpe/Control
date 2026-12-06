@@ -11,18 +11,18 @@ public class DefinitionTest
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("", "telemetry Bt\nshare N\n",
 			("Bt.telem", "telemetry Bt 100_000_000ns\n\tSeen\n\tRx.Rejected\n"), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
-		CollectionAssert.AreEqual(new[] { "b.Bt", "b.N" }, result.Model.Find("b").Sends.Select(i => i.FullName).ToArray());
-		Assert.AreEqual(5L, result.Model.Find("b").Sends[0].Divider);
+		CollectionAssert.AreEqual(new[] { "b1.Bt", "b1.N" }, result.Model.Find("b1").Sends.Select(i => i.FullName).ToArray());
+		Assert.AreEqual(5L, result.Model.Find("b1").Sends[0].Divider);
 	}
 
 	[TestMethod]
 	public void ADefinitionTwoNodesListIsEachOnesOwnMessage()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("telemetry Health\n", "telemetry Health\n", ("Health.telem", "telemetry Health 100_000_000ns\n\tRx.Rejected\n")));
-		CollectionAssert.AreEqual(new[] { "a.Health", "b.Health" }, result.Model.Messages.Select(i => i.FullName).ToArray());
+		CollectionAssert.AreEqual(new[] { "a1.Health", "b1.Health" }, result.Model.Messages.Select(i => i.FullName).ToArray());
 		CollectionAssert.AreEqual(new[] { 10L, 5L }, result.Model.Messages.Select(i => i.Divider).ToArray());
-		Assert.IsNotNull(result.Model.Find("ground").Find("a.Rx.Rejected"));
-		Assert.IsNotNull(result.Model.Find("ground").Find("b.Rx.Rejected"));
+		Assert.IsNotNull(result.Model.Find("ground1").Find("a1.Rx.Rejected"));
+		Assert.IsNotNull(result.Model.Find("ground1").Find("b1.Rx.Rejected"));
 	}
 
 	[TestMethod]
@@ -39,9 +39,9 @@ public class DefinitionTest
 	public void EveryDefinitionIsListedAndEveryListingDefined()
 	{
 		Harness.Fails("share 'M' is listed by no node; add `share M` to its sender's node file", Harness.Model(("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
-		Harness.Fails("a lists share 'Mx', which no .share file defines (did you mean 'M'?)", Harness.Model("share Mx\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
-		Harness.Fails("a lists telemetry 'M', which no .telem file defines", Harness.Model("telemetry M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
-		Harness.Fails("a lists 'M' twice", Harness.Model("share M\nshare M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
+		Harness.Fails("a1 lists share 'Mx', which no .share file defines (did you mean 'M'?)", Harness.Model("share Mx\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
+		Harness.Fails("a1 lists telemetry 'M', which no .telem file defines", Harness.Model("telemetry M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
+		Harness.Fails("a1 lists 'M' twice", Harness.Model("share M\nshare M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n")));
 	}
 
 	[TestMethod]

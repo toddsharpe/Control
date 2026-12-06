@@ -6,8 +6,8 @@ telemetry MotorTelemetry 100_000_000ns
 	Axis.Velocity
 	Axis.Current
 	Axis.Homed
-	fc.Gnc.Gimbal.Pitch
-	fc.Gnc.Gimbal.Yaw
-	fc.Flight.CurrentState
-	Rx.fc.GimbalCommand.Count
+	fc1.Gnc.Gimbal.Pitch
+	fc1.Gnc.Gimbal.Yaw
+	fc1.Flight.CurrentState
+	Rx.fc1.GimbalCommand.Count
 	Rx.Rejected

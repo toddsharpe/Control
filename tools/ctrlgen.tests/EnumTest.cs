@@ -7,7 +7,7 @@ namespace Ctrlgen.Tests;
 [TestClass]
 public class EnumTest
 {
-	//A model enum, which a's calc writes and a's commands take.
+	//A model enum, which a1's calc writes and a1's commands take.
 	private static (string, string)[] Model(params (string, string)[] more) => Harness.Model("calc C\n",
 		new[] { ("Band.enum", "enum Band { Low Mid High }\n"), ("C.calc", "calc C\nparam Band Start = Mid\noutput Band Level = Start\n"), ("a.cmd", "commands a on C\nBand Cmd.Band = High\n") }.Concat(more).ToArray());
 
@@ -17,15 +17,15 @@ public class EnumTest
 		GeneratorResult result = Harness.Clean(Model(("At.telem", "telemetry At 100_000_000ns\n\tLevel\n"), ("a.node", "node x 10Hz\ntelemetry At\ncalc C\n\tStart = Low\n")));
 		EnumType band = result.Model.Enums.Single();
 		Assert.IsNull(band.Owner);
-		Assert.AreSame(band, result.Model.Find("a").Find("Level").Type.Enum);
-		Assert.AreSame(band, result.Model.Find("a").Find("Cmd.Band").Type.Enum);
-		Assert.AreEqual(0, (int)result.Model.Find("x").Find("Level").Default.Elements[0]);
-		Assert.AreEqual("e:[Low|Mid|High]:Band;Band:Level", result.Model.Messages.Single(i => i.FullName == "x.At").Schema);
+		Assert.AreSame(band, result.Model.Find("a1").Find("Level").Type.Enum);
+		Assert.AreSame(band, result.Model.Find("a1").Find("Cmd.Band").Type.Enum);
+		Assert.AreEqual(0, (int)result.Model.Find("x1").Find("Level").Default.Elements[0]);
+		Assert.AreEqual("e:[Low|Mid|High]:Band;Band:Level", result.Model.Messages.Single(i => i.FullName == "x1.At").Schema);
 		StringAssert.Contains(result.Files["t/Types.h"], "namespace t\n{");
 		StringAssert.Contains(result.Files["t/Types.h"], "enum class Band : uint32_t");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band& Level;");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band Start = ::t::Band::Mid;");
-		StringAssert.Contains(result.Files["t/x/Calcs.h"], "::t::calc::C::Params params = { ::t::Band::Low };");
+		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::t::calc::C::Params params = { ::t::Band::Low };");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"enums\": \\[\\s*\\{\\s*\"name\": \"Band\",\\s*\"members\": \\[\\s*\"Low\""));
 	}
 
@@ -45,9 +45,9 @@ public class EnumTest
 	public void AnEnumCommandTravelsAsItsOrdinalAndAnOrdinalNoMemberHasIsRefused()
 	{
 		GeneratorResult result = Harness.Clean(Model());
-		Field command = result.Model.Find("a").Commands.Single();
+		Field command = result.Model.Find("a1").Commands.Single();
 		Assert.AreEqual(2, (int)command.Default.Elements[0]);
-		StringAssert.Contains(result.Files["t/a/Messages.h"], "if (control::TakeCommand(frame, in.Cmd.Band, 3))");
+		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (control::TakeCommand(frame, in.Cmd.Band, 3))");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"code\": 3,\\s*\"members\": \\[\\s*\"Low\""));
 		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model(("b.cmd", "commands b on C\nBand[2] Cmd.Bands\n")));
 		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model(("b.cmd", "commands b on C\nBand Cmd.Band = Top\n")));
@@ -58,19 +58,19 @@ public class EnumTest
 	{
 		const string machine = "machine M a\noutput Band Gear = Low\ntrigger up -> UP when Level != Low and Seen == true\nstate Down\n\tUP -> Up\nstate Up\n\tat 0 Gear = High\n";
 		GeneratorResult result = Harness.Clean(Model(("a.sm", machine), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
-		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a").Find("M.Gear").Type.Enum);
-		StringAssert.Contains(result.Files["t/a/Machines.h"], "in.M.Gear = ::t::Band::High;");
-		StringAssert.Contains(result.Files["t/a/Machines.h"], "state.Level != ::t::Band::Low");
+		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.M.Gear = ::t::Band::High;");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "state.Level != ::t::Band::Low");
 
 		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Model(("a.sm", machine.Replace("Level != Low", "Level > Low")), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
-		Harness.Fails("trigger 'up' compares 'b.Seen', a bool, by <=", Model(("a.sm", machine.Replace("Seen == true", "Seen <= true")), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
+		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Model(("a.sm", machine.Replace("Seen == true", "Seen <= true")), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
 	}
 
-	//The model with b sharing a its Seen, which a's machine reads as b.Seen.
+	//The model with b sharing a its Seen, which a1's machine reads as b1.Seen.
 	private static (string, string) Listed((string Name, string Text) file) => file.Name switch
 	{
 		"nodes.node" => (file.Name, file.Text.Replace("node b 50Hz\n", "node b 50Hz\nshare N\n")),
-		"a.sm" => (file.Name, file.Text.Replace("Seen ", "b.Seen ")),
+		"a.sm" => (file.Name, file.Text.Replace("Seen ", "b1.Seen ")),
 		_ => file
 	};
 }

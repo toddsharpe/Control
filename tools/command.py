@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Send a node commands: Nighthawk's command frame, one per datagram, typed and addressed by the model ctrlgen resolved.
 
-  python3 tools/command.py fc Cmd.Arm=1                      the demo's flight computer armed
-  python3 tools/command.py fc Cmd.Delay=1.5 Cmd.Arm=true     two datagrams, in the order given
-  python3 tools/command.py pyro Cmd.Arm=0                    the pyro board disarmed
+  python3 tools/command.py fc1 Cmd.Arm=1                     the demo's flight computer armed
+  python3 tools/command.py fc1 Cmd.Delay=1.5 Cmd.Arm=true    two datagrams, in the order given
+  python3 tools/command.py pyro1 Cmd.Arm=0                   the pyro board disarmed
 
 Frame, little-endian: type u8 (2) | node[7] | timestamp i64 | crc32(name) u32 | TypeCode u8 | pad[3] | value[8].
 

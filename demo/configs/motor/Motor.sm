@@ -1,11 +1,11 @@
-# Each motor controller's Drive machine, which every node of the Motor type runs and whose enums they share.
+# Each motor controller's Drive machine, which every physical Motor runs and whose enums they share.
 machine Drive Motor
 
 trigger power    -> POWER
 trigger homed    -> HOMED    when Axis.Homed == true
-trigger engage   -> ENGAGE   when fc.Flight.CurrentState == Ignition
-trigger lifted   -> ENGAGE   when fc.Flight.CurrentState == Boost
-trigger release  -> RELEASE  when fc.Flight.CurrentState == Coast
+trigger engage   -> ENGAGE   when fc1.Flight.CurrentState == Ignition
+trigger lifted   -> ENGAGE   when fc1.Flight.CurrentState == Boost
+trigger release  -> RELEASE  when fc1.Flight.CurrentState == Coast
 
 state Off
 	POWER -> Homing

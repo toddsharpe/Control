@@ -85,7 +85,7 @@ public sealed class Service
 	public override string ToString() => Name;
 }
 
-//A node: its rate, its place among the nodes and every field it holds; or, with IsScope set, the namespace a node type's shared enums are declared in.
+//A physical node: its rate, its place among the nodes and every field it holds; or, with IsScope set, the namespace its node's definition declares the enums its physical nodes share in.
 public sealed class Node
 {
 	public string Name { get; init; }
@@ -94,10 +94,10 @@ public sealed class Node
 
 	public Location Location { get; init; }
 
-	//The node type the node is of, or null for one declared in full.
-	public NodeType Type { get; set; }
+	//The node the physical node is one of.
+	public NodeDefinition Definition { get; set; }
 
-	//Whether this stands for a node type, holding only the enums its nodes share.
+	//Whether this stands for a node's definition, holding only the enums its physical nodes share.
 	public bool IsScope { get; init; }
 
 	//The node's place in name order, which a transport addresses it by.
@@ -132,12 +132,12 @@ public sealed class Node
 
 	public Field Find(string name) => Fields.FirstOrDefault(i => i.Name == name);
 
-	//An enum the node declares, or its type does.
-	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name) ?? Type?.Scope.FindEnum(name);
+	//An enum the physical node's node declares.
+	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name) ?? Definition?.Scope.FindEnum(name);
 }
 
-//A node type: what each node of it gets, and the enums, its machines' among them, that every one of them shares.
-public sealed class NodeType
+//A node as its file defines it: what each of its physical nodes gets, and the enums, its machines' among them, that every one of them shares.
+public sealed class NodeDefinition
 {
 	public string Name { get; init; }
 
@@ -240,6 +240,16 @@ public sealed class CalcUse
 	public Field Flag { get; set; }
 
 	public override string ToString() => Name;
+}
+
+//A vehicle: its name, and its physical nodes in its manifest's order, each built as an exe of its own.
+public sealed class Vehicle
+{
+	public string Name { get; init; }
+
+	public Location Location { get; init; }
+
+	public List<Node> Nodes { get; } = new();
 }
 
 //A message, or a node's telemetry: a frame of the sender's fields, sent to its receivers on a schedule.
@@ -367,7 +377,11 @@ public sealed class Model
 
 	public List<Node> Nodes { get; } = new();
 
-	public List<NodeType> Types { get; } = new();
+	//Every node's definition, which the manifest lists physical nodes of.
+	public List<NodeDefinition> Definitions { get; } = new();
+
+	//The vehicle the manifest lists, or null for a model without one, which has no physical nodes.
+	public Vehicle Vehicle { get; set; }
 
 	//The enums the model declares, which belong to no node.
 	public List<EnumType> Enums { get; } = new();

@@ -14,6 +14,7 @@ public static class ModelJson
 		var document = new
 		{
 			@namespace = model.Namespace,
+			vehicle = model.Vehicle == null ? null : new { name = model.Vehicle.Name, nodes = model.Vehicle.Nodes.Select(i => i.Name) },
 			services = model.Services.Select(service => new
 			{
 				name = service.Name,
@@ -22,11 +23,11 @@ public static class ModelJson
 				port = service.Port,
 				multicast = service.IsMulticast
 			}),
-			enums = model.Enums.Concat(model.Types.SelectMany(i => i.Scope.Enums)).Concat(model.Nodes.SelectMany(i => i.Enums)).Select(i => new { name = i.SchemaName, members = i.Members }),
+			enums = model.Enums.Concat(model.Definitions.SelectMany(i => i.Scope.Enums)).Concat(model.Nodes.SelectMany(i => i.Enums)).Select(i => new { name = i.SchemaName, members = i.Members }),
 			nodes = model.Nodes.Select(node => new
 			{
 				name = node.Name,
-				type = node.Type?.Name,
+				definition = node.Definition.Name,
 				index = node.Index,
 				rate = node.Rate,
 				listens = node.Listens.Select(i => i.Name),

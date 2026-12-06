@@ -1,5 +1,5 @@
 # Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two.
-node alpha 100Hz
+node Alpha 100Hz
 
 telemetry AlphaTelemetry
 telemetry Health

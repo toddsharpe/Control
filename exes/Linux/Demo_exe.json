@@ -1,7 +1,7 @@
 {
 	"Name": "Demo",
 	"Extends": "Linux/Base",
-	# The demo lives beside src: its common code at its root and each node type's in a folder of its own; the platform owns main.
+	# The demo lives beside src: its common code at its root and each node's in a folder of its own; the platform owns main.
 	"Sources": [ "../demo/*.cpp", "../demo/fc/*.cpp", "../demo/motor/*.cpp", "../demo/pyro/*.cpp", "../demo/ground/*.cpp", "platform/Linux/Main.cpp" ],
 	"Defines": [ "CONTROL_PROGRAM=\"demo/Program.h\"" ],
 	"PreBuild": [ "$Bash: tools/scripts/generate.sh demo/configs demo" ]

@@ -14,7 +14,7 @@ public sealed record ValueSyntax(IReadOnlyList<string> Items, bool IsList, Locat
 	public override string ToString() => IsList ? "{ " + string.Join(", ", Items) + " }" : Items[0];
 }
 
-//An enum a node or node type declares, or the model does in a file of its own.
+//An enum a node declares, or the model does in a file of its own.
 public sealed record EnumSyntax(string Name, IReadOnlyList<string> Members, Location Location);
 
 //A field a calc, machine or command list declares, with its type and optional default.
@@ -23,16 +23,22 @@ public sealed record FieldSyntax(TypeSyntax Type, string Name, ValueSyntax Defau
 //A field pattern a message lists: a field's name, *, or a prefix ending in .*.
 public sealed record PatternSyntax(string Text, Location Location);
 
-//A node, or a node type: its name, its rate, its enums, the calcs it instances and what it sends.
+//A node as its file defines it, or a manifest's line listing physical nodes of one: a name, a rate, enums, calc instances and what it sends.
 public sealed class NodeSyntax
 {
+	//The node's name, or a physical node's, which ctrlgen gives it.
 	public string Name { get; init; }
 
-	//The node type a node is of, or null for one declared in full.
-	public string Type { get; init; }
+	//The node a manifest's line lists physical nodes of.
+	public string Definition { get; init; }
 
-	//The rate, or 0 for a node of a type that takes its type's, or a type that gives none.
 	public int Rate { get; init; }
+
+	//How many physical nodes a manifest's line stands for, each named by its node and its place among that node's.
+	public int Count { get; init; } = 1;
+
+	//Whether this is a manifest's line, listing physical nodes, rather than a node's definition.
+	public bool Manifest { get; init; }
 
 	public Location Location { get; init; }
 
@@ -47,11 +53,14 @@ public sealed class NodeSyntax
 	//The shares the node sends to other nodes, by name.
 	public List<ReferenceSyntax> Shares { get; } = new();
 
-	//The lines of a node of a type that replace or add to its type's calc instances' lines.
+	//A manifest line's lines, which replace or add to its node's calc instances' lines.
 	public List<OverrideSyntax> Overrides { get; } = new();
 }
 
-//A line under a node of a type, <Instance>.<local> = ..., replacing or adding to one of its type's calc instances' lines.
+//A vehicle's manifest: its name, which names its build, and the line it starts on; its nodes are the node lines after it.
+public sealed record VehicleSyntax(string Name, Location Location);
+
+//A line under a manifest's node line, <Instance>.<local> = ..., replacing or adding to one of its node's calc instances' lines.
 public sealed record OverrideSyntax(string Instance, BindingSyntax Binding);
 
 //A service: a name, and the address and port its frames go to.
@@ -182,9 +191,14 @@ public sealed class ModelSyntax
 {
 	public List<ServiceSyntax> Services { get; } = new();
 
+	//The nodes the node files define.
+	public List<NodeSyntax> Definitions { get; } = new();
+
+	//The manifest's lines, each listing physical nodes of a node.
 	public List<NodeSyntax> Nodes { get; } = new();
 
-	public List<NodeSyntax> Types { get; } = new();
+	//The vehicle manifests, of which a model has one at most.
+	public List<VehicleSyntax> Vehicles { get; } = new();
 
 	//The enums the model declares, each in a file of its own, which any node or calc names alone.
 	public List<EnumSyntax> Enums { get; } = new();

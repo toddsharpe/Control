@@ -23,4 +23,9 @@ if [ -z "${UBUILD:-}" ]; then
 fi
 
 cd "$root"
+
+# The vehicle's exes come from its manifest, so the model is generated first and tools/manifest.py writes a recipe per node.
+tools/scripts/generate.sh demo/configs demo
+python3 tools/manifest.py
+
 "$UBUILD" build "$@"

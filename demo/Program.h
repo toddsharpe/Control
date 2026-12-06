@@ -2,18 +2,12 @@
 
 #include "control/Time.h"
 #include "demo/Fly.h"
-#include "demo/Model.h"
 
 /**
- * What the demo gives a platform's main: the nodes it can run, and a simulated flight of them all.
+ * What the demo gives the platform's simulation main: a simulated flight of every node, each node's own exe running ctrlgen's program for it instead.
  */
 namespace program
 {
-	/**
-	 * The nodes a platform can run, one per process or board.
-	 */
-	using nodes_t = demo::Nodes;
-
 	/**
 	 * How long a simulated flight runs when the platform is given no length: long enough to land and safe.
 	 */

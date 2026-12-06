@@ -1,10 +1,10 @@
 # A motor controller for one gimbal axis: its Drive machine homes the axis, holds it centred and tracks the flight computer's command for it through the boost.
-nodetype Motor 100Hz
+node Motor 100Hz
 
 telemetry MotorTelemetry
 share MotorStatus
 
-# Each node of the type wires Command to the gimbal command it tracks and sets Start to where its gimbal rests.
+# Each motor's manifest line wires Command to the gimbal command it tracks and sets Start to where its gimbal rests.
 calc Actuator
 	Home = Drive.Enabled.home
 	Center = Drive.Enabled.center

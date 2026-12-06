@@ -23,7 +23,7 @@ Messages between nodes and telemetry to the ground are the same frame, so one de
   e:[Init|Pad|Armed]:fc.Flight_State;fc.Flight_State:Flight.CurrentState;f32:Baro.Altitude;f32[3]:Imu.Accel
   ```
 
-  An enum is named alone when the model declares it, and by its node or node type otherwise, and travels as its
+  An enum is named alone when the model declares it, and by its node otherwise, and travels as its
   u32 ordinal. A bool is one byte, and an array runs its elements end to end, row by row.
 - **The stream** is the text as raw DEFLATE, zero-padded to whole 16-byte fragments. Frame *n* of a message
   carries fragment *n* mod the count, so a listener has the whole schema after one rotation.

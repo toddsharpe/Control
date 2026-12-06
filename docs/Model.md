@@ -2,39 +2,39 @@
 
 A model is a `configs` directory of text files and, beside it, a `calcs` directory of the calcs its nodes
 instance, their subfolders' included, each read in path order. A line holds one statement, a `#` starts a comment,
-and indentation is only for the reader. A block starts with `node`, `nodetype`, `calc`, `telemetry`, `share`,
+and indentation is only for the reader. A block starts with `vehicle`, `node`, `calc`, `telemetry`, `share`,
 `commands` or `machine` and runs until the next one; a file starts outside any block.
 
 By convention:
-- **A subfolder per node type** holds that node's files: its `.node`, `.cmd` and machines, and the telemetry and
+- **A subfolder per node** holds that node's files: its `.node`, `.cmd` and machines, and the telemetry and
   shares it sends.
-- **The configs root** holds what no one node owns: the services, the model's enums, and any telemetry or share
-  several node types list.
+- **The configs root** holds what no one node owns: the services, the vehicle's manifest, the model's enums, and
+  any telemetry or share several nodes list.
 - **The calcs directory** holds every calc, a recipe no node owns, which any node may instance.
 
 ```
 demo/configs/
-  services.svc
-  fc/        fc.node  fc.cmd  fc.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
-  motor/     Motor.nodetype  motors.node  Motor.sm  MotorTelemetry.telem  MotorStatus.share
-  pyro/      pyro.node  pyro.cmd  pyro.sm  PyroTelemetry.telem  PyroStatus.share
-  ground/    ground.node
+  services.svc  Rocket.manifest
+  fc/        Fc.node  Fc.cmd  Fc.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
+  motor/     Motor.node  Motor.sm  MotorTelemetry.telem  MotorStatus.share
+  pyro/      Pyro.node  Pyro.cmd  Pyro.sm  PyroTelemetry.telem  PyroStatus.share
+  ground/    Ground.node
 demo/calcs/
   Vehicle.calc  Nav.calc  Guide.calc  Pid.calc  *Detect.calc  Actuator.calc  Latch.calc  Print.calc
 ```
 
-Two nodes of one type, such as the demo's two motor controllers, share a folder: a `.nodetype` holds what they
-have in common, and a node file instances it once per node ([Node types](#node-types)).
+A `.node` file defines a node, and the vehicle's manifest lists the physical nodes, two of `Motor` for the demo's
+two motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 
 | File | Holds |
 |---|---|
-| `<node>.node` | a node's enums, its calc instances, and the telemetry and shares it sends, by name; or nodes of a type |
-| `<Type>.nodetype` | one node type |
+| `<Vehicle>.manifest` | the vehicle and its physical nodes, by node ([Nodes and the vehicle](#nodes-and-the-vehicle)) |
+| `<Node>.node` | a node: its enums, calc instances, and the telemetry and shares it sends |
 | `<Name>.enum` | one enum of the model's ([Enums](#enums)) |
 | `calcs/<Name>.calc` | one calc; a `.calc` in the configs, or anything else in the calcs, is an error |
 | `<Name>.telem` | one telemetry |
 | `<Name>.share` | one share |
-| `<node>.cmd` | a node's commands, or every node of a type's |
+| `<Node>.cmd` | a node's commands, which each of its physical nodes takes |
 | `*.sm` | state machines |
 | `*.svc` | the services |
 
@@ -80,8 +80,8 @@ input  f32   Rate
 output f32   Command
 state  f32   Integral
 
-# configs/fc/fc.node
-node fc 100Hz
+# configs/fc/Fc.node
+node Fc 100Hz
 
 enum Mode { Idle Run Halt }
 
@@ -124,9 +124,9 @@ calc Pid YawPid
     state.
   - **A wire is checked:** each field must exist on the node with the port's type, so a rename or retype that
     misses a wire fails at the wire's line, or at the port's line when it is wired by name.
-- **A node** has a name of at most seven characters, which every frame's header carries, and a rate whose
-  period is a whole number of nanoseconds. Its file lists its enums, then its calc instances, in the order it runs
-  them. It declares no fields: its fields are its instances' outputs.
+- **A node** has a rate whose period is a whole number of nanoseconds, and its physical nodes have names of at most
+  seven characters, which every frame's header carries. Its file lists its enums, then its calc instances, in the
+  order it runs them. It declares no fields: its fields are its instances' outputs.
 - **Each cycle** a node runs its instances in its file's order, one a machine's phase names only while that
   phase is current ([Machines](#machines)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
@@ -155,22 +155,21 @@ An enum is a type like any other: a field, a calc's port or param, a machine's o
 each frame names it in its schema.
 - **The model's own**, in a `.enum` file of its own at the configs root, is named alone anywhere: `Band`. A node's
   enum may not take its name, since it would hide it.
-- **A node's**, in its file, is named alone in the node's own lines and as `<node>.<Enum>` elsewhere, a calc
-  among them: `fc.Mode`.
-- **A node type's**, its machines' among them, is named `<Type>.<Enum>`, and shared by every node of the type
-  ([Node types](#node-types)).
-- **A machine's** states, commands and phases are its node's or node type's enums `<Machine>_State`,
+- **A node's**, its machines' among them, is named alone in the node's own lines and as `<Node>.<Enum>` elsewhere,
+  a calc among them: `Fc.Mode`. Every physical node of the node shares it
+  ([Nodes and the vehicle](#nodes-and-the-vehicle)).
+- **A machine's** states, commands and phases are its node's enums `<Machine>_State`,
   `<Machine>_Command` and `<Machine>_Phase`.
 - **On the wire** an enum travels as its u32 ordinal, in a frame or a command, and the schema spells its members,
   as Nighthawk's does, so a decoder names every value. A command's ordinal that no member has is refused.
 - **In a trigger** an enum, like a bool, compares only by `==` or `!=`: its members have no order.
 - **In C++** it is an `enum class` of `uint32_t` in its owner's namespace, with its members' names and a `Name()`.
 
-## Node types
+## Nodes and the vehicle
 
 ```
-# configs/motor/Motor.nodetype
-nodetype Motor 100Hz
+# configs/motor/Motor.node
+node Motor 100Hz
 
 telemetry MotorTelemetry
 share MotorStatus
@@ -183,29 +182,43 @@ calc Actuator
 machine Drive Motor
 ...
 
-# configs/motor/motors.node
-node Motor motor1
-	Actuator.Start = 2.0
-	Actuator.Command = fc.Gnc.Gimbal.Pitch
+# configs/Rocket.manifest
+vehicle Rocket
 
-node Motor motor2 50Hz
+node Fc
+node Pyro
+node Motor
+	Actuator.Start = 2.0
+	Actuator.Command = fc1.Gnc.Gimbal.Pitch
+node Motor
 	Actuator.Start = -1.5
-	Actuator.Command = fc.Gnc.Gimbal.Yaw
+	Actuator.Command = fc1.Gnc.Gimbal.Yaw
+node Ground
 ```
 
-- **A node type** is defined once, in a `.nodetype` file of its own, and holds what a node file does: enums, calc
-  instances and the telemetry and shares its nodes send, and a rate they run at unless one gives its own.
-- **A node of the type,** `node <Type> <name> [<rate>Hz]`, gets all of it. The lines right under it,
-  `<Instance>.<local> = ...`, replace the type's line for that port or param of that calc instance, or add one. Any
-  calcs, telemetry or shares it lists after them are its own, after its type's.
-- **Machines and commands:** a machine or commands block naming the type, `machine Drive Motor`, gives one to every
-  node of the type.
-- **Shared enums:** the type's enums, its machines' among them, are declared once, in the type's own namespace, so
+A node is a definition, never an instance: its file says what a node of it is, and the vehicle's manifest says how
+many of it the vehicle has.
+- **A node,** `node <Name> <rate>Hz` in a `.node` file, holds its enums, calc instances, and the telemetry and
+  shares it sends. A machine or commands block naming it, `machine Drive Motor`, goes to each of its physical
+  nodes, and so does a share to it, `-> Motor`, but the sender.
+- **The manifest,** a `.manifest` file of its own and one per model, names the vehicle and lists its physical nodes,
+  each `node <Name> [<count>]`. The lines under one, `<Instance>.<local> = ...`, replace the node file's line for
+  that port or param of that calc instance, or add one; any calcs, telemetry or shares listed after them are that
+  line's own.
+- **A physical node's name** is its node's, lowercased, and its place among that node's in the manifest's order:
+  `fc1`, `pyro1`, `motor1`, `motor2`, `ground1`. The rest of the model names it so, as `fc1.Gnc.Gimbal.Pitch`, and
+  every frame's header carries it.
+- **Shared enums:** a node's enums, its machines' among them, are declared once, in the node's own namespace, so
   `Motor.Drive_State` is every motor's state. A calc reads any motor's with one input type, and frames carry the
-  enum as `Motor.Drive_State`. A node's name still finds them, as `motor1.Drive_State`.
-- **Names:** a node type's name is a namespace of its own, so no node may take it.
-- **Checks:** each node of the type is checked as if written out in full. An error on a line of the type is
-  reported at that line, once for all its nodes unless it names the node it is about.
+  enum as `Motor.Drive_State`. A physical node's name finds them too, as `motor1.Drive_State`.
+- **Names:** a node's name is a namespace of its own, and so is each physical node's.
+- **Checks:** each physical node is checked as if written out in full. An error on a line of its node's file is
+  reported at that line, once for all its physical nodes unless it names the one it is about. A node in no
+  manifest is an error.
+- **An exe per physical node:** ctrlgen writes each a `<namespace>/<node>/Program.h` naming it as the program's
+  node, and `tools/manifest.py` writes each a UBuild recipe, `exes/Linux/<Vehicle>/<node>_exe.json`, naming that
+  header, and lists them in the vehicle's project in `Env_build.json`. `./build.sh` runs both before UBuild, so a
+  build builds an exe per physical node the manifest lists, each knowing which it is when it compiles.
 
 ## Telemetry and shares
 
@@ -224,8 +237,10 @@ share FcStatus -> pyro, ground 20_000_000ns on Links
 ```
 
 Each telemetry and each share is defined once, in a `.telem` or `.share` file of its own.
-- **A telemetry** goes to the node called `ground`, on the service called `Telemetry`; the model must have both.
-- **A share** goes to the nodes after `->`, on the service its `on <Service>` names.
+- **A telemetry** goes to every physical node of the node called `Ground`, on the service called `Telemetry`; the
+  model must have both.
+- **A share** goes to the physical nodes after `->`, on the service its `on <Service>` names. A node's name there,
+  `-> Motor`, stands for every physical node of it but the sender.
 - **The period** is in nanoseconds and must be a whole number of the sending node's cycles. An underscore may
   separate digits.
 - **Each field is written out**, by its full name, once: no wildcards, so the file says exactly what travels.
@@ -233,10 +248,10 @@ Each telemetry and each share is defined once, in a `.telem` or `.share` file of
 - **No two of a sender's frames may carry the same fields**, since a frame names only its sender and its schema's
   hash.
 
-A node sends what its node file lists, so `fc.node` holds every telemetry and share fc has:
+A physical node sends what its node's file lists, so `Fc.node` holds every telemetry and share fc1 has:
 
 ```
-node fc 100Hz
+node Fc 100Hz
 
 telemetry FcTelemetry
 share FcStatus
@@ -289,7 +304,7 @@ phase Pad:
 phase Coast: ApogeeDetect
 ```
 
-See [StateMachines.md](StateMachines.md). `machine <Name> <Type>` runs the machine on every node of a node type.
+See [StateMachines.md](StateMachines.md). `machine <Name> <Node>` runs the machine on every physical node of the node.
 A phase lists calc instances of the node, each of which then runs only
 while a state in that phase is current; any other name is a flag, `in.Flight.Enabled.<name>`, that a calc reads. A
 flag nothing reads is an error, since it is most likely an instance's name misspelled. `machine <Name> <node> after` runs
@@ -297,7 +312,7 @@ the machine after the node's calcs rather than before them.
 
 ## Generating the text
 
-Node types cover what most models would loop for. For anything else, a file named `<name>.<ext>.gen` is any
+A manifest covers what most models would loop for. For anything else, a file named `<name>.<ext>.gen` is any
 program, given a `#!` line and made executable. ctrlgen runs it from its own folder and reads what it prints as
 `<name>.<ext>`. The expanded file lands at the same place under `build/gen/<namespace>/configs/`, or `calcs/` for a
 `.calc.gen`, where errors point and where it can be read:
