@@ -4,7 +4,7 @@ Each is a short read.
 
 | | |
 |---|---|
-| [Model.md](Model.md) | the text format: services, nodes, calcs and their fields, enums, telemetry, shares, commands, machines and `*.gen` files |
+| [Model.md](Model.md) | the text format: services, calcs and the nodes that instance them, fields, enums, telemetry, shares, commands, machines and `*.gen` files |
 | [Generator.md](Generator.md) | what `ctrlgen` checks, its stages, and the C++ it writes per node |
 | [Frames.md](Frames.md) | the telemetry frame every message uses, and the command frame |
 | [StateMachines.md](StateMachines.md) | the machine's cycle, and how it matches Orion's |
@@ -18,11 +18,12 @@ Where each mistake is caught:
 |---|---|
 | A misspelt field, type or enum member in a model file | ctrlgen, at its file and line; a misspelt field gets the nearest name |
 | Sender and receiver disagreeing on a field's type | nothing to catch: a receiver's copy takes the sender's type |
-| Two calcs writing one field, or a calc writing a command's or machine's | ctrlgen, naming both writers |
+| Two calc instances wired to one field, or one wired to a command's or machine's | ctrlgen, naming both writers |
 | Two messages writing one received field | ctrlgen |
-| A field renamed or retyped without its readers | ctrlgen, at each reader's line; at a calc's `Run` the C++ compiler |
+| A field renamed or retyped without its readers | ctrlgen, at each wire's line; at a calc's `Run` the C++ compiler |
+| An instance wiring a port its calc lacks, an output to an element, or an input to an element out of range | ctrlgen, with the nearest port's name |
 | A calc reading a field written later in the cycle without `prev`, or `prev` on one written earlier | ctrlgen, as Orion checks `#prev` |
-| A phase naming no calc and no flag anything reads | ctrlgen, with the nearest calc's name |
+| A phase naming no calc instance and no flag anything reads | ctrlgen, with the nearest instance's name |
 | A frame past the MTU | ctrlgen |
 | Two names that collide once dots become underscores | ctrlgen |
 | A share or commands block on no service, telemetry with no `Telemetry` service, two services on one port, or a unicast service two nodes listen on | ctrlgen |

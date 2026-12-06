@@ -23,7 +23,8 @@ ground's inputs at the end, by the generated field table:
   fc.Nav.Velocity                0
   fc.Nav.Angle                   [3.12147, 0.0394499]
   fc.Gnc.Target                  [3, 0]
-  fc.Gnc.Gimbal                  [0, 0]
+  fc.Gnc.Gimbal.Pitch            0
+  fc.Gnc.Gimbal.Yaw              0
   fc.Baro.Pressure               101325
   fc.Stats.Apogee                383.5
   fc.Cmd.Arm                     true
@@ -42,7 +43,8 @@ ground's inputs at the end, by the generated field table:
   motor1.Axis.Velocity           0
   motor1.Axis.Current            0.2
   motor1.Axis.Homed              true
-  motor1.fc.Gnc.Gimbal           [0, 0]
+  motor1.fc.Gnc.Gimbal.Pitch     0
+  motor1.fc.Gnc.Gimbal.Yaw       0
   motor1.fc.Flight.CurrentState  Landed
   motor1.Rx.fc.GimbalCommand.Count 4981
   motor1.Rx.Rejected             0
@@ -52,7 +54,8 @@ ground's inputs at the end, by the generated field table:
   motor2.Axis.Velocity           0
   motor2.Axis.Current            0.2
   motor2.Axis.Homed              true
-  motor2.fc.Gnc.Gimbal           [0, 0]
+  motor2.fc.Gnc.Gimbal.Pitch     0
+  motor2.fc.Gnc.Gimbal.Yaw       0
   motor2.fc.Flight.CurrentState  Landed
   motor2.Rx.fc.GimbalCommand.Count 4981
   motor2.Rx.Rejected             0

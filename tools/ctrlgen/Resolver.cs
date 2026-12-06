@@ -46,6 +46,9 @@ public sealed class Resolver
 	private readonly Model _model;
 	private readonly Dictionary<(Node, string), Field> _derived = new();
 
+	//Each calc instance's lines by local name, which its inputs are wired by once every field exists.
+	private readonly Dictionary<CalcUse, Dictionary<string, BindingSyntax>> _bindings = new();
+
 	private Resolver(string ns, int mtu, Diagnostics diagnostics)
 	{
 		_d = diagnostics;
@@ -280,7 +283,7 @@ public sealed class Resolver
 		return machines;
 	}
 
-	//Makes each calc from its file: its params, the fields it reads and writes and what it keeps, typed with no node in view.
+	//Makes each calc from its file: its params, its ports and what it keeps, each by its local name and typed with no node in view.
 	private void Calcs(ModelSyntax syntax)
 	{
 		foreach (CalcSyntax c in syntax.Calcs)
@@ -368,7 +371,7 @@ public sealed class Resolver
 		(role switch { PortRole.Param => calc.Params, PortRole.Input => calc.Inputs, PortRole.Output => calc.Outputs, _ => calc.State }).Add(port);
 	}
 
-	//Lists each node's calcs in its file's order, setting their params and making the fields their outputs write, each field with that one writer.
+	//Makes each node's calc instances in its file's order, setting their params and making the fields their outputs are wired to, each field with that one writer.
 	private void CalcUses(ModelSyntax syntax)
 	{
 		foreach (NodeSyntax n in syntax.Nodes)
@@ -379,37 +382,53 @@ public sealed class Resolver
 
 			foreach (CalcUseSyntax u in n.Calcs)
 			{
-				Calc calc = _model.Calcs.FirstOrDefault(i => i.Name == u.Name);
+				Calc calc = _model.Calcs.FirstOrDefault(i => i.Name == u.Calc);
 				if (calc == null)
 				{
-					_d.Error(u.Location, $"{node.Name} lists calc '{u.Name}', which no .calc file defines{SuggestName(u.Name, _model.Calcs.Select(i => i.Name))}");
-					continue;
-				}
-				if (node.Calcs.Any(i => i.Calc == calc))
-				{
-					_d.Error(u.Location, $"{node.Name} lists calc '{u.Name}' twice");
+					_d.Error(u.Location, $"{node.Name} instances calc '{u.Calc}', which no .calc file defines{SuggestName(u.Calc, _model.Calcs.Select(i => i.Name))}");
 					continue;
 				}
 
-				CalcUse use = new() { Calc = calc, Node = node, Location = u.Location, Order = node.Calcs.Count };
-				SetParams(use, u);
+				string name = u.Name ?? calc.Name;
+				if (!CheckIdentifier(name, u.Location, "calc instance name"))
+					continue;
+				CalcUse other = node.Calcs.FirstOrDefault(i => i.Name == name);
+				if (other != null)
+				{
+					_d.Error(u.Location, $"{node.Name} has two calc instances named '{name}', the first at {other.Location}{(u.Name == null ? "; name this one, as calc " + calc.Name + " <Name>" : "")}");
+					continue;
+				}
+
+				CalcUse use = new() { Name = name, Calc = calc, Node = node, Location = u.Location, Order = node.Calcs.Count };
+				Dictionary<string, BindingSyntax> bindings = Bindings(use, u);
+				_bindings[use] = bindings;
+				SetParams(use, bindings);
 				node.Calcs.Add(use);
 				calc.Uses.Add(use);
 
 				foreach (Port output in calc.Outputs)
 				{
-					if (!CheckTopLevel(node, output.Name, output.Location, "output"))
+					bindings.TryGetValue(output.Name, out BindingSyntax binding);
+					if (binding != null && (binding.Path == null || binding.Indices.Count > 0))
+					{
+						_d.Error(binding.Location, $"output '{output.Name}' writes a whole field, so it is wired to one by name, with no index");
+						continue;
+					}
+
+					string global = binding?.Path ?? output.Name;
+					Location location = binding?.Location ?? output.Location;
+					if (!CheckTopLevel(node, global, location, "output"))
 						continue;
 
-					Field other = node.Own.FirstOrDefault(i => i.Name == output.Name);
-					if (other != null)
+					Field taken = node.Own.FirstOrDefault(i => i.Name == global);
+					if (taken != null)
 					{
-						_d.Error(u.Location, $"{node.Name}'s '{output.Name}' would be written by both calc {other.Calc.Calc} and calc {calc}");
+						_d.Error(location, $"{node.Name}'s '{global}' would be written by both calc {taken.Calc} and calc {use}");
 						continue;
 					}
 
 					Value value = output.Param == null ? output.Default : use.Params[calc.Params.FindIndex(i => i.Name == output.Param)] ?? Value.Zero(output.Type);
-					Field field = new() { Name = output.Name, Type = output.Type, Default = value, Kind = FieldKind.Own, Location = output.Location, Node = node, Calc = use };
+					Field field = new() { Name = global, Type = output.Type, Default = value, Kind = FieldKind.Own, Location = location, Node = node, Calc = use };
 					node.Own.Add(field);
 					use.Outputs.Add(field);
 				}
@@ -417,53 +436,57 @@ public sealed class Resolver
 		}
 
 		foreach (Calc calc in _model.Calcs.Where(i => i.Uses.Count == 0))
-			_d.Error(calc.Location, $"calc '{calc.Name}' is listed by no node; add `calc {calc.Name}` to the node file of each node that runs it");
+			_d.Error(calc.Location, $"calc '{calc.Name}' is instanced by no node; add `calc {calc.Name}` to the node file of each node that runs it");
 	}
 
-	//Sets each of a calc's params from the node's listing, or its default when the listing leaves it, leaving null one it could not set.
-	private void SetParams(CalcUse use, CalcUseSyntax u)
+	//An instance's lines by local name, each naming a port or param of its calc once; any port left out is wired to the field of its own name.
+	private Dictionary<string, BindingSyntax> Bindings(CalcUse use, CalcUseSyntax u)
 	{
-		Calc calc = use.Calc;
-		Value[] values = new Value[calc.Params.Count];
-		bool[] set = new bool[calc.Params.Count];
-		foreach ((string name, ValueSyntax v) in u.Params)
+		Dictionary<string, BindingSyntax> bindings = new();
+		foreach (BindingSyntax b in u.Bindings)
 		{
-			int i = calc.Params.FindIndex(p => p.Name == name);
-			if (i < 0)
+			Port port = use.Calc.Ports.FirstOrDefault(i => i.Name == b.Local);
+			if (port == null || port.Role == PortRole.State)
 			{
-				_d.Error(u.Location, $"calc '{calc.Name}' has no param '{name}'{SuggestName(name, calc.Params.Select(p => p.Name))}");
+				IEnumerable<string> names = use.Calc.Ports.Where(i => i.Role != PortRole.State).Select(i => i.Name);
+				_d.Error(b.Location, $"calc '{use.Calc.Name}' has no port or param '{b.Local}'{SuggestName(b.Local, names)}");
 				continue;
 			}
-			if (set[i])
-			{
-				_d.Error(u.Location, $"{use.Node.Name} sets {calc.Name}'s param '{name}' twice");
-				continue;
-			}
-
-			set[i] = true;
-			values[i] = Value.Parse(v, calc.Params[i].Type, _d, $"param '{name}'");
+			if (!bindings.TryAdd(b.Local, b))
+				_d.Error(b.Location, $"{use.Node.Name}'s {use} sets '{b.Local}' twice");
 		}
-
-		for (int i = 0; i < values.Length; i++)
-		{
-			if (set[i])
-				continue;
-			values[i] = calc.Params[i].Default;
-			if (values[i] == null)
-				_d.Error(u.Location, $"{use.Node.Name} lists calc '{calc.Name}' without setting its param '{calc.Params[i].Name}', which has no default");
-		}
-
-		use.Params.AddRange(values);
+		return bindings;
 	}
 
-	//Gates each calc a machine's phase names, so it runs only while that phase's flag for it is set.
+	//Sets each of a calc's params from the instance's lines, or its default when they leave it, leaving null one it could not set.
+	private void SetParams(CalcUse use, Dictionary<string, BindingSyntax> bindings)
+	{
+		foreach (Port param in use.Calc.Params)
+		{
+			Value value = param.Default;
+			if (bindings.TryGetValue(param.Name, out BindingSyntax b))
+			{
+				if (b.Indices.Count > 0)
+					_d.Error(b.Location, $"param '{param.Name}' takes a value, not a field");
+				else
+					value = Value.Parse(b.Value, param.Type, _d, $"param '{param.Name}'");
+			}
+			else if (value == null)
+			{
+				_d.Error(use.Location, $"{use.Node.Name}'s {use} leaves {use.Calc.Name}'s param '{param.Name}' unset, and it has no default");
+			}
+			use.Params.Add(value);
+		}
+	}
+
+	//Gates each calc instance a machine's phase names, so it runs only while that phase's flag for it is set.
 	private void Gates()
 	{
 		foreach (Machine machine in _model.Machines)
 		{
 			foreach ((string block, Field flag) in machine.Blocks)
 			{
-				CalcUse use = machine.Node.Calcs.FirstOrDefault(i => i.Calc.Name == block);
+				CalcUse use = machine.Node.Calcs.FirstOrDefault(i => i.Name == block);
 				if (use == null)
 					continue;
 				if (use.Gate != null)
@@ -478,7 +501,7 @@ public sealed class Resolver
 		}
 	}
 
-	//Finds each calc's inputs on each node listing it: a field the node holds, of the type the calc says, read with prev exactly when its writer runs later in the cycle.
+	//Wires each instance's inputs: a field the node holds, or one element of it, of the type the calc says, read with prev exactly when its writer runs later in the cycle.
 	private void CalcInputs()
 	{
 		foreach (CalcUse use in _model.Nodes.SelectMany(i => i.Calcs))
@@ -486,35 +509,57 @@ public sealed class Resolver
 			Node node = use.Node;
 			foreach (Port input in use.Calc.Inputs)
 			{
-				Field field = node.Find(input.Name);
-				if (field == null)
+				_bindings[use].TryGetValue(input.Name, out BindingSyntax binding);
+				if (binding != null && binding.Path == null)
 				{
-					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}', which is not a field of {node.Name}{Suggest(input.Name, node)}");
+					_d.Error(binding.Location, $"input '{input.Name}' is wired to a field, such as Nav.Altitude, not given a value");
 					continue;
 				}
-				if (field.Type.Schema != input.Type.Schema)
+
+				string global = binding?.Path ?? input.Name;
+				IReadOnlyList<int> indices = binding?.Indices ?? Array.Empty<int>();
+				Location location = binding?.Location ?? input.Location;
+				string wired = indices.Count == 0 ? global : $"{global}[{string.Join(", ", indices)}]";
+				Field field = node.Find(global);
+				if (field == null)
 				{
-					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}' as a {input.Type}, but {node.Name}'s is a {field.Type}");
+					_d.Error(location, $"calc '{use}' reads '{global}', which is not a field of {node.Name}{Suggest(global, node)}");
+					continue;
+				}
+
+				FieldType type = field.Type;
+				if (indices.Count > 0)
+				{
+					if (indices.Count != type.Extents.Count || indices.Where((i, d) => i < 0 || i >= type.Extents[d]).Any())
+					{
+						_d.Error(location, $"calc '{use}' reads '{wired}', which is not an element of {node.Name}'s {type} '{global}'");
+						continue;
+					}
+					type = type.Element;
+				}
+				if (type.Schema != input.Type.Schema)
+				{
+					_d.Error(location, $"calc '{use}' reads '{wired}' as a {input.Type}, but {node.Name}'s is a {type}");
 					continue;
 				}
 
 				string later = field.Kind switch
 				{
-					FieldKind.Own when field.Calc.Order > use.Order => $"calc {field.Calc.Calc}",
+					FieldKind.Own when field.Calc.Order > use.Order => $"calc {field.Calc}",
 					FieldKind.Machine when field.Machine.After => $"machine {field.Machine.Name}",
 					_ => null
 				};
 				if (later != null && !input.Prev)
-					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}', which {later} writes later in {node.Name}'s cycle; read it with prev for last cycle's value, or run the writer first");
+					_d.Error(location, $"calc '{use}' reads '{wired}', which {later} writes later in {node.Name}'s cycle; read it with prev for last cycle's value, or run the writer first");
 				else if (later == null && input.Prev)
-					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}' with prev, but on {node.Name} it is written before {use.Calc.Name} runs, so it holds this cycle's value; read it with input");
+					_d.Error(location, $"calc '{use}' reads '{wired}' with prev, but on {node.Name} it is written before {use} runs, so it holds this cycle's value; read it with input");
 
-				use.Inputs.Add(field);
+				use.Inputs.Add(new Wire(field, indices, location));
 			}
 		}
 	}
 
-	//Refuses a phase's flag that gates no calc and that nothing reads, which is most likely a calc's name misspelled.
+	//Refuses a phase's flag that gates no calc instance and that nothing reads, which is most likely an instance's name misspelled.
 	private void Flags()
 	{
 		foreach (Machine machine in _model.Machines)
@@ -522,14 +567,14 @@ public sealed class Resolver
 			Node node = machine.Node;
 			foreach ((string block, Field flag) in machine.Blocks)
 			{
-				if (node.Calcs.Any(i => i.Calc.Name == block))
+				if (node.Calcs.Any(i => i.Name == block))
 					continue;
 
-				bool read = node.Calcs.Any(i => i.Inputs.Contains(flag))
+				bool read = node.Calcs.Any(i => i.Inputs.Any(w => w.Field == flag))
 					|| node.Machines.Any(m => m.Triggers.Any(t => t.Conditions.Any(c => c.Field == flag)))
 					|| node.Sends.Any(m => m.Fields.Contains(flag));
 				if (!read)
-					_d.Error(flag.Location, $"phase enables '{block}', which is no calc of {node.Name} and which nothing reads{SuggestName(block, node.Calcs.Select(i => i.Calc.Name))}");
+					_d.Error(flag.Location, $"phase enables '{block}', which is no calc instance of {node.Name} and which nothing reads{SuggestName(block, node.Calcs.Select(i => i.Name))}");
 			}
 		}
 	}
@@ -1123,7 +1168,7 @@ public sealed class Resolver
 			foreach (Machine m in node.Machines)
 				Claim($"Run{m.Name}", $"machine {m.Name}", m.Location);
 			foreach (CalcUse c in node.Calcs)
-				Claim($"Run{c.Calc.Name}", $"calc {c.Calc.Name}", c.Location);
+				Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
 		}
 	}
 

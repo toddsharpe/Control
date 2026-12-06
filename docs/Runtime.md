@@ -54,15 +54,15 @@ sim::Simulate(60 * control::SECOND, operate, fc, pyro);
 ## A node's cycle
 
 `control::Node<demo::fc::Node, T_transport>` holds the node's `State`, its `Inputs` and its `Memory`, what each
-calc keeps, and counts its cycles. Each cycle:
+calc instance keeps, and counts its cycles. Each cycle:
 
 1. takes in every waiting frame through the generated `Receive`
-2. runs the machines declared to go before the calcs, then each calc in the node's order, a gated one only while
-   its phase's flag is set, then the machines that go after
+2. runs the machines declared to go before the calcs, then each calc instance in the node's order, a gated one
+   only while its phase's flag is set, then the machines that go after
 3. sends each message whose divider the cycle count meets
 
-A calc runs through a generated `Run<Calc>`, which binds the calc's views to the node's fields and calls its
-`Run`. The views are references, so nothing is copied and the node's `State` stays the one record its frames
+An instance runs through a generated `Run<Instance>`, which binds the calc's views to the fields the instance is
+wired to and calls the calc's `Run`. The views are references, so nothing is copied and the node's `State` stays the one record its frames
 are packed from.
 
 A message is sent on cycles where `cycle % DIVIDER == 0`, and its fragment index is `(cycle / DIVIDER) %

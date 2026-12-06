@@ -7,8 +7,8 @@ that holds and moves it, so a misspelt field, a type two nodes disagree on or a 
 a build error, never a surprise on a running node.
 
 ```
-services.svc, fc.node, Nav.calc, FcTelemetry.telem, fc.cmd, fc.sm  ──►  ctrlgen  ──►  demo/calc/Nav.h, demo/fc/State.h, ...
-motors.node.gen ──► motor1, motor2                                    (C#)      each calc's Run + runtime ──► a program
+configs/: services.svc, fc.node, FcTelemetry.telem, fc.cmd, fc.sm   ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc/State.h, ...
+calcs/: Pid.calc, Nav.calc ...    motors.node.gen ──► motor1, motor2    (C#)      each calc's Run + runtime ──► a program
 ```
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
@@ -36,21 +36,32 @@ service Links      239.255.47.1:47200
 service Telemetry  239.255.47.2:47201
 service Commands   239.255.47.3:47202
 
-# fc.node: the calcs it runs, in order, and everything it sends
+# calcs/Pid.calc: a recipe, its ports by its own names
+calc Pid
+param  f32  Kp
+input  f32  Setpoint
+input  f32  Measurement
+output f32  Command
+state  f32  Integral
+
+# configs/fc/fc.node: the calcs it instances, in order, each port wired to a field, and everything it sends
 node fc 100Hz
 telemetry FcTelemetry
 share FcStatus
-calc Vehicle
-calc ApogeeDetect
-
-# ApogeeDetect.calc: the fields it reads and the field it writes, which nothing else can
-calc ApogeeDetect
-input  f32   Nav.Velocity
-output bool  Detect.Apogee
+calc Pid PitchPid
+	Kp = 1.0
+	Setpoint = Gnc.Target[0]
+	Measurement = Nav.Angle[0]
+	Command = Gnc.Gimbal.Pitch
+calc Pid YawPid
+	Kp = 1.0
+	Setpoint = Gnc.Target[1]
+	Measurement = Nav.Angle[1]
+	Command = Gnc.Gimbal.Yaw
 
 # FcTelemetry.telem: every 100 ms, each field written out
 telemetry FcTelemetry 100_000_000ns
-	Detect.Apogee
+	Gnc.Gimbal.Pitch
 	pyro.Seq.CurrentState
 
 # FcStatus.share: every 20 ms
@@ -62,18 +73,21 @@ commands fc on Commands
 bool Cmd.Arm
 ```
 
-Each calc's `Run` is the only hand-written code, and it gets references to exactly what its file declares,
-nested as the names are dotted:
+Each calc's `Run` is the only hand-written code, written once however many instances run it. It gets
+references to exactly what its file declares, by its own names, and each instance's generated `RunPitchPid` binds
+them to the fields that instance is wired to:
 
 ```cpp
-void demo::calc::ApogeeDetect::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void demo::calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const control::cycle_t& cycle)
 {
-	out.Detect.Apogee = in.Nav.Velocity < 0.0f;
+	const float error = in.Setpoint - in.Measurement;
+	self.Integral += error * cycle.Dt();
+	out.Command = param.Kp * error + ...;
 }
 ```
 
-`in` is read-only and `out` holds only the calc's own fields, so every field has one writer: a calc, a message
-or a machine. A rename that misses a reader fails at that reader, in ctrlgen or the compiler. See
+`in` is read-only and `out` holds only the instance's own fields, so every field has one writer: a calc instance,
+a message or a machine. A rename that misses a wire fails at that wire, in ctrlgen or the compiler. See
 [docs/](docs/README.md).
 
 ## Layout
@@ -83,7 +97,7 @@ or a machine. A rename that misses a reader fails at that reader, in ctrlgen or 
 | [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
 | [src/control/](src/control) | the portable runtime: wire packing, frames, commands, and the node and run loops |
 | [src/sim/](src/sim) | what only a simulation uses: the in-process bus and simulated time |
-| [demo/](demo) | the demo: its configs, a folder per node type with its calcs' code, the code they share, its program header and its transcript |
+| [demo/](demo) | the demo: its configs and calcs, a folder per node type with its own calcs' code, the code they share, its program header and its transcript |
 | [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their configs |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests |

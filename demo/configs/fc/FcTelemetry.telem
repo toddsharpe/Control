@@ -7,7 +7,8 @@ telemetry FcTelemetry 100_000_000ns
 	Nav.Velocity
 	Nav.Angle
 	Gnc.Target
-	Gnc.Gimbal
+	Gnc.Gimbal.Pitch
+	Gnc.Gimbal.Yaw
 	Baro.Pressure
 	Stats.Apogee
 	Cmd.Arm

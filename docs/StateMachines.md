@@ -36,7 +36,7 @@ trace
 | `<COMMAND> -> <State>` | a transition the state acts on |
 | `at <tick> <output> = <value>` | an event: writes an output that many cycles after the state's entry |
 | `at <tick> timeout <COMMAND>` | the last event: raises a command, which the state must act on |
-| `phase <Phase>: <name> ...` | what a state in the phase enables: a calc of the node, which then runs only in such a state, or a flag a calc reads. A phase may enable nothing |
+| `phase <Phase>: <name> ...` | what a state in the phase enables: a calc instance of the node, which then runs only in such a state, or a flag a calc reads. A phase may enable nothing |
 | `trace` | prints `Seq state=<State> <output>=<value> ...` every cycle |
 
 It generates `<Machine>_State`, `<Machine>_Command` (`NoCmd` first) and, with phases, `<Machine>_Phase` (`None`
@@ -60,10 +60,10 @@ Orion's, step for step:
 5. **Trace,** when asked.
 6. **Count a tick.**
 
-A calc the phase names runs only while its flag is set, so it skips a cycle as an Orion block whose
+A calc instance the phase names runs only while its flag is set, so it skips a cycle as an Orion block whose
 `{name}_enabled` is false does no work, and its outputs keep what it last wrote. A calc that must act in every
-phase, as the demo's gimbal control centres the gimbals outside the boost, reads a flag as an input instead:
-`input bool Flight.Enabled.Guide`.
+phase, as the demo's PID loops centre the gimbals outside the boost, reads a flag as an input instead: each
+`Pid` instance wires its `Active` to `Flight.Enabled.Guide`.
 
 ## Where it runs in the cycle
 
@@ -83,7 +83,7 @@ Orion's `sm_validate`, each reported at its line:
 - every event writes one of the machine's outputs, with a value of its type
 - every command raised is acted on somewhere, and every command acted on is raised by a trigger or a timeout
 - every phase a state names is declared, and every declared phase has a state in it
-- each calc a phase names is gated by one machine, and every other name a phase enables is read by something
+- each calc instance a phase names is gated by one machine, and every other name a phase enables is read by something
 - every state is reachable from the first
 
 It also draws the machine as Orion does: `<Machine>.dot`, a node per state with the first marked as the entry,

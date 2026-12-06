@@ -1,0 +1,16 @@
+# A PID loop: while Active, the command that drives a measurement to its setpoint, limited either way; otherwise zero, with the integral cleared.
+calc Pid
+
+param  f32  Kp
+param  f32  Ki = 0
+param  f32  Kd
+param  f32  Limit
+
+input  bool  Active
+input  f32   Setpoint
+input  f32   Measurement
+input  f32   Rate
+
+output f32   Command
+
+state  f32   Integral

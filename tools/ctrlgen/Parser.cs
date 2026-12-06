@@ -140,6 +140,7 @@ public sealed class Parser
 	private string _file;
 	private int _definitions;
 	private NodeSyntax _node;
+	private CalcUseSyntax _use;
 	private CalcSyntax _calc;
 	private MessageSyntax _message;
 	private CommandsSyntax _commands;
@@ -180,6 +181,7 @@ public sealed class Parser
 	private void Enter(NodeSyntax node = null, CalcSyntax calc = null, CommandsSyntax commands = null, MachineSyntax machine = null)
 	{
 		_node = node;
+		_use = null;
 		_calc = calc;
 		_message = null;
 		_commands = commands;
@@ -253,11 +255,18 @@ public sealed class Parser
 		Enter(node: node);
 	}
 
-	//enum <Name> { <Member> ... }
+	//enum <Name> { <Member> ... }, or a line of the calc instance above it.
 	private void NodeLine(Cursor c)
 	{
 		if (!c.PeekIs("enum"))
-			c.Fail($"'{c.Peek().Text}' is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs, each declared in its .calc file");
+		{
+			if (_use == null)
+				c.Fail($"'{c.Peek().Text}' is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs");
+			Binding(c);
+			return;
+		}
+
+		_use = null;
 
 		c.Next("enum");
 		string name = c.Word("the enum's name");
@@ -272,19 +281,43 @@ public sealed class Parser
 		_node.Enums.Add(new EnumSyntax(name, members, c.Location));
 	}
 
-	//calc <Name> [<param>=<value> ...] in a node's block: a calc the node runs, in the order its file lists them.
+	//calc <Calc> [<Instance>] in a node's block: an instance of a calc, run in the order the file lists them, its lines following.
 	private void CalcUse(Cursor c)
 	{
 		c.Next("calc");
-		string name = c.Word("the calc's name");
-		List<(string, ValueSyntax)> parameters = new();
-		while (!c.AtEnd)
+		string calc = c.Word("the calc's name");
+		string name = c.AtEnd ? null : c.Word("the instance's name");
+		c.End();
+		_use = new CalcUseSyntax { Calc = calc, Name = name, Location = c.Location };
+		_node.Calcs.Add(_use);
+	}
+
+	//<local> = <field>[<index>, ...], wiring a port, or <local> = <value>, setting a param.
+	private void Binding(Cursor c)
+	{
+		string local = c.Word("a port's or param's name");
+		c.Expect("=");
+		string path = null;
+		List<int> indices = new();
+		ValueSyntax value;
+		if (c.PeekIs("{") || c.Peek()?.Kind == TokenKind.Number)
 		{
-			string param = c.Word("a param's name");
-			c.Expect("=");
-			parameters.Add((param, Value(c)));
+			value = Value(c);
 		}
-		_node.Calcs.Add(new CalcUseSyntax(name, parameters, c.Location));
+		else
+		{
+			path = c.Word("a field or a value");
+			value = new ValueSyntax(new[] { path }, false, c.Location);
+			if (c.Accept("["))
+			{
+				do
+					indices.Add(c.Integer("an index"));
+				while (c.Accept(","));
+				c.Expect("]");
+			}
+		}
+		c.End();
+		_use.Bindings.Add(new BindingSyntax(local, path, indices, value, c.Location));
 	}
 
 	//calc <Name>, alone in its own file.
@@ -342,6 +375,7 @@ public sealed class Parser
 	{
 		bool telemetry = c.Peek().Is("telemetry");
 		c.Next("telemetry");
+		_use = null;
 		string name = c.Word(telemetry ? "the telemetry's name" : "the share's name");
 		c.End();
 		(telemetry ? _node.Telemetry : _node.Shares).Add(new ReferenceSyntax(name, c.Location));

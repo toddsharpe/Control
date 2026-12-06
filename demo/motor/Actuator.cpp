@@ -35,32 +35,32 @@ namespace
 	constexpr float PER_RATE = 0.05f;
 }
 
-void demo::calc::Actuator::Run(const Inputs& in, const Outputs& out, const Params& param, const control::cycle_t& cycle)
+void demo::calc::Actuator::Run(const Inputs& in, const Outputs& out, const Params&, const control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 
 	/*
 	 * Step 1: Pick the target and rate the phase calls for, standing still in none.
 	 */
-	const bool moving = in.Drive.Enabled.home || in.Drive.Enabled.center || in.Drive.Enabled.track;
-	const float target = in.Drive.Enabled.track ? std::clamp(in.fc.Gnc.Gimbal[param.Gimbal], -TRAVEL, TRAVEL) : 0.0f;
-	const float slew = in.Drive.Enabled.home ? HOMING_SLEW : SLEW;
+	const bool moving = in.Home || in.Center || in.Track;
+	const float target = in.Track ? std::clamp(in.Command, -TRAVEL, TRAVEL) : 0.0f;
+	const float slew = in.Home ? HOMING_SLEW : SLEW;
 
 	/*
 	 * Step 2: Move toward the target no faster than the slew allows.
 	 */
-	const float step = moving ? std::clamp(target - out.Axis.Position, -slew * dt, slew * dt) : 0.0f;
-	out.Axis.Position += step;
-	out.Axis.Velocity = step / dt;
+	const float step = moving ? std::clamp(target - out.Position, -slew * dt, slew * dt) : 0.0f;
+	out.Position += step;
+	out.Velocity = step / dt;
 
 	/*
 	 * Step 3: Count the axis homed once it reaches centre.
 	 */
-	if (in.Drive.Enabled.home && std::fabs(out.Axis.Position) < HOME)
+	if (in.Home && std::fabs(out.Position) < HOME)
 	{
-		out.Axis.Position = 0.0f;
-		out.Axis.Homed = true;
+		out.Position = 0.0f;
+		out.Homed = true;
 	}
 
-	out.Axis.Current = IDLE + PER_RATE * std::fabs(out.Axis.Velocity);
+	out.Current = IDLE + PER_RATE * std::fabs(out.Velocity);
 }

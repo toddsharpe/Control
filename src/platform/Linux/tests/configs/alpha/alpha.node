@@ -1,4 +1,4 @@
-# Every type a field can be, written by Descend, and Trim, which only alpha's Final phase runs.
+# Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two.
 node alpha 100Hz
 
 telemetry AlphaTelemetry
@@ -8,4 +8,10 @@ share Data
 enum Mode { Idle Run Halt }
 
 calc Descend
-calc Trim
+
+calc Counter Trim
+	Count = Trim.Count
+
+calc Counter Tally
+	Step = 2
+	Count = Tally.Count
