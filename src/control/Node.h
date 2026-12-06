@@ -7,7 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace control
+namespace Control
 {
 	/**
 	 * Something a loop runs once a period: it has a Cycle taking the cycle's time, and a PERIOD fixed when it compiles.

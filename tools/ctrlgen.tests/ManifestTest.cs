@@ -42,8 +42,8 @@ public class ManifestTest
 	{
 		string program = Harness.Clean(Model(Rocket)).Files["t/motor3/Program.h"];
 		StringAssert.Contains(program, "#include \"t/motor3/Node.h\"");
-		StringAssert.Contains(program, "namespace program\n{");
-		StringAssert.Contains(program, "using node_t = ::t::motor3::Node;");
+		StringAssert.Contains(program, "namespace Program\n{");
+		StringAssert.Contains(program, "using node_t = ::T::Motor3::Node;");
 	}
 
 	[TestMethod]
@@ -60,11 +60,11 @@ public class ManifestTest
 	[TestMethod]
 	public void EveryPhysicalNodeOfANodeGetsItsMachinesAndCommandsAndSharesItsEnums()
 	{
-		GeneratorResult result = Harness.Clean(Model(Rocket, ("Motor.sm", "machine Run Motor\ntrigger go -> GO\nstate Off\n\tGO -> On\nstate On\n"), ("Motor.cmd", "commands Motor on C\nbool Cmd.Go\n")));
+		GeneratorResult result = Harness.Clean(Model(Rocket, ("Motor.sm", "machine Run\ntrigger go -> GO\nstate Off\n\tGO -> On\nstate On\n"), ("Motor.cmd", "commands Motor on C\nbool Cmd.Go\n")));
 		EnumType states = result.Model.Find("motor1").Machines.Single().States;
 		Assert.AreSame(states, result.Model.Find("motor3").Machines.Single().States);
 		Assert.AreEqual("Motor.Run_State", states.SchemaName);
-		StringAssert.Contains(result.Files["t/Motor/Types.h"], "namespace t::Motor\n{");
+		StringAssert.Contains(result.Files["t/Motor/Types.h"], "namespace T::Motor\n{");
 		StringAssert.Contains(result.Files["t/Motor/Types.h"], "enum class Run_State : uint32_t");
 		Assert.IsFalse(result.Files.ContainsKey("t/motor1/Types.h"));
 		Assert.IsNotNull(result.Model.Find("motor2").Find("Cmd.Go"));
@@ -82,6 +82,7 @@ public class ManifestTest
 		Harness.Fails("'motor1': a node file defines a node; only the vehicle's manifest lists physical nodes, as node Motor", Model(Rocket, ("extra.node", "node Motor motor1\n")));
 		Harness.Fails("node 'Motor' is defined twice, first at Motor.node:1", Model(Rocket, ("extra.node", "node Motor 10Hz\n")));
 		Harness.Fails("node 'Servo' is in no manifest; add `node Servo` to the vehicle's", Model(Rocket, ("Servo.node", "node Servo 10Hz\n")));
+		Harness.Fails("a node's machine goes in its node's file, which every physical node of it shares, not the manifest", Model(Rocket.Replace("node Fc\n", "node Fc\nmachine Run\n"), ("Motor.sm", "machine Run\nstate S\n")));
 		Harness.Fails("an enum goes in its node's file, not the manifest", Model(Rocket.Replace("node Fc\n", "node Fc\nenum Mode { A B }\n")));
 		Harness.Fails("node name 'groundstation1' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("node Ground", "node Groundstation"), ("Gs.node", "node Groundstation 10Hz\n")).Where(i => i.Item1 != "Ground.node").ToArray());
 		Harness.Fails("share 'Peer' from motor1 goes to no node", Model("vehicle Rocket\nnode Fc\nnode Motor\nnode Ground\n", ("Peer.share", "share Peer -> Motor 10_000_000ns on S\n\tPosition\n\tRx.Rejected\n\tfc1.Gimbal\n")).Select(i => i.Item1 == "Motor.node" ? (i.Item1, i.Item2.Replace("share Status\n", "share Status\nshare Peer\n")) : i).ToArray());

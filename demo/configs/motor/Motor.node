@@ -1,6 +1,7 @@
 # A motor controller for one gimbal axis: its Drive machine homes the axis, holds it centred and tracks the flight computer's command for it through the boost.
 node Motor 100Hz
 
+machine Drive
 telemetry MotorTelemetry
 share MotorStatus
 

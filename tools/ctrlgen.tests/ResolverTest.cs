@@ -16,6 +16,7 @@ public class ResolverTest
 	public void ANodeIsDeclaredOnce()
 	{
 		Harness.Fails("node 'a' is defined twice, first at x.node:1", ("x.node", "node a 10Hz\n"), ("y.node", "node a 10Hz\n"));
+		Harness.Fails("nodes 'a' and 'A' would share the namespace A", ("x.node", "node a 10Hz\n"), ("y.node", "node A 10Hz\n"));
 	}
 
 	[TestMethod]
@@ -96,7 +97,26 @@ public class ResolverTest
 	public void ACommandIsOnePrimitiveDeclaredOnce()
 	{
 		Harness.Fails("a command is one value, a primitive or an enum", Harness.With("a.cmd", "commands a on C\nf32[2] Cmd.Pair\n"));
-		Harness.Fails("a1's commands are listed twice", Harness.With("a.cmd", "commands a on C\nbool Cmd.Go\ncommands a on C\nbool Cmd.Stop\n"));
-		Harness.Fails("commands for 'z', which names no node and no physical node", Harness.With("a.cmd", "commands z on C\nbool Cmd.Go\n"));
+		Harness.Fails("a .cmd file holds one commands block; give this one a file of its own", Harness.With("a.cmd", "commands a on C\nbool Cmd.Go\ncommands b on C\nbool Cmd.Stop\n"));
+	}
+
+	[TestMethod]
+	public void ANodeListsTheMachinesItRunsAndTheCommandsItTakesEachDefinedOnceInAFileOfItsOwn()
+	{
+		const string machine = "machine M\ntrigger go -> GO\nstate S\n\tGO -> T\nstate T\n";
+		GeneratorResult result = Harness.Clean(Harness.Model("machine M\ncommands Cmds\n", ("M.sm", machine), ("Cmds.cmd", "commands Cmds on C\nbool Cmd.Go\n")));
+		Assert.AreEqual("M", result.Model.Find("a1").Machines.Single().Name);
+		Assert.IsNotNull(result.Model.Find("a1").Find("Cmd.Go"));
+		Assert.IsFalse(result.Model.Find("b1").Machines.Any());
+
+		Harness.Fails("a lists machine 'Q', which no .sm file defines", Harness.Model("machine Q\n"));
+		Harness.Fails("machine 'M' is listed by no node; add `machine M` to the node file of each node that runs it", Harness.Model(("M.sm", machine)));
+		Harness.Fails("machine 'M' is defined twice, first at M.sm:1", Harness.Model("machine M\n", ("M.sm", machine), ("N.sm", machine)));
+		Harness.Fails("'a': a machine file defines a machine, and each node that runs it lists it, as machine M in its .node file", Harness.Model(("M.sm", "machine M a\nstate S\n")));
+		Harness.Fails("a machine goes in a .sm file of its own", Harness.Model(("M.node", machine)));
+		Harness.Fails("a .sm file holds one machine; give this one a file of its own", Harness.Model("machine M\n", ("M.sm", machine + "machine N\nstate S\n")));
+		Harness.Fails("a lists commands 'Q', which no .cmd file defines", Harness.Model("commands Q\n"));
+		Harness.Fails("commands 'Cmds' are listed by no node; add `commands Cmds` to the node file of each node that takes them", Harness.Model(("Cmds.cmd", "commands Cmds on C\nbool Cmd.Go\n")));
+		Harness.Fails("a lists commands 'X' and 'Y'; a node takes one commands block", Harness.Model("commands X\ncommands Y\n", ("X.cmd", "commands X on C\nbool Cmd.A\n"), ("Y.cmd", "commands Y on C\nbool Cmd.B\n")));
 	}
 }

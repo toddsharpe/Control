@@ -6,7 +6,7 @@
 #include <cstring>
 #include <type_traits>
 
-namespace control
+namespace Control
 {
 	static_assert(std::endian::native == std::endian::little, "frames are little-endian and packed by copying, so the host must be little-endian too");
 

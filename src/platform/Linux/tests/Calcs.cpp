@@ -2,7 +2,7 @@
 #include "check/calc/Descend.h"
 #include "check/calc/Notice.h"
 
-void check::calc::Descend::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void Check::Calc::Descend::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*
 	 * Step 1: Count cycles in All.U32, descend Level by five a cycle, take Go from the ground's command, and copy what Trim had counted by last cycle.
@@ -13,13 +13,13 @@ void check::calc::Descend::Run(const Inputs& in, const Outputs& out, const contr
 	out.Lag = in.Trim.Count;
 }
 
-void check::calc::Counter::Run(const Outputs& out, State& self, const Params& param, const control::cycle_t&)
+void Check::Calc::Counter::Run(const Outputs& out, State& self, const Params& param, const Control::cycle_t&)
 {
 	self.Runs++;
 	out.Count = self.Runs * param.Step;
 }
 
-void check::calc::Notice::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void Check::Calc::Notice::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*
 	 * Step 1: Copy how many Data frames came, and note once any has.

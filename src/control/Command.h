@@ -10,7 +10,7 @@
 #include <cstring>
 #include <type_traits>
 
-namespace control
+namespace Control
 {
 	/**
 	 * The offset of the CRC-32 of the command's name, a u32: the first of the command frame's own fields.

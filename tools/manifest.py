@@ -6,7 +6,7 @@
 
 ctrlgen writes model.json from the manifest, naming each node by its type and its place among that type's, as motor1.
 From it this writes exes/<Platform>/<Vehicle>/<node>_exe.json for each node, extending exes/<Platform>/<Vehicle>_exe.json
-and naming ctrlgen's <namespace>/<node>/Program.h as the node's program. It removes the recipe of a node the manifest
+and naming ctrlgen's <namespace, lowercased>/<node>/Program.h as the node's program. It removes the recipe of a node the manifest
 no longer lists, and rewrites the Exes list of the <Vehicle> project in Env_build.json. build.sh runs it before UBuild,
 so a build builds the manifest's nodes; the files are kept in the repository so UBuild alone builds them too.
 """
@@ -19,14 +19,14 @@ import sys
 MARK = "Written by tools/manifest.py"
 
 
-def recipe(platform, vehicle, namespace, node):
-    """One node's recipe: the vehicle's shared one, with the node's program named."""
+def recipe(platform, vehicle, generated, node):
+    """One node's recipe: the vehicle's shared one, with the node's program, under the model's generated folder, named."""
     return (
         "{\n"
         f"\t# {MARK} from the {vehicle} manifest; change the manifest, not this file.\n"
         f'\t"Name": "{node}",\n'
         f'\t"Extends": "{platform}/{vehicle}",\n'
-        f'\t"Defines": [ "CONTROL_PROGRAM=\\"{namespace}/{node}/Program.h\\"" ]\n'
+        f'\t"Defines": [ "CONTROL_PROGRAM=\\"{generated}/{node}/Program.h\\"" ]\n'
         "}\n"
     )
 
@@ -57,7 +57,7 @@ def main():
     vehicle = model.get("vehicle")
     if vehicle is None:
         return 0
-    name, nodes, namespace = vehicle["name"], vehicle["nodes"], model["namespace"]
+    name, nodes, folder_name = vehicle["name"], vehicle["nodes"], model["namespace"].lower()
 
     base = os.path.join(root, "exes", args.platform, f"{name}_exe.json")
     if not os.path.isfile(base):
@@ -66,7 +66,7 @@ def main():
 
     # Step 2: Work out every file as it should be: a recipe per node, none for a node the manifest dropped, and the project's list.
     folder = os.path.join(root, "exes", args.platform, name)
-    wanted = {os.path.join(folder, f"{node}_exe.json"): recipe(args.platform, name, namespace, node) for node in nodes}
+    wanted = {os.path.join(folder, f"{node}_exe.json"): recipe(args.platform, name, folder_name, node) for node in nodes}
     stale = []
     if os.path.isdir(folder):
         for file in sorted(os.listdir(folder)):

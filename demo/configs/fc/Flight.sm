@@ -1,5 +1,5 @@
 # The flight's phases, each running the calcs it names: guidance and each detector only in its own.
-machine Flight Fc
+machine Flight
 
 output bool Recovery.Beacon
 

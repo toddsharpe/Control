@@ -13,7 +13,7 @@ namespace
 	}
 }
 
-void control::platform::Init()
+void Control::Platform::Init()
 {
 	struct sigaction action = {};
 	action.sa_handler = on_signal;
@@ -21,19 +21,19 @@ void control::platform::Init()
 	sigaction(SIGTERM, &action, nullptr);
 }
 
-void control::platform::Write(const char* const text, const size_t length)
+void Control::Platform::Write(const char* const text, const size_t length)
 {
 	fwrite(text, 1, length, stdout);
 }
 
-control::nano_t control::platform::GetTime()
+Control::nano_t Control::Platform::GetTime()
 {
 	timespec spec;
 	clock_gettime(CLOCK_MONOTONIC, &spec);
 	return static_cast<nano_t>(spec.tv_sec) * SECOND + spec.tv_nsec;
 }
 
-void control::platform::SleepUntil(const nano_t desired)
+void Control::Platform::SleepUntil(const nano_t desired)
 {
 	timespec wake;
 	wake.tv_sec = desired / SECOND;
@@ -41,7 +41,7 @@ void control::platform::SleepUntil(const nano_t desired)
 	clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &wake, nullptr);
 }
 
-bool control::platform::Stopping()
+bool Control::Platform::Stopping()
 {
 	return stopping != 0;
 }

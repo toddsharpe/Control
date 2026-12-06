@@ -6,7 +6,7 @@ and indentation is only for the reader. A block starts with `vehicle`, `node`, `
 `commands` or `machine` and runs until the next one; a file starts outside any block.
 
 By convention:
-- **A subfolder per node** holds that node's files: its `.node`, `.cmd` and machines, and the telemetry and
+- **A subfolder per node** holds that node's files: its `.node`, its commands and machines, and the telemetry and
   shares it sends.
 - **The configs root** holds what no one node owns: the services, the vehicle's manifest, the model's enums, and
   any telemetry or share several nodes list.
@@ -15,9 +15,9 @@ By convention:
 ```
 demo/configs/
   services.svc  Rocket.manifest
-  fc/        Fc.node  Fc.cmd  Fc.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
-  motor/     Motor.node  Motor.sm  MotorTelemetry.telem  MotorStatus.share
-  pyro/      Pyro.node  Pyro.cmd  Pyro.sm  PyroTelemetry.telem  PyroStatus.share
+  fc/        Fc.node  FcCommands.cmd  Flight.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
+  motor/     Motor.node  Drive.sm  MotorTelemetry.telem  MotorStatus.share
+  pyro/      Pyro.node  PyroCommands.cmd  Seq.sm  PyroTelemetry.telem  PyroStatus.share
   ground/    Ground.node
 demo/calcs/
   Vehicle.calc  Nav.calc  Guide.calc  Pid.calc  *Detect.calc  Actuator.calc  Latch.calc  Print.calc
@@ -34,8 +34,8 @@ two motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 | `calcs/<Name>.calc` | one calc; a `.calc` in the configs, or anything else in the calcs, is an error |
 | `<Name>.telem` | one telemetry |
 | `<Name>.share` | one share |
-| `<Node>.cmd` | a node's commands, which each of its physical nodes takes |
-| `*.sm` | state machines |
+| `<Name>.cmd` | one commands block, which each node listing it takes |
+| `<Name>.sm` | one state machine, which each node listing it runs |
 | `*.svc` | the services |
 
 Any other extension is an error.
@@ -178,8 +178,8 @@ calc Actuator
 	Home = Drive.Enabled.home
 	Position = Axis.Position
 
-# configs/motor/Motor.sm
-machine Drive Motor
+# configs/motor/Drive.sm
+machine Drive
 ...
 
 # configs/Rocket.manifest
@@ -198,9 +198,10 @@ node Ground
 
 A node is a definition, never an instance: its file says what a node of it is, and the vehicle's manifest says how
 many of it the vehicle has.
-- **A node,** `node <Name> <rate>Hz` in a `.node` file, holds its enums, calc instances, and the telemetry and
-  shares it sends. A machine or commands block naming it, `machine Drive Motor`, goes to each of its physical
-  nodes, and so does a share to it, `-> Motor`, but the sender.
+- **A node,** `node <Name> <rate>Hz` in a `.node` file, points at every config the node has: the commands it takes
+  (`commands FcCommands`), the machines it runs (`machine Flight`), the telemetry and shares it sends, and its
+  calc instances, with its enums. Each physical node of it gets all of them, and a share to the node, `-> Motor`,
+  goes to each but the sender.
 - **The manifest,** a `.manifest` file of its own and one per model, names the vehicle and lists its physical nodes,
   each `node <Name> [<count>]`. The lines under one, `<Instance>.<local> = ...`, replace the node file's line for
   that port or param of that calc instance, or add one; any calcs, telemetry or shares listed after them are that
@@ -273,19 +274,27 @@ share FcStatus
 ## Commands
 
 ```
-commands fc on Commands
+# FcCommands.cmd
+commands FcCommands on Commands
 bool Cmd.Arm
 f32  Cmd.Delay = 2
+
+# Fc.node
+node Fc 100Hz
+commands FcCommands
 ```
 
 Each command is a channel the ground sets by name: one primitive or one enum, no array, held in `in.Cmd.Arm`
-until the next. An enum command travels as its ordinal, and `tools/command.py` takes a member's name for it. A node takes one commands block, on the service the ground sends them to. It gets
-`in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `control::SendCommand` packs a frame from.
+until the next. An enum command travels as its ordinal, and `tools/command.py` takes a member's name for it. A
+commands block is defined once, in a `.cmd` file of its own, on the service the ground sends them to, and a node
+lists the one block it takes. Each of its physical nodes gets
+`in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `Control::SendCommand` packs a frame from.
 
 ## Machines
 
 ```
-machine Flight fc
+# Flight.sm
+machine Flight
 
 output bool Recovery.Beacon
 
@@ -304,17 +313,18 @@ phase Pad:
 phase Coast: ApogeeDetect
 ```
 
-See [StateMachines.md](StateMachines.md). `machine <Name> <Node>` runs the machine on every physical node of the node.
+See [StateMachines.md](StateMachines.md). A machine is defined once, in a `.sm` file of its own, and a node lists
+each machine it runs, `machine Flight` in `Fc.node`, so every physical node of it runs one.
 A phase lists calc instances of the node, each of which then runs only
 while a state in that phase is current; any other name is a flag, `in.Flight.Enabled.<name>`, that a calc reads. A
-flag nothing reads is an error, since it is most likely an instance's name misspelled. `machine <Name> <node> after` runs
+flag nothing reads is an error, since it is most likely an instance's name misspelled. `machine <Name> after` runs
 the machine after the node's calcs rather than before them.
 
 ## Generating the text
 
 A manifest covers what most models would loop for. For anything else, a file named `<name>.<ext>.gen` is any
 program, given a `#!` line and made executable. ctrlgen runs it from its own folder and reads what it prints as
-`<name>.<ext>`. The expanded file lands at the same place under `build/gen/<namespace>/configs/`, or `calcs/` for a
+`<name>.<ext>`. The expanded file lands at the same place under `build/gen/<namespace, lowercased>/configs/`, or `calcs/` for a
 `.calc.gen`, where errors point and where it can be read:
 
 ```sh

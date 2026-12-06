@@ -27,8 +27,8 @@ Every call is resolved at compile time: a link's or a node's type is a template 
 class.
 
 - **`Transport`** is anything with `bool Send(service, frame, length)` and `size_t Receive(buffer, length)`.
-  `sim::Bus::Port` and Linux's `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
-- **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `control::Node` has.
+  `Sim::Bus::Port` and Linux's `Udp` are two. A generated node's `Send` and `Control::SendCommand` take any of them.
+- **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `Control::Node` has.
 - **`Run(node, duration)`** is a template over the node.
 
 ## Simulation
@@ -45,15 +45,15 @@ simulated time, so a run repeats exactly. Nothing a node runs on a board include
 compiles, and cycles them in the order given.
 
 ```cpp
-bus_t::Port fc_port = bus.Attach(demo::fc::INDEX, demo::fc::LISTENS);   // subscribed to fc's services
-auto fc = control::MakeNode<demo::fc::Node>(fc_port);       // control::Node<demo::fc::Node, bus_t::Port>
-auto pyro = control::MakeNode<demo::pyro::Node>(pyro_port);
-sim::Simulate(60 * control::SECOND, operate, fc, pyro);
+bus_t::Port fc_port = bus.Attach(Demo::Fc1::INDEX, Demo::Fc1::LISTENS);   // subscribed to fc's services
+auto fc = Control::MakeNode<Demo::Fc1::Node>(fc_port);       // Control::Node<Demo::Fc1::Node, bus_t::Port>
+auto pyro = Control::MakeNode<Demo::Pyro1::Node>(pyro_port);
+Sim::Simulate(60 * Control::SECOND, operate, fc, pyro);
 ```
 
 ## A node's cycle
 
-`control::Node<demo::fc::Node, T_transport>` holds the node's `State`, its `Inputs` and its `Memory`, what each
+`Control::Node<Demo::Fc1::Node, T_transport>` holds the node's `State`, its `Inputs` and its `Memory`, what each
 calc instance keeps, and counts its cycles. Each cycle:
 
 1. takes in every waiting frame through the generated `Receive`
@@ -71,7 +71,7 @@ fragments`. Neither needs state of its own.
 ## Commanding a node
 
 ```cpp
-control::SendCommand<demo::fc::command::Cmd_Arm>(transport, true, now);
+Control::SendCommand<Demo::Fc1::Command::Cmd_Arm>(transport, true, now);
 ```
 
 The tag carries the node's name, its commands service, the command's CRC-32 and its type, so a value of the wrong type

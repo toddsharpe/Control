@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace control
+namespace Control
 {
 	/**
 	 * A time or a duration, in nanoseconds.

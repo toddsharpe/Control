@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstring>
 
-namespace control
+namespace Control
 {
 	/**
 	 * The first byte of every frame, which says what follows: Nighthawk's numbering.

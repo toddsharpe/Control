@@ -25,7 +25,7 @@ fi
 cd "$root"
 
 # The vehicle's exes come from its manifest, so the model is generated first and tools/manifest.py writes a recipe per node.
-tools/scripts/generate.sh demo/configs demo
+tools/scripts/generate.sh demo/configs Demo
 python3 tools/manifest.py
 
 "$UBUILD" build "$@"

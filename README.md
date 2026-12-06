@@ -7,7 +7,7 @@ that holds and moves it, so a misspelt field, a type two nodes disagree on or a 
 a build error, never a surprise on a running node.
 
 ```
-configs/: Rocket.manifest, Fc.node, FcTelemetry.telem, Fc.sm ...      ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
+configs/: Rocket.manifest, Fc.node, Flight.sm, FcTelemetry.telem ...  ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
 calcs/: Pid.calc, Nav.calc ...    node Motor ──► motor1, motor2           (C#)      an exe per node: fc1, motor1 ...
 ```
 
@@ -44,8 +44,10 @@ input  f32  Measurement
 output f32  Command
 state  f32  Integral
 
-# configs/fc/Fc.node: the calcs it instances, in order, each port wired to a field, and everything it sends
+# configs/fc/Fc.node: every config it has, by name, and the calcs it instances, in order, each port wired to a field
 node Fc 100Hz
+commands FcCommands
+machine Flight
 telemetry FcTelemetry
 share FcStatus
 calc Pid PitchPid
@@ -68,8 +70,8 @@ telemetry FcTelemetry 100_000_000ns
 share FcStatus -> pyro 20_000_000ns on Links
 	Flight.CurrentState
 
-# fc.cmd
-commands fc on Commands
+# FcCommands.cmd, which Fc.node lists as commands FcCommands
+commands FcCommands on Commands
 bool Cmd.Arm
 ```
 
@@ -78,7 +80,7 @@ references to exactly what its file declares, by its own names, and each instanc
 them to the fields that instance is wired to:
 
 ```cpp
-void demo::calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const control::cycle_t& cycle)
+void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const Control::cycle_t& cycle)
 {
 	const float error = in.Setpoint - in.Measurement;
 	self.Integral += error * cycle.Dt();

@@ -12,7 +12,7 @@ public class CalcTest
 	{
 		Harness.Fails("a1's 'Count' would be written by both calc C and calc A", Harness.Model("calc C\n", ("C.calc", "calc C\noutput u8 Count\n")));
 		Harness.Fails("is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs", ("a.node", "node a 10Hz\nf32 X\n"));
-		Harness.Fails("fc1 has two fields named 'Cmd.Go'", ("a.node", "node fc 10Hz\ncalc W\n"), ("W.calc", "calc W\noutput bool Cmd.Go\n"), ("net.svc", Harness.Services), ("a.cmd", "commands fc on C\nbool Cmd.Go\n"));
+		Harness.Fails("fc1 has two fields named 'Cmd.Go'", ("a.node", "node fc 10Hz\ncalc W\n"), ("W.calc", "calc W\noutput bool Cmd.Go\n"), ("net.svc", Harness.Services), ("fc.cmd", "commands fc on C\nbool Cmd.Go\n"));
 	}
 
 	[TestMethod]
@@ -33,8 +33,8 @@ public class CalcTest
 		Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\nprev u8 Count\noutput bool X\n")));
 		Harness.Fails("calc 'C' reads 'Count' with prev, but on a1 it is written before C runs", Harness.Model("", "", ("C.calc", "calc C\nprev u8 Count\noutput bool X\n")).Select(Listed).ToArray());
 		Harness.Fails("calc 'C' reads 'Cmd.Go' with prev, but on a1 it is written before C runs", Harness.Model("calc C\n", ("C.calc", "calc C\nprev bool Cmd.Go\noutput bool X\n"), ("a.cmd", "commands a on C\nbool Cmd.Go\n")));
-		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("calc C\n", ("C.calc", "calc C\ninput a.M_State M.CurrentState\noutput bool X\n"), ("a.sm", "machine M a after\nstate S\n")));
-		Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\ninput a.M_State M.CurrentState\noutput bool X\n"), ("a.sm", "machine M a\nstate S\n")));
+		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("calc C\n", ("C.calc", "calc C\ninput a.M_State M.CurrentState\noutput bool X\n"), ("a.sm", "machine M after\nstate S\n")));
+		Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\ninput a.M_State M.CurrentState\noutput bool X\n"), ("a.sm", "machine M\nstate S\n")));
 	}
 
 	[TestMethod]
@@ -77,22 +77,22 @@ public class CalcTest
 		CollectionAssert.AreEqual(new[] { "a1", "b1" }, calc.Uses.Select(i => i.Node.Name).ToArray());
 		Assert.AreSame(calc.Uses[1], result.Model.Find("b1").Find("Level").Calc);
 		Assert.AreEqual(1, result.Files.Keys.Count(i => i.StartsWith("t/calc/C")));
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "::t::calc::C::Run(inputs, outputs, memory.C, cycle);");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "::T::Calc::C::Run(inputs, outputs, memory.C, cycle);");
 	}
 
 	[TestMethod]
 	public void APhaseGatesTheCalcsItNamesAndAnyOtherNameIsAFlagSomethingReads()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\ninput bool M.Enabled.slow\noutput bool X\n"), ("a.sm", "machine M a\nstate S phase P\nphase P: A slow\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\ninput bool M.Enabled.slow\noutput bool X\n"), ("a.sm", "machine M\nstate S phase P\nphase P: A slow\n")));
 		Node a = result.Model.Find("a1");
 		CalcUse gated = a.Calcs.Single(i => i.Calc.Name == "A");
 		Assert.AreEqual("M", gated.Gate.Name);
 		Assert.AreEqual("M.Enabled.A", gated.Flag.Name);
 		Assert.IsNull(a.Calcs.Single(i => i.Calc.Name == "C").Gate);
 
-		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M a\nstate S phase P\nphase P: Aa\n"));
-		Harness.Clean(Harness.Model("calc C Fast\n", ("C.calc", "calc C\noutput bool X\n"), ("a.sm", "machine M a\nstate S phase P\nphase P: Fast\n")));
-		Harness.Fails("calc 'A' is gated by both machine M and machine N", Harness.Model(("a.sm", "machine M a\nstate S phase P\nphase P: A\n"), ("n.sm", "machine N a\nstate S phase P\nphase P: A\n")));
+		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M\nstate S phase P\nphase P: Aa\n"));
+		Harness.Clean(Harness.Model("calc C Fast\n", ("C.calc", "calc C\noutput bool X\n"), ("a.sm", "machine M\nstate S phase P\nphase P: Fast\n")));
+		Harness.Fails("calc 'A' is gated by both machine M and machine N", Harness.Model("machine N\n", ("a.sm", "machine M\nstate S phase P\nphase P: A\n"), ("n.sm", "machine N\nstate S phase P\nphase P: A\n")));
 	}
 
 	//A PID recipe, its ports named for itself.
@@ -117,13 +117,13 @@ public class CalcTest
 		Assert.AreEqual(2.0, (double)yaw.Params[0].Elements[0]);
 
 		string calcs = result.Files["t/a1/Calcs.h"];
-		StringAssert.Contains(calcs, "::t::calc::Pid::State Pitch = {};\n\t\t::t::calc::Pid::State Yaw = {};");
-		StringAssert.Contains(calcs, "inline void RunYaw(State& state, [[maybe_unused]] const Inputs& in, Memory& memory, const control::cycle_t& cycle)");
-		StringAssert.Contains(calcs, "::t::calc::Pid::Inputs inputs = { state.Target[1], state.Angle[1] };");
-		StringAssert.Contains(calcs, "::t::calc::Pid::Outputs outputs = { state.Out.Yaw };");
-		StringAssert.Contains(calcs, "::t::calc::Pid::Run(inputs, outputs, memory.Yaw, params, cycle);");
+		StringAssert.Contains(calcs, "::T::Calc::Pid::State Pitch = {};\n\t\t::T::Calc::Pid::State Yaw = {};");
+		StringAssert.Contains(calcs, "inline void RunYaw(State& state, [[maybe_unused]] const Inputs& in, Memory& memory, const Control::cycle_t& cycle)");
+		StringAssert.Contains(calcs, "::T::Calc::Pid::Inputs inputs = { state.Target[1], state.Angle[1] };");
+		StringAssert.Contains(calcs, "::T::Calc::Pid::Outputs outputs = { state.Out.Yaw };");
+		StringAssert.Contains(calcs, "::T::Calc::Pid::Run(inputs, outputs, memory.Yaw, params, cycle);");
 		StringAssert.Contains(result.Files["t/calc/Pid.h"], "const float& Setpoint;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunPitch(state, in, memory, cycle);\n\t\t\t::t::a1::RunYaw(state, in, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::A1::RunPitch(state, in, memory, cycle);\n\t\t\t::T::A1::RunYaw(state, in, memory, cycle);");
 	}
 
 	[TestMethod]

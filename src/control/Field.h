@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace control
+namespace Control
 {
 	/**
 	 * What a field's elements are: a primitive, in command TypeCode order, or an enum's u32 ordinal.

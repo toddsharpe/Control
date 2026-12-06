@@ -45,9 +45,9 @@ public class ServiceTest
 		CollectionAssert.AreEqual(new[] { "Telemetry" }, result.Model.Find("ground1").Listens.Select(i => i.Name).ToArray());
 
 		string services = result.Files["t/Services.h"];
-		StringAssert.Contains(services, "inline constexpr std::array<control::service_t, 3> SERVICES = { { { \"S\", { 239, 255, 1, 1 }, 40000 }, { \"Telemetry\", { 239, 255, 1, 2 }, 40001 }, { \"C\", { 239, 255, 1, 3 }, 40002 } } };");
+		StringAssert.Contains(services, "inline constexpr std::array<Control::service_t, 3> SERVICES = { { { \"S\", { 239, 255, 1, 1 }, 40000 }, { \"Telemetry\", { 239, 255, 1, 2 }, 40001 }, { \"C\", { 239, 255, 1, 3 }, 40002 } } };");
 		StringAssert.Contains(services, "inline constexpr size_t Telemetry = 1;");
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 1> LISTENS = { { ::t::service::C } };");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 1> LISTENS = { { ::T::Service::C } };");
 	}
 
 	[TestMethod]
@@ -57,8 +57,8 @@ public class ServiceTest
 			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"),
 			("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
 		string messages = result.Files["t/b1/Messages.h"];
-		StringAssert.Contains(messages, "if (control::Matches(frame, length, N::SPEC))\n\t\t\treturn control::rx_e::Ignored;");
-		StringAssert.Contains(messages, "in.Rx.Rejected++;\n\t\treturn control::rx_e::Rejected;");
-		StringAssert.Contains(messages, "if (!control::IsFor(frame, NODE_NAME))\n\t\t\t\treturn control::rx_e::Ignored;");
+		StringAssert.Contains(messages, "if (Control::Matches(frame, length, N::SPEC))\n\t\t\treturn Control::rx_e::Ignored;");
+		StringAssert.Contains(messages, "in.Rx.Rejected++;\n\t\treturn Control::rx_e::Rejected;");
+		StringAssert.Contains(messages, "if (!Control::IsFor(frame, NODE_NAME))\n\t\t\t\treturn Control::rx_e::Ignored;");
 	}
 }

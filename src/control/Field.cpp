@@ -5,21 +5,21 @@
 
 namespace
 {
-	size_t element_size(const control::type_code_t code)
+	size_t element_size(const Control::type_code_t code)
 	{
 		switch (code)
 		{
-			case control::type_code_t::Bool:
-			case control::type_code_t::U8:
-			case control::type_code_t::I8:
+			case Control::type_code_t::Bool:
+			case Control::type_code_t::U8:
+			case Control::type_code_t::I8:
 				return 1;
-			case control::type_code_t::U16:
-			case control::type_code_t::I16:
+			case Control::type_code_t::U16:
+			case Control::type_code_t::I16:
 				return 2;
-			case control::type_code_t::U32:
-			case control::type_code_t::I32:
-			case control::type_code_t::F32:
-			case control::type_code_t::Enum:
+			case Control::type_code_t::U32:
+			case Control::type_code_t::I32:
+			case Control::type_code_t::F32:
+			case Control::type_code_t::Enum:
 				return 4;
 			default:
 				return 8;
@@ -34,33 +34,33 @@ namespace
 		return value;
 	}
 
-	int format_element(const control::field_t& field, const uint8_t* const at, char* const buffer, const size_t length)
+	int format_element(const Control::field_t& field, const uint8_t* const at, char* const buffer, const size_t length)
 	{
 		switch (field.code)
 		{
-			case control::type_code_t::Bool:
+			case Control::type_code_t::Bool:
 				return snprintf(buffer, length, "%s", read<bool>(at) ? "true" : "false");
-			case control::type_code_t::U8:
+			case Control::type_code_t::U8:
 				return snprintf(buffer, length, "%u", static_cast<unsigned>(read<uint8_t>(at)));
-			case control::type_code_t::U16:
+			case Control::type_code_t::U16:
 				return snprintf(buffer, length, "%u", static_cast<unsigned>(read<uint16_t>(at)));
-			case control::type_code_t::U32:
+			case Control::type_code_t::U32:
 				return snprintf(buffer, length, "%lu", static_cast<unsigned long>(read<uint32_t>(at)));
-			case control::type_code_t::U64:
+			case Control::type_code_t::U64:
 				return snprintf(buffer, length, "%llu", static_cast<unsigned long long>(read<uint64_t>(at)));
-			case control::type_code_t::I8:
+			case Control::type_code_t::I8:
 				return snprintf(buffer, length, "%d", static_cast<int>(read<int8_t>(at)));
-			case control::type_code_t::I16:
+			case Control::type_code_t::I16:
 				return snprintf(buffer, length, "%d", static_cast<int>(read<int16_t>(at)));
-			case control::type_code_t::I32:
+			case Control::type_code_t::I32:
 				return snprintf(buffer, length, "%ld", static_cast<long>(read<int32_t>(at)));
-			case control::type_code_t::I64:
+			case Control::type_code_t::I64:
 				return snprintf(buffer, length, "%lld", static_cast<long long>(read<int64_t>(at)));
-			case control::type_code_t::F32:
+			case Control::type_code_t::F32:
 				return snprintf(buffer, length, "%g", static_cast<double>(read<float>(at)));
-			case control::type_code_t::F64:
+			case Control::type_code_t::F64:
 				return snprintf(buffer, length, "%g", read<double>(at));
-			case control::type_code_t::Enum:
+			case Control::type_code_t::Enum:
 			{
 				const uint32_t ordinal = read<uint32_t>(at);
 				return snprintf(buffer, length, "%s", ordinal < field.name_count ? field.names[ordinal] : "?");
@@ -70,7 +70,7 @@ namespace
 	}
 }
 
-size_t control::Format(const field_t& field, const void* const record, char* const buffer, const size_t length)
+size_t Control::Format(const field_t& field, const void* const record, char* const buffer, const size_t length)
 {
 	const uint8_t* const base = static_cast<const uint8_t*>(record) + field.offset;
 	const size_t step = element_size(field.code);

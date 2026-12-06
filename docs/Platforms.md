@@ -25,7 +25,7 @@ and the platform's `main` includes it. There are two kinds:
 | ctrlgen's `<namespace>/<node>/Program.h`, one per node | `node_t`, the node, fixed when the exe builds | the `main` for one node |
 | the program's own, such as [demo/Program.h](../demo/Program.h) | `SIM_DURATION`, and `Simulate(duration)`, which runs every node in one process on simulated time | the `main` for a simulation |
 
-A node's exe builds `control::Node<program::node_t, its link>`, so it knows which node it is when it compiles and
+A node's exe builds `Control::Node<Program::node_t, its link>`, so it knows which node it is when it compiles and
 has no other node to choose.
 
 ## Linux

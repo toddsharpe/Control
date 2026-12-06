@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace control
+namespace Control
 {
 	/**
 	 * A link frames go out on and come in from: Send one to a service's index, false when it could not go, and Receive the next one waiting on a service the node listens on, 0 bytes when none waits.

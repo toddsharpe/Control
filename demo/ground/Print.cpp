@@ -9,7 +9,7 @@ namespace
 	constexpr uint32_t BOOST_LINES = 5;
 }
 
-void demo::calc::Print::Run(const Inputs& in, State& self, const control::cycle_t& cycle)
+void Demo::Calc::Print::Run(const Inputs& in, State& self, const Control::cycle_t& cycle)
 {
 	/*
 	 * Step 1: Count time from the first cycle, so a run on the monotonic clock reads like one from zero.
@@ -37,7 +37,7 @@ void demo::calc::Print::Run(const Inputs& in, State& self, const control::cycle_
 	if (!changed && !boosting)
 		return;
 
-	const double seconds = static_cast<double>(cycle.now - self.Clock.Start) / control::SECOND;
+	const double seconds = static_cast<double>(cycle.now - self.Clock.Start) / Control::SECOND;
 	printf("%6.1f s  fc %-8s m1 %-6s m2 %-6s pyro %-6s  alt %6.1f m  pitch %5.2f/%4.1f  yaw %5.2f  gimbal %5.2f %5.2f\n",
 		seconds,
 		Fc::Name(flight),

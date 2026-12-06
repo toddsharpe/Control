@@ -6,17 +6,17 @@
 
 namespace
 {
-	using check::Alpha::Seq_Phase;
-	using check::Alpha::Seq_State;
+	using Check::Alpha::Seq_Phase;
+	using Check::Alpha::Seq_State;
 
 	/**
 	 * Runs alpha's machine one cycle at a time, as the node would before its calcs, and keeps what it traced.
 	 */
 	struct Rig
 	{
-		check::alpha1::State state{};
-		check::alpha1::Inputs in{};
-		control::nano_t now = 0;
+		Check::Alpha1::State state{};
+		Check::Alpha1::Inputs in{};
+		Control::nano_t now = 0;
 		std::string trace;
 
 		void Cycle()
@@ -26,13 +26,13 @@ namespace
 			FILE* const captured = open_memstream(&text, &length);
 			FILE* const console = stdout;
 			stdout = captured;
-			check::alpha1::RunSeq(state, in, now);
+			Check::Alpha1::RunSeq(state, in, now);
 			fflush(captured);
 			stdout = console;
 			fclose(captured);
 			trace = std::string(text, length);
 			free(text);
-			now += 10 * control::MILLISECOND;
+			now += 10 * Control::MILLISECOND;
 		}
 	};
 }
@@ -40,7 +40,7 @@ namespace
 void MachineTests()
 {
 	Rig rig;
-	check::alpha1::Inputs::Seq_t& sm = rig.in.Seq;
+	Check::Alpha1::Inputs::Seq_t& sm = rig.in.Seq;
 
 	/*
 	 * Step 1: Leave the first state on its unconditional trigger, entering the next on the same cycle.
@@ -61,7 +61,7 @@ void MachineTests()
 	rig.state.Level = 50;
 	rig.Cycle();
 	Assert(sm.CurrentState == Seq_State::Approach);
-	AssertEqual(sm.StateEntryTime, 20 * control::MILLISECOND);
+	AssertEqual(sm.StateEntryTime, 20 * Control::MILLISECOND);
 	Assert(sm.CurrentPhase == Seq_Phase::Final);
 	Assert(!sm.Enabled.cruise && sm.Enabled.hold && sm.Enabled.final);
 	Assert(sm.Beacon);
@@ -98,7 +98,7 @@ void MachineTests()
 	Assert(!sm.Beacon);
 	rig.Cycle();
 	Assert(sm.CurrentState == Seq_State::Landed);
-	Assert(sm.Pending == check::Alpha::Seq_Command::SAFE);
+	Assert(sm.Pending == Check::Alpha::Seq_Command::SAFE);
 	rig.Cycle();
 	Assert(sm.CurrentState == Seq_State::Safed);
 	Assert(!sm.Enabled.cruise && !sm.Enabled.hold && !sm.Enabled.final);

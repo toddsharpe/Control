@@ -1,5 +1,6 @@
 node Beta 50Hz
 
+machine Watch
 telemetry BetaTelemetry
 telemetry Health
 share Back

@@ -5,7 +5,7 @@
 #include <cstring>
 #include <type_traits>
 
-namespace control
+namespace Control
 {
 	/**
 	 * Prints text as it is, to the platform's console.
@@ -14,7 +14,7 @@ namespace control
 	 */
 	inline void PrintText(const char* const text)
 	{
-		platform::Write(text, strlen(text));
+		Platform::Write(text, strlen(text));
 	}
 
 	/**
