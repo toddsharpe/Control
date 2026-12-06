@@ -369,6 +369,9 @@ public sealed class Model
 
 	public List<NodeType> Types { get; } = new();
 
+	//The enums the model declares, which belong to no node.
+	public List<EnumType> Enums { get; } = new();
+
 	public List<Calc> Calcs { get; } = new();
 
 	public List<Message> Messages { get; } = new();
@@ -376,4 +379,6 @@ public sealed class Model
 	public IEnumerable<Machine> Machines => Nodes.SelectMany(i => i.Machines);
 
 	public Node Find(string name) => Nodes.FirstOrDefault(i => i.Name == name);
+
+	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name);
 }

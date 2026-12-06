@@ -33,16 +33,18 @@ namespace control
 	inline constexpr size_t COMMAND_SIZE = 32;
 
 	/**
-	 * The TypeCode a command frame gives a primitive, in Nighthawk's order.
+	 * The TypeCode a command frame gives a primitive, in Nighthawk's order; an enum travels as its u32 ordinal, as a field does.
 	 *
-	 * @tparam T The primitive.
+	 * @tparam T The primitive or enum.
 	 *
 	 * @return The code.
 	 */
 	template <typename T>
 	consteval uint8_t TypeCode()
 	{
-		if constexpr (std::is_same_v<T, bool>)
+		if constexpr (std::is_enum_v<T>)
+			return TypeCode<std::underlying_type_t<T>>();
+		else if constexpr (std::is_same_v<T, bool>)
 			return 0;
 		else if constexpr (std::is_same_v<T, uint8_t>)
 			return 1;
@@ -118,6 +120,7 @@ namespace control
 	 * @return false when the type disagrees or a float is NaN or infinite.
 	 */
 	template <typename T>
+		requires(!std::is_enum_v<T>)
 	inline bool TakeCommand(const uint8_t* const frame, T& value)
 	{
 		if (frame[COMMAND_CODE_OFFSET] != TypeCode<T>())
@@ -132,6 +135,27 @@ namespace control
 		}
 
 		value = taken;
+		return true;
+	}
+
+	/**
+	 * Takes an enum command's value when the sender sends it as an ordinal and the ordinal names one of the enum's members.
+	 *
+	 * @param frame The command frame.
+	 * @param[out] value The value, left alone when refused.
+	 * @param count How many members the enum has.
+	 *
+	 * @return false when the type disagrees or the ordinal is past the last member.
+	 */
+	template <typename T>
+		requires std::is_enum_v<T>
+	inline bool TakeCommand(const uint8_t* const frame, T& value, const uint32_t count)
+	{
+		std::underlying_type_t<T> ordinal;
+		if (!TakeCommand(frame, ordinal) || ordinal >= count)
+			return false;
+
+		value = static_cast<T>(ordinal);
 		return true;
 	}
 

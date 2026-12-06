@@ -22,6 +22,7 @@ public static class ModelJson
 				port = service.Port,
 				multicast = service.IsMulticast
 			}),
+			enums = model.Enums.Concat(model.Types.SelectMany(i => i.Scope.Enums)).Concat(model.Nodes.SelectMany(i => i.Enums)).Select(i => new { name = i.SchemaName, members = i.Members }),
 			nodes = model.Nodes.Select(node => new
 			{
 				name = node.Name,
@@ -37,6 +38,7 @@ public static class ModelJson
 					name = command.Name,
 					type = command.Type.Schema,
 					code = Primitives.Code(command.Type.Primitive),
+					members = command.Type.Enum?.Members,
 					hash = command.Hash
 				}),
 				machines = node.Machines.Select(machine => new

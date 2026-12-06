@@ -23,8 +23,8 @@ Messages between nodes and telemetry to the ground are the same frame, so one de
   e:[Init|Pad|Armed]:fc.Flight_State;fc.Flight_State:Flight.CurrentState;f32:Baro.Altitude;f32[3]:Imu.Accel
   ```
 
-  An enum is named by its node and travels as its u32 ordinal. A bool is one byte, and an array runs its
-  elements end to end, row by row.
+  An enum is named alone when the model declares it, and by its node or node type otherwise, and travels as its
+  u32 ordinal. A bool is one byte, and an array runs its elements end to end, row by row.
 - **The stream** is the text as raw DEFLATE, zero-padded to whole 16-byte fragments. Frame *n* of a message
   carries fragment *n* mod the count, so a listener has the whole schema after one rotation.
 - **ctrlgen computes all of it** (the text, the MD5, the stream), and the generated spec holds it as constants.
@@ -52,7 +52,7 @@ A multicast service delivers it to every node listening there. Each receiver the
 | 1 | 7 | the commanded node's name |
 | 8 | 8 | the sender's time |
 | 16 | 4 | the CRC-32 (zlib's) of the command's name |
-| 20 | 1 | the value's TypeCode: `bool` 0, `u8` 1, `u16` 2, `u32` 3, `u64` 4, `i8` 5, `i16` 6, `i32` 7, `i64` 8, `f32` 9, `f64` 10 |
+| 20 | 1 | the value's TypeCode: `bool` 0, `u8` 1, `u16` 2, `u32` 3, `u64` 4, `i8` 5, `i16` 6, `i32` 7, `i64` 8, `f32` 9, `f64` 10; an enum is `u32`'s, its ordinal the value, and one no member has is refused |
 | 21 | 3 | zero |
 | 24 | 8 | the value at its own width, zero-extended |
 

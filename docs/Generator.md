@@ -45,6 +45,9 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Calcs are defined and instanced:** each calc is alone in its file in the calcs directory, defined once and
   instanced by some node. Each instance has a name of its own on its node, wires only ports and params its calc
   has, wires an output to a whole field, and sets every param without a default.
+- **Enums:** the model's are each alone in a `.enum` file, defined once, and named apart from every node, node
+  type and generated name in the model's namespace, and no node's enum hides one. A trigger compares an enum or a
+  bool only for equality, and an enum command's default is one of its members.
 - **Node types:** each is alone in its file, defined once, instanced by some node and named apart from every node.
   Each line under a node of a type overrides a calc instance its type has.
 - **Phases:** each instance a phase names is gated by one machine, and any other name a phase enables is read by
@@ -63,13 +66,15 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 
 | File | Holds |
 |---|---|
-| `Types.h` | the node's enums, its machines' among them, each with its members' names and a `Name()` |
+| `Types.h` | the node's own enums, its machines' among them unless it is a node of a type, each with its members' names and a `Name()` |
 | `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
 | `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends (schema, hash, size, divider, service), and a tag per command |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
 | `Node.h` | `Node`, which `control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
+
+And per model, `Types.h`, in the namespace `<namespace>`: the model's own enums.
 
 And per node type, `<Type>/Types.h`, in the namespace `<namespace>::<Type>`: the enums the type declares, its
 machines' among them, which every node of the type shares.

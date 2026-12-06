@@ -31,7 +31,7 @@ trace
 | Part | |
 |---|---|
 | `output <type> <name> [= <default>]` | a field the machine writes, `in.Seq.Drogue.Fire` |
-| `trigger <name> -> <COMMAND> [when <field> <op> <value> [and ...]]` | raises a command when every condition holds; none listed fires at once. A condition reads any scalar field of the node, against a literal of its type, by `==`, `!=`, `<`, `<=`, `>` or `>=` |
+| `trigger <name> -> <COMMAND> [when <field> <op> <value> [and ...]]` | raises a command when every condition holds; none listed fires at once. A condition reads any scalar field of the node, against a literal of its type, by `==`, `!=`, `<`, `<=`, `>` or `>=`; an enum or a bool by `==` or `!=` only. An enum command, such as `Cmd.Mode == Hover`, is how the ground picks a mode |
 | `state <Name> [phase <Phase>]` | the first state listed is the initial one |
 | `<COMMAND> -> <State>` | a transition the state acts on |
 | `at <tick> <output> = <value>` | an event: writes an output that many cycles after the state's entry |

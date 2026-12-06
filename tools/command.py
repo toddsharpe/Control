@@ -7,6 +7,8 @@
 
 Frame, little-endian: type u8 (2) | node[7] | timestamp i64 | crc32(name) u32 | TypeCode u8 | pad[3] | value[8].
 
+An enum command takes a member's name, or its ordinal, and travels as its u32 ordinal, as a field does.
+
 Each goes to the node's commands service from model.json. A multicast service is sent on CONTROL_MULTICAST_IF
 (127.0.0.1 when unset) with a TTL of CONTROL_MULTICAST_TTL (0 when unset), as the nodes join it, so by default
 nothing leaves the host.
@@ -27,8 +29,14 @@ NODE_LEN = 7
 FORMATS = ["<?", "<B", "<H", "<I", "<Q", "<b", "<h", "<i", "<q", "<f", "<d"]
 
 
-def value_of(text, code):
-    """A command line value read as the type the model gives the command."""
+def value_of(text, code, members=None):
+    """A command line value read as the type the model gives the command: an enum's by a member's name or ordinal."""
+    if members is not None:
+        if text in members:
+            return members.index(text)
+        if text.isdigit() and int(text) < len(members):
+            return int(text)
+        raise ValueError(f"'{text}' is not one of {', '.join(members)}")
     if code == 0:
         if text.lower() in ("1", "true", "yes", "on"):
             return True
@@ -77,7 +85,7 @@ def main():
         command = commands.get(name)
         if command is None:
             sys.exit(f"{args.node} takes no command '{name}'; it takes {', '.join(commands) or 'none'}")
-        value = value_of(text, command["code"])
+        value = value_of(text, command["code"], command.get("members"))
         sock.sendto(frame(args.node, name, command["code"], value), endpoint)
         print(f"{args.node}: {name} = {value} ({command['type']}) -> {service['name']} {endpoint[0]}:{endpoint[1]}")
     return 0
