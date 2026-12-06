@@ -113,10 +113,10 @@ public class ResolverTest
 		Assert.IsNotNull(result.Model.Find("a1").Find("Cmd.Go"));
 		Assert.IsFalse(result.Model.Find("b1").Machines.Any());
 
-		Harness.Fails("machine 'Q' would be sm/Q_sm.yaml, and there is no such file", Harness.Model("machines: [Q]\n"));
+		Harness.Fails("machine 'Q' would be a/Q_sm.yaml or sm/Q_sm.yaml, and there is neither", Harness.Model("machines: [Q]\n"));
 		Harness.Fails("'M' is not its file's name; N_sm.yaml defines N, since a file is found by the name it defines", Harness.Model("machines: [M, N]\n", ("M_sm.yaml", machine), ("N_sm.yaml", machine)));
 		Harness.Fails("a machine file holds one document; give the second a file of its own", Harness.Model("machines: [M]\n", ("M_sm.yaml", machine + "---\nname: N\nstates: [{ name: S }]\n")));
-		Harness.Fails("commands 'Q' would be cmd/Q_cmd.yaml, and there is no such file", Harness.Model("commands: Q\n"));
+		Harness.Fails("commands 'Q' would be a/Q_cmd.yaml or cmd/Q_cmd.yaml, and there is neither", Harness.Model("commands: Q\n"));
 		Harness.Fails("expected the commands block the node takes, one at most", Harness.Model("commands: [X, Y]\n", ("X_cmd.yaml", "name: X\nservice: C\ncommands: [{ name: Cmd.A, type: bool }]\n"), ("Y_cmd.yaml", "name: Y\nservice: C\ncommands: [{ name: Cmd.B, type: bool }]\n")));
 	}
 }

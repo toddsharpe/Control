@@ -41,7 +41,7 @@ public class CalcTest
 	[TestMethod]
 	public void ACalcIsDefinedOnceAndInstancedByTheNodesThatRunIt()
 	{
-		Harness.Fails("calc 'Q' would be calc/Q_calc.yaml, and there is no such file", Harness.Model("calcs: [{ calc: Q }]\n"));
+		Harness.Fails("calc 'Q' would be a/Q_calc.yaml or calc/Q_calc.yaml, and there is neither", Harness.Model("calcs: [{ calc: Q }]\n"));
 		Harness.Fails("'A' is not its file's name; D_calc.yaml defines D, since a file is found by the name it defines", Harness.Model("calcs: [{ calc: D }]\n", ("D_calc.yaml", "name: A\noutputs: [{ name: X, type: bool }]\n")));
 		Harness.Fails("a1 has two calc instances named 'A', the first at node/a_node.yaml:3; give this one a name of its own", Harness.Model("calcs: [{ calc: A }]\n"));
 		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model("calcs: [{ calc: Run }]\n", ("Run_calc.yaml", "name: Run\n")));

@@ -74,7 +74,7 @@ public class ManifestTest
 	[TestMethod]
 	public void AManifestIsOneVehiclesListOfPhysicalNodesWhichCtrlgenNames()
 	{
-		Harness.Fails("node 'Mtor' would be node/Mtor_node.yaml, and there is no such file", Model(Rocket.Replace("  - node: Motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: Mtor\n    overrides: { Drive: { Start: 3 } }\n")));
+		Harness.Fails("node 'Mtor' would be Mtor/Mtor_node.yaml or node/Mtor_node.yaml, and there is neither", Model(Rocket.Replace("  - node: Motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: Mtor\n    overrides: { Drive: { Start: 3 } }\n")));
 		Harness.Fails("'name' is not one of a manifest's node's properties: node, count, overrides, calcs, telemetry, share_tx, share_rx", Model(Rocket.Replace("  - node: Ground\n", "  - node: Ground\n    name: gs\n")));
 		Harness.Fails("0 nodes of Motor: a manifest's node stands for one physical node at least", Model(Rocket.Replace("count: 2", "count: 0")));
 		Harness.Fails("'Motor' is not its file's name; extra_node.yaml defines extra, since a file is found by the name it defines", Model(Rocket.Replace("  - node: Ground\n", "  - node: Ground\n  - node: extra\n"), ("extra_node.yaml", "name: Motor\nrate: 10Hz\n")));

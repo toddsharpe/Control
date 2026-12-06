@@ -38,8 +38,8 @@ public class DefinitionTest
 	public void EveryDefinitionIsSentAndEveryListingDefined()
 	{
 		Harness.Fails("share 'a_to_b' is sent by no node; add it to its sender's share_tx", Harness.Model("", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
-		Harness.Fails("share 'a_to_bx' would be share/a_to_bx_share.yaml, and there is no such file", Harness.Model("share_tx: [a_to_bx]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
-		Harness.Fails("telemetry 'a_to_b' would be telem/a_to_b_telem.yaml, and there is no such file", Harness.Model("telemetry: [a_to_b]\nshare_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
+		Harness.Fails("share 'a_to_bx' would be a/a_to_bx_share.yaml or share/a_to_bx_share.yaml, and there is neither", Harness.Model("share_tx: [a_to_bx]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
+		Harness.Fails("telemetry 'a_to_b' would be a/a_to_b_telem.yaml or telem/a_to_b_telem.yaml, and there is neither", Harness.Model("telemetry: [a_to_b]\nshare_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 		Harness.Fails("a1 lists 'a_to_b' twice", Harness.Model("share_tx: [a_to_b, a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 	}
 
@@ -53,7 +53,7 @@ public class DefinitionTest
 		Harness.Fails("b lists 'a_to_b' in its share_tx, which by its name a sends", Harness.Model("share_rx: [a_to_b]\n", "share_tx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
 		Harness.Fails("a lists 'a_to_b' in its share_rx, which by its name goes to b", Harness.Model("share_tx: [a_to_b]\nshare_rx: [a_to_b]\n", "", Harness.Share("a_to_b", "100ms", Count)));
 		Harness.Fails("share 'a_to_b' goes to b, whose node file lists it in no share_rx", Harness.Model("share_tx: [a_to_b]\n", Harness.Share("a_to_b", "100ms", Count)));
-		Harness.Fails("share 'c_to_b' would be share/c_to_b_share.yaml, and there is no such file", Harness.Model("", "share_rx: [c_to_b]\n"));
+		Harness.Fails("share 'c_to_b' would be b/c_to_b_share.yaml or share/c_to_b_share.yaml, and there is neither", Harness.Model("", "share_rx: [c_to_b]\n"));
 	}
 
 	[TestMethod]
