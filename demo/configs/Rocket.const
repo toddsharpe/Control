@@ -1,0 +1,12 @@
+# The values more than one config shares, each named once here.
+
+# How often every node tells the ground how it is.
+const TelemetryPeriod = 100ms
+
+# The gains and travel each axis's PID loop flies with.
+const PidKp = 1.0
+const PidKd = 0.6
+const GimbalLimit = 5
+
+# Standard gravity, in m/s^2.
+const G = 9.81

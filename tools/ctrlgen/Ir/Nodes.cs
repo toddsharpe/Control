@@ -206,6 +206,12 @@ public abstract record Decl(string Description);
 //An enum, with its members' names and a function naming a value.
 public sealed record EnumDecl(EnumType Enum, string Description) : Decl(Description);
 
+//A typedef of the model's.
+public sealed record TypedefDecl(AliasType Alias, string Description) : Decl(Description);
+
+//A struct of the model's: its members at their defaults, and the function walking them in a frame's order.
+public sealed record StructDecl(StructType Struct, string Description) : Decl(Description);
+
 //A record of fields, each at its default, grouped by their dotted names.
 public sealed record RecordDecl(string Name, IReadOnlyList<Field> Fields, string Description) : Decl(Description);
 

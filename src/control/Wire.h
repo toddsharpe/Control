@@ -11,7 +11,13 @@ namespace Control
 	static_assert(std::endian::native == std::endian::little, "frames are little-endian and packed by copying, so the host must be little-endian too");
 
 	/**
-	 * Counts the bytes a value takes in a frame: an enum its u32 ordinal, a bool one byte, an array its elements end to end.
+	 * A struct the model declares, whose generated Each hands a function its members in the order a frame packs them.
+	 */
+	template <typename T>
+	concept Record = requires(T& value) { T::Each(value, [](auto&) {}); };
+
+	/**
+	 * Counts the bytes a value takes in a frame: an enum its u32 ordinal, a bool one byte, an array its elements end to end, a struct its members.
 	 *
 	 * @tparam T The value's type.
 	 *
@@ -22,13 +28,20 @@ namespace Control
 	{
 		if constexpr (std::is_array_v<T>)
 			return std::extent_v<T> * WireSize<std::remove_extent_t<T>>();
+		else if constexpr (Record<T>)
+		{
+			size_t size = 0;
+			T value{};
+			T::Each(value, [&size](const auto& member) { size += WireSize<std::remove_cvref_t<decltype(member)>>(); });
+			return size;
+		}
 		else if constexpr (std::is_enum_v<T>)
 			return sizeof(uint32_t);
 		else if constexpr (std::is_same_v<T, bool>)
 			return 1;
 		else
 		{
-			static_assert(std::is_arithmetic_v<T>, "a frame carries numbers, bools, enums and arrays of them");
+			static_assert(std::is_arithmetic_v<T>, "a frame carries numbers, bools, enums, structs and arrays of them");
 			return sizeof(T);
 		}
 	}
@@ -55,6 +68,12 @@ namespace Control
 			size_t offset = 0;
 			for (const auto& element : value)
 				offset += Put(at + offset, element);
+			return offset;
+		}
+		else if constexpr (Record<T>)
+		{
+			size_t offset = 0;
+			T::Each(value, [at, &offset](const auto& member) { offset += Put(at + offset, member); });
 			return offset;
 		}
 		else if constexpr (std::is_enum_v<T>)
@@ -93,6 +112,12 @@ namespace Control
 				offset += Get(at + offset, element);
 			return offset;
 		}
+		else if constexpr (Record<T>)
+		{
+			size_t offset = 0;
+			T::Each(value, [at, &offset](auto& member) { offset += Get(at + offset, member); });
+			return offset;
+		}
 		else if constexpr (std::is_enum_v<T>)
 		{
 			uint32_t ordinal;
@@ -113,7 +138,7 @@ namespace Control
 	}
 
 	/**
-	 * Checks two values hold the same bits, which is how a round trip proves a value survived.
+	 * Checks two values hold the same bits, which is how a round trip proves a value survived; a struct is compared as it packs, so its padding never counts.
 	 *
 	 * @param a One value.
 	 * @param b The other.
@@ -123,6 +148,15 @@ namespace Control
 	template <typename T>
 	inline bool Same(const T& a, const T& b)
 	{
-		return memcmp(&a, &b, sizeof(T)) == 0;
+		if constexpr (Record<std::remove_all_extents_t<T>>)
+		{
+			uint8_t x[WIRE_SIZE<T>];
+			uint8_t y[WIRE_SIZE<T>];
+			Put(x, a);
+			Put(y, b);
+			return memcmp(x, y, sizeof(x)) == 0;
+		}
+		else
+			return memcmp(&a, &b, sizeof(T)) == 0;
 	}
 }

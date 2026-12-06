@@ -21,8 +21,10 @@ ground1's inputs at the end, by the generated field table:
   fc1.Flight.Recovery.Beacon     true
   fc1.Nav.Altitude               0
   fc1.Nav.Velocity               0
-  fc1.Nav.Angle                  [3.12147, 0.0394499]
-  fc1.Gnc.Target                 [3, 0]
+  fc1.Nav.Angle.Pitch            3.12147
+  fc1.Nav.Angle.Yaw              0.0394499
+  fc1.Gnc.Target.Pitch           3
+  fc1.Gnc.Target.Yaw             0
   fc1.Gnc.Gimbal.Pitch           0
   fc1.Gnc.Gimbal.Yaw             0
   fc1.Baro.Pressure              101325

@@ -2,16 +2,61 @@ using System.Collections.Generic;
 
 namespace Ctrlgen;
 
-//A type as written: a name and any array extents, outermost first.
-public sealed record TypeSyntax(string Name, IReadOnlyList<int> Extents, Location Location)
+//A type as written: a name and any array extents, outermost first, each an expression.
+public sealed record TypeSyntax(string Name, IReadOnlyList<ExprSyntax> Extents, Location Location)
 {
 	public override string ToString() => Extents.Count == 0 ? Name : $"{Name}[{string.Join(",", Extents)}]";
 }
 
-//A literal as written: one token, or a braced list of them.
-public sealed record ValueSyntax(IReadOnlyList<string> Items, bool IsList, Location Location)
+//An expression as written: a number, a name, or an operator over others.
+public abstract record ExprSyntax(Location Location);
+
+//A number as written, with any unit it carries, as 0xff, 1.5 or 20ms.
+public sealed record NumberSyntax(string Text, Location Location) : ExprSyntax(Location)
 {
-	public override string ToString() => IsList ? "{ " + string.Join(", ", Items) + " }" : Items[0];
+	public override string ToString() => Text;
+}
+
+//A name in an expression: a constant, a param, an enum member, true or false.
+public sealed record NameSyntax(string Name, Location Location) : ExprSyntax(Location)
+{
+	public override string ToString() => Name;
+}
+
+//A minus before an expression.
+public sealed record UnarySyntax(string Op, ExprSyntax Operand, Location Location) : ExprSyntax(Location)
+{
+	public override string ToString() => $"{Op}{Operand}";
+}
+
+//An operator between two expressions: + - * / or %.
+public sealed record BinarySyntax(string Op, ExprSyntax Left, ExprSyntax Right, Location Location) : ExprSyntax(Location)
+{
+	public override string ToString() => $"({Left} {Op} {Right})";
+}
+
+//A value as written: one expression, or a braced list of values.
+public sealed record ValueSyntax(IReadOnlyList<ValueSyntax> Items, ExprSyntax Expr, Location Location)
+{
+	public bool IsList => Items != null;
+
+	public override string ToString() => IsList ? "{ " + string.Join(", ", Items) + " }" : Expr.ToString();
+}
+
+//A constant, in a .const file: its name and the expression it is, which takes a type only where it is used.
+public sealed record ConstantSyntax(string Name, ExprSyntax Value, Location Location);
+
+//A typedef, in a .type file: another name for a primitive, an enum or a struct of the model's.
+public sealed record AliasSyntax(string Name, TypeSyntax Target, Location Location);
+
+//A struct the model declares in a file of its own: its members, in the order a frame packs them.
+public sealed class StructSyntax
+{
+	public string Name { get; init; }
+
+	public List<FieldSyntax> Members { get; } = new();
+
+	public Location Location { get; init; }
 }
 
 //An enum a node declares, or the model does in a file of its own.
@@ -119,8 +164,8 @@ public sealed class MessageSyntax
 
 	public List<string> Receivers { get; init; } = new();
 
-	//The time between sends, in nanoseconds.
-	public long Period { get; init; }
+	//The time between sends, an expression that must come to a time, such as 20ms.
+	public ExprSyntax Period { get; init; }
 
 	public bool Telemetry { get; init; }
 
@@ -141,8 +186,8 @@ public sealed class CommandsSyntax
 	public List<FieldSyntax> Commands { get; } = new();
 }
 
-//One comparison of a field against a literal, which a trigger needs to hold.
-public sealed record ConditionSyntax(string Field, string Op, string Value, Location Location);
+//One comparison of a field, or a member of one, against a value, which a trigger needs to hold.
+public sealed record ConditionSyntax(string Field, string Op, ExprSyntax Value, Location Location);
 
 //What raises a command: every condition holding, or none listed.
 public sealed record TriggerSyntax(string Name, string Command, IReadOnlyList<ConditionSyntax> Conditions, Location Location);
@@ -151,7 +196,7 @@ public sealed record TriggerSyntax(string Name, string Command, IReadOnlyList<Co
 public sealed record TransitionSyntax(string Command, string Target, Location Location);
 
 //A write to an output, or with Timeout set a command raised, on a tick after the state's entry.
-public sealed record EventSyntax(int Tick, string Output, ValueSyntax Value, string Timeout, Location Location);
+public sealed record EventSyntax(ExprSyntax Tick, string Output, ValueSyntax Value, string Timeout, Location Location);
 
 //A phase and what a state in it enables: calcs, each run only then, or flags a calc reads.
 public sealed record PhaseSyntax(string Name, IReadOnlyList<string> Blocks, Location Location);
@@ -206,6 +251,15 @@ public sealed class ModelSyntax
 
 	//The enums the model declares, each in a file of its own, which any node or calc names alone.
 	public List<EnumSyntax> Enums { get; } = new();
+
+	//The constants the model declares, which any expression names alone.
+	public List<ConstantSyntax> Constants { get; } = new();
+
+	//The typedefs the model declares, which any node or calc names alone.
+	public List<AliasSyntax> Aliases { get; } = new();
+
+	//The structs the model declares, each in a file of its own, which any node or calc names alone.
+	public List<StructSyntax> Structs { get; } = new();
 
 	public List<CalcSyntax> Calcs { get; } = new();
 

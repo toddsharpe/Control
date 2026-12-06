@@ -32,6 +32,8 @@ public sealed class Parser
 
 		public Token Peek() => AtEnd ? null : _tokens[_at];
 
+		public Token PeekAt(int ahead) => _at + ahead < _tokens.Count ? _tokens[_at + ahead] : null;
+
 		public bool PeekIs(string text) => !AtEnd && _tokens[_at].Is(text);
 
 		public Token Next(string expected)
@@ -100,17 +102,6 @@ public sealed class Parser
 			return (bytes, port);
 		}
 
-		//A period in nanoseconds, such as 20_000_000ns.
-		public long Period()
-		{
-			Token token = Next("a period such as 20000000ns");
-			string text = token.Text;
-			long period = 0;
-			if (token.Kind != TokenKind.Number || !text.EndsWith("ns") || !long.TryParse(text[..^2].Replace("_", ""), NumberStyles.None, CultureInfo.InvariantCulture, out period))
-				Fail($"expected a period in nanoseconds such as 20000000ns, found '{text}'");
-			return period;
-		}
-
 		public int Rate()
 		{
 			Token token = Next("a rate such as 100Hz");
@@ -138,6 +129,7 @@ public sealed class Parser
 
 	private readonly Diagnostics _diagnostics;
 	private string _file;
+	private StructSyntax _struct;
 	private int _definitions;
 	private VehicleSyntax _vehicle;
 	private NodeSyntax _node;
@@ -180,8 +172,9 @@ public sealed class Parser
 		}
 	}
 
-	private void Enter(NodeSyntax node = null, CalcSyntax calc = null, CommandsSyntax commands = null, MachineSyntax machine = null)
+	private void Enter(NodeSyntax node = null, CalcSyntax calc = null, CommandsSyntax commands = null, MachineSyntax machine = null, StructSyntax @struct = null)
 	{
+		_struct = @struct;
 		_node = node;
 		_use = null;
 		_calc = calc;
@@ -203,6 +196,15 @@ public sealed class Parser
 				return;
 			case "enum" when _node == null:
 				EnumDefinition(c);
+				return;
+			case "const" when _node == null:
+				ConstantStatement(c);
+				return;
+			case "type" when _node == null:
+				AliasStatement(c);
+				return;
+			case "struct" when _node == null:
+				StructStatement(c);
 				return;
 			case "calc":
 				if (_node != null)
@@ -244,8 +246,10 @@ public sealed class Parser
 			_commands.Commands.Add(Field(c));
 		else if (_machine != null)
 			MachineLine(c);
+		else if (_struct != null)
+			_struct.Members.Add(Field(c));
 		else
-			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service or enum, or a block with vehicle, node, calc, telemetry, share, commands or machine");
+			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, enum, const or type, or a block with vehicle, node, struct, calc, telemetry, share, commands or machine");
 	}
 
 	//service <Name> <address>:<port>, a line of its own outside any block.
@@ -343,6 +347,48 @@ public sealed class Parser
 		Enter();
 	}
 
+	//const <Name> = <expression>, in a .const file, which may hold any number: a constant any expression names alone.
+	private void ConstantStatement(Cursor c)
+	{
+		if (!_file.EndsWith(".const"))
+			c.Fail("a constant goes in a .const file");
+		c.Next("const");
+		string name = c.Word("the constant's name");
+		c.Expect("=");
+		ExprSyntax value = Expression(c);
+		c.End();
+		Model.Constants.Add(new ConstantSyntax(name, value, c.Location));
+		Enter();
+	}
+
+	//type <Name> = <type>, in a .type file, which may hold any number: another name for a type, which any node or calc names alone.
+	private void AliasStatement(Cursor c)
+	{
+		if (!_file.EndsWith(".type"))
+			c.Fail("a typedef goes in a .type file");
+		c.Next("type");
+		string name = c.Word("the type's name");
+		c.Expect("=");
+		TypeSyntax target = Type(c);
+		c.End();
+		Model.Aliases.Add(new AliasSyntax(name, target, c.Location));
+		Enter();
+	}
+
+	//struct <Name>, alone in its own file, its members following one per line.
+	private void StructStatement(Cursor c)
+	{
+		if (!_file.EndsWith(".struct"))
+			c.Fail("a struct goes in a .struct file of its own");
+		if (_definitions++ > 0)
+			c.Fail("a .struct file holds one struct; give this one a file of its own");
+		c.Next("struct");
+		StructSyntax @struct = new() { Name = c.Word("the struct's name"), Location = c.Location };
+		c.End();
+		Model.Structs.Add(@struct);
+		Enter(@struct: @struct);
+	}
+
 	private static EnumSyntax Enum(Cursor c)
 	{
 		c.Next("enum");
@@ -387,14 +433,11 @@ public sealed class Parser
 		string path = null;
 		List<int> indices = new();
 		ValueSyntax value;
-		if (c.PeekIs("{") || c.Peek()?.Kind == TokenKind.Number)
+		if (c.Peek()?.Kind == TokenKind.Word && (c.PeekAt(1) == null || c.PeekAt(1).Is("[")))
 		{
-			value = Value(c);
-		}
-		else
-		{
+			//A lone name is a field to wire or a constant or member to set, which the calc's port or param decides.
 			path = c.Word("a field or a value");
-			value = new ValueSyntax(new[] { path }, false, c.Location);
+			value = new ValueSyntax(null, new NameSyntax(path, c.Location), c.Location);
 			if (c.Accept("["))
 			{
 				do
@@ -402,6 +445,10 @@ public sealed class Parser
 				while (c.Accept(","));
 				c.Expect("]");
 			}
+		}
+		else
+		{
+			value = Value(c);
 		}
 		c.End();
 		return new BindingSyntax(local, path, indices, value, c.Location);
@@ -491,7 +538,7 @@ public sealed class Parser
 			while (c.Accept(","))
 				receivers.Add(c.Word("a receiving node"));
 		}
-		long period = c.Period();
+		ExprSyntax period = Expression(c);
 		if (telemetry && c.PeekIs("on"))
 			c.Fail($"telemetry always goes on the service named {Resolver.TelemetryService}, so a .telem file names none");
 		string service = telemetry ? null : c.Service();
@@ -506,6 +553,8 @@ public sealed class Parser
 	//A field the telemetry or share carries, named in full.
 	private void PatternLine(Cursor c)
 	{
+		if (c.PeekIs("*"))
+			c.Fail("'*': a telemetry or share names each field it carries, so write the fields out");
 		string pattern = c.Word("a field's name");
 		if (pattern.Contains('*'))
 			c.Fail($"'{pattern}': a telemetry or share names each field it carries, so write the fields out");
@@ -600,10 +649,7 @@ public sealed class Parser
 				Token op = c.Next("a comparison");
 				if (!Ops.Contains(op.Text))
 					c.Fail($"expected a comparison (== != < <= > >=), found '{op.Text}'");
-				Token value = c.Next("a value");
-				if (value.Kind == TokenKind.Symbol)
-					c.Fail($"expected a value, found '{value.Text}'");
-				conditions.Add(new ConditionSyntax(field, op.Text, value.Text, c.Location));
+				conditions.Add(new ConditionSyntax(field, op.Text, Expression(c), c.Location));
 			}
 			while (c.Accept("and"));
 		}
@@ -651,7 +697,7 @@ public sealed class Parser
 	private void Event(Cursor c)
 	{
 		c.Next("at");
-		int tick = c.Integer("a tick count");
+		ExprSyntax tick = Expression(c);
 		if (c.Accept("timeout"))
 		{
 			string command = c.Word("the command the timeout raises");
@@ -680,36 +726,61 @@ public sealed class Parser
 	private static TypeSyntax Type(Cursor c)
 	{
 		string name = c.Word("a type");
-		List<int> extents = new();
+		List<ExprSyntax> extents = new();
 		if (c.Accept("["))
 		{
 			do
-				extents.Add(c.Integer("an array extent"));
+				extents.Add(Expression(c));
 			while (c.Accept(","));
 			c.Expect("]");
 		}
 		return new TypeSyntax(name, extents, c.Location);
 	}
 
+	//One expression, or a braced list of values, which may nest.
 	private static ValueSyntax Value(Cursor c)
 	{
 		if (!c.Accept("{"))
-			return new ValueSyntax(new[] { Item(c) }, false, c.Location);
+			return new ValueSyntax(null, Expression(c), c.Location);
 
-		List<string> items = new();
+		List<ValueSyntax> items = new();
 		while (!c.Accept("}"))
 		{
-			items.Add(Item(c));
+			items.Add(Value(c));
 			c.Accept(",");
 		}
-		return new ValueSyntax(items, true, c.Location);
+		return new ValueSyntax(items, null, c.Location);
 	}
 
-	private static string Item(Cursor c)
+	//Terms joined by + and -, each of factors joined by *, / and %, each a number, a name, a negated factor or a parenthesized expression.
+	private static ExprSyntax Expression(Cursor c, int floor = 0)
 	{
+		ExprSyntax left = Factor(c);
+		while (true)
+		{
+			Token op = c.Peek();
+			int precedence = op == null || op.Kind != TokenKind.Symbol ? 0 : op.Text switch { "*" or "/" or "%" => 2, "+" or "-" => 1, _ => 0 };
+			if (precedence <= floor)
+				return left;
+			c.Next("an operator");
+			left = new BinarySyntax(op.Text, left, Expression(c, precedence), c.Location);
+		}
+	}
+
+	private static ExprSyntax Factor(Cursor c)
+	{
+		if (c.Accept("-"))
+			return new UnarySyntax("-", Factor(c), c.Location);
+		if (c.Accept("("))
+		{
+			ExprSyntax inner = Expression(c);
+			c.Expect(")");
+			return inner;
+		}
+
 		Token token = c.Next("a value");
 		if (token.Kind == TokenKind.Symbol)
 			c.Fail($"expected a value, found '{token.Text}'");
-		return token.Text;
+		return token.Kind == TokenKind.Number ? new NumberSyntax(token.Text, c.Location) : new NameSyntax(token.Text, c.Location);
 	}
 }

@@ -45,9 +45,9 @@ void Demo::Calc::Print::Run(const Inputs& in, State& self, const Control::cycle_
 		Motor::Name(in.motor2.Drive.CurrentState),
 		Pyro::Name(in.pyro1.Seq.CurrentState),
 		static_cast<double>(in.fc1.Nav.Altitude),
-		static_cast<double>(in.fc1.Nav.Angle[0]),
-		static_cast<double>(in.fc1.Gnc.Target[0]),
-		static_cast<double>(in.fc1.Nav.Angle[1]),
+		static_cast<double>(in.fc1.Nav.Angle.Pitch),
+		static_cast<double>(in.fc1.Gnc.Target.Pitch),
+		static_cast<double>(in.fc1.Nav.Angle.Yaw),
 		static_cast<double>(in.motor1.Axis.Position),
 		static_cast<double>(in.motor2.Axis.Position));
 

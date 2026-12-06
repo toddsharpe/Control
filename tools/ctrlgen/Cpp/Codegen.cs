@@ -63,6 +63,12 @@ public sealed class Codegen
 			case EnumDecl e:
 				return Enum(e);
 
+			case TypedefDecl t:
+				return new[] { new CppAlias(t.Alias.Name, Spell(new DataType(t.Alias.Target)), Dox(t.Description)) };
+
+			case StructDecl s:
+				return new[] { Struct(s) };
+
 			case RecordDecl r:
 			{
 				_qualify = true;
@@ -133,6 +139,40 @@ public sealed class Codegen
 		}, Dox($"Names a {type.Name}.", new[] { "@param value The value." }, "The member's name, or ? for a value no member has."));
 	}
 
+	//A struct of the model's: each member at its default, then Each, which hands Control::Put and its kin the members in a frame's order.
+	private CppDecl Struct(StructDecl decl)
+	{
+		StructType type = decl.Struct;
+		_qualify = true;
+		List<CppDecl> members = type.Members.Select(i => (CppDecl)new CppVariable(null, ElementCpp(i.Type), i.Name + Extents(i.Type), Initializer(i.Type, i.Default), null)).ToList();
+		_qualify = false;
+		List<CppStmt> body = type.Members.Select(i => (CppStmt)new CppLine($"function(self.{i.Name});")).ToList();
+		string[] tags = { "@tparam T_self The struct, const or not.", "@tparam T_function What takes each member.", "@param self The struct.", "@param function What each member goes to." };
+		members.Add(new CppFunction("static constexpr", "void", "Each", new[] { "T_self& self", "T_function&& function" }, body,
+			Dox("Hands each member to a function, in the order a frame packs them.", tags), Template: "template <typename T_self, typename T_function>"));
+		return new CppStruct(type.Name, members, Dox(decl.Description));
+	}
+
+	//A value as a C++ initializer: an array's slots in one list, each struct in braces of its own, and an array of structs braced per extent.
+	private string Initializer(FieldType type, Value value)
+	{
+		int at = 0;
+		string Next(FieldType t)
+		{
+			if (t.IsArray)
+			{
+				IEnumerable<string> slots = t.Struct != null && t.Extents.Count > 1
+					? Enumerable.Range(0, t.Extents[0]).Select(_ => Next(t.Inner))
+					: Enumerable.Range(0, t.Count).Select(_ => Next(t.Element));
+				return "{ " + string.Join(", ", slots) + " }";
+			}
+			if (t.Struct != null)
+				return "{ " + string.Join(", ", t.Struct.Members.Select(i => Next(i.Type))) + " }";
+			return Literal(t, value.Elements[at++]);
+		}
+		return Next(type);
+	}
+
 	//A dotted group of a record's fields, which becomes a nested struct.
 	private sealed class Group
 	{
@@ -179,10 +219,7 @@ public sealed class Codegen
 
 			Field field = (Field)child;
 			string leaf = field.Name[(field.Name.LastIndexOf('.') + 1)..];
-			string initializer = field.Type.IsArray
-				? "{ " + string.Join(", ", field.Default.Elements.Select(i => Literal(field.Type.Element, i))) + " }"
-				: Literal(field.Type, field.Default.Elements[0]);
-			members.Add(new CppVariable(null, ElementCpp(field.Type), leaf + Extents(field.Type), initializer, null));
+			members.Add(new CppVariable(null, ElementCpp(field.Type), leaf + Extents(field.Type), Initializer(field.Type, field.Default), null));
 		}
 		return members;
 	}
@@ -221,13 +258,33 @@ public sealed class Codegen
 
 		string holder = table.Holder.Name;
 		List<string> rows = new();
-		foreach (Field field in table.Fields)
+		foreach ((string name, FieldType t) in table.Fields.SelectMany(i => Rows(i.Name, i.Type)))
 		{
-			string code = field.Type.Enum != null ? "Control::type_code_t::Enum" : $"Control::type_code_t::{field.Type.Primitive}";
-			string names = field.Type.Enum != null ? $"{EnumSpelling(field.Type.Enum)}_NAMES, {field.Type.Enum.Members.Count}" : "nullptr, 0";
-			rows.Add($"{{ {Quote(field.Name)}, {code}, {field.Type.Count}, offsetof({holder}, {field.Name}), {names} }}");
+			string code = t.Enum != null ? "Control::type_code_t::Enum" : $"Control::type_code_t::{t.Primitive}";
+			string names = t.Enum != null ? $"{EnumSpelling(t.Enum)}_NAMES, {t.Enum.Members.Count}" : "nullptr, 0";
+			rows.Add($"{{ {Quote(name)}, {code}, {t.Count}, offsetof({holder}, {name}), {names} }}");
 		}
-		return new CppList("inline constexpr", type, table.Name, rows, Dox(table.Description), true);
+		return new CppList("inline constexpr", $"std::array<Control::field_t, {rows.Count}>", table.Name, rows, Dox(table.Description), true);
+	}
+
+	//A field as rows walking it by name see it: an array of primitives or enums one row, a struct a row per member, and an array of structs each slot's.
+	private static IEnumerable<(string Name, FieldType Type)> Rows(string name, FieldType type)
+	{
+		if (type.Struct == null)
+		{
+			yield return (name, type);
+			yield break;
+		}
+
+		for (int i = 0; i < type.Count; i++)
+		{
+			string slot = type.IsArray ? name + string.Concat(type.Unflatten(i).Select(j => $"[{j}]")) : name;
+			foreach (StructMember member in type.Struct.Members)
+			{
+				foreach ((string Name, FieldType Type) row in Rows($"{slot}.{member.Name}", member.Type))
+					yield return row;
+			}
+		}
 	}
 
 	private CppDecl Const(ConstDecl decl)
@@ -509,7 +566,14 @@ public sealed class Codegen
 
 	private string EnumSpelling(EnumType type) => Qualified(type.Owner, type.Name);
 
-	private string ElementCpp(FieldType type) => type.Enum != null ? EnumSpelling(type.Enum) : Primitives.Cpp(type.Primitive);
+	private string ElementCpp(FieldType type)
+	{
+		if (type.Alias != null)
+			return Qualified(null, type.Alias.Name);
+		if (type.Struct != null)
+			return Qualified(null, type.Struct.Name);
+		return type.Enum != null ? EnumSpelling(type.Enum) : Primitives.Cpp(type.Primitive);
+	}
 
 	private static string Extents(FieldType type) => string.Concat(type.Extents.Select(i => $"[{i}]"));
 

@@ -1,5 +1,5 @@
 # What the flight computer tells the ground, ten times a second.
-telemetry FcTelemetry 100_000_000ns
+telemetry FcTelemetry TelemetryPeriod
 	Flight.CurrentState
 	Flight.CurrentPhase
 	Flight.Recovery.Beacon

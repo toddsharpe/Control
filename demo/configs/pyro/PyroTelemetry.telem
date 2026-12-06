@@ -1,5 +1,5 @@
 # What the pyro board tells the ground, ten times a second.
-telemetry PyroTelemetry 100_000_000ns
+telemetry PyroTelemetry TelemetryPeriod
 	Seq.CurrentState
 	Seq.Igniter.Fire
 	Igniter.Continuity

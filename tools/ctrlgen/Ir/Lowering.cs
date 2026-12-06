@@ -33,7 +33,7 @@ public sealed class Lowering
 			units.Add(ProgramUnit(node));
 		}
 		units.AddRange(model.Definitions.Select(i => lowering.Types(i.Scope)));
-		units.Add(new Unit(null, UnitKind.Types, model.Enums.Select(i => (Decl)new EnumDecl(i, $"The {i.Name} enum the model declares, which any node or calc names alone.")).ToList(), Array.Empty<(Node, UnitKind)>()));
+		units.Add(ModelTypes(model));
 		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
@@ -84,6 +84,33 @@ public sealed class Lowering
 		return new Unit(node, UnitKind.Types, decls, Array.Empty<(Node, UnitKind)>());
 	}
 
+	//The model's enums, then its typedefs and structs, each after any it names.
+	private static Unit ModelTypes(Model model)
+	{
+		List<Decl> decls = model.Enums.Select(i => (Decl)new EnumDecl(i, $"The {i.Name} enum the model declares, which any node or calc names alone.")).ToList();
+		HashSet<object> emitted = new();
+		void Emit(FieldType type)
+		{
+			if (type.Alias != null && emitted.Add(type.Alias))
+			{
+				Emit(type.Alias.Target);
+				decls.Add(new TypedefDecl(type.Alias, $"The {type.Alias.Name} type the model declares, another name for {type.Alias.Target}."));
+			}
+			else if (type.Alias == null && type.Struct != null && emitted.Add(type.Struct))
+			{
+				foreach (StructMember member in type.Struct.Members)
+					Emit(member.Type);
+				decls.Add(new StructDecl(type.Struct, $"The {type.Struct.Name} struct the model declares, which any node or calc names alone."));
+			}
+		}
+
+		foreach (AliasType alias in model.Aliases)
+			Emit(new FieldType(alias, Array.Empty<int>()));
+		foreach (StructType @struct in model.Structs)
+			Emit(new FieldType(@struct, Array.Empty<int>()));
+		return new Unit(null, UnitKind.Types, decls, Array.Empty<(Node, UnitKind)>());
+	}
+
 	private string EnumDescription(Node node, EnumType type)
 	{
 		foreach (Machine machine in _model.Machines)
@@ -123,7 +150,7 @@ public sealed class Lowering
 		}
 		decls.Add(new ScopeDecl("Field", tags, "A tag per field, naming it and reaching it, for code generic over fields.", false));
 
-		IEnumerable<(Node, UnitKind)> uses = node.Fields.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().Select(i => (i, UnitKind.Types));
+		IEnumerable<(Node, UnitKind)> uses = node.Fields.SelectMany(i => i.Type.Owners()).Distinct().Select(i => (i, UnitKind.Types));
 		return new Unit(node, UnitKind.State, decls, uses.ToList());
 	}
 
@@ -175,7 +202,8 @@ public sealed class Lowering
 			decls.Add(new ScopeDecl("Command", tags, $"A tag per command {node.Name} takes, which Control::SendCommand packs a frame from.", false));
 		}
 
-		return new Unit(node, UnitKind.Specs, decls, new[] { ((Node)null, UnitKind.Services) });
+		IEnumerable<(Node, UnitKind)> types = node.Commands.SelectMany(i => i.Type.Owners()).Distinct().Select(i => (i, UnitKind.Types));
+		return new Unit(node, UnitKind.Specs, decls, types.Prepend(((Node)null, UnitKind.Services)).Distinct().ToList());
 	}
 
 	private Unit Messages(Node node)
@@ -321,7 +349,7 @@ public sealed class Lowering
 			{
 				Expr condition = new Binary(Op.Equal, pending, command("NoCmd"));
 				foreach (Condition c in t.Conditions)
-					condition = new Binary(Op.And, condition, new Binary(Operator(c.Op), Access(c.Field), new Literal(c.Field.Type, c.Threshold)));
+					condition = new Binary(Op.And, condition, new Binary(Operator(c.Op), c.Member == null ? Access(c.Field) : new Member(Access(c.Field), c.Member), new Literal(c.Type, c.Threshold)));
 				arm.Add(new If(condition, new Stmt[] { new Assign(pending, command(t.Command)) }));
 			}
 			if (arm.Count > 0)
@@ -379,8 +407,8 @@ public sealed class Lowering
 						writes.Add(new Assign(pending, command(e.Timeout)));
 						continue;
 					}
-					for (int i = 0; i < e.Output.Type.Count; i++)
-						writes.Add(new Assign(Element(Access(e.Output), e.Output.Type, i), new Literal(e.Output.Type.Element, e.Value.Elements[i])));
+					foreach ((Leaf leaf, object value) in e.Output.Type.Leaves().Zip(e.Value.Elements))
+						writes.Add(new Assign(Reach(Access(e.Output), leaf), new Literal(leaf.Type, value)));
 				}
 				arm.Add(new If(new Binary(Op.Equal, field("Tick"), new Literal(U32Type, new BigInteger(tick))), writes));
 			}
@@ -425,19 +453,29 @@ public sealed class Lowering
 		_ => Op.GreaterEqual
 	};
 
-	//Slot i of an array, outermost index first, or the value itself for a scalar.
-	private static Expr Element(Expr value, FieldType type, int i)
+	//The scalar a leaf of a value's type is, reached through its array slots and struct members.
+	private static Expr Reach(Expr value, Leaf leaf)
 	{
-		if (!type.IsArray)
-			return value;
+		foreach (Step step in leaf.Steps)
+			value = step.Member != null ? new Member(value, step.Member) : new At(value, step.Indices);
+		return value;
+	}
 
-		int[] indices = new int[type.Extents.Count];
-		for (int d = type.Extents.Count - 1; d >= 0; d--)
+	//A value as an expression: a literal for a scalar, braces around each slot for an array and each member for a struct.
+	private static Expr ValueExpr(FieldType type, Value value)
+	{
+		int at = 0;
+		Expr Next(FieldType t)
 		{
-			indices[d] = i % type.Extents[d];
-			i /= type.Extents[d];
+			if (t.IsArray && t.Struct != null && t.Extents.Count > 1)
+				return new Aggregate(Enumerable.Range(0, t.Extents[0]).Select(_ => Next(t.Inner)).ToList());
+			if (t.IsArray)
+				return new Aggregate(Enumerable.Range(0, t.Count).Select(_ => Next(t.Element)).ToList());
+			if (t.Struct != null)
+				return new Aggregate(t.Struct.Members.Select(i => Next(i.Type)).ToList());
+			return new Literal(t, value.Elements[at++]);
 		}
-		return new At(value, indices);
+		return Next(type);
 	}
 
 	//A calc's header: views of the fields it reads and writes, what it keeps, the params each listing sets, and the Run its sources define.
@@ -470,12 +508,12 @@ public sealed class Lowering
 		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define once for every instance."));
 
 		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, instanced as {instances}.", true);
-		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i?.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types));
+		IEnumerable<(Node, UnitKind)> uses = calc.Ports.SelectMany(i => i.Type.Owners()).Distinct().OrderBy(i => i?.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types));
 		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, uses.ToList(), calc);
 	}
 
 	//A calc's ports as the slots of a view or record, each at its default.
-	private static List<Field> Slots(IEnumerable<Port> ports) => ports.Select(i => new Field { Name = i.Name, Type = i.Type, Default = i.Default ?? Value.Zero(i.Type), Location = i.Location }).ToList();
+	private static List<Field> Slots(IEnumerable<Port> ports) => ports.Select(i => new Field { Name = i.Name, Type = i.Type, Default = i.Default ?? Value.Default(i.Type), Location = i.Location }).ToList();
 
 	//A node's calcs: what each keeps between cycles, and a function per calc that binds its views to the node's fields and runs it.
 	private Unit Calcs(Node node)
@@ -490,7 +528,7 @@ public sealed class Lowering
 			List<Expr> args = new();
 			if (calc.Inputs.Count > 0)
 			{
-				List<Expr> inputs = use.Inputs.Select(i => i.Indices.Count == 0 ? Access(i.Field) : new At(Access(i.Field), i.Indices)).ToList();
+				List<Expr> inputs = use.Inputs.Select(Wired).ToList();
 				body.Add(new Declare(new UnitType(null, $"{scope}.Inputs"), "inputs", new Bind(Slots(calc.Inputs), inputs)));
 				args.Add(L("inputs"));
 			}
@@ -503,7 +541,7 @@ public sealed class Lowering
 				args.Add(new Member(L("memory"), use.Name));
 			if (calc.Params.Count > 0)
 			{
-				List<Expr> values = calc.Params.Select((p, i) => (Expr)new Literal(p.Type, use.Params[i].Elements[0])).ToList();
+				List<Expr> values = calc.Params.Select((p, i) => ValueExpr(p.Type, use.Params[i])).ToList();
 				body.Add(new Declare(new UnitType(null, $"{scope}.Params"), "params", new Bind(Slots(calc.Params), values)));
 				args.Add(L("params"));
 			}
@@ -515,6 +553,13 @@ public sealed class Lowering
 		}
 
 		return new Unit(node, UnitKind.Calcs, decls, new[] { (node, UnitKind.State) }, Calcs: node.Calcs.Select(i => i.Calc).Distinct().ToList());
+	}
+
+	//What an input is wired to: a field, a member of it, or one element of either.
+	private static Expr Wired(Wire wire)
+	{
+		Expr value = wire.Member == null ? Access(wire.Field) : new Member(Access(wire.Field), wire.Member);
+		return wire.Indices.Count == 0 ? value : new At(value, wire.Indices);
 	}
 
 	private Unit NodeUnit(Node node)
@@ -624,8 +669,9 @@ public sealed class Lowering
 				for (int k = 0; k < message.Fields.Count; k++)
 				{
 					Field field = message.Fields[k];
-					for (int i = 0; i < field.Type.Count; i++)
-						body.Add(new Assign(Element(Access(field), field.Type, i), new Literal(field.Type.Element, Distinct(field, k, i))));
+					int i = 0;
+					foreach ((Leaf leaf, object initial) in field.Type.Leaves().Zip(field.Default.Elements))
+						body.Add(new Assign(Reach(Access(field), leaf), new Literal(leaf.Type, Distinct(leaf.Type, initial, k, i++))));
 				}
 				body.Add(new Declare(new BufferType(new Constant(new Symbol(message.Sender, message.Name, "SIZE"))), "frame"));
 				body.Add(new Eval(new Invoke(new Symbol(message.Sender, null, $"Pack{message.Name}"), new Expr[] { L("frame"), L("state"), L("in"), new Number(123), new Number(0) })));
@@ -662,7 +708,7 @@ public sealed class Lowering
 
 				List<Stmt> body = new()
 				{
-					new Declare(new DataType(command.Type), "value", new Literal(command.Type, Distinct(command, k, 0))),
+					new Declare(new DataType(command.Type), "value", new Literal(command.Type, Distinct(command.Type, command.Default.Elements[0], k, 0))),
 					new Declare(new BufferType(new Number(Frame.CommandSize)), "frame"),
 					new Eval(new Call(Runtime.PackCommand, new Expr[] { L("frame"), L("value"), new Number(123) }, new UnitType(node, $"Command.{command.Flat}"))),
 					new Gap(),
@@ -697,11 +743,9 @@ public sealed class Lowering
 		});
 	}
 
-	//A value for slot i of the k'th field that differs from the field's default, so a slot the trip loses shows.
-	private static object Distinct(Field field, int k, int i)
+	//A value for scalar i of the k'th field that differs from its default, so a scalar the trip loses shows.
+	private static object Distinct(FieldType type, object initial, int k, int i)
 	{
-		object initial = field.Default.Elements[i];
-		FieldType type = field.Type;
 		if (type.Enum != null)
 			return type.Enum.Members.Count < 2 ? initial : ((int)initial + 1 + i) % type.Enum.Members.Count;
 		if (type.Primitive == Primitive.Bool)

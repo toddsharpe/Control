@@ -51,12 +51,18 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **One writer per field:** a node's own fields are its calc instances' outputs, so two instances wired to one
   field, or one wired to a field a command or machine declares, are refused, naming both. Two messages carrying
   the same field to the same receiver are refused too.
-- **Wires read what exists:** every input is wired to a field of its node, or an element in range, with the
-  port's type, so a rename or retype fails at every wire. An input written later in the cycle needs `prev`, and
+- **Wires read what exists:** every input is wired to a field of its node, a member of a struct field or an element
+  in range, with the port's type, a typedef's name included, so a rename or retype fails at every wire. An input written later in the cycle needs `prev`, and
   `prev` on one written earlier is refused.
 - **Calcs are defined and instanced:** each calc is alone in its file in the calcs directory, defined once and
   instanced by some node. Each instance has a name of its own on its node, wires only ports and params its calc
   has, wires an output to a whole field, and sets every param without a default.
+- **Constants:** each is declared once and evaluates exactly, with no loop through others, and no constant takes
+  an enum member's name. A value is checked against the type where it is used, and a time goes only where a
+  period or a tick does.
+- **Structs and typedefs:** each is declared once, a struct alone in its `.struct` file, and named apart from every
+  enum, primitive, node and generated name; no struct or typedef holds itself, or names a node's enum; a typedef
+  names one value; and a struct is never a command.
 - **Enums:** the model's are each alone in a `.enum` file, defined once, and named apart from every node, node
   type and generated name in the model's namespace, and no node's enum hides one. A trigger compares an enum or a
   bool only for equality, and an enum command's default is one of its members.

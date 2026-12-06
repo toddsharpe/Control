@@ -9,11 +9,11 @@ uses is apart, in [src/sim](../src/sim) ([Simulation](#simulation)).
 |---|---|
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
-| `Wire.h` | `Put`, `Get` and `Same` for every field type, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
+| `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |
-| `Print.h` | `Print` and `PrintText`, which a machine's trace uses |
+| `Print.h` | `Print` and `PrintText`, which a machine's trace uses, a struct as `{a,b}` |
 | `Platform.h` | what a platform defines: `Init`, `Write`, `GetTime`, `SleepUntil` and `Stopping` |
 | `Service.h` | `service_t`, a service's name, address and port, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |

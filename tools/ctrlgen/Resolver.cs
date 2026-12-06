@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text.RegularExpressions;
 
 namespace Ctrlgen;
@@ -44,6 +45,7 @@ public sealed class Resolver
 	private readonly Diagnostics _d;
 	private readonly int _mtu;
 	private readonly Model _model;
+	private readonly Evaluator _evaluator;
 	private readonly Dictionary<(Node, string), Field> _derived = new();
 
 	//Every physical node's declarations, expanded from its node's.
@@ -64,6 +66,7 @@ public sealed class Resolver
 		_d = diagnostics;
 		_mtu = mtu;
 		_model = new Model { Namespace = ns };
+		_evaluator = new Evaluator(diagnostics);
 	}
 
 	//Resolves and checks a model; the result is only fit to emit when the diagnostics hold no errors.
@@ -71,9 +74,11 @@ public sealed class Resolver
 	{
 		Resolver resolver = new(ns, mtu, diagnostics);
 		resolver.Services(syntax);
+		resolver.Constants(syntax);
 		resolver.Definitions(syntax);
 		resolver.Nodes();
 		resolver.Enums(syntax);
+		resolver.Types(syntax);
 		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
 		resolver.Calcs(syntax);
 		resolver.CalcUses();
@@ -284,6 +289,121 @@ public sealed class Resolver
 	{
 		Node node = _model.Find(n.Name);
 		return node != null && node.Location == n.Location ? node : null;
+	}
+
+	//Declares the model's constants and evaluates each, so one nothing names still reports its errors.
+	private void Constants(ModelSyntax syntax)
+	{
+		foreach (ConstantSyntax c in syntax.Constants)
+		{
+			if (CheckIdentifier(c.Name, c.Location, "constant name"))
+				_evaluator.Declare(c);
+		}
+		_evaluator.Settle();
+	}
+
+	//Makes the model's typedefs and structs, each after any it names, refusing one that holds itself.
+	private void Types(ModelSyntax syntax)
+	{
+		Dictionary<string, object> declared = new();
+		foreach (object t in syntax.Aliases.Cast<object>().Concat(syntax.Structs))
+		{
+			(string name, Location location, string kind) = t is AliasSyntax a ? (a.Name, a.Location, "typedef") : (((StructSyntax)t).Name, ((StructSyntax)t).Location, "struct");
+			if (!CheckIdentifier(name, location, $"{kind} name"))
+				continue;
+			if (declared.TryGetValue(name, out object first))
+			{
+				_d.Error(location, $"type '{name}' is declared twice, first at {(first is AliasSyntax f ? f.Location : ((StructSyntax)first).Location)}");
+				continue;
+			}
+			if (Primitives.TryParse(name, out _) || _model.FindEnum(name) != null)
+			{
+				_d.Error(location, $"{kind} '{name}' takes the name of {(_model.FindEnum(name) != null ? "an enum of the model's" : "a primitive")}");
+				continue;
+			}
+			if (ModelReserved.Contains(name) || _model.Definitions.Any(i => Node.Pascal(i.Name) == name) || _model.Nodes.Any(i => i.Namespace == name) || name.StartsWith("RoundTrip_"))
+			{
+				_d.Error(location, $"{kind} '{name}' takes a name the model's namespace already holds, for a node or the generated code");
+				continue;
+			}
+			NodeDefinition hiding = _model.Definitions.FirstOrDefault(i => i.Scope?.FindEnum(name) != null);
+			if (hiding != null)
+			{
+				_d.Error(location, $"{hiding.Name}'s enum '{name}' would hide the model's {kind} wherever {hiding.Name} names it alone; name one of them something else");
+				continue;
+			}
+			declared[name] = t;
+		}
+
+		List<string> resolving = new();
+		HashSet<string> done = new();
+		void Define(string name)
+		{
+			if (!declared.TryGetValue(name, out object t) || done.Contains(name))
+				return;
+			if (resolving.Contains(name))
+			{
+				Location at = t is AliasSyntax a ? a.Location : ((StructSyntax)t).Location;
+				_d.Error(at, $"type '{name}' holds itself, through {string.Join(" and ", resolving.SkipWhile(i => i != name).Append(name))}");
+				done.Add(name);
+				return;
+			}
+
+			resolving.Add(name);
+			if (t is AliasSyntax alias)
+			{
+				Define(alias.Target.Name);
+				FieldType target = alias.Target.Name.Contains('.') ? null : ResolveType(alias.Target, null);
+				if (alias.Target.Name.Contains('.'))
+					_d.Error(alias.Location, $"typedef '{name}' names {alias.Target.Name}, a node's enum; a typedef names a primitive, or an enum, typedef or struct of the model's");
+				else if (target != null && target.IsArray)
+					_d.Error(alias.Location, $"typedef '{name}' is a {target}; a typedef names one value, and the field it types gives any extents");
+				else if (target != null)
+					_model.Aliases.Add(new AliasType(name, target, alias.Location));
+			}
+			else
+			{
+				StructSyntax s = (StructSyntax)t;
+				StructType type = new(name, s.Location);
+				foreach (FieldSyntax m in s.Members)
+				{
+					Define(m.Type.Name);
+					if (!CheckIdentifier(m.Name, m.Location, "member name"))
+						continue;
+					if (m.Name == "Each")
+					{
+						_d.Error(m.Location, $"struct '{name}' has a member named Each, which its generated code names the function walking its members");
+						continue;
+					}
+					if (type.Members.Any(i => i.Name == m.Name))
+					{
+						_d.Error(m.Location, $"struct '{name}' has two members named '{m.Name}'");
+						continue;
+					}
+					if (m.Type.Name.Contains('.'))
+					{
+						_d.Error(m.Location, $"member '{m.Name}' is a {m.Type.Name}, a node's enum; a struct's member is a primitive, or an enum, typedef or struct of the model's");
+						continue;
+					}
+
+					FieldType member = ResolveType(m.Type, null);
+					if (member == null)
+						continue;
+					Value value = m.Default == null ? Value.Default(member) : Value.Parse(m.Default, member, _evaluator, _d, $"'{m.Name}'");
+					if (value != null)
+						type.Members.Add(new StructMember(m.Name, member, value, m.Location));
+				}
+				if (s.Members.Count == 0)
+					_d.Error(s.Location, $"struct '{name}' has no members");
+				else
+					_model.Structs.Add(type);
+			}
+			resolving.Remove(name);
+			done.Add(name);
+		}
+
+		foreach (string name in declared.Keys)
+			Define(name);
 	}
 
 	//The names the model's own namespace holds, which no enum of the model's may take.
@@ -509,15 +629,10 @@ public sealed class Resolver
 		FieldType type = ResolveType(t, null);
 		if (type == null)
 			return;
-		if (role == PortRole.Param && type.IsArray)
-		{
-			_d.Error(location, $"param '{name}' is a {type}; a param is one value");
-			return;
-		}
 
-		Value initial = role == PortRole.Input ? null : role == PortRole.Param && value == null ? null : Value.Zero(type);
+		Value initial = role == PortRole.Input ? null : role == PortRole.Param && value == null ? null : Value.Default(type);
 		string param = null;
-		Port source = value is { IsList: false } && role == PortRole.Output ? calc.Params.FirstOrDefault(i => i.Name == value.Items[0]) : null;
+		Port source = value is { Expr: NameSyntax start } && role == PortRole.Output ? calc.Params.FirstOrDefault(i => i.Name == start.Name) : null;
 		if (source != null)
 		{
 			if (source.Type.Schema != type.Schema)
@@ -530,7 +645,7 @@ public sealed class Resolver
 		}
 		else if (value != null)
 		{
-			initial = Value.Parse(value, type, _d, $"'{name}'");
+			initial = Value.Parse(value, type, _evaluator, _d, $"'{name}'");
 			if (initial == null)
 				return;
 		}
@@ -595,7 +710,7 @@ public sealed class Resolver
 						continue;
 					}
 
-					Value value = output.Param == null ? output.Default : use.Params[calc.Params.FindIndex(i => i.Name == output.Param)] ?? Value.Zero(output.Type);
+					Value value = output.Param == null ? output.Default : use.Params[calc.Params.FindIndex(i => i.Name == output.Param)] ?? Value.Default(output.Type);
 					Field field = new() { Name = global, Type = output.Type, Default = value, Kind = FieldKind.Own, Location = location, Node = node, Calc = use };
 					node.Own.Add(field);
 					use.Outputs.Add(field);
@@ -637,7 +752,7 @@ public sealed class Resolver
 				if (b.Indices.Count > 0)
 					_d.Error(b.Location, $"param '{param.Name}' takes a value, not a field");
 				else
-					value = Value.Parse(b.Value, param.Type, _d, $"param '{param.Name}'");
+					value = Value.Parse(b.Value, param.Type, _evaluator, _d, $"param '{param.Name}'");
 			}
 			else if (value == null)
 			{
@@ -688,14 +803,13 @@ public sealed class Resolver
 				IReadOnlyList<int> indices = binding?.Indices ?? Array.Empty<int>();
 				Location location = binding?.Location ?? input.Location;
 				string wired = indices.Count == 0 ? global : $"{global}[{string.Join(", ", indices)}]";
-				Field field = node.Find(global);
+				Field field = Reach(node, global, out string member, out FieldType type);
 				if (field == null)
 				{
 					_d.Error(location, $"calc '{use}' reads '{global}', which is not a field of {node.Name}{Suggest(global, node)}");
 					continue;
 				}
 
-				FieldType type = field.Type;
 				if (indices.Count > 0)
 				{
 					if (indices.Count != type.Extents.Count || indices.Where((i, d) => i < 0 || i >= type.Extents[d]).Any())
@@ -722,9 +836,43 @@ public sealed class Resolver
 				else if (later == null && input.Prev)
 					_d.Error(location, $"calc '{use}' reads '{wired}' with prev, but on {node.Name} it is written before {use} runs, so it holds this cycle's value; read it with input");
 
-				use.Inputs.Add(new Wire(field, indices, location));
+				use.Inputs.Add(new Wire(field, member, indices, location));
 			}
 		}
+	}
+
+	//The field a path names, or the field holding the struct member it names, with the member's path below the field and its type; null when it names neither.
+	private static Field Reach(Node node, string path, out string member, out FieldType type)
+	{
+		member = null;
+		type = null;
+		Field field = node.Find(path);
+		if (field != null)
+		{
+			type = field.Type;
+			return field;
+		}
+
+		string[] parts = path.Split('.');
+		for (int k = parts.Length - 1; k > 0; k--)
+		{
+			field = node.Find(string.Join('.', parts[..k]));
+			if (field == null)
+				continue;
+
+			FieldType at = field.Type;
+			foreach (string part in parts[k..])
+			{
+				StructMember inner = at.IsArray ? null : at.Struct?.Members.FirstOrDefault(i => i.Name == part);
+				if (inner == null)
+					return null;
+				at = inner.Type;
+			}
+			member = string.Join('.', parts[k..]);
+			type = at;
+			return field;
+		}
+		return null;
 	}
 
 	//Refuses a phase's flag that gates no calc instance and that nothing reads, which is most likely an instance's name misspelled.
@@ -798,13 +946,13 @@ public sealed class Resolver
 				FieldType type = ResolveType(f.Type, node);
 				if (type == null)
 					continue;
-				if (type.IsArray)
+				if (!type.IsScalar)
 				{
 					_d.Error(f.Location, $"command '{f.Name}' is a {type}; a command is one value, a primitive or an enum");
 					continue;
 				}
 
-				Value value = f.Default == null ? Value.Zero(type) : Value.Parse(f.Default, type, _d, $"'{f.Name}'");
+				Value value = f.Default == null ? Value.Default(type) : Value.Parse(f.Default, type, _evaluator, _d, $"'{f.Name}'");
 				if (value == null)
 					continue;
 
@@ -886,7 +1034,7 @@ public sealed class Resolver
 				if (type == null)
 					continue;
 
-				Value value = f.Default == null ? Value.Zero(type) : Value.Parse(f.Default, type, _d, $"'{f.Name}'");
+				Value value = f.Default == null ? Value.Default(type) : Value.Parse(f.Default, type, _evaluator, _d, $"'{f.Name}'");
 				if (value != null)
 					machine.Outputs.Add(AddMachineField(machine, f.Name, type, f.Location, value));
 			}
@@ -906,7 +1054,7 @@ public sealed class Resolver
 		{
 			Name = $"{machine.Name}.{name}",
 			Type = type,
-			Default = value ?? Value.Zero(type),
+			Default = value ?? Value.Default(type),
 			Kind = FieldKind.Machine,
 			Location = location,
 			Node = machine.Node,
@@ -1065,9 +1213,20 @@ public sealed class Resolver
 			}
 		}
 
-		if (m.Period <= 0 || m.Period % sender.Period != 0)
+		object every = _evaluator.Evaluate(m.Period, out string error);
+		if (every == null)
 		{
-			_d.Error(m.Location, $"{full} is sent every {m.Period} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
+			_d.Error(m.Location, $"{full}'s period: {error}");
+			return null;
+		}
+		if (every is not Time time)
+		{
+			_d.Error(m.Location, $"{full} is sent every '{m.Period}', which is not a time; give it a unit, such as 20ms");
+			return null;
+		}
+		if (time.Nanoseconds <= 0 || time.Nanoseconds > long.MaxValue || time.Nanoseconds % sender.Period != 0)
+		{
+			_d.Error(m.Location, $"{full} is sent every {time.Nanoseconds} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
 		if (m.Patterns.Count == 0)
@@ -1089,7 +1248,7 @@ public sealed class Resolver
 			Name = m.Name,
 			Sender = sender,
 			Receivers = receivers,
-			Period = m.Period,
+			Period = (long)time.Nanoseconds,
 			Telemetry = m.Telemetry,
 			Service = service,
 			Location = m.Location,
@@ -1149,7 +1308,7 @@ public sealed class Resolver
 	{
 		if (!_derived.TryGetValue((node, name), out Field field))
 		{
-			field = new Field { Name = name, Type = type, Default = value ?? Value.Zero(type), Kind = kind, Location = location, Node = node };
+			field = new Field { Name = name, Type = type, Default = value ?? Value.Default(type), Kind = kind, Location = location, Node = node };
 			_derived[(node, name)] = field;
 		}
 
@@ -1213,30 +1372,30 @@ public sealed class Resolver
 				List<Condition> conditions = new();
 				foreach (ConditionSyntax c in t.Conditions)
 				{
-					Field field = node.Find(c.Field);
+					Field field = Reach(node, c.Field, out string member, out FieldType type);
 					if (field == null)
 					{
 						_d.Error(c.Location, $"trigger '{t.Name}' reads '{c.Field}', which is not a field of {node.Name}{Suggest(c.Field, node)}");
 						continue;
 					}
-					if (field.Type.IsArray)
+					if (!type.IsScalar)
 					{
-						_d.Error(c.Location, $"trigger '{t.Name}' reads '{c.Field}', a {field.Type}; compare one value");
+						_d.Error(c.Location, $"trigger '{t.Name}' reads '{c.Field}', a {type}; compare one value");
 						continue;
 					}
-					if ((field.Type.Enum != null || field.Type.Primitive == Primitive.Bool) && c.Op is not "==" and not "!=")
+					if ((type.Enum != null || type.Primitive == Primitive.Bool) && c.Op is not "==" and not "!=")
 					{
-						_d.Error(c.Location, $"trigger '{t.Name}' compares '{c.Field}', a {field.Type}, by {c.Op}; an enum or a bool compares only by == or !=");
+						_d.Error(c.Location, $"trigger '{t.Name}' compares '{c.Field}', a {type}, by {c.Op}; an enum or a bool compares only by == or !=");
 						continue;
 					}
 
-					object threshold = Value.ParseElement(c.Value, field.Type, out string error);
+					object threshold = _evaluator.Element(c.Value, type, out string error);
 					if (threshold == null)
 					{
 						_d.Error(c.Location, $"trigger '{t.Name}': {error}");
 						continue;
 					}
-					conditions.Add(new Condition(field, c.Op, threshold, c.Location));
+					conditions.Add(new Condition(field, member, type, c.Op, threshold, c.Location));
 				}
 
 				machine.Triggers.Add(new Trigger(t.Name, t.Command, conditions, t.Location));
@@ -1266,6 +1425,9 @@ public sealed class Resolver
 				for (int i = 0; i < s.Events.Count; i++)
 				{
 					EventSyntax e = s.Events[i];
+					int tick = Tick(e, node);
+					if (tick < 0)
+						continue;
 					if (e.Timeout != null)
 					{
 						if (i != s.Events.Count - 1)
@@ -1274,7 +1436,7 @@ public sealed class Resolver
 							_d.Error(e.Location, $"state '{s.Name}' times out on {e.Timeout}, which it does not act on");
 						if (!raised.Contains(e.Timeout))
 							raised.Add(e.Timeout);
-						state.Events.Add(new Event(e.Tick, null, null, e.Timeout, e.Location));
+						state.Events.Add(new Event(tick, null, null, e.Timeout, e.Location));
 						continue;
 					}
 
@@ -1285,9 +1447,9 @@ public sealed class Resolver
 						continue;
 					}
 
-					Value value = Value.Parse(e.Value, output.Type, _d, $"'{e.Output}'");
+					Value value = Value.Parse(e.Value, output.Type, _evaluator, _d, $"'{e.Output}'");
 					if (value != null)
-						state.Events.Add(new Event(e.Tick, output, value, null, e.Location));
+						state.Events.Add(new Event(tick, output, value, null, e.Location));
 				}
 
 				if (s.Phase != null && !m.Phases.Any(p => p.Name == s.Phase))
@@ -1325,6 +1487,31 @@ public sealed class Resolver
 			foreach (StateSyntax s in m.States.Where(s => !reached.Contains(s.Name)))
 				_d.Error(s.Location, $"state '{s.Name}' is unreachable from '{m.States[0].Name}'");
 		}
+	}
+
+	//An event's tick: a count of cycles, or a time that is a whole number of the node's cycles; -1 once its error is reported.
+	private int Tick(EventSyntax e, Node node)
+	{
+		object at = _evaluator.Evaluate(e.Tick, out string error);
+		if (at == null)
+		{
+			_d.Error(e.Location, $"an event's tick: {error}");
+			return -1;
+		}
+
+		BigInteger tick = at switch
+		{
+			BigInteger count => count,
+			Time time when time.Nanoseconds % node.Period == 0 => time.Nanoseconds / node.Period,
+			_ => -1
+		};
+		if (tick < 0 || tick > int.MaxValue)
+		{
+			string what = at is Time t ? $"{t.Nanoseconds} ns, which is not a whole number of {node.Name}'s {node.Period} ns cycles" : $"'{e.Tick}', which is not a count of cycles";
+			_d.Error(e.Location, $"an event is at {what}");
+			return -1;
+		}
+		return (int)tick;
 	}
 
 	private bool CheckCommand(string command, Location location)
@@ -1393,6 +1580,14 @@ public sealed class Resolver
 				Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
 		}
 
+		IEnumerable<EnumType> enums = _model.Enums.Concat(_model.Definitions.SelectMany(i => i.Scope?.Enums ?? new List<EnumType>()));
+		foreach (ConstantSyntax c in _evaluator.Constants)
+		{
+			EnumType holder = enums.FirstOrDefault(i => i.Members.Contains(c.Name));
+			if (holder != null)
+				_d.Error(c.Location, $"constant '{c.Name}' has the name of {holder.SchemaName}'s member {c.Name}, so a value naming it could mean either");
+		}
+
 		foreach (NodeDefinition definition in _model.Definitions)
 		{
 			HashSet<string> scope = new() { "Name" };
@@ -1429,14 +1624,25 @@ public sealed class Resolver
 
 	private FieldType ResolveType(TypeSyntax t, Node node)
 	{
-		if (t.Extents.Any(i => i <= 0))
+		List<int> extents = new();
+		foreach (ExprSyntax e in t.Extents)
 		{
-			_d.Error(t.Location, $"'{t}': an array's extents are positive");
-			return null;
+			object extent = _evaluator.Evaluate(e, out string error);
+			if (extent == null)
+			{
+				_d.Error(t.Location, $"'{t}': {error}");
+				return null;
+			}
+			if (extent is not BigInteger count || count <= 0 || count > int.MaxValue)
+			{
+				_d.Error(t.Location, $"'{t}': an array's extents are positive");
+				return null;
+			}
+			extents.Add((int)count);
 		}
 
 		if (Primitives.TryParse(t.Name, out Primitive primitive))
-			return new FieldType(primitive, null, t.Extents);
+			return new FieldType(primitive, null, extents);
 
 		EnumType type;
 		int dot = t.Name.IndexOf('.');
@@ -1444,15 +1650,19 @@ public sealed class Resolver
 			type = node?.FindEnum(t.Name) ?? _model.FindEnum(t.Name);
 		else
 			type = (_model.Find(t.Name[..dot]) ?? _model.Definitions.FirstOrDefault(i => i.Name == t.Name[..dot])?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
+		if (type != null)
+			return new FieldType(Primitive.U32, type, extents);
 
-		if (type == null)
-		{
-			string enums = node == null ? "an enum of the model's, or <Node>.<Enum>, the way a calc names a node's" : $"an enum of {node.Name}'s or the model's, or <Node>.<Enum>";
-			_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, {enums}");
-			return null;
-		}
+		AliasType alias = dot < 0 ? _model.FindAlias(t.Name) : null;
+		if (alias != null)
+			return new FieldType(alias, extents);
+		StructType @struct = dot < 0 ? _model.FindStruct(t.Name) : null;
+		if (@struct != null)
+			return new FieldType(@struct, extents);
 
-		return new FieldType(Primitive.U32, type, t.Extents);
+		string enums = node == null ? "an enum of the model's, or <Node>.<Enum>, the way a calc names a node's" : $"an enum of {node.Name}'s or the model's, or <Node>.<Enum>";
+		_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, a typedef or struct of the model's, {enums}");
+		return null;
 	}
 
 	private bool CheckPath(string name, Location location, string what)
@@ -1508,7 +1718,7 @@ public sealed class Resolver
 		return best == null ? "" : $" (did you mean '{best}'?)";
 	}
 
-	private static int Distance(string a, string b)
+	internal static int Distance(string a, string b)
 	{
 		int[] previous = Enumerable.Range(0, b.Length + 1).ToArray();
 		for (int i = 1; i <= a.Length; i++)

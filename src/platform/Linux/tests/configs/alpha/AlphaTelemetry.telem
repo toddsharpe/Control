@@ -31,3 +31,6 @@ telemetry AlphaTelemetry 100_000_000ns
 	Cmd.Gain
 	Cmd.Offset
 	Cmd.Band
+	All.Pose
+	Pairs
+	Seq.Signal

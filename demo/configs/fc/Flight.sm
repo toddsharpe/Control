@@ -27,7 +27,7 @@ state Armed phase Pad
 state Ignition phase Ignition
 	LIFTOFF -> Boost
 	NOLIGHT -> Abort
-	at 300 timeout NOLIGHT
+	at 3s timeout NOLIGHT
 
 state Boost phase Boost
 	BURNOUT -> Coast

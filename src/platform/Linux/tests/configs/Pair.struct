@@ -1,0 +1,4 @@
+# Two members of unlike sizes, so the C++ struct has padding its frame does not.
+struct Pair
+	u8   Low = 1
+	i32  Count = -3

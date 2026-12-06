@@ -22,8 +22,9 @@ void Check::Calc::Counter::Run(const Outputs& out, State& self, const Params& pa
 void Check::Calc::Notice::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*
-	 * Step 1: Copy how many Data frames came, and note once any has.
+	 * Step 1: Copy how many Data frames came and the height alpha1's pose holds, and note once any frame has.
 	 */
 	out.Count = in.Rx.alpha1.Data.Count;
+	out.Top = in.Height;
 	out.Seen = in.Rx.alpha1.Data.Count > 0;
 }

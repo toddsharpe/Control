@@ -20,17 +20,14 @@ void Demo::Calc::Nav::Run(const Inputs& in, const Outputs& out, const Control::c
 	const float dt = cycle.Dt();
 	out.Nav.Velocity = (in.Baro.Altitude - out.Nav.Altitude) / dt;
 	out.Nav.Altitude = in.Baro.Altitude;
-	for (int axis = 0; axis < 2; axis++)
-	{
-		out.Nav.Rate[axis] = in.Imu.Gyro[axis];
-		out.Nav.Angle[axis] += in.Imu.Gyro[axis] * dt;
-	}
+	out.Nav.Rate = { in.Imu.Gyro[0], in.Imu.Gyro[1] };
+	out.Nav.Angle.Pitch += out.Nav.Rate.Pitch * dt;
+	out.Nav.Angle.Yaw += out.Nav.Rate.Yaw * dt;
 	out.Stats.Apogee = std::max(out.Stats.Apogee, out.Nav.Altitude);
 }
 
 void Demo::Calc::Guide::Run(const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	self.BoostTime += cycle.Dt();
-	out.Gnc.Target[0] = self.BoostTime < VERTICAL ? 0.0f : PITCH_OVER;
-	out.Gnc.Target[1] = 0.0f;
+	out.Gnc.Target = { self.BoostTime < VERTICAL ? 0.0f : PITCH_OVER, 0.0f };
 }

@@ -52,9 +52,12 @@ public class DefinitionTest
 	}
 
 	[TestMethod]
-	public void APeriodIsInNanoseconds()
+	public void APeriodIsATime()
 	{
-		Harness.Fails("expected a period in nanoseconds such as 20000000ns, found '10Hz'", Harness.Model("share M\n", ("M.share", "share M -> b 10Hz on S\n\tCount\n")));
+		Harness.Fails("a1.M's period: '10Hz' has the unit 'Hz'; a time takes ns, us, ms or s", Harness.Model("share M\n", ("M.share", "share M -> b 10Hz on S\n\tCount\n")));
+		Harness.Fails("a1.M is sent every '20', which is not a time; give it a unit, such as 20ms", Harness.Model("share M\n", ("M.share", "share M -> b 20 on S\n\tCount\n")));
+		Assert.AreEqual(20_000_000L, Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tCount\n"))).Model.Messages[0].Period);
+		Assert.AreEqual(30_000_000L, Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b 3 * Tick on S\n\tCount\n"), ("rates.const", "const Tick = 0.01s\n"))).Model.Messages[0].Period);
 		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b 20_000_000ns on S\n\tCount\n")));
 		Assert.AreEqual(20_000_000L, result.Model.Messages[0].Period);
 	}

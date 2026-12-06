@@ -17,14 +17,15 @@ Messages between nodes and telemetry to the ground are the same frame, so one de
 | 36 | 16 | one fragment of the schema's DEFLATE'd stream |
 | 52 | | the payload: each field end to end in schema order, no padding |
 
-- **The schema** spells each enum, then each field as `type:name`:
+- **The schema** declares each type the fields name, each after any it names, then each field as `type:name`:
 
   ```
-  e:[Init|Pad|Armed]:fc.Flight_State;fc.Flight_State:Flight.CurrentState;f32:Baro.Altitude;f32[3]:Imu.Accel
+  e:[Init|Pad|Armed]:fc.Flight_State;t:f32:Meters;s:[f32:Pitch,f32:Yaw]:Axes;fc.Flight_State:Flight.CurrentState;Meters:Nav.Altitude;Axes:Nav.Angle;f32[3]:Imu.Accel
   ```
 
-  An enum is named alone when the model declares it, and by its node otherwise, and travels as its
-  u32 ordinal. A bool is one byte, and an array runs its elements end to end, row by row.
+  An enum (`e:`) is named alone when the model declares it, and by its node otherwise, and travels as its
+  u32 ordinal. A typedef (`t:`) travels as its target, and a struct (`s:`) as its members end to end, with no
+  padding. A bool is one byte, and an array runs its elements end to end, row by row.
 - **The stream** is the text as raw DEFLATE, zero-padded to whole 16-byte fragments. Frame *n* of a message
   carries fragment *n* mod the count, so a listener has the whole schema after one rotation.
 - **ctrlgen computes all of it** (the text, the MD5, the stream), and the generated spec holds it as constants.

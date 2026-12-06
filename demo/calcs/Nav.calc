@@ -1,11 +1,11 @@
 # Navigation: altitude and climb from the barometer, pitch and yaw from the gyros, and the highest altitude so far.
 calc Nav
 
-input  f32     Baro.Altitude
+input  Meters  Baro.Altitude
 input  f32[2]  Imu.Gyro
 
-output f32     Nav.Altitude
+output Meters  Nav.Altitude
 output f32     Nav.Velocity
-output f32[2]  Nav.Angle
-output f32[2]  Nav.Rate
-output f32     Stats.Apogee
+output Axes    Nav.Angle
+output Axes    Nav.Rate
+output Meters  Stats.Apogee

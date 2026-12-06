@@ -2,19 +2,19 @@
 
 A model is a `configs` directory of text files and, beside it, a `calcs` directory of the calcs its nodes
 instance, their subfolders' included, each read in path order. A line holds one statement, a `#` starts a comment,
-and indentation is only for the reader. A block starts with `vehicle`, `node`, `calc`, `telemetry`, `share`,
-`commands` or `machine` and runs until the next one; a file starts outside any block.
+and indentation is only for the reader. A block starts with `vehicle`, `node`, `struct`, `calc`, `telemetry`,
+`share`, `commands` or `machine` and runs until the next one; a file starts outside any block.
 
 By convention:
 - **A subfolder per node** holds that node's files: its `.node`, its commands and machines, and the telemetry and
   shares it sends.
-- **The configs root** holds what no one node owns: the services, the vehicle's manifest, the model's enums, and
-  any telemetry or share several nodes list.
+- **The configs root** holds what no one node owns: the services, the vehicle's manifest, the model's constants,
+  enums, typedefs and structs, and any telemetry or share several nodes list.
 - **The calcs directory** holds every calc, a recipe no node owns, which any node may instance.
 
 ```
 demo/configs/
-  services.svc  Rocket.manifest
+  services.svc  Rocket.manifest  Rocket.const  units.type  Axes.struct
   fc/        Fc.node  FcCommands.cmd  Flight.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
   motor/     Motor.node  Drive.sm  MotorTelemetry.telem  MotorStatus.share
   pyro/      Pyro.node  PyroCommands.cmd  Seq.sm  PyroTelemetry.telem  PyroStatus.share
@@ -30,7 +30,10 @@ two motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 |---|---|
 | `<Vehicle>.manifest` | the vehicle and its physical nodes, by node ([Nodes and the vehicle](#nodes-and-the-vehicle)) |
 | `<Node>.node` | a node: its enums, calc instances, and the telemetry and shares it sends |
+| `*.const` | constants, any number ([Constants and expressions](#constants-and-expressions)) |
 | `<Name>.enum` | one enum of the model's ([Enums](#enums)) |
+| `*.type` | typedefs, any number ([Structs and typedefs](#structs-and-typedefs)) |
+| `<Name>.struct` | one struct of the model's ([Structs and typedefs](#structs-and-typedefs)) |
 | `calcs/<Name>.calc` | one calc; a `.calc` in the configs, or anything else in the calcs, is an error |
 | `<Name>.telem` | one telemetry |
 | `<Name>.share` | one share |
@@ -89,13 +92,13 @@ calc Nav
 calc Guide
 
 calc Pid PitchPid
-	Kp = 1.0
-	Kd = 0.6
-	Limit = 5
+	Kp = PidKp
+	Kd = PidKd
+	Limit = GimbalLimit
 	Active = Flight.Enabled.Guide
-	Setpoint = Gnc.Target[0]
-	Measurement = Nav.Angle[0]
-	Rate = Nav.Rate[0]
+	Setpoint = Gnc.Target.Pitch
+	Measurement = Nav.Angle.Pitch
+	Rate = Nav.Rate.Pitch
 	Command = Gnc.Gimbal.Pitch
 
 calc Pid YawPid
@@ -115,10 +118,11 @@ calc Pid YawPid
   - `param` is a value each instance sets or leaves at its default. An output may start at a param, as the
     demo's `Actuator` does with `output f32 Position = Start`.
 - **An instance**, `calc <Calc> [<Name>]` in a node's file, is followed by its lines, `<local> = <global>`:
-  - **A port** is wired to the node's field by name, and an input to one element of an array field as
-    `Gnc.Target[0]`. An output writes a whole field, so it takes no index. A port left out is wired to the field
-    of its own name, which suits a calc written for one node, such as `Nav`.
-  - **A param** is given a value of its type.
+  - **A port** is wired to the node's field by name. An input may read one element of an array field, as
+    `Imu.Gyro[0]`, or one member of a struct field, as `Nav.Angle.Pitch`. An output writes a whole field, so it
+    takes no index or member. A port left out is wired to the field of its own name, which suits a calc written
+    for one node, such as `Nav`.
+  - **A param** is given a value of its type ([Constants and expressions](#constants-and-expressions)).
   - **The name** is the calc's when left out, and must be given to instance a calc twice. Each instance gets a
     generated function, `RunPitchPid`, which binds its wiring and calls the calc's one `Run`, and keeps its own
     state.
@@ -131,15 +135,46 @@ calc Pid YawPid
   phase is current ([Machines](#machines)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
   `state.Baro.Altitude`.
-- **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum ([Enums](#enums)), or any of
-  them with extents, `f32[3]` or `f32[3,3]`. An output's field takes its port's type.
-- **A default** is `true` or `false`, a number (hex as `0xff`), an enum member, or for an array a braced list
-  with one value per element, row by row. One value fills every element; no default is zero, false or the
-  first member.
+- **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum ([Enums](#enums)), a typedef or
+  struct of the model's ([Structs and typedefs](#structs-and-typedefs)), or any of them with extents, `f32[3]` or
+  `f32[Rows, 3]`. An output's field takes its port's type.
+- **A default** is a value of the field's type: `true` or `false`, an expression, an enum member, or a braced
+  list. An array's list has one value per element, row by row, or a list per row. A struct's list has one
+  value per member. One value fills every element of an array; no default is zero, false, the first member or
+  each struct member's own default.
 - **Names** are C++ identifiers that are not keywords and do not end in `_t`. A field's first part may not be
   `Rx`, a node's name or one of the node's machines, which name the fields generated code adds. A calc may not be
   called `Inputs`, `Outputs`, `State`, `Params` or `Run`, which its header declares, no node may be called
   `calc`, and a node's instances have names of their own.
+
+## Constants and expressions
+
+```
+# configs/Rocket.const
+const TelemetryPeriod = 100ms
+const PidKp = 1.0
+const G = 9.81
+
+# calcs/Vehicle.calc
+output f32[3]  Imu.Accel = { 0, 0, G }
+```
+
+A constant names an exact value once, so every config that uses it says so. `.const` files hold any number of
+them, and any expression names any constant, in any order.
+- **An expression** is a number, a name or `true`/`false`, joined by `+`, `-`, `*`, `/` and `%`, with
+  parentheses. One goes wherever a value does: a default, a param, an array's extent, a trigger's threshold, an
+  event's tick and value, and a message's period.
+- **Arithmetic is exact.** Integers never overflow, and `/` gives an integer only when it divides evenly, so
+  `10 / 4` is 2.5 and refused by an integer field rather than truncated to 2. `%` takes whole numbers.
+- **A constant has no type of its own.** It takes the type of wherever it is used, and is checked there:
+  `const Big = 300` fits a `u16` and is refused by a `u8`, at the line that uses it. A name no constant has may
+  still be an enum's member, as `const Start = High`; any other is refused, with the closest constant suggested.
+- **A time** is a number with a unit: `ns`, `us`, `ms` or `s`, as `20ms` or `1.5s`. Times add and subtract,
+  scale by numbers and divide to a number, and must come to whole nanoseconds. Only a message's period and an
+  event's tick take one; anywhere else a time is refused, and so is a number where a period wants a time.
+- **Checks:** a constant is declared once, defines no loop through others, and never takes the name of an enum's
+  member, since a value naming it could then mean either. Each constant's own errors are reported at its line,
+  even when nothing uses it.
 
 ## Enums
 
@@ -164,6 +199,45 @@ each frame names it in its schema.
   as Nighthawk's does, so a decoder names every value. A command's ordinal that no member has is refused.
 - **In a trigger** an enum, like a bool, compares only by `==` or `!=`: its members have no order.
 - **In C++** it is an `enum class` of `uint32_t` in its owner's namespace, with its members' names and a `Name()`.
+
+## Structs and typedefs
+
+```
+# configs/Axes.struct
+struct Axes
+	f32 Pitch
+	f32 Yaw
+
+# configs/units.type
+type Meters = f32
+
+# calcs/Nav.calc
+input  Meters  Baro.Altitude
+output Meters  Nav.Altitude
+output Axes    Nav.Angle
+```
+
+A struct is a type of the model's: its members, one per line, each a type, a name and an optional default.
+- **Defined once,** in a `.struct` file of its own, and named alone anywhere. A member is a primitive, or an
+  enum, typedef or struct of the model's, perhaps with extents. No struct holds itself, through any number of
+  others.
+- **A whole field:** a struct is a field's type, a port's, a param's or a machine output's, and a calc writes it
+  whole. An input or a trigger may read one member, `Nav.Angle.Pitch`. A command is never a struct, since its
+  frame carries one value.
+- **On the wire** its members run end to end in order, with no padding, so `Axes` is 8 bytes. A frame's schema
+  declares it as `s:[f32:Pitch,f32:Yaw]:Axes` before its fields, and decode.py shows each member.
+- **In C++** it is a struct in the model's namespace, each member at its default, with a generated `Each` that
+  hands every member to a function in the order a frame packs them. `Control::Put`, `Get`, `Same` and `Print`
+  walk a struct through it, and a field table gives each member a row of its own, `fc1.Nav.Angle.Pitch`.
+
+A typedef, `type <Name> = <type>`, is another name for one primitive, enum or struct of the model's.
+- **Declared once,** in a `.type` file, which holds any number. It names one value; the field it types gives any
+  extents.
+- **A port reads it by name:** a `Meters` input reads a `Meters` field, never a bare `f32`, so a wire between
+  quantities of different kinds fails at the wire. Its value is its target's, and a `Meters` command travels as
+  an `f32`.
+- **On the wire** it travels as its target, and the schema declares it, as `t:f32:Meters`. In C++ it is a
+  `using` in the model's namespace.
 
 ## Nodes and the vehicle
 
@@ -225,14 +299,14 @@ many of it the vehicle has.
 
 ```
 # FcTelemetry.telem
-telemetry FcTelemetry 100_000_000ns
+telemetry FcTelemetry 100ms
 	Flight.CurrentState
 	Baro.Altitude
 	pyro.Seq.CurrentState
 	Rx.pyro.PyroStatus.Count
 
 # FcStatus.share
-share FcStatus -> pyro, ground 20_000_000ns on Links
+share FcStatus -> pyro, ground 20ms on Links
 	Flight.CurrentState
 	Baro.Altitude
 ```
@@ -242,8 +316,7 @@ Each telemetry and each share is defined once, in a `.telem` or `.share` file of
   model must have both.
 - **A share** goes to the physical nodes after `->`, on the service its `on <Service>` names. A node's name there,
   `-> Motor`, stands for every physical node of it but the sender.
-- **The period** is in nanoseconds and must be a whole number of the sending node's cycles. An underscore may
-  separate digits.
+- **The period** is a time, `20ms` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles.
 - **Each field is written out**, by its full name, once: no wildcards, so the file says exactly what travels.
   Frame order is line order.
 - **No two of a sender's frames may carry the same fields**, since a frame names only its sender and its schema's
@@ -284,7 +357,8 @@ node Fc 100Hz
 commands FcCommands
 ```
 
-Each command is a channel the ground sets by name: one primitive or one enum, no array, held in `in.Cmd.Arm`
+Each command is a channel the ground sets by name: one primitive or one enum, or a typedef of one, no array or
+struct, held in `in.Cmd.Arm`
 until the next. An enum command travels as its ordinal, and `tools/command.py` takes a member's name for it. A
 commands block is defined once, in a `.cmd` file of its own, on the service the ground sends them to, and a node
 lists the one block it takes. Each of its physical nodes gets
@@ -307,7 +381,7 @@ state Pad phase Pad
 state Landed
 	SAFE -> Safed
 	at 0 Recovery.Beacon = true
-	at 300 timeout SAFE
+	at 3s timeout SAFE
 
 phase Pad:
 phase Coast: ApogeeDetect
@@ -322,7 +396,7 @@ the machine after the node's calcs rather than before them.
 
 ## Generating the text
 
-A manifest covers what most models would loop for. For anything else, a file named `<name>.<ext>.gen` is any
+A manifest and constants cover what most models would loop for. For anything else, a file named `<name>.<ext>.gen` is any
 program, given a `#!` line and made executable. ctrlgen runs it from its own folder and reads what it prints as
 `<name>.<ext>`. The expanded file lands at the same place under `build/gen/<namespace, lowercased>/configs/`, or `calcs/` for a
 `.calc.gen`, where errors point and where it can be read:

@@ -24,6 +24,8 @@ public static class ModelJson
 				multicast = service.IsMulticast
 			}),
 			enums = model.Enums.Concat(model.Definitions.SelectMany(i => i.Scope.Enums)).Concat(model.Nodes.SelectMany(i => i.Enums)).Select(i => new { name = i.SchemaName, members = i.Members }),
+			types = model.Aliases.Select(i => new { name = i.Name, type = i.Target.Schema }),
+			structs = model.Structs.Select(i => new { name = i.Name, members = i.Members.Select(j => new { name = j.Name, type = j.Type.Schema }) }),
 			nodes = model.Nodes.Select(node => new
 			{
 				name = node.Name,
