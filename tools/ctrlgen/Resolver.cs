@@ -58,7 +58,10 @@ public sealed class Resolver
 	private VehicleSyntax _vehicle;
 	private readonly List<string> _manifest = new();
 
-	//Each calc instance's lines by local name, which its inputs are wired by once every field exists.
+	//The nodes each share's name says it goes between, <Sender>_to_<Receiver>, by their nodes' names.
+	private readonly Dictionary<MessageDefinition, (NodeDefinition Sender, NodeDefinition Receiver)> _routes = new();
+
+	//Each calc instance's bindings by local name, which its inputs are wired by once every field exists.
 	private readonly Dictionary<CalcUse, Dictionary<string, BindingSyntax>> _bindings = new();
 
 	//Each machine's file by name, and the machine whose enums each node's physical nodes share, holding only those enums.
@@ -162,7 +165,7 @@ public sealed class Resolver
 	{
 		if (name == null)
 		{
-			_d.Error(location, $"{what} names no service; end its line with on <Service>{ServiceList()}");
+			_d.Error(location, $"{what} names no service; give it one{ServiceList()}");
 			return null;
 		}
 
@@ -172,7 +175,7 @@ public sealed class Resolver
 		return service;
 	}
 
-	private string ServiceList() => _model.Services.Count == 0 ? "; a .svc file declares them" : $" ({string.Join(", ", _model.Services.Select(i => i.Name))})";
+	private string ServiceList() => _model.Services.Count == 0 ? "; a _svc.yaml file declares them" : $" ({string.Join(", ", _model.Services.Select(i => i.Name))})";
 
 	//Each node listens on every service carrying a frame for it, and a unicast service can have only one listener.
 	private void Listens()
@@ -232,7 +235,7 @@ public sealed class Resolver
 			NodeDefinition definition = _model.Definitions.FirstOrDefault(i => i.Name == n.Definition);
 			if (definition == null)
 			{
-				_d.Error(n.Location, $"the manifest lists node '{n.Definition}', which no .node file defines{SuggestName(n.Definition, _model.Definitions.Select(i => i.Name))}");
+				_d.Error(n.Location, $"the manifest lists node '{n.Definition}', which no _node.yaml file defines{SuggestName(n.Definition, _model.Definitions.Select(i => i.Name))}");
 				continue;
 			}
 
@@ -263,7 +266,8 @@ public sealed class Resolver
 		}
 		node.Calcs.AddRange(n.Calcs);
 		node.Telemetry.AddRange(d.Telemetry.Concat(n.Telemetry));
-		node.Shares.AddRange(d.Shares.Concat(n.Shares));
+		node.ShareTx.AddRange(d.ShareTx.Concat(n.ShareTx));
+		node.ShareRx.AddRange(d.ShareRx.Concat(n.ShareRx));
 		node.Console = d.Console;
 		_nodes.Add(node);
 	}
@@ -296,7 +300,7 @@ public sealed class Resolver
 		}
 
 		foreach (NodeDefinition definition in _model.Definitions.Where(i => i.Instances.Count == 0))
-			_d.Error(definition.Location, $"node '{definition.Name}' is in no manifest; add `node {definition.Name}` to the vehicle's");
+			_d.Error(definition.Location, $"node '{definition.Name}' is in no manifest; add it to the nodes of the vehicle's manifest");
 
 		if (_vehicle != null)
 		{
@@ -518,7 +522,7 @@ public sealed class Resolver
 			{
 				if (!_machines.TryGetValue(r.Name, out MachineSyntax m))
 				{
-					_d.Error(r.Location, $"{definition.Name} lists machine '{r.Name}', which no .sm file defines{SuggestName(r.Name, _machines.Keys)}");
+					_d.Error(r.Location, $"{definition.Name} lists machine '{r.Name}', which no _sm.yaml file defines{SuggestName(r.Name, _machines.Keys)}");
 					continue;
 				}
 				if (_shared.ContainsKey((definition, m.Name)))
@@ -581,7 +585,7 @@ public sealed class Resolver
 		}
 
 		foreach (MachineSyntax m in _machines.Values.Where(i => !listed.Contains(i.Name)))
-			_d.Error(m.Location, $"machine '{m.Name}' is listed by no node; add `machine {m.Name}` to the node file of each node that runs it");
+			_d.Error(m.Location, $"machine '{m.Name}' is listed by no node; add it to the machines of each node that runs it");
 		return machines;
 	}
 
@@ -633,17 +637,16 @@ public sealed class Resolver
 			}
 
 			long period = Period(m);
-			if (m.Gate != null)
-				CheckPath(m.Gate, m.Location, "gate");
+			foreach (string gate in m.Gates)
+				CheckPath(gate, m.Location, "gate");
 			MessageDefinition definition = new()
 			{
 				Name = m.Name,
 				Telemetry = m.Telemetry,
 				Period = period,
-				Offset = Offset(m, period),
-				Gate = m.Gate,
-				Receivers = m.Receivers,
-				Service = m.Service ?? (m.Telemetry ? TelemetryService : null),
+				Phase = Phase(m, period),
+				Gates = m.Gates,
+				Service = m.Service,
 				Location = m.Location
 			};
 			foreach (DeviceSyntax d in m.Devices)
@@ -705,21 +708,21 @@ public sealed class Resolver
 		return 0;
 	}
 
-	//How far into each period a telemetry or share goes, in nanoseconds, or 0 once its error is reported.
-	private long Offset(MessageSyntax m, long period)
+	//How far into each period a telemetry or share goes, its phase, in nanoseconds, or 0 once its error is reported.
+	private long Phase(MessageSyntax m, long period)
 	{
-		if (m.Offset == null)
+		if (m.Phase == null)
 			return 0;
 
-		object at = _evaluator.Evaluate(m.Offset, out string error);
+		object at = _evaluator.Evaluate(m.Phase, out string error);
 		if (at == null)
-			_d.Error(m.Location, $"{m.Name}'s offset: {error}");
+			_d.Error(m.Location, $"{m.Name}'s phase: {error}");
 		else if (at is Name name)
-			_d.Error(m.Location, $"{m.Name}'s offset: '{name}' names no constant");
+			_d.Error(m.Location, $"{m.Name}'s phase: '{name}' names no constant");
 		else if (at is not Time time)
-			_d.Error(m.Location, $"{m.Name} goes '{m.Offset}' into each period, which is not a time; give it a unit, such as 3ms");
+			_d.Error(m.Location, $"{m.Name}'s phase is '{m.Phase}', which is not a time; give it a unit, such as 3ms");
 		else if (time.Nanoseconds < 0 || (period > 0 && time.Nanoseconds >= period))
-			_d.Error(m.Location, $"{m.Name} goes {time.Nanoseconds} ns into each period, which is not within its {period} ns period");
+			_d.Error(m.Location, $"{m.Name}'s phase is {time.Nanoseconds} ns, which is not within its {period} ns period");
 		else
 			return (long)time.Nanoseconds;
 		return 0;
@@ -874,7 +877,7 @@ public sealed class Resolver
 				Calc calc = _model.Calcs.FirstOrDefault(i => i.Name == u.Calc);
 				if (calc == null)
 				{
-					_d.Error(u.Location, $"{node.Name} instances calc '{u.Calc}', which no .calc file defines{SuggestName(u.Calc, _model.Calcs.Select(i => i.Name))}");
+					_d.Error(u.Location, $"{node.Name} instances calc '{u.Calc}', which no _calc.yaml file defines{SuggestName(u.Calc, _model.Calcs.Select(i => i.Name))}");
 					continue;
 				}
 
@@ -884,7 +887,7 @@ public sealed class Resolver
 				CalcUse other = node.Calcs.FirstOrDefault(i => i.Name == name);
 				if (other != null)
 				{
-					_d.Error(u.Location, $"{node.Name} has two calc instances named '{name}', the first at {other.Location}{(u.Name == null ? "; name this one, as calc " + calc.Name + " <Name>" : "")}");
+					_d.Error(u.Location, $"{node.Name} has two calc instances named '{name}', the first at {other.Location}{(u.Name == null ? "; give this one a name of its own" : "")}");
 					continue;
 				}
 
@@ -925,7 +928,7 @@ public sealed class Resolver
 		}
 
 		foreach (Calc calc in _model.Calcs.Where(i => i.Uses.Count == 0))
-			_d.Error(calc.Location, $"calc '{calc.Name}' is instanced by no node; add `calc {calc.Name}` to the node file of each node that runs it");
+			_d.Error(calc.Location, $"calc '{calc.Name}' is instanced by no node; add it to the calcs of each node that runs it");
 	}
 
 	//An instance's lines by local name, each naming a port or param of its calc once; any port left out is wired to the field of its own name.
@@ -1094,7 +1097,7 @@ public sealed class Resolver
 
 				bool read = node.Calcs.Any(i => i.Inputs.Any(w => w.Field == flag))
 					|| node.Machines.Any(m => m.Triggers.Any(t => t.Conditions.Any(c => c.Field == flag)))
-					|| node.Sends.Any(m => m.Fields.Any(w => w.Field == flag) || m.Gate?.Field == flag);
+					|| node.Sends.Any(m => m.Fields.Any(w => w.Field == flag) || m.Gates.Any(w => w.Field == flag));
 				if (!read)
 					_d.Error(flag.Location, $"phase enables '{block}', which is no calc instance of {node.Name} and which nothing reads{SuggestName(block, node.Calcs.Select(i => i.Name))}");
 			}
@@ -1117,7 +1120,7 @@ public sealed class Resolver
 			CommandBlock block = _model.CommandBlocks.FirstOrDefault(i => i.Name == r.Name);
 			if (block == null)
 			{
-				_d.Error(r.Location, $"{definition.Name} lists commands '{r.Name}', which no .cmd file defines{SuggestName(r.Name, _model.CommandBlocks.Select(i => i.Name))}");
+				_d.Error(r.Location, $"{definition.Name} lists commands '{r.Name}', which no _cmd.yaml file defines{SuggestName(r.Name, _model.CommandBlocks.Select(i => i.Name))}");
 				continue;
 			}
 			listed.Add(block.Name);
@@ -1125,7 +1128,7 @@ public sealed class Resolver
 		}
 
 		foreach (CommandBlock block in _model.CommandBlocks.Where(i => !listed.Contains(i.Name)))
-			_d.Error(block.Location, $"commands '{block.Name}' are listed by no node; add `commands {block.Name}` to the node file of each node that takes them");
+			_d.Error(block.Location, $"commands '{block.Name}' are listed by no node; name it as the commands of each node that takes them");
 
 		foreach ((CommandBlock block, Node node) in blocks)
 		{
@@ -1239,6 +1242,7 @@ public sealed class Resolver
 	//Makes a message for each telemetry and share a node's file lists, each sending its definition's devices from the node's own fields.
 	private void Messages()
 	{
+		Routes();
 		HashSet<string> listed = new();
 		foreach (NodeSyntax n in _nodes)
 		{
@@ -1246,14 +1250,14 @@ public sealed class Resolver
 			if (node == null)
 				continue;
 
-			foreach ((ReferenceSyntax reference, bool telemetry) in n.Telemetry.Select(i => (i, true)).Concat(n.Shares.Select(i => (i, false))))
+			foreach ((ReferenceSyntax reference, bool telemetry) in n.Telemetry.Select(i => (i, true)).Concat(n.ShareTx.Select(i => (i, false))))
 			{
 				string kind = telemetry ? "telemetry" : "share";
 				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == reference.Name && i.Telemetry == telemetry);
 				if (definition == null)
 				{
 					IEnumerable<string> names = _model.MessageDefinitions.Where(i => i.Telemetry == telemetry).Select(i => i.Name);
-					_d.Error(reference.Location, $"{node.Name} lists {kind} '{reference.Name}', which no {(telemetry ? ".telem" : ".share")} file defines{SuggestName(reference.Name, names)}");
+					_d.Error(reference.Location, $"{node.Name} lists {kind} '{reference.Name}', which no _{(telemetry ? "telem" : "share")}.yaml file defines{SuggestName(reference.Name, names)}");
 					continue;
 				}
 
@@ -1271,8 +1275,8 @@ public sealed class Resolver
 
 		foreach (MessageDefinition definition in _model.MessageDefinitions.Where(i => !listed.Contains(i.Name)))
 		{
-			string kind = definition.Telemetry ? "telemetry" : "share";
-			_d.Error(definition.Location, $"{kind} '{definition.Name}' is listed by no node; add `{kind} {definition.Name}` to its sender's node file");
+			string list = definition.Telemetry ? "telemetry" : "share_tx";
+			_d.Error(definition.Location, $"{(definition.Telemetry ? "telemetry" : "share")} '{definition.Name}' is sent by no node; add it to its sender's {list}");
 		}
 
 		//A message may carry what another delivers, so fields settle over passes; each pass only adds, so the end is the same in any order.
@@ -1303,17 +1307,57 @@ public sealed class Resolver
 		foreach (Message message in _model.Messages)
 		{
 			message.Fields = Expand(message, true);
-			message.Gate = Gate(message);
+			message.Gates = message.Definition.Gates.Select(i => Gate(message, i)).Where(i => i != null).ToList();
 		}
 	}
 
-	//The sender's bool field a message goes only while, which may be a member of one or a copy of a peer's, or null for always.
-	private Wire Gate(Message message)
+	//Reads each share's route from its name, and checks every node listing it in share_tx is its sender and every one in share_rx its receiver.
+	private void Routes()
 	{
-		string gate = message.Definition.Gate;
-		if (gate == null)
-			return null;
+		foreach (MessageDefinition share in _model.MessageDefinitions.Where(i => !i.Telemetry))
+		{
+			(NodeDefinition, NodeDefinition)? route = null;
+			for (int at = share.Name.IndexOf("_to_", StringComparison.Ordinal); at > 0; at = share.Name.IndexOf("_to_", at + 1, StringComparison.Ordinal))
+			{
+				NodeDefinition from = _model.Definitions.FirstOrDefault(i => i.Name == share.Name[..at]);
+				NodeDefinition to = _model.Definitions.FirstOrDefault(i => i.Name == share.Name[(at + 4)..]);
+				if (from != null && to != null)
+					route = (from, to);
+			}
+			if (route == null)
+			{
+				_d.Error(share.Location, $"share '{share.Name}' is named for no route; name it <Sender>_to_<Receiver> after the nodes it goes between, as {_model.Definitions.FirstOrDefault()?.Name ?? "Fc"}_to_{_model.Definitions.Skip(1).FirstOrDefault()?.Name ?? "Pyro"}");
+				continue;
+			}
+			_routes[share] = route.Value;
+		}
 
+		foreach (NodeSyntax n in _nodes)
+		{
+			Node node = Owner(n);
+			if (node == null)
+				continue;
+
+			foreach (ReferenceSyntax reference in n.ShareTx)
+			{
+				MessageDefinition share = _model.MessageDefinitions.FirstOrDefault(i => !i.Telemetry && i.Name == reference.Name);
+				if (share != null && _routes.TryGetValue(share, out var route) && route.Sender != node.Definition)
+					_d.Error(reference.Location, $"{node.Definition.Name} lists '{share.Name}' in its share_tx, which by its name {route.Sender.Name} sends");
+			}
+			foreach (ReferenceSyntax reference in n.ShareRx)
+			{
+				MessageDefinition share = _model.MessageDefinitions.FirstOrDefault(i => !i.Telemetry && i.Name == reference.Name);
+				if (share == null)
+					_d.Error(reference.Location, $"{node.Definition.Name} lists share '{reference.Name}' in its share_rx, which no _share.yaml file defines{SuggestName(reference.Name, _model.MessageDefinitions.Where(i => !i.Telemetry).Select(i => i.Name))}");
+				else if (_routes.TryGetValue(share, out var route) && route.Receiver != node.Definition)
+					_d.Error(reference.Location, $"{node.Definition.Name} lists '{share.Name}' in its share_rx, which by its name goes to {route.Receiver.Name}");
+			}
+		}
+	}
+
+	//One of the sender's bool fields a message goes only while, which may be a member of one or a copy of a peer's.
+	private Wire Gate(Message message, string gate)
+	{
 		Field field = Reach(message.Sender, gate, out string member, out FieldType type);
 		if (field == null)
 		{
@@ -1342,7 +1386,7 @@ public sealed class Resolver
 			if (service == null)
 			{
 				if (c.Service == null)
-					_d.Error(c.Location, $"a console goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to the .svc file");
+					_d.Error(c.Location, $"a console goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to a _svc.yaml file");
 				continue;
 			}
 			if (Frame.ConsoleSize > _mtu)
@@ -1377,15 +1421,9 @@ public sealed class Resolver
 			return null;
 		}
 
-		Service service = _model.Services.FirstOrDefault(i => i.Name == m.Service);
+		Service service = FindService(m.Service, m.Location, m.Name);
 		if (service == null)
-		{
-			if (m.Telemetry && m.Service == TelemetryService)
-				_d.Error(m.Location, $"telemetry goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to the .svc file");
-			else
-				FindService(m.Service, m.Location, m.Name);
 			return null;
-		}
 
 		List<Node> receivers = new();
 		if (m.Telemetry && service.Sink)
@@ -1414,43 +1452,14 @@ public sealed class Resolver
 		}
 		else
 		{
-			bool valid = true;
-			foreach (string name in m.Receivers)
-			{
-				//A node's name sends the share to every physical node of it but the sender.
-				Node node = _model.Find(name);
-				NodeDefinition definition = node == null ? _model.Definitions.FirstOrDefault(i => i.Name == name) : null;
-				if (node == null && definition == null)
-				{
-					_d.Error(m.Location, $"share '{m.Name}' goes to '{name}', which names no node and no physical node");
-					valid = false;
-					continue;
-				}
-				if (node == sender)
-				{
-					_d.Error(listed, $"{sender.Name} cannot send '{m.Name}' to itself");
-					valid = false;
-					continue;
-				}
-
-				foreach (Node receiver in node != null ? new List<Node> { node } : definition.Instances.Where(i => i != sender))
-				{
-					if (receivers.Contains(receiver))
-					{
-						_d.Error(m.Location, $"share '{m.Name}' goes to '{receiver.Name}' twice");
-						valid = false;
-					}
-					else
-					{
-						receivers.Add(receiver);
-					}
-				}
-			}
-			if (!valid)
+			//A share goes to every physical node of its receiver whose node file lists it in share_rx, but the sender.
+			if (!_routes.TryGetValue(m, out var route) || route.Sender != sender.Definition)
 				return null;
+			receivers.AddRange(_nodes.Where(i => i.ShareRx.Any(r => r.Name == m.Name)).Select(Owner).Where(i => i != null && i != sender && i.Definition == route.Receiver).Distinct());
 			if (receivers.Count == 0)
 			{
-				_d.Error(listed, $"share '{m.Name}' from {sender.Name} goes to no node");
+				bool listing = _nodes.Any(i => i.ShareRx.Any(r => r.Name == m.Name) && Owner(i)?.Definition == route.Receiver);
+				_d.Error(listing ? listed : m.Location, listing ? $"share '{m.Name}' from {sender.Name} goes to no node" : $"share '{m.Name}' goes to {route.Receiver.Name}, whose node file lists it in no share_rx");
 				return null;
 			}
 		}
@@ -1460,9 +1469,9 @@ public sealed class Resolver
 			_d.Error(m.Location, $"{full} is sent every {m.Period} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
-		if (m.Offset % sender.Period != 0)
+		if (m.Phase % sender.Period != 0)
 		{
-			_d.Error(m.Location, $"{full} goes {m.Offset} ns into each period, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
+			_d.Error(m.Location, $"{full}'s phase is {m.Phase} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
 
@@ -1640,7 +1649,7 @@ public sealed class Resolver
 					if (e.Timeout != null)
 					{
 						if (i != s.Events.Count - 1)
-							_d.Error(e.Location, $"state '{s.Name}' times out on {e.Timeout} before the end of its event list");
+							_d.Error(e.Location, $"state '{s.Name}' times out on {e.Timeout} before the end of its sequence");
 						if (!commands.Contains(e.Timeout))
 							_d.Error(e.Location, $"state '{s.Name}' times out on {e.Timeout}, which it does not act on");
 						if (!raised.Contains(e.Timeout))
@@ -1662,7 +1671,7 @@ public sealed class Resolver
 				}
 
 				if (s.Phase != null && !m.Phases.Any(p => p.Name == s.Phase))
-					_d.Error(s.Location, $"state '{s.Name}' is in phase '{s.Phase}', which no phase line declares");
+					_d.Error(s.Location, $"state '{s.Name}' is in phase '{s.Phase}', which the machine's phases do not declare");
 
 				machine.StateList.Add(state);
 			}
@@ -1704,7 +1713,7 @@ public sealed class Resolver
 		object at = _evaluator.Evaluate(e.Tick, out string error);
 		if (at == null)
 		{
-			_d.Error(e.Location, $"an event's tick: {error}");
+			_d.Error(e.Location, $"a sequence's time: {error}");
 			return -1;
 		}
 
@@ -1717,7 +1726,7 @@ public sealed class Resolver
 		if (tick < 0 || tick > int.MaxValue)
 		{
 			string what = at is Time t ? $"{t.Nanoseconds} ns, which is not a whole number of {node.Name}'s {node.Period} ns cycles" : $"'{e.Tick}', which is not a count of cycles";
-			_d.Error(e.Location, $"an event is at {what}");
+			_d.Error(e.Location, $"a sequence's time is {what}");
 			return -1;
 		}
 		return (int)tick;

@@ -1,0 +1,9 @@
+# Members of a struct field to the ground, on alpha's odd cycles once the ground has set Go.
+name: Alpha_to_Ground
+period: 20ms
+phase: 10ms
+service: Telemetry
+gates: [Cmd.Go]
+devices:
+  - { name: Seq.Signal.Count, type: i32 }
+  - { name: Seq.Signal.Low, type: u8 }

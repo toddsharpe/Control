@@ -1,0 +1,18 @@
+# What the flight computer records onto its log from ignition on, fifty times a second, half a period after its gimbal command goes.
+name: FcLog
+period: 20ms
+phase: 10ms
+service: Log
+gates: [Flight.Log.Record]
+devices:
+  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Nav.Altitude, type: Meters }
+  - { name: Nav.Velocity, type: f32 }
+  - { name: Nav.Angle, type: Axes }
+  - { name: Nav.Rate, type: Axes }
+  - { name: Gnc.Target, type: Axes }
+  - { name: Gnc.Gimbal.Pitch, type: f32 }
+  - { name: Gnc.Gimbal.Yaw, type: f32 }
+  - { name: Imu.Accel, type: "f32[3]" }
+  - { name: Imu.Gyro, type: "f32[2]" }
+  - { name: Baro.Pressure, type: f32 }

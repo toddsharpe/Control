@@ -10,15 +10,17 @@ public class EmitTest
 {
 	private static (string, string)[] Model => new[]
 	{
-		("nodes.node", "node a 100Hz\ntelemetry At\nshare M\nenum Mode { Idle Run }\ncalc Sense\ncalc Fuse\n\tGain = 0.5\n\nnode b 50Hz\ncalc B\n\nnode Ground 10Hz\n"),
-		("net.svc", Harness.Services),
-		("Sense.calc", "calc Sense\noutput a.Mode Mode = Run\noutput f32[3] Imu.Accel\n"),
-		("Fuse.calc", "calc Fuse\nparam f32 Gain = 1\ninput f32[3] Imu.Accel\ninput a.Mode Mode\noutput f32 Fused\nstate f32 Sum\n"),
-		("B.calc", "calc B\noutput bool Seen\n"),
-		("a.sm", "machine M\nstate S phase P\nphase P: Fuse\n"),
-		("At.telem", "telemetry At 100_000_000ns\n\tf32[3] Imu.Accel\n"),
-		("M.share", "share M -> b 20_000_000ns on S\n\ta.Mode Mode\n\tf32[3] Imu.Accel\n"),
-		("a.cmd", "commands a on C\nf32 Cmd.Gain = 1\n")
+		("a_node.yaml", "name: a\nrate: 100Hz\ntelemetry: [At]\nshare_tx: [a_to_b]\nenums: [{ name: Mode, members: [Idle, Run] }]\ncalcs:\n  - calc: Sense\n  - calc: Fuse\n    bind: { Gain: 0.5 }\n"),
+		("b_node.yaml", "name: b\nrate: 50Hz\nshare_rx: [a_to_b]\ncalcs: [{ calc: B }]\n"),
+		("Ground_node.yaml", "name: Ground\nrate: 10Hz\n"),
+		("net_svc.yaml", Harness.Services),
+		("Sense_calc.yaml", "name: Sense\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"),
+		("Fuse_calc.yaml", "name: Fuse\nparams: [{ name: Gain, type: f32, default: 1 }]\ninputs:\n  - { name: Imu.Accel, type: \"f32[3]\" }\n  - { name: Mode, type: a.Mode }\noutputs: [{ name: Fused, type: f32 }]\nstate: [{ name: Sum, type: f32 }]\n"),
+		("B_calc.yaml", "name: B\noutputs: [{ name: Seen, type: bool }]\n"),
+		("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Fuse] }\n"),
+		Harness.Telem("At", "100_000_000ns", "{ name: Imu.Accel, type: \"f32[3]\" }"),
+		Harness.Share("a_to_b", "20_000_000ns", "{ name: Mode, type: a.Mode }, { name: Imu.Accel, type: \"f32[3]\" }"),
+		("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Gain, type: f32, default: 1 }]\n")
 	};
 
 	[TestMethod]
@@ -28,7 +30,7 @@ public class EmitTest
 		IrProgram program = Lowering.Lower(result.Model);
 		Assert.AreEqual(3 * 7 + 3 + 4 + 3 + 2 + 1 + 1, program.Units.Count);
 		Unit specs = program.Units.Single(i => i.Node?.Name == "a1" && i.Kind == UnitKind.Specs);
-		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "LISTENS", "At", "M", "Command" }, specs.Decls.Select(Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "LISTENS", "At", "a_to_b", "Command" }, specs.Decls.Select(Name).ToArray());
 	}
 
 	private static string Name(Decl decl) => decl switch
@@ -42,7 +44,7 @@ public class EmitTest
 	public void TheFilesAreEveryNodesHeadersThenTheModelsIndexRoundTripsAndJson()
 	{
 		GeneratorResult result = Harness.Clean(Model);
-		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/message/At.h", "t/message/M.h", "t/command/a.h", "t/model.json" }, result.Files.Keys.ToArray());
+		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/message/At.h", "t/message/a_to_b.h", "t/command/a.h", "t/model.json" }, result.Files.Keys.ToArray());
 	}
 
 	[TestMethod]
@@ -61,7 +63,7 @@ public class EmitTest
 		StringAssert.Contains(messages, "static_assert(Control::WIRE_SIZE<float[3]> == 12, \"ctrlgen and Control::Put disagree on float[3]\");");
 		StringAssert.Contains(messages, "Control::Put(&frame[52], state.Mode);");
 		StringAssert.Contains(messages, "Control::Put(&frame[56], state.Imu.Accel);");
-		StringAssert.Contains(messages, "transport.Send(M::SERVICE, frame, sizeof(frame));");
+		StringAssert.Contains(messages, "transport.Send(a_to_b::SERVICE, frame, sizeof(frame));");
 		StringAssert.Contains(messages, "case Command::Cmd_Gain::HASH:");
 	}
 

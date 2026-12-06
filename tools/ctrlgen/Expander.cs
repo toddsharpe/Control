@@ -13,14 +13,45 @@ public sealed record SourceFile(string Name, string Text);
 //Gathers a configs directory's files and the calcs directory's beside it, their subfolders' too, running each *.gen and taking what it prints as the file its name says.
 public static class Expander
 {
-	//The extensions a configs file carries; a *.gen file's name with .gen removed must end in one.
-	public static readonly string[] Extensions = { ".svc", ".manifest", ".const", ".type", ".enum", ".struct", ".node", ".telem", ".share", ".cmd", ".sm" };
+	//The kinds a configs file holds, each named by its file's suffix, as Pyro_node.yaml holds a node; a *.gen file's name with .gen removed must end in one.
+	public static readonly string[] Kinds = { "svc", "manifest", "const", "type", "enum", "struct", "node", "telem", "share", "cmd", "sm" };
 
-	//The extension every file in the calcs directory carries.
-	public const string CalcExtension = ".calc";
+	//The kind every file in the calcs directory holds.
+	public const string CalcKind = "calc";
 
-	//The extensions of the files that declare the constants, types and services a file that stands alone may name, which a render of one file reads from the configs.
-	public static readonly string[] Declaring = { ".svc", ".const", ".type", ".enum", ".struct", ".node", ".sm" };
+	//The kinds of the files that declare the constants, types and services a file that stands alone may name, which a render of one file reads from the configs.
+	public static readonly string[] Declaring = { "svc", "const", "type", "enum", "struct", "node", "sm" };
+
+	//What each kind is called where an error names one.
+	private static readonly Dictionary<string, string> Names = new()
+	{
+		["svc"] = "services",
+		["manifest"] = "manifest",
+		["const"] = "constants",
+		["type"] = "types",
+		["enum"] = "enum",
+		["struct"] = "struct",
+		["node"] = "node",
+		["telem"] = "telemetry",
+		["share"] = "share",
+		["cmd"] = "commands",
+		["sm"] = "machine",
+		["calc"] = "calc"
+	};
+
+	//The kind a file's name says it holds, <name>_<kind>.yaml, or null for none.
+	public static string KindOf(string name)
+	{
+		if (!name.EndsWith(".yaml"))
+			return null;
+		string stem = name[..^5];
+		int at = stem.LastIndexOf('_');
+		string kind = at < 1 ? null : stem[(at + 1)..];
+		return kind != null && Names.ContainsKey(kind) ? kind : null;
+	}
+
+	//What a kind is called where an error names one.
+	public static string Describe(string kind) => Names.GetValueOrDefault(kind ?? "", "model");
 
 	private static readonly TimeSpan GenTimeout = TimeSpan.FromSeconds(60);
 
@@ -42,15 +73,15 @@ public static class Expander
 		return sources;
 	}
 
-	//Reads one file a render stands alone on, running it when it is a *.gen, which must make a file of the extension given.
-	public static SourceFile LoadOne(string path, string extension, string expandDir, Diagnostics diagnostics)
+	//Reads one file a render stands alone on, running it when it is a *.gen, which must make a file of the kind given.
+	public static SourceFile LoadOne(string path, string kind, string expandDir, Diagnostics diagnostics)
 	{
 		string name = Path.GetFileName(path);
 		string produced = name.EndsWith(".gen") ? name[..^4] : name;
 		Location location = new(Relative(path), 1);
-		if (!produced.EndsWith(extension))
+		if (KindOf(produced) != kind)
 		{
-			diagnostics.Error(location, $"'{name}' is not a {extension} file");
+			diagnostics.Error(location, $"'{name}' is not a {Describe(kind)} file, <name>_{kind}.yaml");
 			return null;
 		}
 		if (!File.Exists(path))
@@ -69,7 +100,7 @@ public static class Expander
 		return new SourceFile(Relative(expanded), text);
 	}
 
-	//Reads a directory's model files, only those with an extension in only when it is given, leaving out the file at skip.
+	//Reads a directory's model files, only those of a kind in only when it is given, leaving out the file at skip.
 	private static void Read(string dir, string expandDir, bool calcs, List<SourceFile> sources, Diagnostics diagnostics, string[] only = null, string skip = null)
 	{
 		if (!Directory.Exists(dir))
@@ -91,24 +122,25 @@ public static class Expander
 
 			Location location = new(Relative(path), 1);
 			string produced = name.EndsWith(".gen") ? name[..^4] : name;
-			if ((only != null && !only.Any(produced.EndsWith)) || Path.GetFullPath(path) == skip)
+			string kind = KindOf(produced);
+			if ((only != null && !only.Contains(kind)) || Path.GetFullPath(path) == skip)
 				continue;
-			if (!calcs && produced.EndsWith(CalcExtension))
+			if (!calcs && kind == CalcKind)
 			{
 				diagnostics.Error(location, $"'{name}' is a calc, which goes in the calcs directory beside the configs");
 				continue;
 			}
-			if (calcs && !produced.EndsWith(CalcExtension))
+			if (calcs && kind != CalcKind)
 			{
-				diagnostics.Error(location, $"'{name}' is not a calc; the calcs directory holds only .calc and .calc.gen files");
+				diagnostics.Error(location, $"'{name}' is not a calc; the calcs directory holds only <name>_calc.yaml and <name>_calc.yaml.gen files");
 				continue;
 			}
 
 			if (name.EndsWith(".gen"))
 			{
-				if (!IsModelFile(produced))
+				if (kind == null)
 				{
-					diagnostics.Error(location, $"'{name}' names no model file; call it <name>.node.gen, <name>.share.gen and so on");
+					diagnostics.Error(location, $"'{name}' names no model file; call it <name>_node.yaml.gen, <name>_share.yaml.gen and so on");
 					continue;
 				}
 
@@ -120,18 +152,18 @@ public static class Expander
 				Files.WriteIfChanged(expanded, text);
 				sources.Add(new SourceFile(Relative(expanded), text));
 			}
-			else if (IsModelFile(name))
+			else if (kind != null)
 			{
 				sources.Add(new SourceFile(Relative(path), File.ReadAllText(path)));
 			}
 			else
 			{
-				diagnostics.Error(location, $"'{name}' is not a model file (.svc, .manifest, .const, .type, .enum, .struct, .node, .telem, .share, .cmd, .sm or .gen)");
+				diagnostics.Error(location, $"'{name}' is not a model file, <name>_<kind>.yaml with a kind of {string.Join(", ", Kinds)} or {CalcKind}, or a .gen making one");
 			}
 		}
 	}
 
-	public static bool IsModelFile(string name) => name.EndsWith(CalcExtension) || Extensions.Any(name.EndsWith);
+	public static bool IsModelFile(string name) => KindOf(name) != null;
 
 	//Runs one *.gen from its own directory and returns what it printed, or null after reporting why it failed.
 	private static string Run(string path, string directory, Location location, Diagnostics diagnostics)

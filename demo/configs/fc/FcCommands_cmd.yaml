@@ -1,0 +1,6 @@
+# What the ground can set on the flight computer.
+name: FcCommands
+service: Commands
+commands:
+  - { name: Cmd.Arm, type: bool }
+  - { name: Cmd.Launch, type: bool }

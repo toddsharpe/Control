@@ -10,18 +10,18 @@ public enum TokenKind
 	Symbol
 }
 
-//One token of a model line.
+//One token of a model file's scalar, an expression, a type or a field's name.
 public sealed record Token(TokenKind Kind, string Text, Location Location)
 {
 	public bool Is(string text) => Text == text;
 }
 
-//Splits one model line into tokens, a # starting a comment that runs to the end of the line.
+//Splits one scalar of a model file into tokens, a # starting a comment that runs to its end.
 public static class Lexer
 {
 	private static readonly string[] Symbols = { "->", ">=", "<=", "==", "!=", "{", "}", "[", "]", ",", "=", "<", ">", ":", "+", "-", "*", "/", "%", "(", ")" };
 
-	//Tokenizes a line, or reports the first character no token starts with and returns null.
+	//Tokenizes a scalar, or reports the first character no token starts with and returns null.
 	public static List<Token> Tokenize(string line, Location location, Diagnostics diagnostics)
 	{
 		List<Token> tokens = new();

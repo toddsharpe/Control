@@ -1,0 +1,10 @@
+name: Beta
+rate: 50Hz
+machines: [Watch]
+telemetry: [BetaTelemetry, Health]
+share_tx: [Beta_to_Alpha]
+share_rx: [Alpha_to_Beta]
+calcs:
+  - calc: Notice
+    bind:
+      Height: alpha1.All.Pose.Height

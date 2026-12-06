@@ -8,27 +8,31 @@ namespace Ctrlgen.Tests;
 public class StandaloneTest
 {
 	//A model whose a1 sends a telemetry and a share, takes a commands block and runs a machine and a calc, each naming a typedef, a constant or a's enums.
-	private static readonly (string, string)[] Model = Harness.Model("enum Mode { Idle Run }\nmachine Seq\ncommands a\ntelemetry At\nshare M\ncalc P\n",
-		("units.type", "type Meters = f32\n"),
-		("k.const", "const Every = 20ms\n"),
-		("a.sm", "machine Seq\nstate Go\n"),
-		("P.calc", "calc P\noutput a.Mode Mode = Run\noutput Meters Height\n"),
-		("At.telem", "telemetry At Every * 5\n\ta.Mode      Mode\n\tMeters      Height\n\ta.Seq_State Seq.CurrentState\n\tu32         Rx.Rejected\n"),
-		("M.share", "share M -> b Every on S\n\tMeters Height\n"),
-		("a.cmd", "commands a on C\na.Mode Cmd.Mode = Run\nMeters Cmd.Floor = 2\n"));
+	private static readonly (string, string)[] Model = Harness.Model("enums: [{ name: Mode, members: [Idle, Run] }]\nmachines: [Seq]\ncommands: a\ntelemetry: [At]\nshare_tx: [a_to_b]\ncalcs: [{ calc: P }]\n", "share_rx: [a_to_b]\n",
+		("units_type.yaml", "types:\n  Meters: f32\n"),
+		("k_const.yaml", "constants:\n  Every: 20ms\n"),
+		("a_sm.yaml", "name: Seq\nstates: [{ name: Go }]\n"),
+		("P_calc.yaml", "name: P\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Height, type: Meters }\n"),
+		Harness.Telem("At", "Every * 5", "{ name: Mode, type: a.Mode }, { name: Height, type: Meters }, { name: Seq.CurrentState, type: a.Seq_State }, { name: Rx.Rejected, type: u32 }"),
+		Harness.Share("a_to_b", "Every", "{ name: Height, type: Meters }"),
+		("a_cmd.yaml", "name: a\nservice: C\ncommands:\n  - { name: Cmd.Mode, type: a.Mode, default: Run }\n  - { name: Cmd.Floor, type: Meters, default: 2 }\n"));
 
 	//Renders one file alone, as ctrlgen --telem and its kin do, from it and the files among the others that declare constants and types.
 	private static (GeneratorResult Result, Diagnostics Diagnostics) Render(string file, params (string Name, string Text)[] files)
 	{
 		Diagnostics diagnostics = new();
-		List<SourceFile> sources = files.Where(i => i.Name == file || Expander.Declaring.Any(i.Name.EndsWith)).Select(i => new SourceFile(i.Name, i.Text)).ToList();
+		List<SourceFile> sources = files.Where(i => i.Name == file || Expander.Declaring.Contains(Expander.KindOf(i.Name))).Select(i => new SourceFile(i.Name, i.Text)).ToList();
 		return (Generator.Standalone(sources, "T", Generator.DefaultMtu, diagnostics), diagnostics);
 	}
+
+	//The base model with a1 sending b1 a share of the devices given, and more files.
+	private static (string, string)[] Sharing(string devices, params (string, string)[] more) =>
+		Harness.Model("share_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", more.Prepend(Harness.Share("a_to_b", "20ms", devices)).ToArray());
 
 	[TestMethod]
 	public void EachDeviceIsTypedSoAFrameIsItsFilesWhicheverNodeSendsIt()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry Health\n", "telemetry Health\n", ("Health.telem", "telemetry Health 100ms\n\tu32 Rx.Rejected\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [Health]\n", "telemetry: [Health]\n", Harness.Telem("Health", "100ms", "{ name: Rx.Rejected, type: u32 }")));
 		MessageDefinition health = result.Model.MessageDefinitions.Single();
 		Assert.IsTrue(result.Model.Messages.All(i => i.Definition == health));
 		Assert.AreEqual("u32:Rx.Rejected", health.Schema);
@@ -37,43 +41,44 @@ public class StandaloneTest
 		StringAssert.Contains(result.Files["t/message/Health.h"], "uint32_t Rejected = 0u;");
 		StringAssert.Contains(result.Files["t/message/Health.h"], "function(self.Rx.Rejected);");
 
-		Harness.Fails("'Count' has no type; a telemetry or share gives each device its type and name, as f32 Count, so the file stands alone", Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tCount\n")));
-		Harness.Fails("'Count' is its sender's field, so a telemetry or share line takes no default", Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tu8 Count = 3\n")));
+		Harness.Fails("device 'Count' has no type; a telemetry or share gives each device its type and name, so the file stands alone", Sharing("{ name: Count }"));
+		Harness.Fails("'default' is not one of a device's properties: name, type", Sharing("{ name: Count, type: u8, default: 3 }"));
 	}
 
 	[TestMethod]
 	public void EachNodeListingAFileHoldsEachDeviceWithTheTypeTheFileGivesIt()
 	{
-		Harness.Fails("M carries 'Count' as a f32, but a1's is a u8", Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tf32 Count\n")));
-		Harness.Fails("M carries 'Baro.Altitude' as a Meters, but a1's is a f32", Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tMeters Baro.Altitude\n"), ("units.type", "type Meters = f32\n")));
-		Harness.Fails("T carries 'Count' as a u8, but b1's is a u16", Harness.Model("telemetry T\n", "telemetry T\ncalc K\n", ("K.calc", "calc K\noutput u16 Count\n"), ("T.telem", "telemetry T 100ms\n\tu8 Count\n")));
+		Harness.Fails("a_to_b carries 'Count' as a f32, but a1's is a u8", Sharing("{ name: Count, type: f32 }"));
+		Harness.Fails("a_to_b carries 'Baro.Altitude' as a Meters, but a1's is a f32", Sharing("{ name: Baro.Altitude, type: Meters }", ("units_type.yaml", "types:\n  Meters: f32\n")));
+		Harness.Fails("T carries 'Count' as a u8, but b1's is a u16", Harness.Model("telemetry: [T]\n", "telemetry: [T]\ncalcs: [{ calc: K }]\n", ("K_calc.yaml", "name: K\noutputs: [{ name: Count, type: u16 }]\n"), Harness.Telem("T", "100ms", "{ name: Count, type: u8 }")));
 	}
 
 	[TestMethod]
 	public void AFileThatStandsAloneNamesANodesEnumByItsNode()
 	{
-		Harness.Clean(Harness.Model("enum Mode { Idle Run }\n", ("a.cmd", "commands a on C\na.Mode Cmd.Mode\n")));
-		Harness.Fails("'Mode' is not a type", Harness.Model("enum Mode { Idle Run }\n", ("a.cmd", "commands a on C\nMode Cmd.Mode\n")));
-		Harness.Fails("'a1.Mode': a commands block names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model("enum Mode { Idle Run }\n", ("a.cmd", "commands a on C\na1.Mode Cmd.Mode\n")));
-		Harness.Fails("'a1.Mode': a share names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model("enum Mode { Idle Run }\nshare M\n", ("M.share", "share M -> b 20ms on S\n\ta1.Mode Mode\n")));
-		Harness.Fails("'a1.Mode': a calc names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model("enum Mode { Idle Run }\ncalc P\n", ("P.calc", "calc P\noutput a1.Mode Mode\n")));
+		const string mode = "enums: [{ name: Mode, members: [Idle, Run] }]\n";
+		Harness.Clean(Harness.Model(mode, ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Mode, type: a.Mode }]\n")));
+		Harness.Fails("'Mode' is not a type", Harness.Model(mode, ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Mode, type: Mode }]\n")));
+		Harness.Fails("'a1.Mode': a commands block names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode, ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Mode, type: a1.Mode }]\n")));
+		Harness.Fails("'a1.Mode': a share names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode + "share_tx: [a_to_b]\n", "share_rx: [a_to_b]\n", Harness.Share("a_to_b", "20ms", "{ name: Mode, type: a1.Mode }")));
+		Harness.Fails("'a1.Mode': a calc names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode + "calcs: [{ calc: P }]\n", ("P_calc.yaml", "name: P\noutputs: [{ name: Mode, type: a1.Mode }]\n")));
 	}
 
 	[TestMethod]
 	public void AFileThatStandsAloneHasNamesItsHeaderCanHold()
 	{
-		Harness.Fails("device 'Each.Count' starts with Each, which its header names the function walking the devices", Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tu8 Each.Count\n")));
-		Harness.Fails("share 'Payload' takes the name its header gives the struct of its devices", Harness.Model("share Payload\n", ("Payload.share", "share Payload -> b 20ms on S\n\tu8 Count\n")));
-		Harness.Fails("M carries 'Baro' and 'Baro.Altitude', so one is a field and also the group holding the other", Harness.Model("share M\n", ("M.share", "share M -> b 20ms on S\n\tf32 Baro.Altitude\n\tf32 Baro\n")));
-		Harness.Fails("commands 'a' list 'Cmd.Go' twice", Harness.Model(("a.cmd", "commands a on C\nbool Cmd.Go\nbool Cmd.Go\n")));
-		Harness.Fails("'Cmd_Go' and 'Cmd.Go' both flatten to Cmd_Go, which names a command's tag", Harness.Model(("a.cmd", "commands a on C\nbool Cmd.Go\nbool Cmd_Go\n")));
+		Harness.Fails("device 'Each.Count' starts with Each, which its header names the function walking the devices", Sharing("{ name: Each.Count, type: u8 }"));
+		Harness.Fails("telemetry 'Payload' takes the name its header gives the struct of its devices", Harness.Model("telemetry: [Payload]\n", Harness.Telem("Payload", "20ms", "{ name: Count, type: u8 }")));
+		Harness.Fails("a_to_b carries 'Baro' and 'Baro.Altitude', so one is a field and also the group holding the other", Sharing("{ name: Baro.Altitude, type: f32 }, { name: Baro, type: f32 }"));
+		Harness.Fails("commands 'a' list 'Cmd.Go' twice", Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }, { name: Cmd.Go, type: bool }]\n")));
+		Harness.Fails("'Cmd_Go' and 'Cmd.Go' both flatten to Cmd_Go, which names a command's tag", Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }, { name: Cmd_Go, type: bool }]\n")));
 	}
 
 	[TestMethod]
 	public void EachFileThatStandsAloneRendersAloneToTheHeaderTheWholeModelWrites()
 	{
 		GeneratorResult whole = Harness.Clean(Model);
-		foreach ((string file, string header) in new[] { ("At.telem", "t/message/At.h"), ("M.share", "t/message/M.h"), ("a.cmd", "t/command/a.h"), ("P.calc", "t/calc/P.h") })
+		foreach ((string file, string header) in new[] { ("At_telem.yaml", "t/message/At.h"), ("a_to_b_share.yaml", "t/message/a_to_b.h"), ("a_cmd.yaml", "t/command/a.h"), ("P_calc.yaml", "t/calc/P.h") })
 		{
 			(GeneratorResult alone, Diagnostics diagnostics) = Render(file, Model);
 			Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
@@ -93,13 +98,14 @@ public class StandaloneTest
 	[TestMethod]
 	public void AFileNamingOnlyPrimitivesAndNumbersRendersWithNoConfigsAtAll()
 	{
-		(GeneratorResult alone, Diagnostics diagnostics) = Render("M.share", ("M.share", "share M -> b 20ms on S\n\tu8 Count\n\tf32[3] Imu.Accel\n"));
+		(string Name, string Text) share = Harness.Share("a_to_b", "20ms", "{ name: Count, type: u8 }, { name: Imu.Accel, type: \"f32[3]\" }");
+		(GeneratorResult alone, Diagnostics diagnostics) = Render(share.Name, share);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		StringAssert.Contains(alone.Files["t/message/M.h"], "static constexpr size_t SIZE = 65;");
-		StringAssert.Contains(alone.Files["t/message/M.h"], "float Accel[3] = { 0.0f, 0.0f, 0.0f };");
+		StringAssert.Contains(alone.Files["t/message/a_to_b.h"], "static constexpr size_t SIZE = 65;");
+		StringAssert.Contains(alone.Files["t/message/a_to_b.h"], "float Accel[3] = { 0.0f, 0.0f, 0.0f };");
 
-		(_, diagnostics) = Render("M.share", ("M.share", "share M -> b Every on S\n\tMeters Height\n"));
-		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message == "M's period: 'Every' names no constant"));
+		(_, diagnostics) = Render(share.Name, Harness.Share("a_to_b", "Every", "{ name: Height, type: Meters }"));
+		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message == "a_to_b's period: 'Every' names no constant"));
 		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.StartsWith("'Meters' is not a type")));
 	}
 }

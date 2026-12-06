@@ -3,18 +3,24 @@ using System.Text.RegularExpressions;
 
 namespace Ctrlgen.Tests;
 
-//An enum is a type like any other: the model's own in a file of its own, named alone anywhere; a command, a calc's param or a machine's output; compared for equality; and named in every schema and in model.json.
+//An enum is a type like any other: the model's own in a _enum.yaml file of its own, named alone anywhere; a command, a calc's param or a machine's output; compared for equality; and named in every schema and in model.json.
 [TestClass]
 public class EnumTest
 {
-	//A model enum, which a1's calc writes and a1's commands take.
-	private static (string, string)[] Model(params (string, string)[] more) => Harness.Model("calc C\n",
-		new[] { ("Band.enum", "enum Band { Low Mid High }\n"), ("C.calc", "calc C\nparam Band Start = Mid\noutput Band Level = Start\n"), ("a.cmd", "commands a on C\nBand Cmd.Band = High\n") }.Concat(more).ToArray());
+	//A model enum, which a1's calc writes and a1's commands take, with properties added to a's and b's files and more files.
+	private static (string, string)[] Model(string a, string b, params (string, string)[] more) => Harness.Model(a + "calcs: [{ calc: C }]\n", b, new[]
+	{
+		("Band_enum.yaml", "name: Band\nmembers: [Low, Mid, High]\n"),
+		("C_calc.yaml", "name: C\nparams: [{ name: Start, type: Band, default: Mid }]\noutputs: [{ name: Level, type: Band, default: Start }]\n"),
+		("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Band, type: Band, default: High }]\n")
+	}.Concat(more).ToArray());
+
+	private static (string, string)[] Model(params (string, string)[] more) => Model("", "", more);
 
 	[TestMethod]
 	public void AModelEnumIsNamedAloneByAnyNodeOrCalcAndTravelsByItsOwnName()
 	{
-		GeneratorResult result = Harness.Clean(Model(("At.telem", "telemetry At 100_000_000ns\n\tBand Level\n"), ("a.node", "node x 10Hz\ntelemetry At\ncalc C\n\tStart = Low\n")));
+		GeneratorResult result = Harness.Clean(Model(Harness.Telem("At", "100_000_000ns", "{ name: Level, type: Band }"), ("x_node.yaml", "name: x\nrate: 10Hz\ntelemetry: [At]\ncalcs:\n  - calc: C\n    bind: { Start: Low }\n")));
 		EnumType band = result.Model.Enums.Single();
 		Assert.IsNull(band.Owner);
 		Assert.AreSame(band, result.Model.Find("a1").Find("Level").Type.Enum);
@@ -30,15 +36,13 @@ public class EnumTest
 	}
 
 	[TestMethod]
-	public void AModelEnumIsDefinedOnceInAFileOfItsOwnAndHiddenByNoNodesEnum()
+	public void AModelEnumIsDefinedOnceAndHiddenByNoNodesEnum()
 	{
-		Harness.Fails("enum 'Band' is defined twice, first at Band.enum:1", Model(("Two.enum", "enum Band { A B }\n")));
-		Harness.Fails("an enum outside a node goes in a .enum file of its own", Model(("x.svc", "enum Gear { Up Down }\n")));
-		Harness.Fails("a .enum file holds one enum; give this one a file of its own", Model(("Gear.enum", "enum Gear { Up Down }\nenum Flap { In Out }\n")));
-		Harness.Fails("enum 'Nodes' takes a name the model's namespace already holds", Model(("Nodes.enum", "enum Nodes { A B }\n")));
-		Harness.Fails("enum 'B' takes a name the model's namespace already holds", Model(("B.enum", "enum B { X Y }\n")));
-		Harness.Fails("a's enum 'Band' would hide the model's, at Band.enum:1, wherever a names it alone", Model().Select(i => i.Item1 == "nodes.node" ? (i.Item1, i.Item2.Replace("node a 100Hz\n", "node a 100Hz\nenum Band { X Y }\n")) : i).ToArray());
-		Harness.Fails("enum 'Band' lists 'Mid' twice", Model(("Band.enum", "enum Band { Low Mid Mid }\n")).Where(i => i.Item2 != "enum Band { Low Mid High }\n").ToArray());
+		Harness.Fails("enum 'Band' is defined twice, first at Band_enum.yaml:1", Model(("Two_enum.yaml", "name: Band\nmembers: [A, B]\n")));
+		Harness.Fails("enum 'Nodes' takes a name the model's namespace already holds", Model(("Nodes_enum.yaml", "name: Nodes\nmembers: [A, B]\n")));
+		Harness.Fails("enum 'B' takes a name the model's namespace already holds", Model(("B_enum.yaml", "name: B\nmembers: [X, Y]\n")));
+		Harness.Fails("a's enum 'Band' would hide the model's, at Band_enum.yaml:1, wherever a names it alone", Model("enums: [{ name: Band, members: [X, Y] }]\n", ""));
+		Harness.Fails("enum 'Band' lists 'Mid' twice", Model().Select(i => i.Item1 == "Band_enum.yaml" ? (i.Item1, "name: Band\nmembers: [Low, Mid, Mid]\n") : i).ToArray());
 	}
 
 	[TestMethod]
@@ -49,28 +53,21 @@ public class EnumTest
 		Assert.AreEqual(2, (int)command.Default.Elements[0]);
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (Control::TakeCommand(frame, in.Cmd.Band, 3))");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"code\": 3,\\s*\"members\": \\[\\s*\"Low\""));
-		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model(("b.cmd", "commands b on C\nBand[2] Cmd.Bands\n")));
-		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model(("b.cmd", "commands b on C\nBand Cmd.Band = Top\n")));
+		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model(("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Bands, type: \"Band[2]\" }]\n")));
+		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model(("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Band, type: Band, default: Top }]\n")));
 	}
 
 	[TestMethod]
 	public void AMachineWritesAnEnumAndATriggerComparesOneOrABoolOnlyForEquality()
 	{
-		const string machine = "machine M\noutput Band Gear = Low\ntrigger up -> UP when Level != Low and Seen == true\nstate Down\n\tUP -> Up\nstate Up\n\tat 0 Gear = High\n";
-		GeneratorResult result = Harness.Clean(Model(("a.sm", machine), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")).Select(Listed).ToArray());
+		const string machine = "name: M\noutputs: [{ name: Gear, type: Band, default: Low }]\ntriggers: [{ name: up, command: UP, when: [Level != Low, b1.Seen == true] }]\nstates:\n  - { name: Down, transitions: { UP: Up } }\n  - { name: Up, sequence: [{ time: 0, set: { Gear: High } }] }\n";
+		static (string, string)[] Sharing(string text) => Model("share_rx: [b_to_a]\n", "share_tx: [b_to_a]\n", ("a_sm.yaml", text), Harness.Share("b_to_a", "100_000_000ns", "{ name: Seen, type: bool }"));
+		GeneratorResult result = Harness.Clean(Sharing(machine));
 		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.M.Gear = ::T::Band::High;");
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "state.Level != ::T::Band::Low");
 
-		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Model(("a.sm", machine.Replace("Level != Low", "Level > Low")), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")).Select(Listed).ToArray());
-		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Model(("a.sm", machine.Replace("Seen == true", "Seen <= true")), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")).Select(Listed).ToArray());
+		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Sharing(machine.Replace("Level != Low", "Level > Low")));
+		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Sharing(machine.Replace("b1.Seen == true", "b1.Seen <= true")));
 	}
-
-	//The model with b sharing a its Seen, which a1's machine reads as b1.Seen.
-	private static (string, string) Listed((string Name, string Text) file) => file.Name switch
-	{
-		"nodes.node" => (file.Name, file.Text.Replace("node b 50Hz\n", "node b 50Hz\nshare N\n")),
-		"a.sm" => (file.Name, file.Text.Replace("Seen ", "b1.Seen ")),
-		_ => file
-	};
 }

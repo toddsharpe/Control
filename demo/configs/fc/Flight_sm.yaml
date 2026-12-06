@@ -1,0 +1,81 @@
+# The flight's phases, each running the calcs it names: guidance and each detector only in its own.
+name: Flight
+outputs:
+  - { name: Recovery.Beacon, type: bool }
+  - { name: Radio.Enabled, type: bool }
+  - { name: Log.Record, type: bool }
+triggers:
+  - { name: go, command: GO }
+  - name: arm
+    command: ARM
+    when:
+      - Cmd.Arm == true
+      - pyro1.Seq.CurrentState == Armed
+      - motor1.Drive.CurrentState == Ready
+      - motor2.Drive.CurrentState == Ready
+  - name: launch
+    command: LAUNCH
+    when:
+      - Cmd.Launch == true
+  - name: disarm
+    command: DISARM
+    when:
+      - Cmd.Arm == false
+  - name: liftoff
+    command: LIFTOFF
+    when:
+      - Detect.Liftoff == true
+  - name: burnout
+    command: BURNOUT
+    when:
+      - Detect.Burnout == true
+  - name: apogee
+    command: APOGEE
+    when:
+      - Detect.Apogee == true
+  - name: landed
+    command: LANDED
+    when:
+      - Detect.Landed == true
+states:
+  - name: Init
+    phase: Pad
+    transitions: { GO: Pad }
+  # The radio goes on once armed, and off again if disarmed.
+  - name: Pad
+    phase: Pad
+    transitions: { ARM: Armed }
+    sequence:
+      - { time: 0, set: { Radio.Enabled: false } }
+  # Launch is listed before disarm, so a launch on the cycle the ground disarms still lights the engine.
+  - name: Armed
+    phase: Pad
+    transitions: { LAUNCH: Ignition, DISARM: Pad }
+    sequence:
+      - { time: 0, set: { Radio.Enabled: true } }
+  # The engine has three seconds to light, or the flight is called off.
+  - name: Ignition
+    phase: Ignition
+    transitions: { LIFTOFF: Boost, NOLIGHT: Abort }
+    sequence:
+      - { time: 0, set: { Log.Record: true } }
+      - { time: 3s, timeout: NOLIGHT }
+  - name: Boost
+    phase: Boost
+    transitions: { BURNOUT: Coast }
+  - name: Coast
+    phase: Coast
+    transitions: { APOGEE: Descent }
+  - name: Descent
+    phase: Descent
+    transitions: { LANDED: Landed }
+  - name: Landed
+    sequence:
+      - { time: 0, set: { Recovery.Beacon: true } }
+  - name: Abort
+phases:
+  Pad: []
+  Ignition: [LiftoffDetect]
+  Boost: [Guide, BurnoutDetect]
+  Coast: [ApogeeDetect]
+  Descent: [LandedDetect]

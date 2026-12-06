@@ -1,0 +1,6 @@
+# Two multicast services and a unicast one, which only alpha listens on, and a sink no node hears, whose frames hold 100 bytes at most.
+services:
+  - { name: Links, address: 239.255.48.1, port: 47210 }
+  - { name: Telemetry, address: 239.255.48.2, port: 47211 }
+  - { name: Commands, address: 127.0.0.1, port: 47212 }
+  - { name: Flash, address: 239.255.48.4, port: 47213, max: 100, sink: true }

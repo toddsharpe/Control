@@ -1,6 +1,0 @@
-# The test model's physical nodes: alpha1, beta1 and ground1.
-vehicle Check
-
-node Alpha
-node Beta
-node Ground

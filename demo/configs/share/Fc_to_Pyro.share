@@ -1,3 +1,0 @@
-# The flight's phase, which the pyro board lights the engine on, fifty times a second.
-share Fc_to_Pyro -> Pyro 20ms on Links
-	Fc.Flight_State Flight.CurrentState

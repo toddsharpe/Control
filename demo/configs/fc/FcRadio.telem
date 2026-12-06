@@ -1,8 +1,0 @@
-# What the flight computer radios once it is armed: the flight's state and where it is, in a radio packet's 223 bytes, half a period after its telemetry.
-telemetry FcRadio TelemetryPeriod at TelemetryPeriod / 2 on Radio when Flight.Radio.Enabled
-	Fc.Flight_State Flight.CurrentState
-	Meters          Nav.Altitude
-	f32             Nav.Velocity
-	f32             Nav.Angle.Pitch
-	f32             Nav.Angle.Yaw
-	Pyro.Seq_State  pyro1.Seq.CurrentState

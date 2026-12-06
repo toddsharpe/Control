@@ -1,0 +1,5 @@
+name: Beta_to_Alpha
+period: 100_000_000ns
+service: Links
+devices:
+  - { name: Count, type: u32 }

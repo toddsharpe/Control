@@ -2,13 +2,13 @@
 
 A system of nodes, written down as text and generated as C++ ahead of time. Each node's calcs and the fields
 they write, the messages nodes send one another, the telemetry each sends the ground, the commands each takes and
-the state machines it runs are declared in small text files. A generator, `ctrlgen`, checks the whole system at once and writes the C++
+the state machines it runs are declared in small YAML files. A generator, `ctrlgen`, checks the whole system at once and writes the C++
 that holds and moves it, so a misspelt field, a type two nodes disagree on or a message nobody can tell apart is
 a build error, never a surprise on a running node.
 
 ```
-configs/: Rocket.manifest, Fc.node, Flight.sm, FcTelemetry.telem ...  ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
-calcs/: Pid.calc, Nav.calc ...    node Motor ──► motor1, motor2           (C#)      an exe per node: fc1, motor1 ...
+configs/: Rocket_manifest.yaml, Fc_node.yaml, Flight_sm.yaml ...  ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
+calcs/: Pid_calc.yaml, Nav_calc.yaml ...  node Motor ──► motor1, motor2   (C#)      an exe per node: fc1, motor1 ...
 ```
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
@@ -31,55 +31,64 @@ Python 3, and Graphviz draws each machine as a PDF when it is installed.
 
 ## A model
 
-```
-# services.svc
-service Links      239.255.47.1:47200
-service Telemetry  239.255.47.2:47201
-service Commands   239.255.47.3:47202
+```yaml
+# services_svc.yaml
+services:
+  - { name: Links, address: 239.255.47.1, port: 47200 }
+  - { name: Telemetry, address: 239.255.47.2, port: 47201 }
+  - { name: Commands, address: 239.255.47.3, port: 47202 }
 
-# calcs/Pid.calc: a recipe, its ports by its own names
-calc Pid
-param  f32  Kp
-input  f32  Setpoint
-input  f32  Measurement
-output f32  Command
-state  f32  Integral
+# calcs/Pid_calc.yaml: a recipe, its ports by its own names
+name: Pid
+params: [{ name: Kp, type: f32 }]
+inputs:
+  - { name: Setpoint, type: f32 }
+  - { name: Measurement, type: f32 }
+outputs: [{ name: Command, type: f32 }]
+state: [{ name: Integral, type: f32 }]
 
-# configs/fc/Fc.node: every config it has, by name, and the calcs it instances, in order, each port wired to a field
-node Fc 100Hz
-commands FcCommands
-machine Flight
-telemetry FcTelemetry
-share Fc_to_Pyro
-calc Pid PitchPid
-	Kp = PidKp
-	Setpoint = Gnc.Target.Pitch
-	Measurement = Nav.Angle.Pitch
-	Command = Gnc.Gimbal.Pitch
-calc Pid YawPid
-	Kp = PidKp
-	Setpoint = Gnc.Target.Yaw
-	Measurement = Nav.Angle.Yaw
-	Command = Gnc.Gimbal.Yaw
+# configs/fc/Fc_node.yaml: every config it has, by name, and the calcs it instances, in order, each port bound to a field
+name: Fc
+rate: 100Hz
+commands: FcCommands
+machines: [Flight]
+telemetry: [FcTelemetry]
+share_tx: [Fc_to_Pyro]
+share_rx: [Pyro_to_Fc]
+calcs:
+  - calc: Pid
+    name: PitchPid
+    bind: { Kp: PidKp, Setpoint: Gnc.Target.Pitch, Measurement: Nav.Angle.Pitch, Command: Gnc.Gimbal.Pitch }
+  - calc: Pid
+    name: YawPid
+    bind: { Kp: PidKp, Setpoint: Gnc.Target.Yaw, Measurement: Nav.Angle.Yaw, Command: Gnc.Gimbal.Yaw }
 
-# Rocket.const and Axes.struct: a value named once, and a type of the model's
-const PidKp = 1.0
-struct Axes
-	f32 Pitch
-	f32 Yaw
+# Rocket_const.yaml and Axes_struct.yaml: a value named once, and a type of the model's
+constants:
+  PidKp: 1.0
 
-# FcTelemetry.telem: every 100 ms, each field by its type and name, so the file alone says what its frame is
-telemetry FcTelemetry 100ms
-	f32            Gnc.Gimbal.Pitch
-	Pyro.Seq_State pyro1.Seq.CurrentState
+name: Axes
+members: [{ name: Pitch, type: f32 }, { name: Yaw, type: f32 }]
 
-# share/Fc_to_Pyro.share: every 20 ms, named for its route
-share Fc_to_Pyro -> Pyro 20ms on Links
-	Fc.Flight_State Flight.CurrentState
+# FcTelemetry_telem.yaml: every 100 ms, each device by its name and type, so the file alone says what its frame is
+name: FcTelemetry
+period: 100ms
+service: Telemetry
+devices:
+  - { name: Gnc.Gimbal.Pitch, type: f32 }
+  - { name: pyro1.Seq.CurrentState, type: Pyro.Seq_State }
 
-# FcCommands.cmd, which Fc.node lists as commands FcCommands
-commands FcCommands on Commands
-bool Cmd.Arm
+# share/Fc_to_Pyro_share.yaml: every 20 ms, from Fc to Pyro as its name says, alike a telemetry's file
+name: Fc_to_Pyro
+period: 20ms
+service: Links
+devices:
+  - { name: Flight.CurrentState, type: Fc.Flight_State }
+
+# FcCommands_cmd.yaml, which Fc_node.yaml names as its commands
+name: FcCommands
+service: Commands
+commands: [{ name: Cmd.Arm, type: bool }]
 ```
 
 Each calc's `Run`, and its `Init` when it has one, is the only hand-written code, written once however many
@@ -103,8 +112,8 @@ a message or a machine. A rename that misses a wire fails at that wire, in ctrlg
 [docs/](docs/README.md).
 
 A telemetry, share, commands block or calc stands alone: its file types everything it names, so
-`ctrlgen --telem FcTelemetry.telem demo/configs -o out -n Demo` renders its header, the frame's schema, hash, size
-and a struct of its fields, with no node or manifest in view. Each node listing it must hold each field it names, with
+`ctrlgen --telem FcTelemetry_telem.yaml demo/configs -o out -n Demo` renders its header, the frame's schema, hash, size
+and a struct of its fields, with no node or manifest in view. Each node sending it must hold each field it names, with
 the type it gives.
 
 ## Layout

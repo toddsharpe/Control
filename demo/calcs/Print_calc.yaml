@@ -1,0 +1,27 @@
+# Prints a line whenever any node's telemetry shows its state change, and every half second through the boost.
+name: Print
+inputs:
+  - { name: Rx.fc1.FcTelemetry.Count, type: u32 }
+  - { name: Rx.motor1.MotorTelemetry.Count, type: u32 }
+  - { name: Rx.motor2.MotorTelemetry.Count, type: u32 }
+  - { name: Rx.pyro1.PyroTelemetry.Count, type: u32 }
+  - { name: fc1.Flight.CurrentState, type: Fc.Flight_State }
+  - { name: motor1.Drive.CurrentState, type: Motor.Drive_State }
+  - { name: motor2.Drive.CurrentState, type: Motor.Drive_State }
+  - { name: pyro1.Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: fc1.Nav.Altitude, type: Meters }
+  - { name: fc1.Nav.Angle, type: Axes }
+  - { name: fc1.Gnc.Target, type: Axes }
+  - { name: motor1.Axis.Position, type: f32 }
+  - { name: motor2.Axis.Position, type: f32 }
+state:
+  # When the ground's clock started, so a run on the monotonic clock reads like one from zero.
+  - { name: Clock.Started, type: bool }
+  - { name: Clock.Start, type: i64 }
+  # What the last line showed, and how many lines and cycles there have been.
+  - { name: Shown.Fc, type: Fc.Flight_State }
+  - { name: Shown.Pyro, type: Pyro.Seq_State }
+  - { name: Shown.Motor1, type: Motor.Drive_State }
+  - { name: Shown.Motor2, type: Motor.Drive_State }
+  - { name: Shown.Lines, type: u32 }
+  - { name: Shown.Cycles, type: u32 }

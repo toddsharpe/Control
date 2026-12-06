@@ -285,7 +285,7 @@ public sealed class Value
 		return new Value(value.Elements.Skip(start).Take(type.Leaves().Count()).ToList());
 	}
 
-	//Resolves a value against a type: one value fills every slot of an array, a braced list gives each slot its own, and a struct takes a list of its members.
+	//Resolves a value against a type: one value fills every slot of an array, a list gives each slot its own, and a struct takes a list of its members.
 	public static Value Parse(ValueSyntax syntax, FieldType type, Evaluator evaluator, Diagnostics diagnostics, string what)
 	{
 		List<object> elements = new();
@@ -319,7 +319,7 @@ public sealed class Value
 			List<StructMember> members = type.Struct.Members;
 			if (!syntax.IsList || syntax.Items.Count != members.Count)
 			{
-				diagnostics.Error(syntax.Location, $"{what} is a {type}, so it takes a list of its {members.Count} members, {{ {string.Join(", ", members.Select(i => i.Name))} }}");
+				diagnostics.Error(syntax.Location, $"{what} is a {type}, so it takes a list of its {members.Count} members, [{string.Join(", ", members.Select(i => i.Name))}]");
 				return false;
 			}
 			for (int i = 0; i < members.Count; i++)

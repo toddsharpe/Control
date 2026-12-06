@@ -1,0 +1,16 @@
+# A PID loop: while Active, the command that drives a measurement to its setpoint, limited either way; otherwise zero, with the integral cleared.
+name: Pid
+params:
+  - { name: Kp, type: f32 }
+  - { name: Ki, type: f32, default: 0 }
+  - { name: Kd, type: f32 }
+  - { name: Limit, type: f32 }
+inputs:
+  - { name: Active, type: bool }
+  - { name: Setpoint, type: f32 }
+  - { name: Measurement, type: f32 }
+  - { name: Rate, type: f32 }
+outputs:
+  - { name: Command, type: f32 }
+state:
+  - { name: Integral, type: f32 }

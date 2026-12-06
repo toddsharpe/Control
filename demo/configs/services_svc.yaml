@@ -1,0 +1,9 @@
+# Every service frames travel on: its name, then the address and port they go to.
+# Organization-local multicast groups, which several nodes join at once; the demo's interface and TTL keep them on the host.
+services:
+  - { name: Links, address: 239.255.47.1, port: 47200 }
+  - { name: Telemetry, address: 239.255.47.2, port: 47201 }
+  - { name: Commands, address: 239.255.47.3, port: 47202 }
+  # Two sinks no node of the model hears: the radio, whose receiver is outside the model and whose packet holds 223 bytes, and the flight computer's log.
+  - { name: Radio, address: 239.255.47.4, port: 47203, max: 223, sink: true }
+  - { name: Log, address: 239.255.47.5, port: 47204, sink: true }
