@@ -54,7 +54,14 @@ void CalcTests()
 	AssertEqual(state.All.U32, 7u + 10u);
 
 	/*
-	 * Step 4: Read a prev input as the last cycle left it: Descend runs before Trim, so it sees Trim's count a cycle late.
+	 * Step 4: Run one calc as two instances, each wired to its own field with its own params and its own memory: Tally counts every cycle by two.
+	 */
+	AssertEqual(state.Tally.Count, 20u);
+	AssertEqual(memory.Tally.Runs, 10u);
+	AssertEqual(memory.Trim.Runs, 2u);
+
+	/*
+	 * Step 5: Read a prev input as the last cycle left it: Descend runs before Trim, so it sees Trim's count a cycle late.
 	 */
 	AssertEqual(first_lag, 0u);
 	AssertEqual(state.Lag, 1u);

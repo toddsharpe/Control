@@ -39,7 +39,7 @@ public class MachineTest
 	{
 		Harness.Fails("is in phase 'Fyl', which no phase line declares", Harness.With("a.sm", "machine M a\nstate A phase Fyl\nphase Fly: alt\n"));
 		Harness.Fails("phase 'Fly' is declared but no state is in it", Harness.With("a.sm", "machine M a\nstate A\nphase Fly: alt\n"));
-		Harness.Fails("phase enables 'B', which is no calc of a and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M a\nstate A phase Fly\nphase Fly: B\n"));
+		Harness.Fails("phase enables 'B', which is no calc instance of a and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M a\nstate A phase Fly\nphase Fly: B\n"));
 		Harness.Clean(Harness.With("a.sm", "machine M a\nstate A phase Fly\nphase Fly:\n"));
 	}
 

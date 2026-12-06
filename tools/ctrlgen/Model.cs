@@ -46,7 +46,7 @@ public sealed class Field
 	//The machine that writes a machine field.
 	public Machine Machine { get; init; }
 
-	//The listing of the calc whose output an own field is.
+	//The calc instance whose output an own field is.
 	public CalcUse Calc { get; init; }
 
 	//The CRC-32 of a command's name, which a command frame carries in place of the name.
@@ -101,7 +101,7 @@ public sealed class Node
 
 	public List<EnumType> Enums { get; } = new();
 
-	//The calcs the node runs, in the order it runs them.
+	//The calc instances the node runs, in the order it runs them.
 	public List<CalcUse> Calcs { get; } = new();
 
 	public List<Field> Own { get; } = new();
@@ -129,7 +129,7 @@ public sealed class Node
 	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name);
 }
 
-//What a calc's line declares: a param its listings set, a field it reads or writes, or a value it keeps.
+//What a calc's line declares: a param its instances set, a port each wires to a field it reads or writes, or a value it keeps.
 public enum PortRole
 {
 	Param,
@@ -138,7 +138,7 @@ public enum PortRole
 	State
 }
 
-//One line of a calc: its role, name and type, and its default or, for an output, the param that sets it.
+//One line of a calc: its role, its local name and type, and its default or, for an output, the param that sets it.
 public sealed class Port
 {
 	public PortRole Role { get; init; }
@@ -150,7 +150,7 @@ public sealed class Port
 	//The starting value, or null for an input, a param its listings must set, or an output whose param sets it.
 	public Value Default { get; init; }
 
-	//The param whose value an output starts at, set by each listing.
+	//The param whose value an output starts at, set by each instance.
 	public string Param { get; init; }
 
 	//Whether an input reads a field written later in the cycle, so it holds last cycle's value.
@@ -161,7 +161,7 @@ public sealed class Port
 	public override string ToString() => Name;
 }
 
-//A calc: the params its listings set, the fields it reads and writes, and what it keeps, each node listing it running its own copy.
+//A calc: a recipe of params, ports and what it keeps, which a node instances as often as it likes, each instance wired to its own fields and keeping its own state.
 public sealed class Calc
 {
 	public string Name { get; init; }
@@ -176,7 +176,7 @@ public sealed class Calc
 
 	public List<Port> State { get; } = new();
 
-	//Each node's listing of the calc.
+	//Every node's instances of the calc.
 	public List<CalcUse> Uses { get; } = new();
 
 	public IEnumerable<Port> Ports => Params.Concat(Inputs).Concat(Outputs).Concat(State);
@@ -184,9 +184,15 @@ public sealed class Calc
 	public override string ToString() => Name;
 }
 
-//A node's listing of a calc: where it runs in the node's cycle, its params' values, the fields its ports are and the flag that gates it.
+//The node's field a calc instance's input reads, or one element of it, and the line that wired it.
+public sealed record Wire(Field Field, IReadOnlyList<int> Indices, Location Location);
+
+//A node's instance of a calc: its name, where it runs in the node's cycle, its params' values, the fields its ports are wired to and the flag that gates it.
 public sealed class CalcUse
 {
+	//The instance's name, which its run function, its memory and its phase flag take.
+	public string Name { get; init; }
+
 	public Calc Calc { get; init; }
 
 	public Node Node { get; init; }
@@ -199,17 +205,19 @@ public sealed class CalcUse
 	//Each param's value, in the calc's order.
 	public List<Value> Params { get; } = new();
 
-	//The node's field each input reads, in the calc's order.
-	public List<Field> Inputs { get; } = new();
+	//What each input reads, in the calc's order.
+	public List<Wire> Inputs { get; } = new();
 
 	//The node's field each output writes, in the calc's order.
 	public List<Field> Outputs { get; } = new();
 
-	//The machine whose phases gate the calc, or null when it runs every cycle.
+	//The machine whose phases gate the instance, or null when it runs every cycle.
 	public Machine Gate { get; set; }
 
-	//The flag the calc runs while, which its gate's phases set.
+	//The flag the instance runs while, which its gate's phases set.
 	public Field Flag { get; set; }
+
+	public override string ToString() => Name;
 }
 
 //A message, or a node's telemetry: a frame of the sender's fields, sent to its receivers on a schedule.

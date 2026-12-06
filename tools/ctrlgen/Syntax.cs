@@ -23,7 +23,7 @@ public sealed record FieldSyntax(TypeSyntax Type, string Name, ValueSyntax Defau
 //A field pattern a message lists: a field's name, *, or a prefix ending in .*.
 public sealed record PatternSyntax(string Text, Location Location);
 
-//A node: its name, its rate, its enums, the calcs it runs and what it sends.
+//A node: its name, its rate, its enums, the calcs it instances and what it sends.
 public sealed class NodeSyntax
 {
 	public string Name { get; init; }
@@ -34,7 +34,7 @@ public sealed class NodeSyntax
 
 	public List<EnumSyntax> Enums { get; } = new();
 
-	//The calcs the node runs, in the order it runs them.
+	//The calcs the node instances, in the order it runs them.
 	public List<CalcUseSyntax> Calcs { get; } = new();
 
 	//The telemetry the node sends, by name.
@@ -50,13 +50,26 @@ public sealed record ServiceSyntax(string Name, byte[] Address, int Port, Locati
 //A node file's line naming a telemetry or share the node sends.
 public sealed record ReferenceSyntax(string Name, Location Location);
 
-//A node file's line naming a calc the node runs, with the values it sets for the calc's params.
-public sealed record CalcUseSyntax(string Name, IReadOnlyList<(string Name, ValueSyntax Value)> Params, Location Location);
+//One line of a calc's instance: a local name, then the node's field it is wired to, an element of it, or a param's value.
+public sealed record BindingSyntax(string Local, string Path, IReadOnlyList<int> Indices, ValueSyntax Value, Location Location);
+
+//A node file's instance of a calc: the calc, the instance's name, and the lines wiring its ports and setting its params.
+public sealed class CalcUseSyntax
+{
+	public string Calc { get; init; }
+
+	//The instance's name, or null to take the calc's.
+	public string Name { get; init; }
+
+	public Location Location { get; init; }
+
+	public List<BindingSyntax> Bindings { get; } = new();
+}
 
 //A field a calc reads, Prev when its writer runs later in the cycle so it holds last cycle's value.
 public sealed record InputSyntax(TypeSyntax Type, string Name, bool Prev, Location Location);
 
-//A calc, in a file of its own: the params its listings set, the fields it reads and writes, and what it keeps between cycles.
+//A calc, a recipe in a file of its own: the params its instances set, the ports each wires to the node's fields, and what it keeps between cycles.
 public sealed class CalcSyntax
 {
 	public string Name { get; init; }

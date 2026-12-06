@@ -443,31 +443,31 @@ public sealed class Lowering
 	{
 		List<Decl> members = new();
 		List<Param> run = new();
-		string nodes = string.Join(" and ", calc.Uses.Select(i => i.Node.Name));
+		string instances = string.Join(", ", calc.Uses.Select(i => $"{i.Node.Name}.{i.Name}"));
 		if (calc.Inputs.Count > 0)
 		{
-			members.Add(new ViewDecl("Inputs", Slots(calc.Inputs), false, $"The fields {calc.Name} reads, each written by another, a prev one still holding last cycle's value."));
+			members.Add(new ViewDecl("Inputs", Slots(calc.Inputs), false, $"What {calc.Name} reads, by its own names: each a field another writer owns, a prev one still holding last cycle's value."));
 			run.Add(new Param(new ReferenceType(new LocalType("Inputs"), true), "in", "The fields it reads."));
 		}
 		if (calc.Outputs.Count > 0)
 		{
-			members.Add(new ViewDecl("Outputs", Slots(calc.Outputs), true, $"The fields {calc.Name} writes, which nothing else can."));
+			members.Add(new ViewDecl("Outputs", Slots(calc.Outputs), true, $"What {calc.Name} writes, by its own names: each the field an instance wires it to, which nothing else can write."));
 			run.Add(new Param(new ReferenceType(new LocalType("Outputs"), true), "out", "The fields it writes, each holding what it wrote last cycle.", ParamMode.InOut));
 		}
 		if (calc.State.Count > 0)
 		{
-			members.Add(new RecordDecl("State", Slots(calc.State), $"What {calc.Name} keeps between cycles, apart on each node listing it."));
+			members.Add(new RecordDecl("State", Slots(calc.State), $"What {calc.Name} keeps between cycles, apart for each instance."));
 			run.Add(new Param(new ReferenceType(new LocalType("State"), false), "self", "What it keeps between cycles.", ParamMode.InOut));
 		}
 		if (calc.Params.Count > 0)
 		{
-			members.Add(new RecordDecl("Params", Slots(calc.Params), $"The values each node listing {calc.Name} sets for it."));
-			run.Add(new Param(new ReferenceType(new LocalType("Params"), true), "param", "The values its node's listing set."));
+			members.Add(new RecordDecl("Params", Slots(calc.Params), $"The values each instance of {calc.Name} sets."));
+			run.Add(new Param(new ReferenceType(new LocalType("Params"), true), "param", "The values its instance set."));
 		}
 		run.Add(CycleParam());
-		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs {calc.Name} one cycle, which its sources define."));
+		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define once for every instance."));
 
-		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, which {nodes} {(calc.Uses.Count == 1 ? "runs" : "each run")}.", true);
+		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, instanced as {instances}.", true);
 		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i.Index).Select(i => (i, UnitKind.Types));
 		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, uses.ToList(), calc);
 	}
@@ -478,8 +478,8 @@ public sealed class Lowering
 	//A node's calcs: what each keeps between cycles, and a function per calc that binds its views to the node's fields and runs it.
 	private Unit Calcs(Node node)
 	{
-		List<Param> memory = node.Calcs.Where(i => i.Calc.State.Count > 0).Select(i => new Param(new UnitType(null, $"calc.{i.Calc.Name}.State"), i.Calc.Name, null)).ToList();
-		List<Decl> decls = new() { new HolderDecl("Memory", memory, $"What each of {node.Name}'s calcs keeps between cycles.") };
+		List<Param> memory = node.Calcs.Where(i => i.Calc.State.Count > 0).Select(i => new Param(new UnitType(null, $"calc.{i.Calc.Name}.State"), i.Name, null)).ToList();
+		List<Decl> decls = new() { new HolderDecl("Memory", memory, $"What each of {node.Name}'s calc instances keeps between cycles.") };
 		foreach (CalcUse use in node.Calcs)
 		{
 			Calc calc = use.Calc;
@@ -488,7 +488,8 @@ public sealed class Lowering
 			List<Expr> args = new();
 			if (calc.Inputs.Count > 0)
 			{
-				body.Add(new Declare(new UnitType(null, $"{scope}.Inputs"), "inputs", new Bind(Slots(calc.Inputs), use.Inputs.Select(Access).ToList())));
+				List<Expr> inputs = use.Inputs.Select(i => i.Indices.Count == 0 ? Access(i.Field) : new At(Access(i.Field), i.Indices)).ToList();
+				body.Add(new Declare(new UnitType(null, $"{scope}.Inputs"), "inputs", new Bind(Slots(calc.Inputs), inputs)));
 				args.Add(L("inputs"));
 			}
 			if (calc.Outputs.Count > 0)
@@ -497,7 +498,7 @@ public sealed class Lowering
 				args.Add(L("outputs"));
 			}
 			if (calc.State.Count > 0)
-				args.Add(new Member(L("memory"), calc.Name));
+				args.Add(new Member(L("memory"), use.Name));
 			if (calc.Params.Count > 0)
 			{
 				List<Expr> values = calc.Params.Select((p, i) => (Expr)new Literal(p.Type, use.Params[i].Elements[0])).ToList();
@@ -507,11 +508,11 @@ public sealed class Lowering
 			args.Add(L("cycle"));
 			body.Add(new Eval(new Invoke(new Symbol(null, scope, "Run"), args)));
 
-			decls.Add(new FunctionDecl($"Run{calc.Name}", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node), MemoryParam(node), CycleParam() },
-				body, $"Runs the {calc.Name} calc on {node.Name}'s fields."));
+			decls.Add(new FunctionDecl($"Run{use.Name}", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node), MemoryParam(node), CycleParam() },
+				body, use.Name == calc.Name ? $"Runs the {calc.Name} calc on {node.Name}'s fields." : $"Runs {use.Name}, an instance of the {calc.Name} calc, on {node.Name}'s fields."));
 		}
 
-		return new Unit(node, UnitKind.Calcs, decls, new[] { (node, UnitKind.State) }, Calcs: node.Calcs.Select(i => i.Calc).ToList());
+		return new Unit(node, UnitKind.Calcs, decls, new[] { (node, UnitKind.State) }, Calcs: node.Calcs.Select(i => i.Calc).Distinct().ToList());
 	}
 
 	private Unit NodeUnit(Node node)
@@ -527,7 +528,7 @@ public sealed class Lowering
 			run.Add(new Eval(new Invoke(new Symbol(node, null, $"Run{machine.Name}"), new Expr[] { L("state"), L("in"), L("now") })));
 		foreach (CalcUse use in node.Calcs)
 		{
-			Stmt call = new Eval(new Invoke(new Symbol(node, null, $"Run{use.Calc.Name}"), new Expr[] { L("state"), L("in"), L("memory"), L("cycle") }));
+			Stmt call = new Eval(new Invoke(new Symbol(node, null, $"Run{use.Name}"), new Expr[] { L("state"), L("in"), L("memory"), L("cycle") }));
 			run.Add(use.Flag == null ? call : new If(Access(use.Flag), new[] { call }));
 		}
 		foreach (Machine machine in node.Machines.Where(i => i.After))

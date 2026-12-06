@@ -1,0 +1,8 @@
+# Counts the cycles it runs, Step at a time, each instance keeping its own count.
+calc Counter
+
+param  u32  Step = 1
+
+output u32  Count
+
+state  u32  Runs

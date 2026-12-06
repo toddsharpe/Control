@@ -1,4 +1,4 @@
-# The flight computer: its Flight machine runs the flight, and its calcs fly the simulated rocket, navigate, guide, control and detect each event, in this order.
+# The flight computer: its Flight machine runs the flight, and its calcs fly the simulated rocket, navigate, guide, control each axis and detect each event, in this order.
 node fc 100Hz
 
 telemetry FcTelemetry
@@ -8,7 +8,28 @@ share FcStatus
 calc Vehicle
 calc Nav
 calc Guide
-calc Control
+
+# A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
+calc Pid PitchPid
+	Kp = 1.0
+	Kd = 0.6
+	Limit = 5
+	Active = Flight.Enabled.Guide
+	Setpoint = Gnc.Target[0]
+	Measurement = Nav.Angle[0]
+	Rate = Nav.Rate[0]
+	Command = Gnc.Gimbal.Pitch
+
+calc Pid YawPid
+	Kp = 1.0
+	Kd = 0.6
+	Limit = 5
+	Active = Flight.Enabled.Guide
+	Setpoint = Gnc.Target[1]
+	Measurement = Nav.Angle[1]
+	Rate = Nav.Rate[1]
+	Command = Gnc.Gimbal.Yaw
+
 calc LiftoffDetect
 calc BurnoutDetect
 calc ApogeeDetect

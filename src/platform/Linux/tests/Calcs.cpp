@@ -1,6 +1,6 @@
+#include "check/calc/Counter.h"
 #include "check/calc/Descend.h"
 #include "check/calc/Notice.h"
-#include "check/calc/Trim.h"
 
 void check::calc::Descend::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
 {
@@ -13,9 +13,10 @@ void check::calc::Descend::Run(const Inputs& in, const Outputs& out, const contr
 	out.Lag = in.Trim.Count;
 }
 
-void check::calc::Trim::Run(const Outputs& out, const control::cycle_t&)
+void check::calc::Counter::Run(const Outputs& out, State& self, const Params& param, const control::cycle_t&)
 {
-	out.Trim.Count++;
+	self.Runs++;
+	out.Count = self.Runs * param.Step;
 }
 
 void check::calc::Notice::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)

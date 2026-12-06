@@ -7,12 +7,13 @@ using System.Text.RegularExpressions;
 
 namespace Ctrlgen;
 
-//The command line: ctrlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>].
+//The command line: ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <namespace> [--mtu <bytes>].
 public static class Program
 {
 	public static int Main(string[] args)
 	{
 		string modelDir = null;
+		string calcsDir = null;
 		string outDir = null;
 		string ns = null;
 		int mtu = Generator.DefaultMtu;
@@ -24,6 +25,8 @@ public static class Program
 				outDir = args[++i];
 			else if ((arg == "-n" || arg == "--namespace") && more)
 				ns = args[++i];
+			else if ((arg == "-c" || arg == "--calcs") && more)
+				calcsDir = args[++i];
 			else if (arg == "--mtu" && more && int.TryParse(args[++i], out int bytes))
 				mtu = bytes;
 			else if (!arg.StartsWith('-') && modelDir == null)
@@ -37,9 +40,16 @@ public static class Program
 		if (!Regex.IsMatch(ns, "^[a-z][a-z0-9_]*$"))
 			return Usage($"namespace '{ns}' is not lowercase letters, digits and underscores");
 
+		//The calcs sit beside the configs by default, so a model needs no option to find its own.
+		if (calcsDir == null)
+		{
+			string sibling = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(modelDir).TrimEnd(Path.DirectorySeparatorChar)) ?? ".", "calcs");
+			calcsDir = Directory.Exists(sibling) ? Path.GetRelativePath(Environment.CurrentDirectory, sibling) : null;
+		}
+
 		Diagnostics diagnostics = new();
 		string root = Path.Combine(outDir, ns);
-		List<SourceFile> sources = Expander.Load(modelDir, Path.Combine(root, "configs"), diagnostics);
+		List<SourceFile> sources = Expander.Load(modelDir, Path.Combine(root, "configs"), diagnostics, calcsDir, Path.Combine(root, "calcs"));
 		GeneratorResult result = Generator.Run(sources, ns, mtu, diagnostics);
 		if (diagnostics.Failed)
 		{
@@ -55,25 +65,26 @@ public static class Program
 		RenderGraphs(result.Files.Keys.Where(i => i.EndsWith(".dot")).Select(i => Path.Combine(outDir, i)));
 
 		Model model = result.Model;
-		Console.WriteLine($"ctrlgen: {ns}: {model.Nodes.Count} nodes, {model.Calcs.Count} calcs, {model.Messages.Count} messages, {model.Machines.Count()} machines, {model.Nodes.Sum(i => i.Commands.Count)} commands");
+		Console.WriteLine($"ctrlgen: {ns}: {model.Nodes.Count} nodes, {model.Calcs.Count} calcs ({model.Nodes.Sum(i => i.Calcs.Count)} instances), {model.Messages.Count} messages, {model.Machines.Count()} machines, {model.Nodes.Sum(i => i.Commands.Count)} commands");
 		return 0;
 	}
 
 	private static int Usage(string problem)
 	{
 		Console.Error.WriteLine($"ctrlgen: {problem}");
-		Console.Error.WriteLine("usage: ctrlgen <configs-dir> -o <out-dir> -n <namespace> [--mtu <bytes>]");
+		Console.Error.WriteLine("usage: ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <namespace> [--mtu <bytes>]");
 		return 2;
 	}
 
-	//Deletes what an earlier run generated and this one did not, such as a renamed node's headers, keeping the expanded configs.
+	//Deletes what an earlier run generated and this one did not, such as a renamed node's headers, keeping the expanded configs and calcs.
 	private static void RemoveStale(string root, HashSet<string> keep)
 	{
-		string expanded = Path.GetFullPath(Path.Combine(root, "configs")) + Path.DirectorySeparatorChar;
+		string configs = Path.GetFullPath(Path.Combine(root, "configs")) + Path.DirectorySeparatorChar;
+		string calcs = Path.GetFullPath(Path.Combine(root, "calcs")) + Path.DirectorySeparatorChar;
 		foreach (string file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
 		{
 			string full = Path.GetFullPath(file);
-			if (keep.Contains(full) || full.StartsWith(expanded) || full.EndsWith(".pdf"))
+			if (keep.Contains(full) || full.StartsWith(configs) || full.StartsWith(calcs) || full.EndsWith(".pdf"))
 				continue;
 			File.Delete(full);
 		}

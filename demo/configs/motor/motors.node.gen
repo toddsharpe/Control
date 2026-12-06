@@ -1,9 +1,9 @@
 #!/bin/sh
-# Writes motors.node: two motor controllers, motor1 driving the pitch gimbal and motor2 the yaw, alike but for where each starts.
-for unit in 1:0:2.0 2:1:-1.5; do
+# Writes motors.node: two motor controllers, motor1 driving the pitch gimbal and motor2 the yaw, alike but for the command each tracks and where each starts.
+for unit in 1:Pitch:2.0 2:Yaw:-1.5; do
 	n=${unit%%:*}
 	rest=${unit#*:}
-	gimbal=${rest%%:*}
+	axis=${rest%%:*}
 	start=${rest#*:}
 	cat <<NODE
 node motor$n 100Hz
@@ -11,7 +11,16 @@ node motor$n 100Hz
 telemetry MotorTelemetry
 share MotorStatus
 
-calc Actuator Gimbal=$gimbal Start=$start
+calc Actuator
+	Start = $start
+	Home = Drive.Enabled.home
+	Center = Drive.Enabled.center
+	Track = Drive.Enabled.track
+	Command = fc.Gnc.Gimbal.$axis
+	Position = Axis.Position
+	Velocity = Axis.Velocity
+	Current = Axis.Current
+	Homed = Axis.Homed
 
 NODE
 done

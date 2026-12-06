@@ -10,7 +10,7 @@ public class EmitTest
 {
 	private static (string, string)[] Model => new[]
 	{
-		("nodes.node", "node a 100Hz\ntelemetry At\nshare M\nenum Mode { Idle Run }\ncalc Sense\ncalc Fuse Gain=0.5\n\nnode b 50Hz\ncalc B\n\nnode ground 10Hz\n"),
+		("nodes.node", "node a 100Hz\ntelemetry At\nshare M\nenum Mode { Idle Run }\ncalc Sense\ncalc Fuse\n\tGain = 0.5\n\nnode b 50Hz\ncalc B\n\nnode ground 10Hz\n"),
 		("net.svc", Harness.Services),
 		("Sense.calc", "calc Sense\noutput a.Mode Mode = Run\noutput f32[3] Imu.Accel\n"),
 		("Fuse.calc", "calc Fuse\nparam f32 Gain = 1\ninput f32[3] Imu.Accel\ninput a.Mode Mode\noutput f32 Fused\nstate f32 Sum\n"),
