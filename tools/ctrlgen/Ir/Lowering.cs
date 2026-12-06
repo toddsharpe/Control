@@ -33,6 +33,7 @@ public sealed class Lowering
 			units.Add(lowering.NodeUnit(node));
 		}
 		units.AddRange(model.Types.Select(i => lowering.Types(i.Scope)));
+		units.Add(new Unit(null, UnitKind.Types, model.Enums.Select(i => (Decl)new EnumDecl(i, $"The {i.Name} enum the model declares, which any node or calc names alone.")).ToList(), Array.Empty<(Node, UnitKind)>()));
 		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
@@ -227,7 +228,7 @@ public sealed class Lowering
 			{
 				cases.Add(new Case(new Constant(new Symbol(node, $"command.{command.Flat}", "HASH")), new Stmt[]
 				{
-					new If(new Call(Runtime.TakeCommand, new[] { L("frame"), Access(command) }), new Stmt[] { new Increment(In("Rx.Commands.Valid")), new Return(Accepted) })
+					new If(new Call(Runtime.TakeCommand, command.Type.Enum == null ? new[] { L("frame"), Access(command) } : new[] { L("frame"), Access(command), new Number(command.Type.Enum.Members.Count) }), new Stmt[] { new Increment(In("Rx.Commands.Valid")), new Return(Accepted) })
 				}));
 			}
 
@@ -236,7 +237,7 @@ public sealed class Lowering
 				new Switch(new Call(Runtime.CommandHash, new[] { L("frame") }), cases, true),
 				new Increment(In("Rx.Commands.Invalid")),
 				new Return(Rejected)
-			}, $"Takes a command addressed to {node.Name} into its inputs, refusing an unknown name, a wrong type or a value that is not a number.", "Accepted when a command took the value."));
+			}, $"Takes a command addressed to {node.Name} into its inputs, refusing an unknown name, a wrong type, a float that is not a number or an ordinal no member has.", "Accepted when a command took the value."));
 		}
 
 		List<Stmt> addressed = new()
@@ -469,7 +470,7 @@ public sealed class Lowering
 		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define once for every instance."));
 
 		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, instanced as {instances}.", true);
-		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types));
+		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i?.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types));
 		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, uses.ToList(), calc);
 	}
 
