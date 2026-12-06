@@ -196,6 +196,9 @@ public sealed class Parser
 			case "node":
 				NodeStatement(c);
 				return;
+			case "nodetype":
+				NodeTypeStatement(c);
+				return;
 			case "calc":
 				if (_node != null)
 					CalcUse(c);
@@ -231,7 +234,7 @@ public sealed class Parser
 		else if (_machine != null)
 			MachineLine(c);
 		else
-			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, or a block with node, calc, telemetry, share, commands or machine");
+			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, or a block with node, nodetype, calc, telemetry, share, commands or machine");
 	}
 
 	//service <Name> <address>:<port>, a line of its own outside any block.
@@ -245,24 +248,53 @@ public sealed class Parser
 		Enter();
 	}
 
-	//node <name> <rate>Hz
+	//node <name> <rate>Hz, or node <Type> <name> [<rate>Hz] for a node of a type.
 	private void NodeStatement(Cursor c)
 	{
 		c.Next("node");
-		NodeSyntax node = new() { Name = c.Word("the node's name"), Rate = c.Rate(), Location = c.Location };
+		string first = c.Word("the node's name, or its type");
+		string type = null;
+		string name = first;
+		if (c.Peek()?.Kind == TokenKind.Word)
+		{
+			type = first;
+			name = c.Word("the node's name");
+		}
+		int rate = type == null || !c.AtEnd ? c.Rate() : 0;
 		c.End();
+		NodeSyntax node = new() { Name = name, Type = type, Rate = rate, Location = c.Location };
 		Model.Nodes.Add(node);
 		Enter(node: node);
 	}
 
-	//enum <Name> { <Member> ... }, or a line of the calc instance above it.
+	//nodetype <Name> [<rate>Hz], alone in its own file: the calcs, telemetry and shares each node of the type gets.
+	private void NodeTypeStatement(Cursor c)
+	{
+		if (!_file.EndsWith(".nodetype"))
+			c.Fail("a node type goes in a .nodetype file of its own");
+		if (_definitions++ > 0)
+			c.Fail("a .nodetype file holds one node type; give this one a file of its own");
+
+		c.Next("nodetype");
+		string name = c.Word("the node type's name");
+		int rate = c.AtEnd ? 0 : c.Rate();
+		c.End();
+		NodeSyntax type = new() { Name = name, Rate = rate, Location = c.Location };
+		Model.Types.Add(type);
+		Enter(node: type);
+	}
+
+	//enum <Name> { <Member> ... }, a line of the calc instance above it, or, right under a node of a type, a line overriding its type's.
 	private void NodeLine(Cursor c)
 	{
 		if (!c.PeekIs("enum"))
 		{
-			if (_use == null)
+			if (_use != null)
+				_use.Bindings.Add(Binding(c));
+			else if (_node.Type != null)
+				Override(c);
+			else
 				c.Fail($"'{c.Peek().Text}' is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs");
-			Binding(c);
 			return;
 		}
 
@@ -292,8 +324,18 @@ public sealed class Parser
 		_node.Calcs.Add(_use);
 	}
 
+	//<Instance>.<local> = ..., one of the type's calc instances' lines, which replaces the type's line for that local or adds to them.
+	private void Override(Cursor c)
+	{
+		BindingSyntax binding = Binding(c);
+		int dot = binding.Local.IndexOf('.');
+		if (dot < 0)
+			c.Fail($"'{binding.Local}' names no calc instance; a line under a node of a type overrides one of the type's calc lines, as <Instance>.<port> = <field>");
+		_node.Overrides.Add(new OverrideSyntax(binding.Local[..dot], binding with { Local = binding.Local[(dot + 1)..] }));
+	}
+
 	//<local> = <field>[<index>, ...], wiring a port, or <local> = <value>, setting a param.
-	private void Binding(Cursor c)
+	private static BindingSyntax Binding(Cursor c)
 	{
 		string local = c.Word("a port's or param's name");
 		c.Expect("=");
@@ -317,7 +359,7 @@ public sealed class Parser
 			}
 		}
 		c.End();
-		_use.Bindings.Add(new BindingSyntax(local, path, indices, value, c.Location));
+		return new BindingSyntax(local, path, indices, value, c.Location);
 	}
 
 	//calc <Name>, alone in its own file.

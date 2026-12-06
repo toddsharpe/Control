@@ -1,8 +1,5 @@
-#!/bin/sh
-# Writes motors.sm: each motor controller's Drive machine, the same for both.
-for motor in motor1 motor2; do
-	cat <<MACHINE
-machine Drive $motor
+# Each motor controller's Drive machine, which every node of the Motor type runs and whose enums they share.
+machine Drive Motor
 
 trigger power    -> POWER
 trigger homed    -> HOMED    when Axis.Homed == true
@@ -27,6 +24,3 @@ state Safe phase Hold
 phase Homing: home
 phase Hold: center
 phase Track: track
-
-MACHINE
-done

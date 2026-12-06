@@ -1,0 +1,8 @@
+# The two motor controllers: motor1 drives the pitch gimbal and motor2 the yaw, each from where its gimbal rests.
+node Motor motor1
+	Actuator.Start = 2.0
+	Actuator.Command = fc.Gnc.Gimbal.Pitch
+
+node Motor motor2
+	Actuator.Start = -1.5
+	Actuator.Command = fc.Gnc.Gimbal.Yaw

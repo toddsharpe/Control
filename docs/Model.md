@@ -16,23 +16,24 @@ By convention:
 demo/configs/
   services.svc
   fc/        fc.node  fc.cmd  fc.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
-  motor/     motors.node.gen  motors.sm.gen  MotorTelemetry.telem  MotorStatus.share
+  motor/     Motor.nodetype  motors.node  Motor.sm  MotorTelemetry.telem  MotorStatus.share
   pyro/      pyro.node  pyro.cmd  pyro.sm  PyroTelemetry.telem  PyroStatus.share
   ground/    ground.node
 demo/calcs/
   Vehicle.calc  Nav.calc  Guide.calc  Pid.calc  *Detect.calc  Actuator.calc  Latch.calc  Print.calc
 ```
 
-Two nodes of one type, such as the demo's two motor controllers, share a folder: a loop in a `.gen` writes a node
-for each, and both list the same calcs, telemetry and shares.
+Two nodes of one type, such as the demo's two motor controllers, share a folder: a `.nodetype` holds what they
+have in common, and a node file instances it once per node ([Node types](#node-types)).
 
 | File | Holds |
 |---|---|
-| `<node>.node` | a node's enums, its calc instances, and the telemetry and shares it sends, by name |
+| `<node>.node` | a node's enums, its calc instances, and the telemetry and shares it sends, by name; or nodes of a type |
+| `<Type>.nodetype` | one node type |
 | `calcs/<Name>.calc` | one calc; a `.calc` in the configs, or anything else in the calcs, is an error |
 | `<Name>.telem` | one telemetry |
 | `<Name>.share` | one share |
-| `<node>.cmd` | a node's commands |
+| `<node>.cmd` | a node's commands, or every node of a type's |
 | `*.sm` | state machines |
 | `*.svc` | the services |
 
@@ -141,6 +142,47 @@ calc Pid YawPid
   called `Inputs`, `Outputs`, `State`, `Params` or `Run`, which its header declares, no node may be called
   `calc`, and a node's instances have names of their own.
 
+## Node types
+
+```
+# configs/motor/Motor.nodetype
+nodetype Motor 100Hz
+
+telemetry MotorTelemetry
+share MotorStatus
+
+calc Actuator
+	Home = Drive.Enabled.home
+	Position = Axis.Position
+
+# configs/motor/Motor.sm
+machine Drive Motor
+...
+
+# configs/motor/motors.node
+node Motor motor1
+	Actuator.Start = 2.0
+	Actuator.Command = fc.Gnc.Gimbal.Pitch
+
+node Motor motor2 50Hz
+	Actuator.Start = -1.5
+	Actuator.Command = fc.Gnc.Gimbal.Yaw
+```
+
+- **A node type** is defined once, in a `.nodetype` file of its own, and holds what a node file does: enums, calc
+  instances and the telemetry and shares its nodes send, and a rate they run at unless one gives its own.
+- **A node of the type,** `node <Type> <name> [<rate>Hz]`, gets all of it. The lines right under it,
+  `<Instance>.<local> = ...`, replace the type's line for that port or param of that calc instance, or add one. Any
+  calcs, telemetry or shares it lists after them are its own, after its type's.
+- **Machines and commands:** a machine or commands block naming the type, `machine Drive Motor`, gives one to every
+  node of the type.
+- **Shared enums:** the type's enums, its machines' among them, are declared once, in the type's own namespace, so
+  `Motor.Drive_State` is every motor's state. A calc reads any motor's with one input type, and frames carry the
+  enum as `Motor.Drive_State`. A node's name still finds them, as `motor1.Drive_State`.
+- **Names:** a node type's name is a namespace of its own, so no node may take it.
+- **Checks:** each node of the type is checked as if written out in full. An error on a line of the type is
+  reported at that line, once for all its nodes unless it names the node it is about.
+
 ## Telemetry and shares
 
 ```
@@ -223,42 +265,24 @@ phase Pad:
 phase Coast: ApogeeDetect
 ```
 
-See [StateMachines.md](StateMachines.md). A phase lists calc instances of the node, each of which then runs only
+See [StateMachines.md](StateMachines.md). `machine <Name> <Type>` runs the machine on every node of a node type.
+A phase lists calc instances of the node, each of which then runs only
 while a state in that phase is current; any other name is a flag, `in.Flight.Enabled.<name>`, that a calc reads. A
 flag nothing reads is an error, since it is most likely an instance's name misspelled. `machine <Name> <node> after` runs
 the machine after the node's calcs rather than before them.
 
 ## Generating the text
 
-A file named `<name>.<ext>.gen` is any program, given a `#!` line and made executable. ctrlgen runs it from its own
-folder and reads what it prints as `<name>.<ext>`. The expanded file lands at the same place under
-`build/gen/<namespace>/configs/`, or `calcs/` for a `.calc.gen`, where errors point and where it can be read:
+Node types cover what most models would loop for. For anything else, a file named `<name>.<ext>.gen` is any
+program, given a `#!` line and made executable. ctrlgen runs it from its own folder and reads what it prints as
+`<name>.<ext>`. The expanded file lands at the same place under `build/gen/<namespace>/configs/`, or `calcs/` for a
+`.calc.gen`, where errors point and where it can be read:
 
 ```sh
 #!/bin/sh
-# Writes motors.node: two motor controllers, motor1 driving the pitch gimbal and motor2 the yaw, alike but for the command each tracks and where each starts.
-for unit in 1:Pitch:2.0 2:Yaw:-1.5; do
-	n=${unit%%:*}
-	rest=${unit#*:}
-	axis=${rest%%:*}
-	start=${rest#*:}
-	cat <<NODE
-node motor$n 100Hz
-
-telemetry MotorTelemetry
-share MotorStatus
-
-calc Actuator
-	Start = $start
-	Home = Drive.Enabled.home
-	Center = Drive.Enabled.center
-	Track = Drive.Enabled.track
-	Command = fc.Gnc.Gimbal.$axis
-	Position = Axis.Position
-	Velocity = Axis.Velocity
-	Current = Axis.Current
-	Homed = Axis.Homed
-
-NODE
+# Writes channels.calc: a calc with a fired output per pyro channel.
+echo "calc Channels"
+for n in 0 1 2 3; do
+	echo "output bool Ch$n.Fired"
 done
 ```

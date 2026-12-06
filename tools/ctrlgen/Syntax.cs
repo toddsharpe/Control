@@ -23,11 +23,15 @@ public sealed record FieldSyntax(TypeSyntax Type, string Name, ValueSyntax Defau
 //A field pattern a message lists: a field's name, *, or a prefix ending in .*.
 public sealed record PatternSyntax(string Text, Location Location);
 
-//A node: its name, its rate, its enums, the calcs it instances and what it sends.
+//A node, or a node type: its name, its rate, its enums, the calcs it instances and what it sends.
 public sealed class NodeSyntax
 {
 	public string Name { get; init; }
 
+	//The node type a node is of, or null for one declared in full.
+	public string Type { get; init; }
+
+	//The rate, or 0 for a node of a type that takes its type's, or a type that gives none.
 	public int Rate { get; init; }
 
 	public Location Location { get; init; }
@@ -42,7 +46,13 @@ public sealed class NodeSyntax
 
 	//The shares the node sends to other nodes, by name.
 	public List<ReferenceSyntax> Shares { get; } = new();
+
+	//The lines of a node of a type that replace or add to its type's calc instances' lines.
+	public List<OverrideSyntax> Overrides { get; } = new();
 }
+
+//A line under a node of a type, <Instance>.<local> = ..., replacing or adding to one of its type's calc instances' lines.
+public sealed record OverrideSyntax(string Instance, BindingSyntax Binding);
 
 //A service: a name, and the address and port its frames go to.
 public sealed record ServiceSyntax(string Name, byte[] Address, int Port, Location Location);
@@ -173,6 +183,8 @@ public sealed class ModelSyntax
 	public List<ServiceSyntax> Services { get; } = new();
 
 	public List<NodeSyntax> Nodes { get; } = new();
+
+	public List<NodeSyntax> Types { get; } = new();
 
 	public List<CalcSyntax> Calcs { get; } = new();
 

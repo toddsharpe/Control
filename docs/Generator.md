@@ -45,6 +45,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Calcs are defined and instanced:** each calc is alone in its file in the calcs directory, defined once and
   instanced by some node. Each instance has a name of its own on its node, wires only ports and params its calc
   has, wires an output to a whole field, and sets every param without a default.
+- **Node types:** each is alone in its file, defined once, instanced by some node and named apart from every node.
+  Each line under a node of a type overrides a calc instance its type has.
 - **Phases:** each instance a phase names is gated by one machine, and any other name a phase enables is read by
   something.
 - **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
@@ -69,6 +71,9 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
 | `Node.h` | `Node`, which `control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
 
+And per node type, `<Type>/Types.h`, in the namespace `<namespace>::<Type>`: the enums the type declares, its
+machines' among them, which every node of the type shares.
+
 And per calc, `calc/<Calc>.h`, in the namespace `<namespace>::calc`:
 - `Inputs`, a `const` reference per input, and `Outputs`, a reference per output, each by the calc's own name for
   the port. A calc sees no other field, so it can write nothing else.
@@ -88,6 +93,6 @@ construction.
 
 ## Tests
 
-`dotnet test tools/ctrlgen.tests` covers the parser, every check, calcs, services, definitions, the model's copies,
+`dotnet test tools/ctrlgen.tests` covers the parser, every check, calcs, node types, services, definitions, the model's copies,
 the three emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.

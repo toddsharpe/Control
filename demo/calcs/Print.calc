@@ -6,8 +6,8 @@ input  u32                 Rx.motor1.MotorTelemetry.Count
 input  u32                 Rx.motor2.MotorTelemetry.Count
 input  u32                 Rx.pyro.PyroTelemetry.Count
 input  fc.Flight_State     fc.Flight.CurrentState
-input  motor1.Drive_State  motor1.Drive.CurrentState
-input  motor2.Drive_State  motor2.Drive.CurrentState
+input  Motor.Drive_State   motor1.Drive.CurrentState
+input  Motor.Drive_State   motor2.Drive.CurrentState
 input  pyro.Seq_State      pyro.Seq.CurrentState
 input  f32                 fc.Nav.Altitude
 input  f32[2]              fc.Nav.Angle
@@ -22,7 +22,7 @@ state  i64                 Clock.Start
 # What the last line showed, and how many lines and cycles there have been.
 state  fc.Flight_State     Shown.Fc
 state  pyro.Seq_State      Shown.Pyro
-state  motor1.Drive_State  Shown.Motor1
-state  motor2.Drive_State  Shown.Motor2
+state  Motor.Drive_State   Shown.Motor1
+state  Motor.Drive_State   Shown.Motor2
 state  u32                 Shown.Lines
 state  u32                 Shown.Cycles

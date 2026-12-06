@@ -32,6 +32,7 @@ public sealed class Lowering
 			units.Add(lowering.Calcs(node));
 			units.Add(lowering.NodeUnit(node));
 		}
+		units.AddRange(model.Types.Select(i => lowering.Types(i.Scope)));
 		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
@@ -82,9 +83,9 @@ public sealed class Lowering
 		return new Unit(node, UnitKind.Types, decls, Array.Empty<(Node, UnitKind)>());
 	}
 
-	private static string EnumDescription(Node node, EnumType type)
+	private string EnumDescription(Node node, EnumType type)
 	{
-		foreach (Machine machine in node.Machines)
+		foreach (Machine machine in _model.Machines)
 		{
 			if (type == machine.States)
 				return $"The {machine.Name} machine's states.";
@@ -93,7 +94,7 @@ public sealed class Lowering
 			if (type == machine.Phases)
 				return $"The {machine.Name} machine's phases, None for a state in none.";
 		}
-		return $"The {type.Name} enum {node.Name} declares.";
+		return node.IsScope ? $"The {type.Name} enum the {node.Name} node type declares, which each of its nodes shares." : $"The {type.Name} enum {node.Name} declares.";
 	}
 
 	private Unit State(Node node)
@@ -468,7 +469,7 @@ public sealed class Lowering
 		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define once for every instance."));
 
 		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, instanced as {instances}.", true);
-		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i.Index).Select(i => (i, UnitKind.Types));
+		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types));
 		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, uses.ToList(), calc);
 	}
 

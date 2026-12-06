@@ -46,6 +46,12 @@ public sealed class Resolver
 	private readonly Model _model;
 	private readonly Dictionary<(Node, string), Field> _derived = new();
 
+	//Every node's declarations, a node of a type's expanded from its type's.
+	private readonly List<NodeSyntax> _nodes = new();
+
+	//Each node type's declarations.
+	private readonly Dictionary<NodeType, NodeSyntax> _types = new();
+
 	//Each calc instance's lines by local name, which its inputs are wired by once every field exists.
 	private readonly Dictionary<CalcUse, Dictionary<string, BindingSyntax>> _bindings = new();
 
@@ -61,11 +67,12 @@ public sealed class Resolver
 	{
 		Resolver resolver = new(ns, mtu, diagnostics);
 		resolver.Services(syntax);
-		resolver.Nodes(syntax);
-		resolver.Enums(syntax);
+		resolver.NodeTypes(syntax);
+		resolver.Nodes();
+		resolver.Enums();
 		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
 		resolver.Calcs(syntax);
-		resolver.CalcUses(syntax);
+		resolver.CalcUses();
 		resolver.Commands(syntax);
 		resolver.MachineFields(machines);
 		resolver.Gates();
@@ -148,10 +155,76 @@ public sealed class Resolver
 		}
 	}
 
-	private void Nodes(ModelSyntax syntax)
+	//Checks each node type, then makes every node's declarations: one declared in full as written, and one of a type with its type's calcs, telemetry and shares, its lines overriding its type's calc lines, then any of its own.
+	private void NodeTypes(ModelSyntax syntax)
+	{
+		foreach (NodeSyntax t in syntax.Types)
+		{
+			if (!CheckIdentifier(t.Name, t.Location, "node type name"))
+				continue;
+			NodeType first = _types.Keys.FirstOrDefault(i => i.Name == t.Name);
+			if (first != null)
+			{
+				_d.Error(t.Location, $"node type '{t.Name}' is defined twice, first at {first.Location}");
+				continue;
+			}
+			if (syntax.Nodes.Any(i => i.Name == t.Name) || t.Name is "calc" or "service" or "Rx")
+			{
+				_d.Error(t.Location, $"node type '{t.Name}' takes a name a node or the generated code already uses; a node type names a namespace of its own");
+				continue;
+			}
+
+			NodeType type = new() { Name = t.Name, Location = t.Location, Scope = new Node { Name = t.Name, Rate = Math.Max(t.Rate, 1), Location = t.Location, IsScope = true } };
+			_types[type] = t;
+			_model.Types.Add(type);
+		}
+
+		foreach (NodeSyntax n in syntax.Nodes)
+		{
+			if (n.Type == null)
+			{
+				_nodes.Add(n);
+				continue;
+			}
+
+			NodeType type = _model.Types.FirstOrDefault(i => i.Name == n.Type);
+			if (type == null)
+			{
+				_d.Error(n.Location, $"node '{n.Name}' is of type '{n.Type}', which no .nodetype file defines{SuggestName(n.Type, _model.Types.Select(i => i.Name))}");
+				continue;
+			}
+
+			NodeSyntax t = _types[type];
+			int rate = n.Rate > 0 ? n.Rate : t.Rate;
+			if (rate == 0)
+			{
+				_d.Error(n.Location, $"node '{n.Name}' has no rate, and its type {type.Name} gives none; end its line with one, such as 100Hz");
+				continue;
+			}
+
+			NodeSyntax node = new() { Name = n.Name, Type = n.Type, Rate = rate, Location = n.Location };
+			node.Enums.AddRange(n.Enums);
+			foreach (OverrideSyntax o in n.Overrides.Where(o => !t.Calcs.Any(u => (u.Name ?? u.Calc) == o.Instance)))
+				_d.Error(o.Binding.Location, $"{type.Name} has no calc instance '{o.Instance}'{SuggestName(o.Instance, t.Calcs.Select(u => u.Name ?? u.Calc))}");
+			foreach (CalcUseSyntax u in t.Calcs)
+			{
+				List<BindingSyntax> mine = n.Overrides.Where(o => o.Instance == (u.Name ?? u.Calc)).Select(o => o.Binding).ToList();
+				CalcUseSyntax copy = new() { Calc = u.Calc, Name = u.Name, Location = u.Location };
+				copy.Bindings.AddRange(u.Bindings.Where(b => !mine.Any(i => i.Local == b.Local)));
+				copy.Bindings.AddRange(mine);
+				node.Calcs.Add(copy);
+			}
+			node.Calcs.AddRange(n.Calcs);
+			node.Telemetry.AddRange(t.Telemetry.Concat(n.Telemetry));
+			node.Shares.AddRange(t.Shares.Concat(n.Shares));
+			_nodes.Add(node);
+		}
+	}
+
+	private void Nodes()
 	{
 		Dictionary<string, NodeSyntax> seen = new();
-		foreach (NodeSyntax n in syntax.Nodes)
+		foreach (NodeSyntax n in _nodes)
 		{
 			if (seen.TryGetValue(n.Name, out NodeSyntax first))
 			{
@@ -172,8 +245,14 @@ public sealed class Resolver
 			if (n.Rate <= 0 || 1_000_000_000 % n.Rate != 0)
 				_d.Error(n.Location, $"node '{n.Name}' runs at {n.Rate} Hz, which is not a whole number of nanoseconds a cycle");
 
-			_model.Nodes.Add(new Node { Name = n.Name, Rate = Math.Max(n.Rate, 1), Location = n.Location });
+			NodeType type = _model.Types.FirstOrDefault(i => i.Name == n.Type);
+			Node node = new() { Name = n.Name, Rate = Math.Max(n.Rate, 1), Location = n.Location, Type = type };
+			type?.Instances.Add(node);
+			_model.Nodes.Add(node);
 		}
+
+		foreach (NodeType type in _model.Types.Where(i => i.Instances.Count == 0))
+			_d.Error(type.Location, $"node type '{type.Name}' is instanced by no node; add `node {type.Name} <name>` to a node file");
 
 		_model.Nodes.Sort((i, j) => string.CompareOrdinal(i.Name, j.Name));
 		for (int i = 0; i < _model.Nodes.Count; i++)
@@ -187,11 +266,12 @@ public sealed class Resolver
 		return node != null && node.Location == n.Location ? node : null;
 	}
 
-	private void Enums(ModelSyntax syntax)
+	//Makes each node's enums and each node type's, the latter shared by every node of the type.
+	private void Enums()
 	{
-		foreach (NodeSyntax n in syntax.Nodes)
+		IEnumerable<(NodeSyntax, Node)> owners = _nodes.Select(i => (i, Owner(i))).Concat(_types.Select(i => (i.Value, i.Key.Scope)));
+		foreach ((NodeSyntax n, Node node) in owners)
 		{
-			Node node = Owner(n);
 			if (node == null)
 				continue;
 
@@ -231,25 +311,54 @@ public sealed class Resolver
 		foreach (MachineSyntax m in syntax.Machines)
 		{
 			Node node = _model.Find(m.Node);
-			if (node == null)
+			NodeType type = node == null ? _model.Types.FirstOrDefault(i => i.Name == m.Node) : null;
+			if (node == null && type == null)
 			{
-				_d.Error(m.Location, $"machine '{m.Name}' runs on '{m.Node}', which is not a node");
+				_d.Error(m.Location, $"machine '{m.Name}' runs on '{m.Node}', which is not a node or a node type");
 				continue;
 			}
 			if (!CheckIdentifier(m.Name, m.Location, "machine name"))
 				continue;
+
+			//A node type's machine runs on each of its nodes, and every one of them shares the machine's enums.
+			Machine shared = null;
+			foreach (Node target in type?.Instances ?? new List<Node> { node })
+			{
+				Machine machine = MachineShell(m, target, type?.Scope ?? target, shared);
+				if (machine == null)
+					continue;
+				shared ??= machine;
+				target.Machines.Add(machine);
+				machines.Add((m, machine));
+			}
+		}
+
+		return machines;
+	}
+
+	//One node's machine, its enums made on the owner given or, when one is given, taken from the machine another node of its type has.
+	private Machine MachineShell(MachineSyntax m, Node node, Node owner, Machine shared)
+	{
+		{
 			if (node.Machines.Any(i => i.Name == m.Name))
 			{
 				_d.Error(m.Location, $"{node.Name} has two machines named '{m.Name}'");
-				continue;
+				return null;
 			}
 			if (_model.Find(m.Name) != null || m.Name == "Rx")
 			{
 				_d.Error(m.Location, $"machine '{m.Name}' would put its fields under a name {node.Name} already uses for a node's");
-				continue;
+				return null;
 			}
 
 			Machine machine = new() { Name = m.Name, Node = node, After = m.After, Trace = m.Trace, Location = m.Location };
+			if (shared != null)
+			{
+				machine.States = shared.States;
+				machine.Commands = shared.Commands;
+				machine.Phases = shared.Phases;
+				return machine;
+			}
 
 			List<string> commands = new() { "NoCmd" };
 			foreach (TriggerSyntax t in m.Triggers)
@@ -263,8 +372,8 @@ public sealed class Resolver
 					commands.Add(t.Command);
 			}
 
-			machine.States = AddEnum(node, $"{m.Name}_State", m.States.Select(i => i.Name).Distinct().ToList(), m.Location);
-			machine.Commands = AddEnum(node, $"{m.Name}_Command", commands, m.Location);
+			machine.States = AddEnum(owner, $"{m.Name}_State", m.States.Select(i => i.Name).Distinct().ToList(), m.Location);
+			machine.Commands = AddEnum(owner, $"{m.Name}_Command", commands, m.Location);
 			if (m.Phases.Count > 0)
 			{
 				List<string> phases = new() { "None" };
@@ -273,14 +382,11 @@ public sealed class Resolver
 					if (s.Phase != null && !phases.Contains(s.Phase))
 						phases.Add(s.Phase);
 				}
-				machine.Phases = AddEnum(node, $"{m.Name}_Phase", phases, m.Location);
+				machine.Phases = AddEnum(owner, $"{m.Name}_Phase", phases, m.Location);
 			}
 
-			node.Machines.Add(machine);
-			machines.Add((m, machine));
+			return machine;
 		}
-
-		return machines;
 	}
 
 	//Makes each calc from its file: its params, its ports and what it keeps, each by its local name and typed with no node in view.
@@ -372,9 +478,9 @@ public sealed class Resolver
 	}
 
 	//Makes each node's calc instances in its file's order, setting their params and making the fields their outputs are wired to, each field with that one writer.
-	private void CalcUses(ModelSyntax syntax)
+	private void CalcUses()
 	{
-		foreach (NodeSyntax n in syntax.Nodes)
+		foreach (NodeSyntax n in _nodes)
 		{
 			Node node = Owner(n);
 			if (node == null)
@@ -582,12 +688,17 @@ public sealed class Resolver
 	private void Commands(ModelSyntax syntax)
 	{
 		HashSet<Node> seen = new();
-		foreach (CommandsSyntax c in syntax.Commands)
+		IEnumerable<(CommandsSyntax, Node)> blocks = syntax.Commands.SelectMany(c =>
 		{
-			Node node = _model.Find(c.Node);
+			Node named = _model.Find(c.Node);
+			IEnumerable<Node> nodes = named != null ? new[] { named } : _model.Types.FirstOrDefault(i => i.Name == c.Node)?.Instances ?? new List<Node> { null };
+			return nodes.Select(i => (c, i));
+		});
+		foreach ((CommandsSyntax c, Node node) in blocks)
+		{
 			if (node == null)
 			{
-				_d.Error(c.Location, $"commands for '{c.Node}', which is not a node");
+				_d.Error(c.Location, $"commands for '{c.Node}', which is not a node or a node type");
 				continue;
 			}
 			if (!seen.Add(node))
@@ -741,7 +852,7 @@ public sealed class Resolver
 		}
 
 		HashSet<string> listed = new();
-		foreach (NodeSyntax n in syntax.Nodes)
+		foreach (NodeSyntax n in _nodes)
 		{
 			Node node = Owner(n);
 			if (node == null)
@@ -1170,6 +1281,16 @@ public sealed class Resolver
 			foreach (CalcUse c in node.Calcs)
 				Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
 		}
+
+		foreach (NodeType type in _model.Types)
+		{
+			HashSet<string> scope = new() { "Name" };
+			foreach (EnumType e in type.Scope.Enums)
+			{
+				if (!scope.Add(e.Name) || !scope.Add($"{e.Name}_NAMES"))
+					_d.Error(e.Location, $"enum {e.Name} needs a name in node type {type.Name}'s namespace that another already has");
+			}
+		}
 	}
 
 	private void Schemas()
@@ -1211,11 +1332,11 @@ public sealed class Resolver
 		if (dot < 0)
 			type = node?.FindEnum(t.Name);
 		else
-			type = _model.Find(t.Name[..dot])?.FindEnum(t.Name[(dot + 1)..]);
+			type = (_model.Find(t.Name[..dot]) ?? _model.Types.FirstOrDefault(i => i.Name == t.Name[..dot])?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
 
 		if (type == null)
 		{
-			string enums = node == null ? "or <node>.<Enum>, the way a calc names an enum" : $"an enum of {node.Name}'s, or <node>.<Enum>";
+			string enums = node == null ? "or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names an enum" : $"an enum of {node.Name}'s, or <node>.<Enum> or <NodeType>.<Enum>";
 			_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, {enums}");
 			return null;
 		}

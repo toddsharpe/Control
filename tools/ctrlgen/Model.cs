@@ -85,7 +85,7 @@ public sealed class Service
 	public override string ToString() => Name;
 }
 
-//A node: its rate, its place among the nodes and every field it holds.
+//A node: its rate, its place among the nodes and every field it holds; or, with IsScope set, the namespace a node type's shared enums are declared in.
 public sealed class Node
 {
 	public string Name { get; init; }
@@ -93,6 +93,12 @@ public sealed class Node
 	public int Rate { get; init; }
 
 	public Location Location { get; init; }
+
+	//The node type the node is of, or null for one declared in full.
+	public NodeType Type { get; set; }
+
+	//Whether this stands for a node type, holding only the enums its nodes share.
+	public bool IsScope { get; init; }
 
 	//The node's place in name order, which a transport addresses it by.
 	public int Index { get; set; }
@@ -126,7 +132,23 @@ public sealed class Node
 
 	public Field Find(string name) => Fields.FirstOrDefault(i => i.Name == name);
 
-	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name);
+	//An enum the node declares, or its type does.
+	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name) ?? Type?.Scope.FindEnum(name);
+}
+
+//A node type: what each node of it gets, and the enums, its machines' among them, that every one of them shares.
+public sealed class NodeType
+{
+	public string Name { get; init; }
+
+	public Location Location { get; init; }
+
+	//The namespace the shared enums are declared in, which a field names them by, as Motor.Drive_State.
+	public Node Scope { get; init; }
+
+	public List<Node> Instances { get; } = new();
+
+	public override string ToString() => Name;
 }
 
 //What a calc's line declares: a param its instances set, a port each wires to a field it reads or writes, or a value it keeps.
@@ -344,6 +366,8 @@ public sealed class Model
 	public List<Service> Services { get; } = new();
 
 	public List<Node> Nodes { get; } = new();
+
+	public List<NodeType> Types { get; } = new();
 
 	public List<Calc> Calcs { get; } = new();
 
