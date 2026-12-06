@@ -7,6 +7,7 @@ each platform under [src/platform](../src/platform) defines ([Platforms.md](Plat
 | File | |
 |---|---|
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
+| `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
 | `Wire.h` | `Put`, `Get` and `Same` for every field type, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
@@ -42,11 +43,17 @@ control::Simulate(60 * control::SECOND, operate, fc, pyro);
 
 ## A node's cycle
 
-`control::Node<demo::fc::Node, T_transport>` holds the node's `State` and `Inputs` and counts its cycles. Each cycle:
+`control::Node<demo::fc::Node, T_transport>` holds the node's `State`, its `Inputs` and its `Memory`, what each
+calc keeps, and counts its cycles. Each cycle:
 
 1. takes in every waiting frame through the generated `Receive`
-2. runs the machines declared to go before `Step`, then `Step`, then those that go after it
+2. runs the machines declared to go before the calcs, then each calc in the node's order, a gated one only while
+   its phase's flag is set, then the machines that go after
 3. sends each message whose divider the cycle count meets
+
+A calc runs through a generated `Run<Calc>`, which binds the calc's views to the node's fields and calls its
+`Run`. The views are references, so nothing is copied and the node's `State` stays the one record its frames
+are packed from.
 
 A message is sent on cycles where `cycle % DIVIDER == 0`, and its fragment index is `(cycle / DIVIDER) %
 fragments`. Neither needs state of its own.

@@ -1,0 +1,7 @@
+# Copies how many Data frames beta has taken, and notes once any has.
+calc Notice
+
+input  u32  Rx.alpha.Data.Count
+
+output u32   Count
+output bool  Seen

@@ -1,4 +1,4 @@
-# Runs after Step, so it sees what Step wrote this cycle.
+# Runs after the calcs, so it sees what Notice wrote this cycle.
 machine Watch beta after
 
 trigger seen  -> SEEN  when Seen == true

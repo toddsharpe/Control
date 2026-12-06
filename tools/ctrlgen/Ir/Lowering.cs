@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace Ctrlgen.Ir;
 
-//Lowers a resolved model to the IR: per node its types, fields, frame specs, messages, machines and runtime glue, then the model's index and round trips.
+//Lowers a resolved model to the IR: per node its types, fields, frame specs, messages, machines, calcs and runtime glue, then the model's index, round trips and a header per calc.
 public sealed class Lowering
 {
 	private static readonly FieldType BoolType = new(Primitive.Bool, null, Array.Empty<int>());
@@ -29,11 +29,13 @@ public sealed class Lowering
 			units.Add(lowering.Specs(node));
 			units.Add(lowering.Messages(node));
 			units.Add(lowering.Machines(node));
+			units.Add(lowering.Calcs(node));
 			units.Add(lowering.NodeUnit(node));
 		}
 		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
+		units.AddRange(model.Calcs.Select(CalcUnit));
 		return new IrProgram(model, units);
 	}
 
@@ -54,6 +56,10 @@ public sealed class Lowering
 	private static Param InputsParam(Node node, bool write = false) => new(new ReferenceType(InputsType(node), !write), "in", $"{node.Name}'s inputs.", write ? ParamMode.InOut : ParamMode.In);
 
 	private static Param NowParam(string doc = "The cycle's time.") => new(B(Builtin.Time), "now", doc);
+
+	private static Param MemoryParam(Node node) => new(new ReferenceType(new UnitType(node, "Memory"), false), "memory", $"What {node.Name}'s calcs keep between cycles.", ParamMode.InOut);
+
+	private static Param CycleParam() => new(new ReferenceType(B(Builtin.CalcCycle), true), "cycle", "The cycle's time and the node's period.");
 
 	private static Stmt Do(Runtime function, params Expr[] args) => new Eval(new Call(function, args));
 
@@ -94,7 +100,7 @@ public sealed class Lowering
 	{
 		List<Decl> decls = new()
 		{
-			new RecordDecl("State", node.Own, $"The fields {node.Name}'s own code writes."),
+			new RecordDecl("State", node.Own, $"The fields {node.Name}'s calcs write, each one's outputs and no other's."),
 			new RecordDecl("Inputs", node.Inputs, $"The fields generated code writes for {node.Name}: commands, machines, what peers send and receive counts."),
 			new TableDecl("STATE_FIELDS", StateType(node), node.Own, "Every field of State, for code that walks them by name."),
 			new TableDecl("INPUT_FIELDS", InputsType(node), node.Inputs, "Every field of Inputs, for code that walks them by name.")
@@ -432,6 +438,82 @@ public sealed class Lowering
 		return new At(value, indices);
 	}
 
+	//A calc's header: views of the fields it reads and writes, what it keeps, the params each listing sets, and the Run its sources define.
+	private static Unit CalcUnit(Calc calc)
+	{
+		List<Decl> members = new();
+		List<Param> run = new();
+		string nodes = string.Join(" and ", calc.Uses.Select(i => i.Node.Name));
+		if (calc.Inputs.Count > 0)
+		{
+			members.Add(new ViewDecl("Inputs", Slots(calc.Inputs), false, $"The fields {calc.Name} reads, each written by another, a prev one still holding last cycle's value."));
+			run.Add(new Param(new ReferenceType(new LocalType("Inputs"), true), "in", "The fields it reads."));
+		}
+		if (calc.Outputs.Count > 0)
+		{
+			members.Add(new ViewDecl("Outputs", Slots(calc.Outputs), true, $"The fields {calc.Name} writes, which nothing else can."));
+			run.Add(new Param(new ReferenceType(new LocalType("Outputs"), true), "out", "The fields it writes, each holding what it wrote last cycle.", ParamMode.InOut));
+		}
+		if (calc.State.Count > 0)
+		{
+			members.Add(new RecordDecl("State", Slots(calc.State), $"What {calc.Name} keeps between cycles, apart on each node listing it."));
+			run.Add(new Param(new ReferenceType(new LocalType("State"), false), "self", "What it keeps between cycles.", ParamMode.InOut));
+		}
+		if (calc.Params.Count > 0)
+		{
+			members.Add(new RecordDecl("Params", Slots(calc.Params), $"The values each node listing {calc.Name} sets for it."));
+			run.Add(new Param(new ReferenceType(new LocalType("Params"), true), "param", "The values its node's listing set."));
+		}
+		run.Add(CycleParam());
+		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs {calc.Name} one cycle, which its sources define."));
+
+		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, which {nodes} {(calc.Uses.Count == 1 ? "runs" : "each run")}.", true);
+		IEnumerable<(Node, UnitKind)> uses = calc.Ports.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().OrderBy(i => i.Index).Select(i => (i, UnitKind.Types));
+		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, uses.ToList(), calc);
+	}
+
+	//A calc's ports as the slots of a view or record, each at its default.
+	private static List<Field> Slots(IEnumerable<Port> ports) => ports.Select(i => new Field { Name = i.Name, Type = i.Type, Default = i.Default ?? Value.Zero(i.Type), Location = i.Location }).ToList();
+
+	//A node's calcs: what each keeps between cycles, and a function per calc that binds its views to the node's fields and runs it.
+	private Unit Calcs(Node node)
+	{
+		List<Param> memory = node.Calcs.Where(i => i.Calc.State.Count > 0).Select(i => new Param(new UnitType(null, $"calc.{i.Calc.Name}.State"), i.Calc.Name, null)).ToList();
+		List<Decl> decls = new() { new HolderDecl("Memory", memory, $"What each of {node.Name}'s calcs keeps between cycles.") };
+		foreach (CalcUse use in node.Calcs)
+		{
+			Calc calc = use.Calc;
+			string scope = $"calc.{calc.Name}";
+			List<Stmt> body = new();
+			List<Expr> args = new();
+			if (calc.Inputs.Count > 0)
+			{
+				body.Add(new Declare(new UnitType(null, $"{scope}.Inputs"), "inputs", new Bind(Slots(calc.Inputs), use.Inputs.Select(Access).ToList())));
+				args.Add(L("inputs"));
+			}
+			if (calc.Outputs.Count > 0)
+			{
+				body.Add(new Declare(new UnitType(null, $"{scope}.Outputs"), "outputs", new Bind(Slots(calc.Outputs), use.Outputs.Select(Access).ToList())));
+				args.Add(L("outputs"));
+			}
+			if (calc.State.Count > 0)
+				args.Add(new Member(L("memory"), calc.Name));
+			if (calc.Params.Count > 0)
+			{
+				List<Expr> values = calc.Params.Select((p, i) => (Expr)new Literal(p.Type, use.Params[i].Elements[0])).ToList();
+				body.Add(new Declare(new UnitType(null, $"{scope}.Params"), "params", new Bind(Slots(calc.Params), values)));
+				args.Add(L("params"));
+			}
+			args.Add(L("cycle"));
+			body.Add(new Eval(new Invoke(new Symbol(null, scope, "Run"), args)));
+
+			decls.Add(new FunctionDecl($"Run{calc.Name}", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node), MemoryParam(node), CycleParam() },
+				body, $"Runs the {calc.Name} calc on {node.Name}'s fields."));
+		}
+
+		return new Unit(node, UnitKind.Calcs, decls, new[] { (node, UnitKind.State) }, Calcs: node.Calcs.Select(i => i.Calc).ToList());
+	}
+
 	private Unit NodeUnit(Node node)
 	{
 		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
@@ -439,21 +521,25 @@ public sealed class Lowering
 		Param cycle = new(B(Builtin.Cycle), "cycle", "The node's cycle count.");
 
 		List<Stmt> run = new();
+		if (node.Calcs.Count > 0)
+			run.Add(new Declare(B(Builtin.CalcCycle), "cycle", new Aggregate(new Expr[] { L("now"), L("PERIOD") })));
 		foreach (Machine machine in node.Machines.Where(i => !i.After))
 			run.Add(new Eval(new Invoke(new Symbol(node, null, $"Run{machine.Name}"), new Expr[] { L("state"), L("in"), L("now") })));
-		run.Add(new Eval(new Invoke(new Symbol(node, null, "Step"), new Expr[] { L("in"), L("state"), L("now") })));
+		foreach (CalcUse use in node.Calcs)
+		{
+			Stmt call = new Eval(new Invoke(new Symbol(node, null, $"Run{use.Calc.Name}"), new Expr[] { L("state"), L("in"), L("memory"), L("cycle") }));
+			run.Add(use.Flag == null ? call : new If(Access(use.Flag), new[] { call }));
+		}
 		foreach (Machine machine in node.Machines.Where(i => i.After))
 			run.Add(new Eval(new Invoke(new Symbol(node, null, $"Run{machine.Name}"), new Expr[] { L("state"), L("in"), L("now") })));
 
 		List<Decl> decls = new()
 		{
-			new FunctionDecl("Step", B(Builtin.Void),
-				new[] { new Param(new ReferenceType(InputsType(node), true), "in", "What generated code wrote: commands, machines, peers' fields and receive counts."), StateParam(node, true), NowParam() },
-				null, $"Runs {node.Name}'s own code for one cycle, which the node's sources define."),
 			new ScopeDecl("Node", new List<Decl>
 			{
 				new AliasDecl("state_t", StateType(node)),
 				new AliasDecl("inputs_t", InputsType(node)),
+				new AliasDecl("memory_t", new UnitType(node, "Memory")),
 				new ConstDecl(B(Builtin.Text), "NAME", new Text(node.Name)),
 				new ConstDecl(B(Builtin.Size), "INDEX", new Constant(new Symbol(node, null, "INDEX"))),
 				new ConstDecl(new DataType(U32Type), "RATE", new Literal(U32Type, new BigInteger(node.Rate))),
@@ -463,15 +549,15 @@ public sealed class Lowering
 				new FunctionDecl("Receive", B(Builtin.RxResult), new[] { bytes, length, InputsParam(node, true), NowParam("The time it arrived.") },
 					new Stmt[] { new Return(new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), L("length"), L("in"), L("now") })) },
 					$"Takes one frame into {node.Name}'s inputs.", "Accepted when a message or command took it, Ignored when it was for another node, Rejected when nothing in the model sent it."),
-				new FunctionDecl("Run", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node, true), NowParam() }, run,
-					"Runs the machines that go before Step, then Step, then the machines that go after it."),
+				new FunctionDecl("Run", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node, true), MemoryParam(node), NowParam() }, run,
+					"Runs the machines that go before the calcs, then each calc in the node's order while its gate's phase enables it, then the machines that go after."),
 				new FunctionDecl("Send", B(Builtin.Void), new[] { TransportParam(), cycle, NowParam(), StateParam(node), InputsParam(node) },
 					new Stmt[] { new Eval(new Invoke(new Symbol(node, null, "Send"), new Expr[] { L("transport"), L("cycle"), L("now"), L("state"), L("in") })) },
 					"Sends each message due on a cycle.", TypeParams: new[] { TransportType })
 			}, $"{node.Name} as control::Node runs it.", true)
 		};
 
-		UnitKind[] kinds = { UnitKind.Machines, UnitKind.Messages, UnitKind.Specs, UnitKind.State };
+		UnitKind[] kinds = { UnitKind.Calcs, UnitKind.Machines, UnitKind.Messages, UnitKind.Specs, UnitKind.State };
 		return new Unit(node, UnitKind.Node, decls, kinds.Select(i => (node, i)).Append(((Node)null, UnitKind.Services)).ToList());
 	}
 

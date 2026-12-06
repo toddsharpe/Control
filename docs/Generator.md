@@ -20,7 +20,7 @@ renders text. ctrlgen keeps the same three steps after its front end:
 |---|---|---|
 | Expand | `Expander.cs` | runs each `*.gen` and reads every model file below the configs directory in path order |
 | Parse | `Lexer.cs`, `Parser.cs` | one statement per line into declarations, `Syntax.cs` |
-| Resolve | `Resolver.cs` | types every field, makes each receiver's copies and receipts, checks every rule, `Model.cs` |
+| Resolve | `Resolver.cs` | types every field, makes each node's fields from its calcs' outputs and each receiver's copies and receipts, checks every rule, `Model.cs` |
 | Lower | `Ir/Lowering.cs` | the model as units of declarations, statements and expressions, `Ir/Nodes.cs` |
 | Codegen | `Cpp/Codegen.cs` | the IR spelled as C++: names qualified where a member could hide them, runtime types, includes, `Cpp/Nodes.cs` |
 | Render | `Render/CppRenderer.cs` | the C++ laid out as Nighthawk writes it |
@@ -34,7 +34,16 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 
 - **Fields:** every field a telemetry or share names is a field of each node listing it, named once and in full, and a misspelling gets the nearest name.
 - **Definitions:** every telemetry and share is alone in its file, defined once, listed by some node, and sent every whole number of that node's cycles.
-- **One writer per received field:** two messages carrying the same field to the same receiver are refused.
+- **One writer per field:** a node's own fields are its calcs' outputs, so two calcs writing one field, or a
+  calc writing one a command or machine declares, are refused, naming both. Two messages carrying the same field
+  to the same receiver are refused too.
+- **Calcs read what exists:** every input names a field of each node listing the calc, with the calc's type for
+  it, so a rename or retype fails at every reader. An input written later in the cycle needs `prev`, and `prev`
+  on one written earlier is refused.
+- **Calcs are defined and listed:** each calc is alone in its file, defined once, listed by some node, once per
+  node, with every param set or defaulted.
+- **Phases:** each calc a phase names is gated by one machine, and any other name a phase enables is read by
+  something.
 - **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
 - **Frame size:** every frame fits the MTU (1472 bytes by default), and every schema fits the fragments
   decode.py accepts.
@@ -50,11 +59,22 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | File | Holds |
 |---|---|
 | `Types.h` | the node's enums, its machines' among them, each with its members' names and a `Name()` |
-| `State.h` | `State`, what the node's code writes, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
+| `State.h` | `State`, what the node's calcs write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
 | `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends (schema, hash, size, divider, service), and a tag per command |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
-| `Node.h` | the declaration of `Step`, which the node's sources define, and `Node`, which `control::Node` runs |
+| `Calcs.h` | `Memory`, what each of its calcs keeps, and `Run<Calc>` per calc, which binds the calc's views to the node's fields and runs it |
+| `Node.h` | `Node`, which `control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
+
+And per calc, `calc/<Calc>.h`, in the namespace `<namespace>::calc`:
+- `Inputs`, a `const` reference to each field the calc reads, and `Outputs`, a reference to each field it writes.
+  A calc sees no other field, so it can write nothing else.
+- `State`, what it keeps between cycles, and `Params`, what each listing sets.
+- The declaration of `Run`, which the calc's sources define, taking only the parts the calc has:
+  `Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const control::cycle_t& cycle)`.
+
+Since a calc's views name no node, one `Run` serves every node listing it, and a test can run it on values of its
+own.
 
 And per model: `Services.h` (an index per service and the `SERVICES` table), `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, the list a platform's `main` picks from), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).
@@ -65,6 +85,6 @@ construction.
 
 ## Tests
 
-`dotnet test tools/ctrlgen.tests` covers the parser, every check, services, definitions, the model's copies, the three
-emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
+`dotnet test tools/ctrlgen.tests` covers the parser, every check, calcs, services, definitions, the model's copies,
+the three emit stages and `*.gen` files. The C++ tests in [src/platform/Linux/tests](../src/platform/Linux/tests) compile a model that uses every type
 and feature, and run it.

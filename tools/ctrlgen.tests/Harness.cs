@@ -6,11 +6,17 @@ namespace Ctrlgen.Tests;
 //Runs the generator over in-memory model files, as ctrlgen would over a directory of them.
 internal static class Harness
 {
-	//The smallest model a test adds to: two nodes and the ground.
-	internal const string Nodes = "node a 100Hz\nf32 Baro.Altitude\nu8 Count = 3\n\nnode b 50Hz\nbool Seen\n\nnode ground 10Hz\n";
+	//The smallest model a test adds to: two nodes, each running a calc, and the ground.
+	internal const string Nodes = "node a 100Hz\ncalc A\n\nnode b 50Hz\ncalc B\n\nnode ground 10Hz\n";
 
-	//The base nodes with lines added to a's and b's blocks, such as the telemetry and shares each lists.
-	internal static string NodesWith(string a = "", string b = "") => $"node a 100Hz\n{a}f32 Baro.Altitude\nu8 Count = 3\n\nnode b 50Hz\n{b}bool Seen\n\nnode ground 10Hz\n";
+	//The base nodes with lines added to a's and b's blocks, such as the telemetry, shares and calcs each lists, its own calc last.
+	internal static string NodesWith(string a = "", string b = "") => $"node a 100Hz\n{a}calc A\n\nnode b 50Hz\n{b}calc B\n\nnode ground 10Hz\n";
+
+	//The base nodes' calcs: a's writes Baro.Altitude and Count, and b's writes Seen.
+	internal static readonly (string, string)[] Calcs = { ("A.calc", "calc A\noutput f32 Baro.Altitude\noutput u8 Count = 3\n"), ("B.calc", "calc B\noutput bool Seen\n") };
+
+	//A node a of its own running one calc W, the calc's lines and any more lines in a's file after its listing.
+	internal static (string, string)[] Lone(string calc, string more = "") => new[] { ("a.node", "node a 10Hz\ncalc W\n" + more), ("W.calc", "calc W\n" + calc) };
 
 	//A model of the base nodes, the services and more files.
 	internal static (string, string)[] Model(params (string, string)[] files) => Model("", "", files);
@@ -20,7 +26,7 @@ internal static class Harness
 
 	//A model of the base nodes with lines added to a's and b's blocks, the services and more files.
 	internal static (string, string)[] Model(string a, string b, params (string, string)[] files) =>
-		new[] { ("nodes.node", NodesWith(a, b)), ("net.svc", Services) }.Concat(files).ToArray();
+		new[] { ("nodes.node", NodesWith(a, b)), ("net.svc", Services) }.Concat(Calcs).Concat(files).ToArray();
 
 	//Three multicast services a test's shares and commands go on.
 	internal const string Services = "service S 239.255.1.1:40000\nservice Telemetry 239.255.1.2:40001\nservice C 239.255.1.3:40002\n";
@@ -50,5 +56,5 @@ internal static class Harness
 	}
 
 	//A model of the base nodes and services and one more file.
-	internal static (string, string)[] With(string name, string text) => new[] { ("nodes.node", Nodes), ("net.svc", Services), (name, text) };
+	internal static (string, string)[] With(string name, string text) => new[] { ("nodes.node", Nodes), ("net.svc", Services) }.Concat(Calcs).Append((name, text)).ToArray();
 }

@@ -35,12 +35,13 @@ public class ExpanderTest
 	[TestMethod]
 	public void AGenFilesOutputIsTheModelFileItsNameSays()
 	{
-		Write("a.node.gen", "#!/bin/sh\necho 'node a 10Hz'\nfor i in 0 1 2; do echo \"bool Ch$i.Fired\"; done\n", true);
+		Write("a.node", "node a 10Hz\ncalc W\n");
+		Write("W.calc.gen", "#!/bin/sh\necho 'calc W'\nfor i in 0 1 2; do echo \"output bool Ch$i.Fired\"; done\n", true);
 		Diagnostics diagnostics = new();
 		var sources = Expander.Load(Path.Combine(_dir, "model"), Path.Combine(_dir, "out"), diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		Assert.IsTrue(sources.Single().Name.EndsWith("a.node"));
-		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "a.node")));
+		CollectionAssert.AreEqual(new[] { "W.calc", "a.node" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "W.calc")));
 
 		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
 		CollectionAssert.AreEqual(new[] { "Ch0.Fired", "Ch1.Fired", "Ch2.Fired" }, result.Model.Nodes[0].Own.Select(i => i.Name).ToArray());
@@ -53,13 +54,14 @@ public class ExpanderTest
 		Directory.CreateDirectory(Path.Combine(_dir, "model", "b"));
 		Write("services.svc", "service S 239.255.1.1:40000\n");
 		Write("b/b.node", "node b 10Hz\n");
-		Write("a/a.node.gen", "#!/bin/sh\necho 'node a 10Hz'\necho \"bool In.$(basename \"$PWD\")\"\n", true);
+		Write("a/a.node", "node a 10Hz\ncalc W\n");
+		Write("a/W.calc.gen", "#!/bin/sh\necho 'calc W'\necho \"output bool In.$(basename \"$PWD\")\"\n", true);
 
 		Diagnostics diagnostics = new();
 		var sources = Expander.Load(Path.Combine(_dir, "model"), Path.Combine(_dir, "out"), diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		CollectionAssert.AreEqual(new[] { "a.node", "b.node", "services.svc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
-		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "a", "a.node")));
+		CollectionAssert.AreEqual(new[] { "W.calc", "a.node", "b.node", "services.svc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "a", "W.calc")));
 
 		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
 		Assert.AreEqual("In.a", result.Model.Find("a").Own.Single().Name);

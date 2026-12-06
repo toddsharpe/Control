@@ -1,4 +1,4 @@
-#include "demo/fc/Vehicle.h"
+#include "demo/calc/Vehicle.h"
 #include <algorithm>
 #include <cmath>
 
@@ -62,43 +62,45 @@ namespace
 	}
 }
 
-void demo::vehicle::Fly(const fc::Inputs& in, fc::State& state, const float dt)
+void demo::calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self, const control::cycle_t& cycle)
 {
+	const float dt = cycle.Dt();
+
 	/*
 	 * Step 1: Light the engine once the pyro board reports its igniter fired, the rocket leaving the pad with a little yaw.
 	 */
-	if (!state.Sim.Lit && in.pyro.Igniter.Fired)
+	if (!self.Lit && in.pyro.Igniter.Fired)
 	{
-		state.Sim.Lit = true;
-		state.Sim.Burn = BURN;
-		state.Sim.Rate[1] = TIPOFF;
+		self.Lit = true;
+		self.Burn = BURN;
+		self.Rate[1] = TIPOFF;
 	}
 
 	/*
 	 * Step 2: Climb on the engine, coast on gravity, and fall under the parachute once the flight computer is descending.
 	 */
-	const float before = state.Sim.Velocity;
-	const bool thrusting = state.Sim.Burn > 0.0f;
-	const bool flying = state.Sim.Altitude > 0.0f || thrusting;
+	const float before = self.Velocity;
+	const bool thrusting = self.Burn > 0.0f;
+	const bool flying = self.Altitude > 0.0f || thrusting;
 	const bool chute = in.Flight.CurrentState == fc::Flight_State::Descent || in.Flight.CurrentState == fc::Flight_State::Landed;
 	if (thrusting)
 	{
-		state.Sim.Velocity += THRUST * dt;
-		state.Sim.Burn = std::max(state.Sim.Burn - dt, 0.0f);
+		self.Velocity += THRUST * dt;
+		self.Burn = std::max(self.Burn - dt, 0.0f);
 	}
 	else if (flying && chute)
 	{
-		state.Sim.Velocity += (DESCENT - state.Sim.Velocity) * (dt / OPENING);
+		self.Velocity += (DESCENT - self.Velocity) * (dt / OPENING);
 	}
 	else if (flying)
 	{
-		state.Sim.Velocity -= G * dt;
+		self.Velocity -= G * dt;
 	}
-	state.Sim.Altitude += state.Sim.Velocity * dt;
-	if (state.Sim.Altitude <= 0.0f && state.Sim.Lit)
+	self.Altitude += self.Velocity * dt;
+	if (self.Altitude <= 0.0f && self.Lit)
 	{
-		state.Sim.Altitude = 0.0f;
-		state.Sim.Velocity = 0.0f;
+		self.Altitude = 0.0f;
+		self.Velocity = 0.0f;
 	}
 
 	/*
@@ -108,19 +110,19 @@ void demo::vehicle::Fly(const fc::Inputs& in, fc::State& state, const float dt)
 	for (int axis = 0; axis < 2; axis++)
 	{
 		if (thrusting)
-			state.Sim.Rate[axis] += (GIMBAL_GAIN * gimbal[axis] + (axis == 0 ? MISALIGNMENT : 0.0f)) * dt;
+			self.Rate[axis] += (GIMBAL_GAIN * gimbal[axis] + (axis == 0 ? MISALIGNMENT : 0.0f)) * dt;
 		else if (flying)
-			state.Sim.Rate[axis] *= 1.0f - DAMPING * dt;
-		state.Sim.Angle[axis] += state.Sim.Rate[axis] * dt;
+			self.Rate[axis] *= 1.0f - DAMPING * dt;
+		self.Angle[axis] += self.Rate[axis] * dt;
 	}
 
 	/*
 	 * Step 4: Read the sensors off the flight, the accelerometer feeling thrust and drag but not gravity's pull.
 	 */
-	const float accel = flying ? (state.Sim.Velocity - before) / dt : 0.0f;
-	state.Baro.Altitude = state.Sim.Altitude;
-	state.Baro.Pressure = pressure(state.Sim.Altitude);
-	state.Imu.Accel[2] = accel + G;
-	state.Imu.Gyro[0] = state.Sim.Rate[0];
-	state.Imu.Gyro[1] = state.Sim.Rate[1];
+	const float accel = flying ? (self.Velocity - before) / dt : 0.0f;
+	out.Baro.Altitude = self.Altitude;
+	out.Baro.Pressure = pressure(self.Altitude);
+	out.Imu.Accel[2] = accel + G;
+	out.Imu.Gyro[0] = self.Rate[0];
+	out.Imu.Gyro[1] = self.Rate[1];
 }

@@ -6,6 +6,7 @@ void FrameTests();
 void CommandTests();
 void FieldTests();
 void MachineTests();
+void CalcTests();
 void NodeTests();
 void RoundTripTests();
 void UdpTests();
@@ -17,6 +18,7 @@ int main()
 	CommandTests();
 	FieldTests();
 	MachineTests();
+	CalcTests();
 	NodeTests();
 	RoundTripTests();
 	UdpTests();

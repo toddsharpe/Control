@@ -52,7 +52,7 @@ void FieldTests()
 	const check::alpha::Inputs in{};
 	AssertEqual(format(check::alpha::INPUT_FIELDS, &in, "Seq.CurrentState"), "Start");
 	AssertEqual(format(check::alpha::INPUT_FIELDS, &in, "Cmd.Gain"), "1");
-	AssertEqual(check::alpha::STATE_FIELDS.size(), 17u);
+	AssertEqual(check::alpha::STATE_FIELDS.size(), 19u);
 
 	/*
 	 * Step 2: Reach fields through their tags, typed, in State and in Inputs alike.

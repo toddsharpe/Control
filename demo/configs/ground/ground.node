@@ -1,11 +1,4 @@
 # The ground station: it prints a line whenever any node's telemetry shows its state change, and through the boost.
 node ground 10Hz
 
-bool               Clock.Started
-i64                Clock.Start
-fc.Flight_State    Shown.Fc
-pyro.Seq_State     Shown.Pyro
-motor1.Drive_State Shown.Motor1
-motor2.Drive_State Shown.Motor2
-u32                Shown.Lines
-u32                Shown.Cycles
+calc Print

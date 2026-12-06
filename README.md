@@ -1,14 +1,14 @@
 # Control
 
-A system of nodes, written down as text and generated as C++ ahead of time. Each node's state, the messages
-nodes send one another, the telemetry each sends the ground, the commands each takes and the state machines it
-runs are declared in small text files. A generator, `ctrlgen`, checks the whole system at once and writes the C++
+A system of nodes, written down as text and generated as C++ ahead of time. Each node's calcs and the fields
+they write, the messages nodes send one another, the telemetry each sends the ground, the commands each takes and
+the state machines it runs are declared in small text files. A generator, `ctrlgen`, checks the whole system at once and writes the C++
 that holds and moves it, so a misspelt field, a type two nodes disagree on or a message nobody can tell apart is
 a build error, never a surprise on a running node.
 
 ```
-services.svc, fc.node, FcTelemetry.telem, FcStatus.share, fc.cmd, fc.sm  ──►  ctrlgen  ──►  demo/fc/State.h, Messages.h, ...
-motors.node.gen ──► motor1, motor2                                         (C#)      node code + runtime ──► a program
+services.svc, fc.node, Nav.calc, FcTelemetry.telem, fc.cmd, fc.sm  ──►  ctrlgen  ──►  demo/calc/Nav.h, demo/fc/State.h, ...
+motors.node.gen ──► motor1, motor2                                    (C#)      each calc's Run + runtime ──► a program
 ```
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
@@ -36,40 +36,45 @@ service Links      239.255.47.1:47200
 service Telemetry  239.255.47.2:47201
 service Commands   239.255.47.3:47202
 
-# fc.node: its fields, and everything it sends
+# fc.node: the calcs it runs, in order, and everything it sends
 node fc 100Hz
 telemetry FcTelemetry
 share FcStatus
-f32     Baro.Altitude
-f32[3]  Imu.Accel = { 0, 0, 9.81 }
+calc Vehicle
+calc ApogeeDetect
+
+# ApogeeDetect.calc: the fields it reads and the field it writes, which nothing else can
+calc ApogeeDetect
+input  f32   Nav.Velocity
+output bool  Detect.Apogee
 
 # FcTelemetry.telem: every 100 ms, each field written out
 telemetry FcTelemetry 100_000_000ns
-	Baro.Altitude
+	Detect.Apogee
 	pyro.Seq.CurrentState
 
 # FcStatus.share: every 20 ms
 share FcStatus -> pyro 20_000_000ns on Links
 	Flight.CurrentState
-	Baro.Altitude
 
 # fc.cmd
 commands fc on Commands
 bool Cmd.Arm
 ```
 
-The node's code then reads and writes typed structs, nested as the names are dotted:
+Each calc's `Run` is the only hand-written code, and it gets references to exactly what its file declares,
+nested as the names are dotted:
 
 ```cpp
-void demo::fc::Step(const Inputs& in, State& state, const control::nano_t now)
+void demo::calc::ApogeeDetect::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
 {
-	if (in.Flight.Enabled.apogee)
-		state.Detect.Apogee = state.Baro.Velocity < 0.0f;
+	out.Detect.Apogee = in.Nav.Velocity < 0.0f;
 }
 ```
 
-`in` holds what generated code writes, which the node's code may read but not change: commands, machines, what
-peers sent and how many frames came. See [docs/](docs/README.md).
+`in` is read-only and `out` holds only the calc's own fields, so every field has one writer: a calc, a message
+or a machine. A rename that misses a reader fails at that reader, in ctrlgen or the compiler. See
+[docs/](docs/README.md).
 
 ## Layout
 
@@ -77,7 +82,7 @@ peers sent and how many frames came. See [docs/](docs/README.md).
 |---|---|
 | [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
 | [src/control/](src/control) | the portable runtime: wire packing, frames, commands, the in-process bus, the node and run loops, simulation |
-| [demo/](demo) | the demo: its configs, a folder per node type with that node's code, the code they share, its program header and its transcript |
+| [demo/](demo) | the demo: its configs, a folder per node type with its calcs' code, the code they share, its program header and its transcript |
 | [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their configs |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests |

@@ -1,0 +1,7 @@
+# Guidance's pitch and yaw targets: straight up for the first half second of the boost, then a three-degree pitch-over.
+calc Guide
+
+output f32[2]  Gnc.Target
+
+# How long guidance has run, which is how long the boost has flown.
+state f32  BoostTime

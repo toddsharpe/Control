@@ -4,5 +4,4 @@ telemetry BetaTelemetry
 telemetry Health
 share Back
 
-u32   Count
-bool  Seen
+calc Notice

@@ -1,0 +1,20 @@
+# The simulated rocket and the sensors read off it: the engine lights when the pyro board's igniter fires, and each axis turns by where its motor holds the gimbal.
+calc Vehicle
+
+input  bool             pyro.Igniter.Fired
+input  fc.Flight_State  Flight.CurrentState
+input  f32              motor1.Axis.Position
+input  f32              motor2.Axis.Position
+
+output f32     Baro.Altitude
+output f32     Baro.Pressure = 101325
+output f32[3]  Imu.Accel = { 0, 0, 9.81 }
+output f32[2]  Imu.Gyro
+
+# The truth, which only the sensors read.
+state bool    Lit
+state f32     Burn
+state f32     Altitude
+state f32     Velocity
+state f32[2]  Angle
+state f32[2]  Rate

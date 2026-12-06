@@ -1,0 +1,16 @@
+# A motor controller's actuator: it homes the gimbal, holds it centred or tracks the flight computer's command for its axis, as its Drive machine's phase says.
+calc Actuator
+
+# Which of the flight computer's gimbal commands the controller drives, 0 for pitch and 1 for yaw, and where its gimbal starts, in degrees.
+param u32  Gimbal
+param f32  Start
+
+input  bool    Drive.Enabled.home
+input  bool    Drive.Enabled.center
+input  bool    Drive.Enabled.track
+input  f32[2]  fc.Gnc.Gimbal
+
+output f32   Axis.Position = Start
+output f32   Axis.Velocity
+output f32   Axis.Current
+output bool  Axis.Homed
