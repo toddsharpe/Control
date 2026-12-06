@@ -222,6 +222,9 @@ public sealed class Calc
 
 	public List<Port> State { get; } = new();
 
+	//Whether the calc has an Init, which each instance runs once before its first cycle.
+	public bool Init { get; init; }
+
 	//Every node's instances of the calc.
 	public List<CalcUse> Uses { get; } = new();
 

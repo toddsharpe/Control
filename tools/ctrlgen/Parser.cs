@@ -494,7 +494,7 @@ public sealed class Parser
 		Enter(calc: calc);
 	}
 
-	//param, input, prev, output or state, then a field.
+	//param, input, prev, output or state, then a field, or init alone.
 	private void CalcLine(Cursor c)
 	{
 		string kind = c.Peek().Text;
@@ -512,6 +512,13 @@ public sealed class Parser
 				c.Next(kind);
 				_calc.State.Add(Field(c));
 				return;
+			case "init":
+				c.Next(kind);
+				c.End();
+				if (_calc.Init)
+					c.Fail($"calc '{_calc.Name}' says init twice");
+				_calc.Init = true;
+				return;
 			case "input":
 			case "prev":
 			{
@@ -526,7 +533,7 @@ public sealed class Parser
 			}
 		}
 
-		c.Fail($"'{kind}' is not a calc statement; expected param, input, prev, output or state");
+		c.Fail($"'{kind}' is not a calc statement; expected param, input, prev, output, state or init");
 	}
 
 	//telemetry, share, machine or commands <Name> in a node's block: a telemetry or share the node sends, a machine it runs or the commands it takes, each defined in a file of its own.

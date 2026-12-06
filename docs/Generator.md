@@ -124,8 +124,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its offset in cycles), service and `SPEC`, a tag per command, deriving from its commands block's and adding its service and the node's name, and with a console a `Console` tag naming its service |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message; `Send`, which sends each message in its slot while its gate holds, then a console frame; `Receive`, which takes messages and commands and shows the consoles that come to it; and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
-| `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
-| `Node.h` | `Node`, which `Control::Node` runs: its types, period, `CONSOLE`, `Receive`, `Run` and `Send` |
+| `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with its memory and its params as the template argument; and `Init<Instance>` likewise for a calc with `init` |
+| `Node.h` | `Node`, which `Control::Node` runs: its types, period, `CONSOLE`, `Init`, which starts each instance with an `Init` in the node's order, `Receive`, `Run` and `Send` |
 | `Program.h` | `Program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds |
 
 And per model, `Types.h`, in the namespace `<Namespace>`: the model's own enums.
@@ -137,11 +137,16 @@ And per calc, `calc/<Calc>.h`, in the namespace `<Namespace>::Calc`:
 - `Inputs`, a `const` reference per input, and `Outputs`, a reference per output, each by the calc's own name for
   the port. A calc sees no other field, so it can write nothing else.
 - `State`, what each instance keeps between cycles, and `Params`, what each instance sets.
-- The declaration of `Run`, which the calc's sources define, taking only the parts the calc has:
-  `Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const Control::cycle_t& cycle)`.
+- The declaration of `Run`, which the calc's sources define, taking only the parts the calc has, and with `init`
+  of `Init`, which takes the same but the cycle. With params each is a template on them:
+  `template <Params param> static void Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)`.
 
 Since a calc's views name no node and no field, one `Run` serves every instance, on any node, and a test can run
 it on values of its own.
+
+And per calc with params, `calc/instances/<Calc>.h`: an explicit instantiation of `Init` and `Run` for each set of
+params the model's instances give, once however many instances share it, which the calc's sources include after
+they define the templates. It is the whole model's, so a render of the calc alone writes none.
 
 And per telemetry and share, `message/<Name>.h`, in the namespace `<Namespace>::Message`, from its file alone:
 - `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE`, `PERIOD` and `OFFSET`, the

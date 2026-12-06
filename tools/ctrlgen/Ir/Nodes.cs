@@ -119,8 +119,11 @@ public sealed record Outcome(RxOutcome Value) : Expr;
 //A call to the runtime, with a type argument where the function takes one.
 public sealed record Call(Runtime Function, IReadOnlyList<Expr> Args, IrType TypeArgument = null) : Expr;
 
-//A call to a generated function.
-public sealed record Invoke(Symbol Function, IReadOnlyList<Expr> Args) : Expr;
+//A call to a generated function, with a value as its template argument where it takes one.
+public sealed record Invoke(Symbol Function, IReadOnlyList<Expr> Args, Expr TemplateArgument = null) : Expr;
+
+//A value of a record type, braced, such as an instance's params as a template argument.
+public sealed record Construct(IrType Type, Expr Value) : Expr;
 
 //A binary operation.
 public sealed record Binary(Op Op, Expr Left, Expr Right) : Expr;
@@ -236,8 +239,11 @@ public sealed record AliasDecl(string Name, IrType Type, string Description = nu
 //A scope of declarations: a type holding static members when Static is set, deriving from Base when one is given, else a namespace.
 public sealed record ScopeDecl(string Name, IReadOnlyList<Decl> Members, string Description, bool Static, IrType Base = null) : Decl(Description);
 
-//A function, generic over its type parameters when it has any; a null body declares one the node's own sources define.
-public sealed record FunctionDecl(string Name, IrType Returns, IReadOnlyList<Param> Params, IReadOnlyList<Stmt> Body, string Description, string ReturnDoc = null, bool Constant = false, bool OneLine = false, IReadOnlyList<TypeParam> TypeParams = null) : Decl(Description);
+//A function, generic over its type parameters and template values when it has any; a null body declares one the node's own sources define.
+public sealed record FunctionDecl(string Name, IrType Returns, IReadOnlyList<Param> Params, IReadOnlyList<Stmt> Body, string Description, string ReturnDoc = null, bool Constant = false, bool OneLine = false, IReadOnlyList<TypeParam> TypeParams = null, IReadOnlyList<Param> TemplateValues = null) : Decl(Description);
+
+//An explicit instantiation of a function a definition's sources define as a template on one value: the function, the value and its parameters' types.
+public sealed record InstantiateDecl(Symbol Function, Expr TemplateArgument, IReadOnlyList<IrType> Params) : Decl((string)null);
 
 //What a type parameter's type must offer, which a target spells as its own constraint.
 public enum Interface
@@ -279,7 +285,8 @@ public enum UnitKind
 	RoundTrip,
 	Calc,
 	Message,
-	Command
+	Command,
+	Instances
 }
 
 //A file of the model's that stands alone, a calc, a telemetry or share, or a commands block, which generates a header of its own.

@@ -37,7 +37,7 @@ public sealed class Resolver
 	};
 
 	//The names a calc's own header declares inside it, which no calc may take.
-	private static readonly HashSet<string> CalcReserved = new() { "Inputs", "Outputs", "State", "Params", "Run" };
+	private static readonly HashSet<string> CalcReserved = new() { "Inputs", "Outputs", "State", "Params", "Init", "Run" };
 
 	//The fields every machine writes under its name, which no output may be called.
 	private static readonly HashSet<string> MachineReserved = new() { "CurrentState", "StateEntryTime", "CurrentPhase", "Enabled", "Tick", "Pending" };
@@ -796,7 +796,7 @@ public sealed class Resolver
 				continue;
 			}
 
-			Calc calc = new() { Name = c.Name, Location = c.Location };
+			Calc calc = new() { Name = c.Name, Location = c.Location, Init = c.Init };
 			foreach (FieldSyntax f in c.Params)
 				CalcPort(calc, PortRole.Param, f.Type, f.Name, f.Default, false, f.Location);
 			foreach (InputSyntax i in c.Inputs)
@@ -1786,7 +1786,11 @@ public sealed class Resolver
 			foreach (Machine m in node.Machines)
 				Claim($"Run{m.Name}", $"machine {m.Name}", m.Location);
 			foreach (CalcUse c in node.Calcs)
+			{
 				Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
+				if (c.Calc.Init)
+					Claim($"Init{c.Name}", $"calc instance {c.Name}", c.Location);
+			}
 		}
 
 		IEnumerable<EnumType> enums = _model.Enums.Concat(_model.Definitions.SelectMany(i => i.Scope?.Enums ?? new List<EnumType>()));

@@ -25,7 +25,7 @@ public class EnumTest
 		StringAssert.Contains(result.Files["t/Types.h"], "enum class Band : uint32_t");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::T::Band& Level;");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::T::Band Start = ::T::Band::Mid;");
-		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::T::Calc::C::Params params = { ::T::Band::Low };");
+		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::T::Calc::C::Run<::T::Calc::C::Params{ ::T::Band::Low }>(");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"enums\": \\[\\s*\\{\\s*\"name\": \"Band\",\\s*\"members\": \\[\\s*\"Low\""));
 	}
 

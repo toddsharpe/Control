@@ -37,8 +37,10 @@ public sealed class Codegen
 	//Where a unit's header goes under the output directory, which is also how others include it: folders stay lowercase, and a node's is named as the model names it.
 	public string UnitPath(Node node, UnitKind kind) => node == null ? $"{_dir}/{kind}.h" : $"{_dir}/{node.Name}/{kind}.h";
 
-	//Where a definition's header goes, beside every other of its kind's: calc/Pid.h, message/FcTelemetry.h, command/FcCommands.h.
-	public string DefinitionPath(Definition definition) => $"{_dir}/{definition.Kind.ToString().ToLowerInvariant()}/{definition.Name}.h";
+	//Where a definition's header goes, beside every other of its kind's: calc/Pid.h, message/FcTelemetry.h, command/FcCommands.h, and a calc's instances in calc/instances/Pid.h.
+	public string DefinitionPath(Definition definition) => definition.Kind == UnitKind.Instances
+		? $"{_dir}/calc/instances/{definition.Name}.h"
+		: $"{_dir}/{definition.Kind.ToString().ToLowerInvariant()}/{definition.Name}.h";
 
 	private CppFile File(Unit unit)
 	{
@@ -52,7 +54,8 @@ public sealed class Codegen
 			_includes.Add($"\"{DefinitionPath(definition)}\"");
 
 		List<CppDecl> members = unit.Decls.SelectMany(Decl).ToList();
-		string scope = program ? "Program" : unit.Definition != null ? $"{_ns}::{unit.Definition.Kind}" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Namespace}";
+		UnitKind? namespaced = unit.Definition?.Kind == UnitKind.Instances ? UnitKind.Calc : unit.Definition?.Kind;
+		string scope = program ? "Program" : namespaced != null ? $"{_ns}::{namespaced}" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Namespace}";
 		string path = unit.Definition != null ? DefinitionPath(unit.Definition) : UnitPath(unit.Node, unit.Kind);
 		return new CppFile(path, _includes.ToList(), new CppDecl[] { new CppNamespace(scope, members, null) });
 	}
@@ -117,6 +120,14 @@ public sealed class Codegen
 
 			case FunctionDecl f:
 				return new[] { Function(f) };
+
+			case InstantiateDecl i:
+			{
+				_qualify = true;
+				CppInstantiation instantiation = new($"{Symbol(i.Function)}<{Expr(i.TemplateArgument)}>", i.Params.Select(Spell).ToList());
+				_qualify = false;
+				return new[] { instantiation };
+			}
 
 			case CheckDecl k:
 			{
@@ -344,9 +355,11 @@ public sealed class Codegen
 		}
 
 		IReadOnlyList<TypeParam> generics = f.TypeParams ?? Array.Empty<TypeParam>();
-		string template = generics.Count == 0 ? null : $"template <{string.Join(", ", generics.Select(i => $"{Constraint(i.Interface)} {i.Name}"))}>";
+		IReadOnlyList<Param> values = f.TemplateValues ?? Array.Empty<Param>();
+		IEnumerable<string> heads = generics.Select(i => $"{Constraint(i.Interface)} {i.Name}").Concat(values.Select(i => $"{Spell(i.Type)} {i.Name}"));
+		string template = generics.Count + values.Count == 0 ? null : $"template <{string.Join(", ", heads)}>";
 
-		List<string> tags = generics.Select(i => $"@tparam {i.Name} {i.Doc}").ToList();
+		List<string> tags = generics.Select(i => $"@tparam {i.Name} {i.Doc}").Concat(values.Select(i => $"@tparam {i.Name} {i.Doc}")).ToList();
 		tags.AddRange(f.Params.Where(p => p.Doc != null).Select(p => $"@param{Mode(p.Mode)} {p.Name} {p.Doc}"));
 		List<CppStmt> body = f.Body?.Select(Stmt).ToList();
 		return new CppFunction(specifiers, Spell(f.Returns), f.Name, parameters, body, Dox(f.Description, tags, f.ReturnDoc), f.OneLine, template);
@@ -466,7 +479,9 @@ public sealed class Codegen
 			case Call c:
 				return Call(c);
 			case Invoke i:
-				return $"{Symbol(i.Function)}({string.Join(", ", i.Args.Select(Expr))})";
+				return $"{Symbol(i.Function)}{(i.TemplateArgument == null ? "" : $"<{Expr(i.TemplateArgument)}>")}({string.Join(", ", i.Args.Select(Expr))})";
+			case Construct c:
+				return Spell(c.Type) + Expr(c.Value);
 			case Binary b:
 			{
 				int precedence = Precedence(b.Op);
@@ -738,7 +753,8 @@ public sealed class Codegen
 				case At a: expr(a.Array); break;
 				case Offset o: expr(o.Buffer); break;
 				case Call c: foreach (Expr i in c.Args) expr(i); break;
-				case Invoke i: foreach (Expr j in i.Args) expr(j); break;
+				case Invoke i: foreach (Expr j in i.Args) expr(j); if (i.TemplateArgument != null) expr(i.TemplateArgument); break;
+				case Construct c: expr(c.Value); break;
 				case Binary b: expr(b.Left); expr(b.Right); break;
 				case Not n: expr(n.Value); break;
 				case SizeOf s: expr(s.Value); break;

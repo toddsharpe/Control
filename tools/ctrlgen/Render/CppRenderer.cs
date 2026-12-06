@@ -86,6 +86,10 @@ public static class CppRenderer
 				w.Line($"static_assert({s.Condition}, \"{s.Message}\");");
 				break;
 
+			case CppInstantiation i:
+				w.Line($"template void {i.Function}({string.Join(", ", i.Params)});");
+				break;
+
 			case CppFunction f:
 				Function(w, f);
 				break;

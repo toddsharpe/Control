@@ -70,7 +70,7 @@ public class StructTest
 	public void AStructsParamIsSetFromAListAndAnArrayParamFromOne()
 	{
 		GeneratorResult result = Harness.Clean(With("param Vec Gains = { 1, 2 }\nparam u8[3] Lanes\noutput f32 X\n", "\tGains = { 3, 4 }\n\tLanes = { 1, 2, 3 }\n"));
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "::T::Calc::W::Params params = { { 3.0f, 4.0f }, { 1, 2, 3 } };");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "::T::Calc::W::Run<::T::Calc::W::Params{ { 3.0f, 4.0f }, { 1, 2, 3 } }>(");
 	}
 
 	[TestMethod]

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 
@@ -39,6 +40,7 @@ public sealed class Lowering
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
 		units.AddRange(Definitions(model));
+		units.AddRange(model.Calcs.Where(i => i.Params.Count > 0).Select(InstancesUnit));
 		return new IrProgram(model, units);
 	}
 
@@ -519,37 +521,82 @@ public sealed class Lowering
 		return Next(type);
 	}
 
-	//A calc's header: views of the fields it reads and writes, what it keeps, the params each listing sets, and the Run its sources define.
+	//A calc's header: views of the fields it reads and writes, what it keeps, the params each instance sets, and the Run and any Init its sources define, each a template on an instance's params when it has any.
 	private static Unit CalcUnit(Calc calc)
 	{
 		List<Decl> members = new();
 		List<Param> run = new();
+		List<Param> init = new();
 		if (calc.Inputs.Count > 0)
 		{
 			members.Add(new ViewDecl("Inputs", Slots(calc.Inputs), false, $"What {calc.Name} reads, by its own names: each a field another writer owns, a prev one still holding last cycle's value."));
 			run.Add(new Param(new ReferenceType(new LocalType("Inputs"), true), "in", "The fields it reads."));
+			init.Add(new Param(new ReferenceType(new LocalType("Inputs"), true), "in", "The fields it reads, as the instances started before it left them."));
 		}
 		if (calc.Outputs.Count > 0)
 		{
 			members.Add(new ViewDecl("Outputs", Slots(calc.Outputs), true, $"What {calc.Name} writes, by its own names: each the field an instance wires it to, which nothing else can write."));
 			run.Add(new Param(new ReferenceType(new LocalType("Outputs"), true), "out", "The fields it writes, each holding what it wrote last cycle.", ParamMode.InOut));
+			init.Add(new Param(new ReferenceType(new LocalType("Outputs"), true), "out", "The fields it writes, each at its default.", ParamMode.InOut));
 		}
 		if (calc.State.Count > 0)
 		{
 			members.Add(new RecordDecl("State", Slots(calc.State), $"What {calc.Name} keeps between cycles, apart for each instance."));
 			run.Add(new Param(new ReferenceType(new LocalType("State"), false), "self", "What it keeps between cycles.", ParamMode.InOut));
+			init.Add(new Param(new ReferenceType(new LocalType("State"), false), "self", "What it keeps between cycles, each at its default.", ParamMode.InOut));
 		}
+
+		Param[] values = null;
+		string defined = "once for every instance";
 		if (calc.Params.Count > 0)
 		{
-			members.Add(new RecordDecl("Params", Slots(calc.Params), $"The values each instance of {calc.Name} sets."));
-			run.Add(new Param(new ReferenceType(new LocalType("Params"), true), "param", "The values its instance set."));
+			members.Add(new RecordDecl("Params", Slots(calc.Params), $"The values each instance of {calc.Name} sets, which Init and Run take as their template argument."));
+			values = new[] { new Param(new LocalType("Params"), "param", "The values its instance set, constant where it compiles.") };
+			defined = $"as a template on its params and instances by including calc/instances/{calc.Name}.h after it";
 		}
+		if (calc.Init)
+			members.Add(new FunctionDecl("Init", B(Builtin.Void), init, null, $"Starts one instance of {calc.Name} before its first cycle, which its sources define {defined}.", TemplateValues: values));
 		run.Add(CycleParam());
-		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define once for every instance."));
+		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define {defined}.", TemplateValues: values));
 
 		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, which any node may instance, each instance wired to fields of its own.", true);
 		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, TypeUses(calc.Ports.Select(i => i.Type)), new Definition(UnitKind.Calc, calc.Name));
 	}
+
+	//A calc's explicit instantiations: its Init and Run for each set of params the model's instances of it give, which its sources include once they define them.
+	private static Unit InstancesUnit(Calc calc)
+	{
+		string scope = $"Calc.{calc.Name}";
+		IrType Of(string part, bool constant) => new ReferenceType(new UnitType(null, $"{scope}.{part}"), constant);
+		List<IrType> parts = new();
+		if (calc.Inputs.Count > 0)
+			parts.Add(Of("Inputs", true));
+		if (calc.Outputs.Count > 0)
+			parts.Add(Of("Outputs", true));
+		if (calc.State.Count > 0)
+			parts.Add(Of("State", false));
+
+		List<Decl> decls = new();
+		HashSet<string> made = new();
+		foreach (CalcUse use in calc.Uses)
+		{
+			if (!made.Add(ParamsKey(calc, use)))
+				continue;
+			Expr values = ParamsValue(calc, use);
+			if (calc.Init)
+				decls.Add(new InstantiateDecl(new Symbol(null, scope, "Init"), values, parts));
+			decls.Add(new InstantiateDecl(new Symbol(null, scope, "Run"), values, parts.Append(new ReferenceType(B(Builtin.CalcCycle), true)).ToList()));
+		}
+		return new Unit(null, UnitKind.Instances, decls, Array.Empty<(Node, UnitKind)>(), new Definition(UnitKind.Instances, calc.Name), new[] { new Definition(UnitKind.Calc, calc.Name) });
+	}
+
+	//An instance's params as the template argument its calc's Init and Run take.
+	private static Expr ParamsValue(Calc calc, CalcUse use) =>
+		new Construct(new UnitType(null, $"Calc.{calc.Name}.Params"), new Bind(Slots(calc.Params), calc.Params.Select((p, i) => ValueExpr(p.Type, use.Params[i])).ToList()));
+
+	//What tells two instances' params apart as template arguments: each scalar as its type holds it, so two that round to one f32 are one.
+	private static string ParamsKey(Calc calc, CalcUse use) => string.Join("|", calc.Params.SelectMany((p, i) => p.Type.Leaves().Zip(use.Params[i].Elements, (leaf, value) =>
+		leaf.Type.Primitive == Primitive.F32 && leaf.Type.Enum == null ? ((float)(double)value).ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(value, CultureInfo.InvariantCulture))));
 
 	//The headers declaring the types a definition names, the model's and each node's whose enums it names, in name order.
 	private static List<(Node, UnitKind)> TypeUses(IEnumerable<FieldType> types) =>
@@ -609,30 +656,31 @@ public sealed class Lowering
 		{
 			Calc calc = use.Calc;
 			string scope = $"Calc.{calc.Name}";
-			List<Stmt> body = new();
+			List<Stmt> bind = new();
 			List<Expr> args = new();
 			if (calc.Inputs.Count > 0)
 			{
 				List<Expr> inputs = use.Inputs.Select(Wired).ToList();
-				body.Add(new Declare(new UnitType(null, $"{scope}.Inputs"), "inputs", new Bind(Slots(calc.Inputs), inputs)));
+				bind.Add(new Declare(new UnitType(null, $"{scope}.Inputs"), "inputs", new Bind(Slots(calc.Inputs), inputs)));
 				args.Add(L("inputs"));
 			}
 			if (calc.Outputs.Count > 0)
 			{
-				body.Add(new Declare(new UnitType(null, $"{scope}.Outputs"), "outputs", new Bind(Slots(calc.Outputs), use.Outputs.Select(Access).ToList())));
+				bind.Add(new Declare(new UnitType(null, $"{scope}.Outputs"), "outputs", new Bind(Slots(calc.Outputs), use.Outputs.Select(Access).ToList())));
 				args.Add(L("outputs"));
 			}
 			if (calc.State.Count > 0)
 				args.Add(new Member(L("memory"), use.Name));
-			if (calc.Params.Count > 0)
-			{
-				List<Expr> values = calc.Params.Select((p, i) => ValueExpr(p.Type, use.Params[i])).ToList();
-				body.Add(new Declare(new UnitType(null, $"{scope}.Params"), "params", new Bind(Slots(calc.Params), values)));
-				args.Add(L("params"));
-			}
-			args.Add(L("cycle"));
-			body.Add(new Eval(new Invoke(new Symbol(null, scope, "Run"), args)));
+			Expr values = calc.Params.Count > 0 ? ParamsValue(calc, use) : null;
 
+			if (calc.Init)
+			{
+				List<Stmt> init = bind.Append(new Eval(new Invoke(new Symbol(null, scope, "Init"), args, values))).ToList();
+				decls.Add(new FunctionDecl($"Init{use.Name}", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node), MemoryParam(node) },
+					init, use.Name == calc.Name ? $"Starts the {calc.Name} calc on {node.Name}'s fields." : $"Starts {use.Name}, an instance of the {calc.Name} calc, on {node.Name}'s fields."));
+			}
+
+			List<Stmt> body = bind.Append(new Eval(new Invoke(new Symbol(null, scope, "Run"), args.Append(L("cycle")).ToList(), values))).ToList();
 			decls.Add(new FunctionDecl($"Run{use.Name}", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node), MemoryParam(node), CycleParam() },
 				body, use.Name == calc.Name ? $"Runs the {calc.Name} calc on {node.Name}'s fields." : $"Runs {use.Name}, an instance of the {calc.Name} calc, on {node.Name}'s fields."));
 		}
@@ -680,6 +728,9 @@ public sealed class Lowering
 				new ConstDecl(new DataType(BoolType), "CONSOLE", new Literal(BoolType, node.ConsoleService != null)),
 				new ConstDecl(new ViewType(B(Builtin.Service)), "SERVICES", new Constant(new Symbol(null, null, "SERVICES"))),
 				new ConstDecl(new ViewType(B(Builtin.Size)), "LISTENS", new Constant(new Symbol(node, null, "LISTENS"))),
+				new FunctionDecl("Init", B(Builtin.Void), new[] { StateParam(node, true), InputsParam(node), MemoryParam(node) },
+					node.Calcs.Where(i => i.Calc.Init).Select(i => (Stmt)new Eval(new Invoke(new Symbol(node, null, $"Init{i.Name}"), new Expr[] { L("state"), L("in"), L("memory") }))).ToList(),
+					"Starts each calc instance that has an Init, in the node's order, before its first cycle."),
 				new FunctionDecl("Receive", B(Builtin.RxResult), new[] { bytes, length, InputsParam(node, true), NowParam("The time it arrived.") },
 					new Stmt[] { new Return(new Invoke(new Symbol(node, null, "Receive"), new Expr[] { L("frame"), L("length"), L("in"), L("now") })) },
 					$"Takes one frame into {node.Name}'s inputs.", "Accepted when a message or command took it, Ignored when it was for another node, Rejected when nothing in the model sent it."),

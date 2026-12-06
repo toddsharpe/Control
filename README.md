@@ -82,16 +82,19 @@ commands FcCommands on Commands
 bool Cmd.Arm
 ```
 
-Each calc's `Run` is the only hand-written code, written once however many instances run it. It gets
-references to exactly what its file declares, by its own names, and each instance's generated `RunPitchPid` binds
-them to the fields that instance is wired to:
+Each calc's `Run`, and its `Init` when it has one, is the only hand-written code, written once however many
+instances run it. It gets references to exactly what its file declares, by its own names, and each instance's
+generated `RunPitchPid` binds them to the fields that instance is wired to. A calc's params are its template
+argument, constant where it compiles, so an instance with no integral gain compiles none:
 
 ```cpp
-void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const Control::cycle_t& cycle)
+template <Demo::Calc::Pid::Params param>
+void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	const float error = in.Setpoint - in.Measurement;
-	self.Integral += error * cycle.Dt();
-	out.Command = param.Kp * error + ...;
+	float command = param.Kp * error - param.Kd * in.Rate;
+	if constexpr (param.Ki != 0.0f)
+		...
 }
 ```
 

@@ -68,4 +68,14 @@ void CalcTests()
 	 */
 	AssertEqual(first_lag, 0u);
 	AssertEqual(state.Lag, 1u);
+
+	/*
+	 * Step 6: Start each instance once, before its first cycle, with its own params as its Init's template argument: Tally's step is two and Trim's one.
+	 */
+	Check::Alpha1::Memory started{};
+	Check::Alpha1::Node::Init(state, in, started);
+	AssertEqual(started.Tally.Started, 2u);
+	AssertEqual(started.Trim.Started, 1u);
+	AssertEqual(started.Tally.Marked, -12);
+	AssertEqual(started.Tally.Runs, 0u);
 }

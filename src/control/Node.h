@@ -24,7 +24,7 @@ namespace Control
 	/**
 	 * A generated node as it runs: its fields, what its calcs keep, its link and its cycle count.
 	 *
-	 * @tparam T_node The node's generated Node, which supplies its types, period, Receive, Run and Send.
+	 * @tparam T_node The node's generated Node, which supplies its types, period, Init, Receive, Run and Send.
 	 * @tparam T_transport The node's link.
 	 */
 	template <class T_node, Transport T_transport>
@@ -41,7 +41,7 @@ namespace Control
 		static constexpr nano_t PERIOD = T_node::PERIOD;
 
 		/**
-		 * Starts every field, and what each calc keeps, at its default.
+		 * Starts every field, and what each calc keeps, at its default, then runs each calc instance's Init in the node's order.
 		 *
 		 * @param transport The node's link.
 		 */
@@ -52,6 +52,7 @@ namespace Control
 			transport(transport),
 			cycle()
 		{
+			T_node::Init(state, inputs, memory);
 		}
 
 		/**
