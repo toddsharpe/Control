@@ -34,6 +34,6 @@ public class ParserTest
 	[TestMethod]
 	public void AStateLineNeedsAState()
 	{
-		Harness.Fails("is not a machine statement", Harness.With("a.sm", "machine M a\nGO -> X\n"));
+		Harness.Fails("is not a machine statement", Harness.With("a.sm", "machine M\nGO -> X\n"));
 	}
 }

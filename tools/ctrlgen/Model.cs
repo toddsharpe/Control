@@ -100,6 +100,12 @@ public sealed class Node
 	//Whether this stands for a node's definition, holding only the enums its physical nodes share.
 	public bool IsScope { get; init; }
 
+	//The C++ namespace the node's code is in: its name in PascalCase, as fc1's is Fc1.
+	public string Namespace => Pascal(Name);
+
+	//A name in PascalCase, its first letter capitalized, as every generated namespace is.
+	public static string Pascal(string name) => char.ToUpperInvariant(name[0]) + name[1..];
+
 	//The node's place in name order, which a transport addresses it by.
 	public int Index { get; set; }
 

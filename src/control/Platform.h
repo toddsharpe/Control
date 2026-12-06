@@ -6,7 +6,7 @@
 /**
  * What each platform gives the code above it: a console, a clock and waits; src/platform/<Platform> defines these.
  */
-namespace control::platform
+namespace Control::Platform
 {
 	/**
 	 * Readies the platform before a node runs.

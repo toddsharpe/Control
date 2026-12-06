@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <span>
 
-namespace control
+namespace Control
 {
 	/**
 	 * A Transport over UDP to the model's services, joining each multicast one on CONTROL_MULTICAST_IF (else 127.0.0.1) with a TTL of CONTROL_MULTICAST_TTL (else 0), so by default nothing leaves the host.

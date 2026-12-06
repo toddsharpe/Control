@@ -65,7 +65,7 @@ public sealed class Lowering
 
 	private static Stmt Do(Runtime function, params Expr[] args) => new Eval(new Call(function, args));
 
-	private static Expr ServiceIndex(Service service) => new Constant(new Symbol(null, "service", service.Name));
+	private static Expr ServiceIndex(Service service) => new Constant(new Symbol(null, "Service", service.Name));
 
 	private static Outcome Accepted => new(RxOutcome.Accepted);
 
@@ -121,7 +121,7 @@ public sealed class Lowering
 				new FunctionDecl("Get", new ReferenceType(new LocalType("type"), true), new[] { new Param(new ReferenceType(holder, true), parameter, null) }, new Stmt[] { new Return(Access(field)) }, null, Constant: true, OneLine: true)
 			}, $"The {field.Name} field.", true));
 		}
-		decls.Add(new ScopeDecl("field", tags, "A tag per field, naming it and reaching it, for code generic over fields.", false));
+		decls.Add(new ScopeDecl("Field", tags, "A tag per field, naming it and reaching it, for code generic over fields.", false));
 
 		IEnumerable<(Node, UnitKind)> uses = node.Fields.Where(i => i.Type.Enum != null).Select(i => i.Type.Enum.Owner).Distinct().Select(i => (i, UnitKind.Types));
 		return new Unit(node, UnitKind.State, decls, uses.ToList());
@@ -172,7 +172,7 @@ public sealed class Lowering
 					new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new Constant(new Symbol(node, null, "NODE_NAME")))
 				}, $"The {command.Name} command.", true));
 			}
-			decls.Add(new ScopeDecl("command", tags, $"A tag per command {node.Name} takes, which control::SendCommand packs a frame from.", false));
+			decls.Add(new ScopeDecl("Command", tags, $"A tag per command {node.Name} takes, which Control::SendCommand packs a frame from.", false));
 		}
 
 		return new Unit(node, UnitKind.Specs, decls, new[] { ((Node)null, UnitKind.Services) });
@@ -226,7 +226,7 @@ public sealed class Lowering
 			List<Case> cases = new();
 			foreach (Field command in node.Commands)
 			{
-				cases.Add(new Case(new Constant(new Symbol(node, $"command.{command.Flat}", "HASH")), new Stmt[]
+				cases.Add(new Case(new Constant(new Symbol(node, $"Command.{command.Flat}", "HASH")), new Stmt[]
 				{
 					new If(new Call(Runtime.TakeCommand, command.Type.Enum == null ? new[] { L("frame"), Access(command) } : new[] { L("frame"), Access(command), new Number(command.Type.Enum.Members.Count) }), new Stmt[] { new Increment(In("Rx.Commands.Valid")), new Return(Accepted) })
 				}));
@@ -480,12 +480,12 @@ public sealed class Lowering
 	//A node's calcs: what each keeps between cycles, and a function per calc that binds its views to the node's fields and runs it.
 	private Unit Calcs(Node node)
 	{
-		List<Param> memory = node.Calcs.Where(i => i.Calc.State.Count > 0).Select(i => new Param(new UnitType(null, $"calc.{i.Calc.Name}.State"), i.Name, null)).ToList();
+		List<Param> memory = node.Calcs.Where(i => i.Calc.State.Count > 0).Select(i => new Param(new UnitType(null, $"Calc.{i.Calc.Name}.State"), i.Name, null)).ToList();
 		List<Decl> decls = new() { new HolderDecl("Memory", memory, $"What each of {node.Name}'s calc instances keeps between cycles.") };
 		foreach (CalcUse use in node.Calcs)
 		{
 			Calc calc = use.Calc;
-			string scope = $"calc.{calc.Name}";
+			string scope = $"Calc.{calc.Name}";
 			List<Stmt> body = new();
 			List<Expr> args = new();
 			if (calc.Inputs.Count > 0)
@@ -557,7 +557,7 @@ public sealed class Lowering
 				new FunctionDecl("Send", B(Builtin.Void), new[] { TransportParam(), cycle, NowParam(), StateParam(node), InputsParam(node) },
 					new Stmt[] { new Eval(new Invoke(new Symbol(node, null, "Send"), new Expr[] { L("transport"), L("cycle"), L("now"), L("state"), L("in") })) },
 					"Sends each message due on a cycle.", TypeParams: new[] { TransportType })
-			}, $"{node.Name} as control::Node runs it.", true)
+			}, $"{node.Name} as Control::Node runs it.", true)
 		};
 
 		UnitKind[] kinds = { UnitKind.Calcs, UnitKind.Machines, UnitKind.Messages, UnitKind.Specs, UnitKind.State };
@@ -584,7 +584,7 @@ public sealed class Lowering
 
 		List<Decl> decls = new()
 		{
-			new ScopeDecl("service", indices, "An index per service, which a frame's spec and a node's listens name it by.", false),
+			new ScopeDecl("Service", indices, "An index per service, which a frame's spec and a node's listens name it by.", false),
 			new ConstDecl(new ListType(B(Builtin.Service), _model.Services.Count), "SERVICES", new Aggregate(entries), "Every service's name, address and port, by index.")
 		};
 		return new Unit(null, UnitKind.Services, decls, Array.Empty<(Node, UnitKind)>());
@@ -664,7 +664,7 @@ public sealed class Lowering
 				{
 					new Declare(new DataType(command.Type), "value", new Literal(command.Type, Distinct(command, k, 0))),
 					new Declare(new BufferType(new Number(Frame.CommandSize)), "frame"),
-					new Eval(new Call(Runtime.PackCommand, new Expr[] { L("frame"), L("value"), new Number(123) }, new UnitType(node, $"command.{command.Flat}"))),
+					new Eval(new Call(Runtime.PackCommand, new Expr[] { L("frame"), L("value"), new Number(123) }, new UnitType(node, $"Command.{command.Flat}"))),
 					new Gap(),
 					new Declare(InputsType(node), "in", Zeroed: true),
 					new Declare(B(Builtin.Int), "failures", new Number(0)),

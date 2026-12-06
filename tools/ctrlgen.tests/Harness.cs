@@ -41,11 +41,33 @@ internal static class Harness
 		return new[] { ("test.manifest", "vehicle Test\n" + string.Concat(nodes.Select(i => $"node {i}\n"))) };
 	}
 
+	//The files with each node's file listing the machine or commands a file named after the node, as a.sm, defines, as a test means by naming it so.
+	private static (string Name, string Text)[] Listed((string Name, string Text)[] files)
+	{
+		List<(string Name, string Text)> listed = files.ToList();
+		foreach ((string name, string text) in files.Where(i => i.Name.EndsWith(".sm") || i.Name.EndsWith(".cmd")))
+		{
+			Match defined = Regex.Match(text, @"(?m)^(machine|commands) (\w+)");
+			if (!defined.Success)
+				continue;
+			string node = name[..name.LastIndexOf('.')];
+			string line = $"{defined.Groups[1].Value} {defined.Groups[2].Value}";
+			for (int i = 0; i < listed.Count; i++)
+			{
+				Match header = Regex.Match(listed[i].Text, $@"(?m)^node {Regex.Escape(node)} \S*Hz\n");
+				if (header.Success && !Regex.IsMatch(listed[i].Text, $@"(?m)^{Regex.Escape(line)}$"))
+					listed[i] = (listed[i].Name, listed[i].Text.Insert(header.Index + header.Length, line + "\n"));
+			}
+		}
+		return listed.ToArray();
+	}
+
 	internal static (GeneratorResult Result, Diagnostics Diagnostics) Generate(params (string Name, string Text)[] files)
 	{
 		Diagnostics diagnostics = new();
+		files = Listed(files);
 		List<SourceFile> sources = files.Concat(Manifest(files)).Select(i => new SourceFile(i.Name, i.Text)).ToList();
-		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Run(sources, "T", Generator.DefaultMtu, diagnostics);
 		return (result, diagnostics);
 	}
 

@@ -11,22 +11,22 @@ namespace
 	constexpr float G = 9.81f;
 }
 
-void demo::calc::LiftoffDetect::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void Demo::Calc::LiftoffDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	out.Detect.Liftoff = in.Imu.Accel[2] > 1.5f * G;
 }
 
-void demo::calc::BurnoutDetect::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void Demo::Calc::BurnoutDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	out.Detect.Burnout = in.Imu.Accel[2] < 0.5f * G;
 }
 
-void demo::calc::ApogeeDetect::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void Demo::Calc::ApogeeDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	out.Detect.Apogee = in.Nav.Velocity < 0.0f;
 }
 
-void demo::calc::LandedDetect::Run(const Inputs& in, const Outputs& out, const control::cycle_t&)
+void Demo::Calc::LandedDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	out.Detect.Landed = in.Nav.Altitude <= 0.0f;
 }

@@ -1,4 +1,4 @@
 # What the ground can set on the pyro board.
-commands Pyro on Commands
+commands PyroCommands on Commands
 
 bool Cmd.Arm

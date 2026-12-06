@@ -1,6 +1,8 @@
 # The pyro board: it lights the engine's igniter when the flight computer calls for ignition.
 node Pyro 50Hz
 
+commands PyroCommands
+machine Seq
 telemetry PyroTelemetry
 share PyroStatus
 

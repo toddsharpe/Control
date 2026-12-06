@@ -3,12 +3,24 @@
 `ctrlgen` is a C# program in [tools/ctrlgen](../tools/ctrlgen):
 
 ```
-ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <namespace> [--mtu <bytes>]
+ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <Namespace> [--mtu <bytes>]
 ```
 
 The calcs are read from `--calcs`, or by default from the `calcs` directory beside the configs, when there is one.
 
-It writes `<out-dir>/<namespace>/`, and the build includes it as `"demo/fc/Node.h"`.
+It writes `<out-dir>/<namespace>/`, the namespace lowercased, and the build includes it as `"demo/fc1/Node.h"`.
+
+Every namespace is PascalCase, as C#'s are, while folders stay lowercase:
+
+| Namespace | Holds |
+|---|---|
+| `Demo` | the model's own: `-n Demo`, its enums, services and node list |
+| `Demo::Fc1` | a physical node's code: its name, `fc1`, in PascalCase, with `Field` and `Command` tags inside |
+| `Demo::Motor` | a node's enums, its machines' among them, which its physical nodes share |
+| `Demo::Calc` | every calc |
+| `Demo::Service` | an index per service |
+| `Program` | a node's program, which its exe's `main` runs |
+| `Control`, `Sim` | the runtime, and what only a simulation uses |
 [tools/scripts/generate.sh](../tools/scripts/generate.sh) builds it when its sources change and runs it before
 each exe compiles; exes build at once, so the script holds a lock. A model with errors prints every one as
 `file:line: error: ...` and writes nothing.
@@ -48,6 +60,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Enums:** the model's are each alone in a `.enum` file, defined once, and named apart from every node, node
   type and generated name in the model's namespace, and no node's enum hides one. A trigger compares an enum or a
   bool only for equality, and an enum command's default is one of its members.
+- **Machines and commands:** each is alone in its file, defined once and listed by some node, and a node lists one
+  commands block at most.
 - **Nodes and the vehicle:** each node is defined once and listed by the manifest, which a model has one of at
   most, alone in its file. The manifest lists physical nodes of nodes that exist, one at least per line, and names
   none; the names it gives them fit a frame's header and clash with no other. Each line under a manifest's node line
@@ -73,20 +87,20 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
-| `Node.h` | `Node`, which `control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
-| `Program.h` | `program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds |
+| `Node.h` | `Node`, which `Control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
+| `Program.h` | `Program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds |
 
-And per model, `Types.h`, in the namespace `<namespace>`: the model's own enums.
+And per model, `Types.h`, in the namespace `<Namespace>`: the model's own enums.
 
-And per node, `<Node>/Types.h`, in the namespace `<namespace>::<Node>`: the enums the node declares, its
+And per node, `<Node>/Types.h`, in the namespace `<Namespace>::<Node>`: the enums the node declares, its
 machines' among them, which every physical node of it shares.
 
-And per calc, `calc/<Calc>.h`, in the namespace `<namespace>::calc`:
+And per calc, `calc/<Calc>.h`, in the namespace `<Namespace>::Calc`:
 - `Inputs`, a `const` reference per input, and `Outputs`, a reference per output, each by the calc's own name for
   the port. A calc sees no other field, so it can write nothing else.
 - `State`, what each instance keeps between cycles, and `Params`, what each instance sets.
 - The declaration of `Run`, which the calc's sources define, taking only the parts the calc has:
-  `Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const control::cycle_t& cycle)`.
+  `Run(const Inputs& in, const Outputs& out, State& self, const Params& param, const Control::cycle_t& cycle)`.
 
 Since a calc's views name no node and no field, one `Run` serves every instance, on any node, and a test can run
 it on values of its own.

@@ -3,7 +3,7 @@
 #include <cstdlib>
 
 /*
- * The simulation a build names with -D CONTROL_PROGRAM, a header giving namespace program its SIM_DURATION and Simulate; each node's own exe uses NodeMain.cpp instead.
+ * The simulation a build names with -D CONTROL_PROGRAM, a header giving namespace Program its SIM_DURATION and Simulate; each node's own exe uses NodeMain.cpp instead.
  */
 #ifndef CONTROL_PROGRAM
 #error "name the program's header with -D CONTROL_PROGRAM=\"<header>\""
@@ -18,6 +18,6 @@ int main(int argc, char** argv)
 		return 2;
 	}
 
-	program::Simulate(argc == 2 ? atoi(argv[1]) * control::SECOND : program::SIM_DURATION);
+	Program::Simulate(argc == 2 ? atoi(argv[1]) * Control::SECOND : Program::SIM_DURATION);
 	return 0;
 }

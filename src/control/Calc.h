@@ -2,7 +2,7 @@
 
 #include "control/Time.h"
 
-namespace control
+namespace Control
 {
 	/**
 	 * The cycle a calc runs in: its time and the period of the node running it.

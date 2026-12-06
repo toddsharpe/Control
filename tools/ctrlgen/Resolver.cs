@@ -32,7 +32,7 @@ public sealed class Resolver
 	private static readonly HashSet<string> Generated = new()
 	{
 		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Send", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
-		"COMMANDS_JSON", "field", "command", "Name", "control"
+		"COMMANDS_JSON", "Field", "Command", "Name", "Control"
 	};
 
 	//The names a calc's own header declares inside it, which no calc may take.
@@ -175,9 +175,15 @@ public sealed class Resolver
 				_d.Error(d.Location, $"node '{d.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (d.Name is "calc" or "service" or "Rx")
+			if (Node.Pascal(d.Name) is "Calc" or "Service" or "Program" || d.Name == "Rx")
 			{
-				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own");
+				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own, {Node.Pascal(d.Name)}");
+				continue;
+			}
+			NodeDefinition same = _definitions.Keys.FirstOrDefault(i => Node.Pascal(i.Name) == Node.Pascal(d.Name));
+			if (same != null)
+			{
+				_d.Error(d.Location, $"nodes '{same.Name}' and '{d.Name}' would share the namespace {Node.Pascal(d.Name)}");
 				continue;
 			}
 
@@ -251,8 +257,9 @@ public sealed class Resolver
 				_d.Error(n.Location, $"node '{n.Name}' runs at {n.Rate} Hz, which is not a whole number of nanoseconds a cycle");
 
 			NodeDefinition definition = _model.Definitions.First(i => i.Name == n.Definition);
-			if (definition.Name == n.Name)
-				_d.Error(n.Location, $"node '{n.Name}' takes its node's name, and each names a namespace of its own");
+			NodeDefinition clash = _model.Definitions.FirstOrDefault(i => Node.Pascal(i.Name) == Node.Pascal(n.Name));
+			if (clash != null)
+				_d.Error(n.Location, $"node '{n.Name}' would share the namespace {Node.Pascal(n.Name)} with node '{clash.Name}'");
 			Node node = new() { Name = n.Name, Rate = Math.Max(n.Rate, 1), Location = n.Location, Definition = definition };
 			definition.Instances.Add(node);
 			_model.Nodes.Add(node);
@@ -280,7 +287,7 @@ public sealed class Resolver
 	}
 
 	//The names the model's own namespace holds, which no enum of the model's may take.
-	private static readonly HashSet<string> ModelReserved = new() { "Name", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "service", "calc" };
+	private static readonly HashSet<string> ModelReserved = new() { "Name", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "Service", "Calc" };
 
 	//Makes the model's enums, then each node's, which every physical node of it shares.
 	private void Enums(ModelSyntax syntax)
@@ -295,7 +302,7 @@ public sealed class Resolver
 				_d.Error(e.Location, $"enum '{e.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (ModelReserved.Contains(e.Name) || _model.Definitions.Any(i => i.Name == e.Name) || e.Name.StartsWith("RoundTrip_"))
+			if (ModelReserved.Contains(e.Name) || _model.Definitions.Any(i => Node.Pascal(i.Name) == e.Name) || _model.Nodes.Any(i => i.Namespace == e.Name) || e.Name.StartsWith("RoundTrip_"))
 			{
 				_d.Error(e.Location, $"enum '{e.Name}' takes a name the model's namespace already holds, for a node or the generated code");
 				continue;
@@ -348,32 +355,48 @@ public sealed class Resolver
 	//Makes each machine and its enums, before any field is typed, so a field can be typed by another node's machine.
 	private List<(MachineSyntax, Machine)> MachineShells(ModelSyntax syntax)
 	{
-		List<(MachineSyntax, Machine)> machines = new();
+		Dictionary<string, MachineSyntax> defined = new();
 		foreach (MachineSyntax m in syntax.Machines)
 		{
-			Node node = _model.Find(m.Node);
-			NodeDefinition definition = node == null ? _model.Definitions.FirstOrDefault(i => i.Name == m.Node) : null;
-			if (node == null && definition == null)
-			{
-				_d.Error(m.Location, $"machine '{m.Name}' runs on '{m.Node}', which names no node and no physical node{SuggestName(m.Node, _model.Definitions.Select(i => i.Name))}");
-				continue;
-			}
 			if (!CheckIdentifier(m.Name, m.Location, "machine name"))
 				continue;
-
-			//A node's machine runs on each of its physical nodes, and every one of them shares the machine's enums.
-			Machine shared = null;
-			foreach (Node target in definition?.Instances ?? new List<Node> { node })
+			if (defined.TryGetValue(m.Name, out MachineSyntax first))
 			{
-				Machine machine = MachineShell(m, target, definition?.Scope ?? target, shared);
-				if (machine == null)
+				_d.Error(m.Location, $"machine '{m.Name}' is defined twice, first at {first.Location}");
+				continue;
+			}
+			defined[m.Name] = m;
+		}
+
+		//A node's machine runs on each of its physical nodes, and every one of them shares the machine's enums.
+		List<(MachineSyntax, Machine)> machines = new();
+		HashSet<string> listed = new();
+		foreach (NodeDefinition definition in _model.Definitions)
+		{
+			foreach (ReferenceSyntax r in _definitions[definition].Machines)
+			{
+				if (!defined.TryGetValue(r.Name, out MachineSyntax m))
+				{
+					_d.Error(r.Location, $"{definition.Name} lists machine '{r.Name}', which no .sm file defines{SuggestName(r.Name, defined.Keys)}");
 					continue;
-				shared ??= machine;
-				target.Machines.Add(machine);
-				machines.Add((m, machine));
+				}
+				listed.Add(m.Name);
+
+				Machine shared = null;
+				foreach (Node target in definition.Instances)
+				{
+					Machine machine = MachineShell(m, target, definition.Scope, shared);
+					if (machine == null)
+						continue;
+					shared ??= machine;
+					target.Machines.Add(machine);
+					machines.Add((m, machine));
+				}
 			}
 		}
 
+		foreach (MachineSyntax m in defined.Values.Where(i => !listed.Contains(i.Name)))
+			_d.Error(m.Location, $"machine '{m.Name}' is listed by no node; add `machine {m.Name}` to the node file of each node that runs it");
 		return machines;
 	}
 
@@ -724,27 +747,46 @@ public sealed class Resolver
 		}
 	}
 
+	//Gives each node's physical nodes the commands its file lists, one commands block at most, each block defined once in a file of its own.
 	private void Commands(ModelSyntax syntax)
 	{
-		HashSet<Node> seen = new();
-		IEnumerable<(CommandsSyntax, Node)> blocks = syntax.Commands.SelectMany(c =>
+		Dictionary<string, CommandsSyntax> defined = new();
+		foreach (CommandsSyntax c in syntax.Commands)
 		{
-			Node named = _model.Find(c.Node);
-			IEnumerable<Node> nodes = named != null ? new[] { named } : _model.Definitions.FirstOrDefault(i => i.Name == c.Node)?.Instances ?? new List<Node> { null };
-			return nodes.Select(i => (c, i));
-		});
+			if (!CheckIdentifier(c.Name, c.Location, "commands name"))
+				continue;
+			if (defined.TryGetValue(c.Name, out CommandsSyntax first))
+			{
+				_d.Error(c.Location, $"commands '{c.Name}' are defined twice, first at {first.Location}");
+				continue;
+			}
+			defined[c.Name] = c;
+		}
+
+		HashSet<string> listed = new();
+		List<(CommandsSyntax, Node)> blocks = new();
+		foreach (NodeDefinition definition in _model.Definitions)
+		{
+			List<ReferenceSyntax> references = _definitions[definition].Commands;
+			if (references.Count > 1)
+				_d.Error(references[1].Location, $"{definition.Name} lists commands '{references[0].Name}' and '{references[1].Name}'; a node takes one commands block");
+			ReferenceSyntax r = references.FirstOrDefault();
+			if (r == null)
+				continue;
+			if (!defined.TryGetValue(r.Name, out CommandsSyntax c))
+			{
+				_d.Error(r.Location, $"{definition.Name} lists commands '{r.Name}', which no .cmd file defines{SuggestName(r.Name, defined.Keys)}");
+				continue;
+			}
+			listed.Add(c.Name);
+			blocks.AddRange(definition.Instances.Select(i => (c, i)));
+		}
+
+		foreach (CommandsSyntax c in defined.Values.Where(i => !listed.Contains(i.Name)))
+			_d.Error(c.Location, $"commands '{c.Name}' are listed by no node; add `commands {c.Name}` to the node file of each node that takes them");
+
 		foreach ((CommandsSyntax c, Node node) in blocks)
 		{
-			if (node == null)
-			{
-				_d.Error(c.Location, $"commands for '{c.Node}', which names no node and no physical node");
-				continue;
-			}
-			if (!seen.Add(node))
-			{
-				_d.Error(c.Location, $"{node.Name}'s commands are listed twice; keep them in one commands block");
-				continue;
-			}
 			node.CommandService = FindService(c.Service, c.Location, $"{node.Name}'s commands");
 
 			Dictionary<uint, Field> hashes = new();

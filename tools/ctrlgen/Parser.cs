@@ -218,10 +218,16 @@ public sealed class Parser
 					Definition(c, c.Peek().Is("telemetry"));
 				return;
 			case "commands":
-				CommandsStatement(c);
+				if (_node != null)
+					Reference(c);
+				else
+					CommandsStatement(c);
 				return;
 			case "machine":
-				MachineStatement(c);
+				if (_node != null)
+					Reference(c);
+				else
+					MachineStatement(c);
 				return;
 			case "service":
 				ServiceStatement(c);
@@ -451,15 +457,18 @@ public sealed class Parser
 		c.Fail($"'{kind}' is not a calc statement; expected param, input, prev, output or state");
 	}
 
-	//telemetry <Name> or share <Name> in a node's block: a telemetry or share the node sends.
+	//telemetry, share, machine or commands <Name> in a node's block: a telemetry or share the node sends, a machine it runs or the commands it takes, each defined in a file of its own.
 	private void Reference(Cursor c)
 	{
-		bool telemetry = c.Peek().Is("telemetry");
-		c.Next("telemetry");
+		string kind = c.Next("a reference").Text;
 		_use = null;
-		string name = c.Word(telemetry ? "the telemetry's name" : "the share's name");
+		string name = c.Word($"the {kind}'s name");
 		c.End();
-		(telemetry ? _node.Telemetry : _node.Shares).Add(new ReferenceSyntax(name, c.Location));
+		if (_node.Manifest && kind is "machine" or "commands")
+			c.Fail($"a node's {kind} goes in its node's file, which every physical node of it shares, not the manifest");
+
+		List<ReferenceSyntax> list = kind switch { "telemetry" => _node.Telemetry, "share" => _node.Shares, "machine" => _node.Machines, _ => _node.Commands };
+		list.Add(new ReferenceSyntax(name, c.Location));
 	}
 
 	//telemetry <Name> <period>ns, or share <Name> -> <receiver>[, <receiver>...] <period>ns on <Service>, alone in its own file.
@@ -504,25 +513,36 @@ public sealed class Parser
 		_message.Patterns.Add(new PatternSyntax(pattern, c.Location));
 	}
 
-	//commands <node> on <Service>
+	//commands <Name> on <Service>, alone in its own file: the commands each node listing them takes.
 	private void CommandsStatement(Cursor c)
 	{
+		if (!_file.EndsWith(".cmd"))
+			c.Fail("a commands block goes in a .cmd file of its own");
+		if (_definitions++ > 0)
+			c.Fail("a .cmd file holds one commands block; give this one a file of its own");
+
 		c.Next("commands");
-		CommandsSyntax commands = new() { Node = c.Word("the commanded node"), Service = c.Service(), Location = c.Location };
+		CommandsSyntax commands = new() { Name = c.Word("the commands' name"), Service = c.Service(), Location = c.Location };
 		c.End();
 		Model.Commands.Add(commands);
 		Enter(commands: commands);
 	}
 
-	//machine <Name> <node> [after]
+	//machine <Name> [after], alone in its own file: the machine each node listing it runs.
 	private void MachineStatement(Cursor c)
 	{
+		if (!_file.EndsWith(".sm"))
+			c.Fail("a machine goes in a .sm file of its own");
+		if (_definitions++ > 0)
+			c.Fail("a .sm file holds one machine; give this one a file of its own");
+
 		c.Next("machine");
 		string name = c.Word("the machine's name");
-		string node = c.Word("the node it runs on");
+		if (c.Peek()?.Kind == TokenKind.Word && !c.PeekIs("after"))
+			c.Fail($"'{c.Peek().Text}': a machine file defines a machine, and each node that runs it lists it, as machine {name} in its .node file");
 		bool after = c.Accept("after");
 		c.End();
-		MachineSyntax machine = new() { Name = name, Node = node, After = after, Location = c.Location };
+		MachineSyntax machine = new() { Name = name, After = after, Location = c.Location };
 		Model.Machines.Add(machine);
 		Enter(machine: machine);
 	}

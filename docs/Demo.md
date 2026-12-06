@@ -40,7 +40,7 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 |---|---|
 | [demo/configs](../demo/configs) | the model: a subfolder per node, and the services and the manifest at the root |
 | [demo/configs/fc](../demo/configs/fc) | the flight computer's nine calc instances, run in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid` wired to each axis; and a detector per event, each run only in its phase |
-| [demo/configs/motor](../demo/configs/motor) | the `Motor` node, which sends `MotorTelemetry` and `MotorStatus`, runs the `Drive` machine in `Motor.sm` and instances `Actuator`; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
+| [demo/configs/motor](../demo/configs/motor) | the `Motor` node, which sends `MotorTelemetry` and `MotorStatus`, runs the `Drive` machine in `Drive.sm` and instances `Actuator`; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
 | [demo/calcs](../demo/calcs) | every calc the nodes instance |
 | [demo/fc](../demo/fc) | the bodies of the flight computer's own calcs: `Vehicle.cpp`, `Gnc.cpp` for navigation and guidance, and `Detect.cpp` |
 | [demo/motor](../demo/motor) | `Actuator`'s body, which both controllers run |
@@ -53,9 +53,9 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 build/exe/Linux/Demo/Demo [seconds]
 ```
 
-`demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
+`Demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
 program header, [demo/Program.h](../demo/Program.h).
-- **Frames:** a `sim::Bus` carries every frame, and the operator is a port that only sends.
+- **Frames:** a `Sim::Bus` carries every frame, and the operator is a port that only sends.
 - **Repeatable:** the run is on simulated time, so it repeats exactly. At the end it prints the ground's inputs by
   their generated field table.
 - **Transcript:** [demo/sim.txt](../demo/sim.txt) holds the transcript `./test.sh` compares against.

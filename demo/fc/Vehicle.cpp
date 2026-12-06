@@ -62,7 +62,7 @@ namespace
 	}
 }
 
-void demo::calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self, const control::cycle_t& cycle)
+void Demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 

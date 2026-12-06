@@ -35,7 +35,7 @@ namespace
 	constexpr float PER_RATE = 0.05f;
 }
 
-void demo::calc::Actuator::Run(const Inputs& in, const Outputs& out, const Params&, const control::cycle_t& cycle)
+void Demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Params&, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 

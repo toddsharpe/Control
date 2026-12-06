@@ -46,7 +46,7 @@ public class ExpanderTest
 		CollectionAssert.AreEqual(new[] { "a.node", "t.manifest", "W.calc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
 		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "calcs", "W.calc")));
 
-		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Run(sources, "T", Generator.DefaultMtu, diagnostics);
 		CollectionAssert.AreEqual(new[] { "Ch0.Fired", "Ch1.Fired", "Ch2.Fired" }, result.Model.Nodes[0].Own.Select(i => i.Name).ToArray());
 	}
 
@@ -68,7 +68,7 @@ public class ExpanderTest
 		CollectionAssert.AreEqual(new[] { "a.node", "b.node", "services.svc", "t.manifest", "W.calc" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
 		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "calcs", "a", "W.calc")));
 
-		GeneratorResult result = Generator.Run(sources, "t", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Run(sources, "T", Generator.DefaultMtu, diagnostics);
 		Assert.AreEqual("In.a", result.Model.Find("a1").Own.Single().Name);
 	}
 

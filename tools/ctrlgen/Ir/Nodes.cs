@@ -233,7 +233,7 @@ public sealed record FunctionDecl(string Name, IrType Returns, IReadOnlyList<Par
 //What a type parameter's type must offer, which a target spells as its own constraint.
 public enum Interface
 {
-	//Send a frame to a node's index and Receive the next one waiting, as control::Transport names it.
+	//Send a frame to a node's index and Receive the next one waiting, as Control::Transport names it.
 	Transport
 }
 

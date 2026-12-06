@@ -1,5 +1,5 @@
 # The ignition sequence: arm on the ground's word, then pulse the igniter for half a second when the flight computer calls for it.
-machine Seq Pyro
+machine Seq
 
 output bool Igniter.Fire
 

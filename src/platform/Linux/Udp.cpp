@@ -17,7 +17,7 @@ namespace
 		return in;
 	}
 
-	sockaddr_in endpoint(const control::service_t& service)
+	sockaddr_in endpoint(const Control::service_t& service)
 	{
 		sockaddr_in address = {};
 		address.sin_family = AF_INET;
@@ -56,7 +56,7 @@ namespace
 	}
 }
 
-control::Udp::Udp(const std::span<const service_t> services, const std::span<const size_t> listens) :
+Control::Udp::Udp(const std::span<const service_t> services, const std::span<const size_t> listens) :
 	services(services),
 	listens(listens),
 	send_fd(-1),
@@ -66,7 +66,7 @@ control::Udp::Udp(const std::span<const service_t> services, const std::span<con
 	listen_fds.fill(-1);
 }
 
-control::Udp::~Udp()
+Control::Udp::~Udp()
 {
 	if (send_fd >= 0)
 		close(send_fd);
@@ -77,7 +77,7 @@ control::Udp::~Udp()
 	}
 }
 
-bool control::Udp::Open()
+bool Control::Udp::Open()
 {
 	/*
 	 * Step 1: Open the socket every frame goes out on, multicast leaving by the chosen interface and going no further than its TTL.
@@ -136,7 +136,7 @@ bool control::Udp::Open()
 	return true;
 }
 
-bool control::Udp::Send(const size_t service, const uint8_t* const frame, const size_t length)
+bool Control::Udp::Send(const size_t service, const uint8_t* const frame, const size_t length)
 {
 	if (service >= services.size())
 		return false;
@@ -145,7 +145,7 @@ bool control::Udp::Send(const size_t service, const uint8_t* const frame, const 
 	return sendto(send_fd, frame, length, 0, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) == static_cast<ssize_t>(length);
 }
 
-size_t control::Udp::Receive(uint8_t* const buffer, const size_t length)
+size_t Control::Udp::Receive(uint8_t* const buffer, const size_t length)
 {
 	for (size_t tried = 0; tried < listens.size(); tried++)
 	{

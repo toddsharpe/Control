@@ -37,8 +37,8 @@ public static class Program
 
 		if (modelDir == null || outDir == null || ns == null)
 			return Usage("a configs directory, -o and -n are all needed");
-		if (!Regex.IsMatch(ns, "^[a-z][a-z0-9_]*$"))
-			return Usage($"namespace '{ns}' is not lowercase letters, digits and underscores");
+		if (!Regex.IsMatch(ns, "^[A-Z][A-Za-z0-9]*$"))
+			return Usage($"namespace '{ns}' is not PascalCase: a capital letter, then letters and digits");
 
 		//The calcs sit beside the configs by default, so a model needs no option to find its own.
 		if (calcsDir == null)
@@ -48,7 +48,8 @@ public static class Program
 		}
 
 		Diagnostics diagnostics = new();
-		string root = Path.Combine(outDir, ns);
+		//The namespace is PascalCase and its folder lowercase, so -n Demo writes build/gen/demo.
+		string root = Path.Combine(outDir, ns.ToLowerInvariant());
 		List<SourceFile> sources = Expander.Load(modelDir, Path.Combine(root, "configs"), diagnostics, calcsDir, Path.Combine(root, "calcs"));
 		GeneratorResult result = Generator.Run(sources, ns, mtu, diagnostics);
 		if (diagnostics.Failed)

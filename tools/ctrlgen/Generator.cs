@@ -29,9 +29,10 @@ public static class Generator
 		foreach (CppFile file in Codegen.Generate(program))
 			files[file.Path] = CppRenderer.Render(file);
 
+		string dir = ns.ToLowerInvariant();
 		foreach (Machine machine in model.Machines)
-			files[$"{ns}/{machine.Node.Name}/{machine.Name}.dot"] = Graph.Dot(machine);
-		files[$"{ns}/model.json"] = ModelJson.Write(model);
+			files[$"{dir}/{machine.Node.Name}/{machine.Name}.dot"] = Graph.Dot(machine);
+		files[$"{dir}/model.json"] = ModelJson.Write(model);
 		return new GeneratorResult(model, files);
 	}
 }

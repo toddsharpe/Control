@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-namespace control
+namespace Control
 {
 	/**
 	 * A service from the model's services file: where frames go, a multicast group any number of nodes join or a unicast address one node listens on.

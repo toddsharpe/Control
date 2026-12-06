@@ -4,7 +4,8 @@ A machine is declared in text and generated as one function, `Run<Machine>`, wit
 cycle as Orion's `StateMachine` block ([Orion/Demo/Lib/StateMachine.src](https://github.com/toddsharpe/Orion)).
 
 ```
-machine Seq pyro
+# Seq.sm, which Pyro.node lists as machine Seq
+machine Seq
 
 output bool Drogue.Fire
 
@@ -69,7 +70,7 @@ phase, as the demo's PID loops centre the gimbals outside the boost, reads a fla
 
 A node's cycle takes its frames in, runs its machines, runs its calcs, then sends. A machine runs before the calcs
 by default, so it decides on what they wrote last cycle and what peers sent this one; Orion's rocket machine,
-listed first, decides the same way. `machine <Name> <node> after` runs it after the calcs, on this cycle's values,
+listed first, decides the same way. `machine <Name> after` runs it after the calcs, on this cycle's values,
 as Orion's lander machine, listed after the altitude it reads. A calc reading an `after` machine's field reads it
 with `prev`, since that machine writes it later in the cycle.
 

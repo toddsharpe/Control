@@ -2,7 +2,7 @@
 
 #include <cstdio>
 
-namespace tests
+namespace Tests
 {
 	/**
 	 * The checks made so far.
@@ -21,10 +21,10 @@ namespace tests
 #define Assert(condition) \
 	do \
 	{ \
-		tests::checks++; \
+		Tests::checks++; \
 		if (!(condition)) \
 		{ \
-			tests::failures++; \
+			Tests::failures++; \
 			printf("%s:%d: Assert(%s) failed\n", __FILE__, __LINE__, #condition); \
 		} \
 	} while (0)
@@ -35,12 +35,12 @@ namespace tests
 #define AssertEqual(actual, expected) \
 	do \
 	{ \
-		tests::checks++; \
+		Tests::checks++; \
 		const auto actual_ = (actual); \
 		const auto expected_ = (expected); \
 		if (!(actual_ == expected_)) \
 		{ \
-			tests::failures++; \
+			Tests::failures++; \
 			printf("%s:%d: AssertEqual(%s, %s) failed\n", __FILE__, __LINE__, #actual, #expected); \
 		} \
 	} while (0)

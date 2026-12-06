@@ -1,6 +1,8 @@
 # Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two.
 node Alpha 100Hz
 
+commands AlphaCommands
+machine Seq
 telemetry AlphaTelemetry
 telemetry Health
 share Data

@@ -15,7 +15,7 @@ namespace
 	constexpr float PITCH_OVER = 3.0f;
 }
 
-void demo::calc::Nav::Run(const Inputs& in, const Outputs& out, const control::cycle_t& cycle)
+void Demo::Calc::Nav::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 	out.Nav.Velocity = (in.Baro.Altitude - out.Nav.Altitude) / dt;
@@ -28,7 +28,7 @@ void demo::calc::Nav::Run(const Inputs& in, const Outputs& out, const control::c
 	out.Stats.Apogee = std::max(out.Stats.Apogee, out.Nav.Altitude);
 }
 
-void demo::calc::Guide::Run(const Outputs& out, State& self, const control::cycle_t& cycle)
+void Demo::Calc::Guide::Run(const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	self.BoostTime += cycle.Dt();
 	out.Gnc.Target[0] = self.BoostTime < VERTICAL ? 0.0f : PITCH_OVER;

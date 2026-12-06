@@ -2,7 +2,7 @@
 #
 # Generates one model's C++ into build/gen, building ctrlgen first when its sources are newer than the last build.
 #
-# Usage: tools/scripts/generate.sh <configs-dir> <namespace>
+# Usage: tools/scripts/generate.sh <configs-dir> <Namespace>, which is PascalCase and writes build/gen/<namespace, lowercased>
 #
 # Exes build at once, so the build and the run hold a lock: one exe builds ctrlgen while the others wait for it.
 #

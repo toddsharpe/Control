@@ -15,6 +15,7 @@ public sealed class Codegen
 	private const string Command = "\"control/Command.h\"";
 
 	private readonly string _ns;
+	private readonly string _dir;
 	private Node _node;
 	private int _static;
 	private bool _qualify;
@@ -23,6 +24,7 @@ public sealed class Codegen
 	private Codegen(string ns)
 	{
 		_ns = ns;
+		_dir = ns.ToLowerInvariant();
 	}
 
 	public static List<CppFile> Generate(IrProgram program)
@@ -31,11 +33,11 @@ public sealed class Codegen
 		return program.Units.Select(codegen.File).ToList();
 	}
 
-	//Where a unit's header goes under the output directory, which is also how others include it.
-	public string UnitPath(Node node, UnitKind kind) => node == null ? $"{_ns}/{kind}.h" : $"{_ns}/{node.Name}/{kind}.h";
+	//Where a unit's header goes under the output directory, which is also how others include it: folders stay lowercase, and a node's is named as the model names it.
+	public string UnitPath(Node node, UnitKind kind) => node == null ? $"{_dir}/{kind}.h" : $"{_dir}/{node.Name}/{kind}.h";
 
 	//Where a calc's header goes, beside every other calc's.
-	public string CalcPath(Calc calc) => $"{_ns}/calc/{calc.Name}.h";
+	public string CalcPath(Calc calc) => $"{_dir}/calc/{calc.Name}.h";
 
 	private CppFile File(Unit unit)
 	{
@@ -49,7 +51,7 @@ public sealed class Codegen
 			_includes.Add($"\"{CalcPath(calc)}\"");
 
 		List<CppDecl> members = unit.Decls.SelectMany(Decl).ToList();
-		string scope = program ? "program" : unit.Calc != null ? $"{_ns}::calc" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Name}";
+		string scope = program ? "Program" : unit.Calc != null ? $"{_ns}::Calc" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Namespace}";
 		string path = unit.Calc != null ? CalcPath(unit.Calc) : UnitPath(unit.Node, unit.Kind);
 		return new CppFile(path, _includes.ToList(), new CppDecl[] { new CppNamespace(scope, members, null) });
 	}
@@ -110,7 +112,7 @@ public sealed class Codegen
 			{
 				_includes.Add(Wire);
 				string type = Spell(new DataType(k.Type));
-				return new[] { new CppStaticAssert($"control::WIRE_SIZE<{type}> == {k.Type.Size}", $"ctrlgen and control::Put disagree on {type}") };
+				return new[] { new CppStaticAssert($"Control::WIRE_SIZE<{type}> == {k.Type.Size}", $"ctrlgen and Control::Put disagree on {type}") };
 			}
 
 			default:
@@ -213,7 +215,7 @@ public sealed class Codegen
 		_includes.Add("<array>");
 		_includes.Add("<cstddef>");
 
-		string type = $"std::array<control::field_t, {table.Fields.Count}>";
+		string type = $"std::array<Control::field_t, {table.Fields.Count}>";
 		if (table.Fields.Count == 0)
 			return new CppVariable("inline constexpr", type, table.Name, "{}", Dox(table.Description));
 
@@ -221,7 +223,7 @@ public sealed class Codegen
 		List<string> rows = new();
 		foreach (Field field in table.Fields)
 		{
-			string code = field.Type.Enum != null ? "control::type_code_t::Enum" : $"control::type_code_t::{field.Type.Primitive}";
+			string code = field.Type.Enum != null ? "Control::type_code_t::Enum" : $"Control::type_code_t::{field.Type.Primitive}";
 			string names = field.Type.Enum != null ? $"{EnumSpelling(field.Type.Enum)}_NAMES, {field.Type.Enum.Members.Count}" : "nullptr, 0";
 			rows.Add($"{{ {Quote(field.Name)}, {code}, {field.Type.Count}, offsetof({holder}, {field.Name}), {names} }}");
 		}
@@ -290,7 +292,7 @@ public sealed class Codegen
 		{
 			case Interface.Transport:
 				_includes.Add("\"control/Transport.h\"");
-				return "control::Transport";
+				return "Control::Transport";
 			default:
 				throw new InvalidOperationException($"no C++ concept for {@interface}");
 		}
@@ -393,7 +395,7 @@ public sealed class Codegen
 				return $"{EnumSpelling(m.Enum)}::{m.Member}";
 			case Outcome o:
 				_includes.Add(Frame);
-				return $"control::rx_e::{o.Value}";
+				return $"Control::rx_e::{o.Value}";
 			case Call c:
 				return Call(c);
 			case Invoke i:
@@ -454,27 +456,27 @@ public sealed class Codegen
 			case Runtime.Matches:
 			case Runtime.Received:
 				_includes.Add(Frame);
-				return $"control::{call.Function}({list})";
+				return $"Control::{call.Function}({list})";
 
 			case Runtime.Put:
 			case Runtime.Get:
 			case Runtime.Same:
 				_includes.Add(Wire);
-				return $"control::{call.Function}({list})";
+				return $"Control::{call.Function}({list})";
 
 			case Runtime.IsCommand:
 			case Runtime.IsFor:
 			case Runtime.TakeCommand:
 				_includes.Add(Command);
-				return $"control::{call.Function}({list})";
+				return $"Control::{call.Function}({list})";
 
 			case Runtime.CommandHash:
 				_includes.Add(Command);
-				return $"control::GetCommandHash({list})";
+				return $"Control::GetCommandHash({list})";
 
 			case Runtime.PackCommand:
 				_includes.Add(Command);
-				return $"control::PackCommand<{Spell(call.TypeArgument)}>({list})";
+				return $"Control::PackCommand<{Spell(call.TypeArgument)}>({list})";
 
 			case Runtime.Send:
 				_includes.Add("\"control/Transport.h\"");
@@ -483,7 +485,7 @@ public sealed class Codegen
 			case Runtime.Print:
 			case Runtime.PrintText:
 				_includes.Add("\"control/Print.h\"");
-				return $"control::{call.Function}({list})";
+				return $"Control::{call.Function}({list})";
 
 			default:
 				throw new InvalidOperationException($"no C++ for {call.Function}");
@@ -496,7 +498,7 @@ public sealed class Codegen
 		bool here = node == _node && _static == 0 && !_qualify;
 		if (here)
 			return name;
-		return node == null ? $"::{_ns}::{name}" : $"::{_ns}::{node.Name}::{name}";
+		return node == null ? $"::{_ns}::{name}" : $"::{_ns}::{node.Namespace}::{name}";
 	}
 
 	private string Symbol(Symbol symbol)
@@ -527,7 +529,7 @@ public sealed class Codegen
 				return p.Name;
 			case NodeListType n:
 				_includes.Add("\"control/NodeList.h\"");
-				return $"control::NodeList<{string.Join(", ", n.Nodes.Select(i => Qualified(i, "Node")))}>";
+				return $"Control::NodeList<{string.Join(", ", n.Nodes.Select(i => Qualified(i, "Node")))}>";
 			case ReferenceType r:
 				return $"{(r.Const ? "const " : "")}{Spell(r.Target)}&";
 			case TableType t:
@@ -549,7 +551,7 @@ public sealed class Codegen
 		{
 			case Builtin.Time:
 				_includes.Add("\"control/Time.h\"");
-				return "control::nano_t";
+				return "Control::nano_t";
 			case Builtin.RxResult:
 			case Builtin.NodeName:
 			case Builtin.Hash:
@@ -557,20 +559,20 @@ public sealed class Codegen
 				_includes.Add(Frame);
 				return kind switch
 				{
-					Builtin.RxResult => "control::rx_e",
-					Builtin.NodeName => "control::node_name_t",
-					Builtin.Hash => "control::hash_t",
-					_ => "control::frame_spec_t"
+					Builtin.RxResult => "Control::rx_e",
+					Builtin.NodeName => "Control::node_name_t",
+					Builtin.Hash => "Control::hash_t",
+					_ => "Control::frame_spec_t"
 				};
 			case Builtin.FieldInfo:
 				_includes.Add("\"control/Field.h\"");
-				return "control::field_t";
+				return "Control::field_t";
 			case Builtin.Service:
 				_includes.Add("\"control/Service.h\"");
-				return "control::service_t";
+				return "Control::service_t";
 			case Builtin.CalcCycle:
 				_includes.Add("\"control/Calc.h\"");
-				return "control::cycle_t";
+				return "Control::cycle_t";
 			case Builtin.Size:
 				_includes.Add("<cstddef>");
 				return "size_t";

@@ -53,6 +53,12 @@ public sealed class NodeSyntax
 	//The shares the node sends to other nodes, by name.
 	public List<ReferenceSyntax> Shares { get; } = new();
 
+	//The machines the node runs, by name.
+	public List<ReferenceSyntax> Machines { get; } = new();
+
+	//The commands the node takes, by the name of the block declaring them.
+	public List<ReferenceSyntax> Commands { get; } = new();
+
 	//A manifest line's lines, which replace or add to its node's calc instances' lines.
 	public List<OverrideSyntax> Overrides { get; } = new();
 }
@@ -66,7 +72,7 @@ public sealed record OverrideSyntax(string Instance, BindingSyntax Binding);
 //A service: a name, and the address and port its frames go to.
 public sealed record ServiceSyntax(string Name, byte[] Address, int Port, Location Location);
 
-//A node file's line naming a telemetry or share the node sends.
+//A node file's line naming a telemetry or share the node sends, a machine it runs or the commands it takes.
 public sealed record ReferenceSyntax(string Name, Location Location);
 
 //One line of a calc's instance: a local name, then the node's field it is wired to, an element of it, or a param's value.
@@ -123,10 +129,10 @@ public sealed class MessageSyntax
 	public List<PatternSyntax> Patterns { get; } = new();
 }
 
-//The commands a node takes, on a service: each a channel with a type, which the ground sets by name.
+//A commands block, in a file of its own, which each node listing it takes, on a service: each a channel with a type, which the ground sets by name.
 public sealed class CommandsSyntax
 {
-	public string Node { get; init; }
+	public string Name { get; init; }
 
 	public string Service { get; init; }
 
@@ -164,12 +170,10 @@ public sealed class StateSyntax
 	public List<EventSyntax> Events { get; } = new();
 }
 
-//A state machine on a node, with the same parts as Orion's: outputs, triggers, states, phases and a trace.
+//A state machine, in a file of its own, which each node listing it runs, with the same parts as Orion's: outputs, triggers, states, phases and a trace.
 public sealed class MachineSyntax
 {
 	public string Name { get; init; }
-
-	public string Node { get; init; }
 
 	public bool After { get; init; }
 

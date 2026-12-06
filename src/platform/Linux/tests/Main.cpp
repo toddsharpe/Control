@@ -25,6 +25,6 @@ int main()
 	UdpTests();
 	ProgramTests();
 
-	printf("tests: %d checks, %d failed\n", tests::checks, tests::failures);
-	return tests::failures == 0 ? 0 : 1;
+	printf("tests: %d checks, %d failed\n", Tests::checks, Tests::failures);
+	return Tests::failures == 0 ? 0 : 1;
 }

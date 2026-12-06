@@ -1,5 +1,5 @@
-# Each motor controller's Drive machine, which every physical Motor runs and whose enums they share.
-machine Drive Motor
+# Each motor controller's Drive machine, which Motor lists, so every physical Motor runs it and shares its enums.
+machine Drive
 
 trigger power    -> POWER
 trigger homed    -> HOMED    when Axis.Homed == true

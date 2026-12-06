@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstring>
 
-namespace control
+namespace Control
 {
 	/**
 	 * A model's nodes as one type, so a platform's main can pick the node it runs by name and build it on its own link.
