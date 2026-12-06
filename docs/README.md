@@ -25,6 +25,8 @@ Where each mistake is caught:
 | A calc reading a field written later in the cycle without `prev`, or `prev` on one written earlier | ctrlgen, as Orion checks `#prev` |
 | A phase naming no calc instance and no flag anything reads | ctrlgen, with the nearest instance's name |
 | A node of an undefined type, or a line under it overriding a calc its type lacks | ctrlgen, with the nearest name |
+| A trigger ordering an enum or a bool, or a node's enum hiding the model's | ctrlgen |
+| An enum command's ordinal that no member has | the receiver, which refuses it and counts it invalid |
 | A frame past the MTU | ctrlgen |
 | Two names that collide once dots become underscores | ctrlgen |
 | A share or commands block on no service, telemetry with no `Telemetry` service, two services on one port, or a unicast service two nodes listen on | ctrlgen |

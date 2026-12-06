@@ -22,11 +22,11 @@ public class EmitTest
 	};
 
 	[TestMethod]
-	public void EachNodeLowersToItsSevenUnitsTheModelToThreeAndEachCalcToOne()
+	public void EachNodeLowersToItsSevenUnitsTheModelToFourAndEachCalcToOne()
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		IrProgram program = Lowering.Lower(result.Model);
-		Assert.AreEqual(3 * 7 + 3 + 3, program.Units.Count);
+		Assert.AreEqual(3 * 7 + 4 + 3, program.Units.Count);
 		Unit specs = program.Units.Single(i => i.Node?.Name == "a" && i.Kind == UnitKind.Specs);
 		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "LISTENS", "At", "M", "command" }, specs.Decls.Select(Name).ToArray());
 	}

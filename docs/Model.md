@@ -2,14 +2,14 @@
 
 A model is a `configs` directory of text files and, beside it, a `calcs` directory of the calcs its nodes
 instance, their subfolders' included, each read in path order. A line holds one statement, a `#` starts a comment,
-and indentation is only for the reader. A block starts with `node`, `calc`, `telemetry`, `share`, `commands` or
-`machine` and runs until the next one; a file starts outside any block.
+and indentation is only for the reader. A block starts with `node`, `nodetype`, `calc`, `telemetry`, `share`,
+`commands` or `machine` and runs until the next one; a file starts outside any block.
 
 By convention:
 - **A subfolder per node type** holds that node's files: its `.node`, `.cmd` and machines, and the telemetry and
   shares it sends.
-- **The configs root** holds what no one node owns: the services, and any telemetry or share several node types
-  list.
+- **The configs root** holds what no one node owns: the services, the model's enums, and any telemetry or share
+  several node types list.
 - **The calcs directory** holds every calc, a recipe no node owns, which any node may instance.
 
 ```
@@ -30,6 +30,7 @@ have in common, and a node file instances it once per node ([Node types](#node-t
 |---|---|
 | `<node>.node` | a node's enums, its calc instances, and the telemetry and shares it sends, by name; or nodes of a type |
 | `<Type>.nodetype` | one node type |
+| `<Name>.enum` | one enum of the model's ([Enums](#enums)) |
 | `calcs/<Name>.calc` | one calc; a `.calc` in the configs, or anything else in the calcs, is an error |
 | `<Name>.telem` | one telemetry |
 | `<Name>.share` | one share |
@@ -130,10 +131,8 @@ calc Pid YawPid
   phase is current ([Machines](#machines)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
   `state.Baro.Altitude`.
-- **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum, or any of them with extents,
-  `f32[3]` or `f32[3,3]`. A calc, which no one node owns, names an enum by its node, `<node>.<Enum>`, a machine's
-  `<Machine>_State` among them; a machine's output may name its own node's by name alone. An output's field takes
-  its port's type.
+- **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum ([Enums](#enums)), or any of
+  them with extents, `f32[3]` or `f32[3,3]`. An output's field takes its port's type.
 - **A default** is `true` or `false`, a number (hex as `0xff`), an enum member, or for an array a braced list
   with one value per element, row by row. One value fills every element; no default is zero, false or the
   first member.
@@ -141,6 +140,31 @@ calc Pid YawPid
   `Rx`, a node's name or one of the node's machines, which name the fields generated code adds. A calc may not be
   called `Inputs`, `Outputs`, `State`, `Params` or `Run`, which its header declares, no node may be called
   `calc`, and a node's instances have names of their own.
+
+## Enums
+
+```
+# configs/Band.enum
+enum Band { Low Mid High }
+
+# fc.node
+enum Mode { Idle Run Halt }
+```
+
+An enum is a type like any other: a field, a calc's port or param, a machine's output or a command can be one, and
+each frame names it in its schema.
+- **The model's own**, in a `.enum` file of its own at the configs root, is named alone anywhere: `Band`. A node's
+  enum may not take its name, since it would hide it.
+- **A node's**, in its file, is named alone in the node's own lines and as `<node>.<Enum>` elsewhere, a calc
+  among them: `fc.Mode`.
+- **A node type's**, its machines' among them, is named `<Type>.<Enum>`, and shared by every node of the type
+  ([Node types](#node-types)).
+- **A machine's** states, commands and phases are its node's or node type's enums `<Machine>_State`,
+  `<Machine>_Command` and `<Machine>_Phase`.
+- **On the wire** an enum travels as its u32 ordinal, in a frame or a command, and the schema spells its members,
+  as Nighthawk's does, so a decoder names every value. A command's ordinal that no member has is refused.
+- **In a trigger** an enum, like a bool, compares only by `==` or `!=`: its members have no order.
+- **In C++** it is an `enum class` of `uint32_t` in its owner's namespace, with its members' names and a `Name()`.
 
 ## Node types
 
@@ -239,8 +263,8 @@ bool Cmd.Arm
 f32  Cmd.Delay = 2
 ```
 
-Each command is a channel the ground sets by name: one primitive, no enum and no array, held in `in.Cmd.Arm`
-until the next. A node takes one commands block, on the service the ground sends them to. It gets
+Each command is a channel the ground sets by name: one primitive or one enum, no array, held in `in.Cmd.Arm`
+until the next. An enum command travels as its ordinal, and `tools/command.py` takes a member's name for it. A node takes one commands block, on the service the ground sends them to. It gets
 `in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `control::SendCommand` packs a frame from.
 
 ## Machines

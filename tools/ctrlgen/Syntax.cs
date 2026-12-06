@@ -14,7 +14,7 @@ public sealed record ValueSyntax(IReadOnlyList<string> Items, bool IsList, Locat
 	public override string ToString() => IsList ? "{ " + string.Join(", ", Items) + " }" : Items[0];
 }
 
-//An enum a node declares.
+//An enum a node or node type declares, or the model does in a file of its own.
 public sealed record EnumSyntax(string Name, IReadOnlyList<string> Members, Location Location);
 
 //A field a calc, machine or command list declares, with its type and optional default.
@@ -185,6 +185,9 @@ public sealed class ModelSyntax
 	public List<NodeSyntax> Nodes { get; } = new();
 
 	public List<NodeSyntax> Types { get; } = new();
+
+	//The enums the model declares, each in a file of its own, which any node or calc names alone.
+	public List<EnumSyntax> Enums { get; } = new();
 
 	public List<CalcSyntax> Calcs { get; } = new();
 

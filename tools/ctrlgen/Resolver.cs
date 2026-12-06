@@ -69,7 +69,7 @@ public sealed class Resolver
 		resolver.Services(syntax);
 		resolver.NodeTypes(syntax);
 		resolver.Nodes();
-		resolver.Enums();
+		resolver.Enums(syntax);
 		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
 		resolver.Calcs(syntax);
 		resolver.CalcUses();
@@ -266,31 +266,56 @@ public sealed class Resolver
 		return node != null && node.Location == n.Location ? node : null;
 	}
 
-	//Makes each node's enums and each node type's, the latter shared by every node of the type.
-	private void Enums()
+	//The names the model's own namespace holds, which no enum of the model's may take.
+	private static readonly HashSet<string> ModelReserved = new() { "Name", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "service", "calc" };
+
+	//Makes the model's enums, then each node's and each node type's, the latter shared by every node of the type.
+	private void Enums(ModelSyntax syntax)
 	{
+		foreach (EnumSyntax e in syntax.Enums)
+		{
+			if (!CheckEnum(e))
+				continue;
+			EnumType first = _model.FindEnum(e.Name);
+			if (first != null)
+			{
+				_d.Error(e.Location, $"enum '{e.Name}' is defined twice, first at {first.Location}");
+				continue;
+			}
+			if (ModelReserved.Contains(e.Name) || _model.Find(e.Name) != null || _model.Types.Any(i => i.Name == e.Name) || e.Name.StartsWith("RoundTrip_"))
+			{
+				_d.Error(e.Location, $"enum '{e.Name}' takes a name the model's namespace already holds, for a node, a node type or the generated code");
+				continue;
+			}
+			_model.Enums.Add(new EnumType(null, e.Name, e.Members.ToList(), e.Location));
+		}
+
 		IEnumerable<(NodeSyntax, Node)> owners = _nodes.Select(i => (i, Owner(i))).Concat(_types.Select(i => (i.Value, i.Key.Scope)));
 		foreach ((NodeSyntax n, Node node) in owners)
 		{
 			if (node == null)
 				continue;
 
-			foreach (EnumSyntax e in n.Enums)
-			{
-				if (!CheckIdentifier(e.Name, e.Location, "enum name"))
-					continue;
-				if (e.Members.Count == 0)
-					_d.Error(e.Location, $"enum '{e.Name}' has no members");
-
-				HashSet<string> members = new();
-				foreach (string member in e.Members)
-				{
-					if (CheckIdentifier(member, e.Location, "enum member") && !members.Add(member))
-						_d.Error(e.Location, $"enum '{e.Name}' lists '{member}' twice");
-				}
+			foreach (EnumSyntax e in n.Enums.Where(CheckEnum))
 				AddEnum(node, e.Name, e.Members.ToList(), e.Location);
-			}
 		}
+	}
+
+	//Checks an enum's name and members, which need one member at least, each once.
+	private bool CheckEnum(EnumSyntax e)
+	{
+		if (!CheckIdentifier(e.Name, e.Location, "enum name"))
+			return false;
+		if (e.Members.Count == 0)
+			_d.Error(e.Location, $"enum '{e.Name}' has no members");
+
+		HashSet<string> members = new();
+		foreach (string member in e.Members)
+		{
+			if (CheckIdentifier(member, e.Location, "enum member") && !members.Add(member))
+				_d.Error(e.Location, $"enum '{e.Name}' lists '{member}' twice");
+		}
+		return true;
 	}
 
 	private EnumType AddEnum(Node node, string name, List<string> members, Location location)
@@ -298,6 +323,9 @@ public sealed class Resolver
 		EnumType existing = node.FindEnum(name);
 		if (existing != null)
 			_d.Error(location, $"{node.Name} has two enums named '{name}', the first at {existing.Location}");
+		EnumType model = _model.FindEnum(name);
+		if (model != null)
+			_d.Error(location, $"{node.Name}'s enum '{name}' would hide the model's, at {model.Location}, wherever {node.Name} names it alone; name it something else");
 
 		EnumType type = new(node, name, members, location);
 		node.Enums.Add(type);
@@ -717,9 +745,9 @@ public sealed class Resolver
 				FieldType type = ResolveType(f.Type, node);
 				if (type == null)
 					continue;
-				if (type.Enum != null || type.IsArray)
+				if (type.IsArray)
 				{
-					_d.Error(f.Location, $"command '{f.Name}' is a {type}; a command is one primitive");
+					_d.Error(f.Location, $"command '{f.Name}' is a {type}; a command is one value, a primitive or an enum");
 					continue;
 				}
 
@@ -1118,6 +1146,11 @@ public sealed class Resolver
 						_d.Error(c.Location, $"trigger '{t.Name}' reads '{c.Field}', a {field.Type}; compare one value");
 						continue;
 					}
+					if ((field.Type.Enum != null || field.Type.Primitive == Primitive.Bool) && c.Op is not "==" and not "!=")
+					{
+						_d.Error(c.Location, $"trigger '{t.Name}' compares '{c.Field}', a {field.Type}, by {c.Op}; an enum or a bool compares only by == or !=");
+						continue;
+					}
 
 					object threshold = Value.ParseElement(c.Value, field.Type, out string error);
 					if (threshold == null)
@@ -1330,13 +1363,13 @@ public sealed class Resolver
 		EnumType type;
 		int dot = t.Name.IndexOf('.');
 		if (dot < 0)
-			type = node?.FindEnum(t.Name);
+			type = node?.FindEnum(t.Name) ?? _model.FindEnum(t.Name);
 		else
 			type = (_model.Find(t.Name[..dot]) ?? _model.Types.FirstOrDefault(i => i.Name == t.Name[..dot])?.Scope)?.FindEnum(t.Name[(dot + 1)..]);
 
 		if (type == null)
 		{
-			string enums = node == null ? "or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names an enum" : $"an enum of {node.Name}'s, or <node>.<Enum> or <NodeType>.<Enum>";
+			string enums = node == null ? "an enum of the model's, or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names a node's" : $"an enum of {node.Name}'s or the model's, or <node>.<Enum> or <NodeType>.<Enum>";
 			_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, {enums}");
 			return null;
 		}

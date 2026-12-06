@@ -28,7 +28,7 @@ public class ResolverTest
 	public void ATypeIsAPrimitiveOrAnEnum()
 	{
 		Harness.Fails("'float' is not a type", Harness.Lone("output float X\n"));
-		Harness.Fails("'Mode' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names an enum", Harness.Lone("output Mode X\n", "enum Mode { Go Halt }\n"));
+		Harness.Fails("'Mode' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, an enum of the model's, or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names a node's", Harness.Lone("output Mode X\n", "enum Mode { Go Halt }\n"));
 	}
 
 	[TestMethod]
@@ -94,7 +94,7 @@ public class ResolverTest
 	[TestMethod]
 	public void ACommandIsOnePrimitiveDeclaredOnce()
 	{
-		Harness.Fails("a command is one primitive", Harness.With("a.cmd", "commands a on C\nf32[2] Cmd.Pair\n"));
+		Harness.Fails("a command is one value, a primitive or an enum", Harness.With("a.cmd", "commands a on C\nf32[2] Cmd.Pair\n"));
 		Harness.Fails("a's commands are listed twice", Harness.With("a.cmd", "commands a on C\nbool Cmd.Go\ncommands a on C\nbool Cmd.Stop\n"));
 		Harness.Fails("commands for 'z', which is not a node", Harness.With("a.cmd", "commands z on C\nbool Cmd.Go\n"));
 	}
