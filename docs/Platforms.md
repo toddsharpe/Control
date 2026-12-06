@@ -2,7 +2,7 @@
 
 Everything that touches an operating system or a board lives in `src/platform/<Platform>`: today
 [src/platform/Linux](../src/platform/Linux), and one day `src/platform/Stm32h7`. The code above it, `src/control`,
-`demo` and everything ctrlgen writes, is portable C++20. It compiles for a Cortex-M7 with
+`src/sim`, `demo` and everything ctrlgen writes, is portable C++20. It compiles for a Cortex-M7 with
 `arm-none-eabi-g++` as it is, linking nothing.
 
 ## What a platform supplies

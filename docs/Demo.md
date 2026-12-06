@@ -53,7 +53,7 @@ build/exe/Linux/Demo/Demo sim [seconds]
 
 `demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
 program header, [demo/Program.h](../demo/Program.h).
-- **Frames:** a `control::Bus` carries every frame, and the operator is a port that only sends.
+- **Frames:** a `sim::Bus` carries every frame, and the operator is a port that only sends.
 - **Repeatable:** the run is on simulated time, so it repeats exactly. At the end it prints the ground's inputs by
   their generated field table.
 - **Transcript:** [demo/sim.txt](../demo/sim.txt) holds the transcript `./test.sh` compares against.

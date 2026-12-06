@@ -1,15 +1,15 @@
 #include "demo/Fly.h"
-#include "control/Bus.h"
 #include "control/Command.h"
 #include "control/Field.h"
 #include "control/Node.h"
-#include "control/Sim.h"
 #include "demo/Model.h"
+#include "sim/Bus.h"
+#include "sim/Sim.h"
 #include <cstdio>
 
 namespace
 {
-	using bus_t = control::Bus<demo::NODE_COUNT>;
+	using bus_t = sim::Bus<demo::NODE_COUNT>;
 
 	/**
 	 * Prints every field of a record by name, as its generated field table describes it.
@@ -62,7 +62,7 @@ void demo::Fly(const control::nano_t duration)
 		if (now == 2 * control::SECOND)
 			control::SendCommand<fc::command::Cmd_Launch>(operator_port, true, now);
 	};
-	control::Simulate(duration, operate, fc, ground, motor1, motor2, pyro);
+	sim::Simulate(duration, operate, fc, ground, motor1, motor2, pyro);
 
 	/*
 	 * Step 3: Print what the ground ended up holding, by its generated field table.

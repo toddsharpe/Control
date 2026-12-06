@@ -2,7 +2,8 @@
 
 [src/control](../src/control) is what generated code calls and what runs a node. It is portable: it allocates
 nothing, uses no exceptions, RTTI or virtual functions, and reaches the system only through `Platform.h`, which
-each platform under [src/platform](../src/platform) defines ([Platforms.md](Platforms.md)).
+each platform under [src/platform](../src/platform) defines ([Platforms.md](Platforms.md)). What only a simulation
+uses is apart, in [src/sim](../src/sim) ([Simulation](#simulation)).
 
 | File | |
 |---|---|
@@ -16,11 +17,9 @@ each platform under [src/platform](../src/platform) defines ([Platforms.md](Plat
 | `Platform.h` | what a platform defines: `Init`, `Write`, `GetTime`, `SleepUntil` and `Stopping` |
 | `Service.h` | `service_t`, a service's name, address and port, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
-| `Bus.h` | every node's inbox in one process, for simulation and tests: a frame sent to a service lands in each inbox subscribed to it |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport>`, which runs a generated node on a link |
 | `NodeList.h` | `NodeList`, a model's nodes as one type, which a platform's `main` picks a node from by name |
 | `Run.h` | `Run`: one node on the platform's clock, each deadline from the schedule, until the platform stops it |
-| `Sim.h` | `Simulate`: nodes on simulated time, each on its period, so a run repeats exactly |
 
 ## Concepts, not base classes
 
@@ -28,17 +27,28 @@ Every call is resolved at compile time: a link's or a node's type is a template 
 class.
 
 - **`Transport`** is anything with `bool Send(service, frame, length)` and `size_t Receive(buffer, length)`.
-  `Bus::Port` and Linux's `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
+  `sim::Bus::Port` and Linux's `Udp` are two. A generated node's `Send` and `control::SendCommand` take any of them.
 - **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `control::Node` has.
-- **`Simulate(duration, tick, nodes...)`** takes its nodes as a pack. It finds the step from their periods when
-  it compiles, and cycles them in the order given.
 - **`Run(node, duration)`** is a template over the node.
+
+## Simulation
+
+[src/sim](../src/sim) holds what only a simulation uses, in the namespace `sim`: every node in one process, on
+simulated time, so a run repeats exactly. Nothing a node runs on a board includes it.
+
+| File | |
+|---|---|
+| `Bus.h` | `Bus`, every node's inbox in one process: a frame sent to a service lands in each inbox subscribed to it, and each `Bus::Port` is a `Transport` |
+| `Sim.h` | `Simulate`, which cycles nodes on simulated time, each on its period, and `Gcd`, which finds the step from their periods |
+
+`Simulate(duration, tick, nodes...)` takes its nodes as a pack. It finds the step from their periods when it
+compiles, and cycles them in the order given.
 
 ```cpp
 bus_t::Port fc_port = bus.Attach(demo::fc::INDEX, demo::fc::LISTENS);   // subscribed to fc's services
 auto fc = control::MakeNode<demo::fc::Node>(fc_port);       // control::Node<demo::fc::Node, bus_t::Port>
 auto pyro = control::MakeNode<demo::pyro::Node>(pyro_port);
-control::Simulate(60 * control::SECOND, operate, fc, pyro);
+sim::Simulate(60 * control::SECOND, operate, fc, pyro);
 ```
 
 ## A node's cycle
