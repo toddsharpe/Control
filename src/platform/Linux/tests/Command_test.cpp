@@ -3,6 +3,7 @@
 #include "control/Command.h"
 #include <cmath>
 #include <cstring>
+#include <string>
 #include <zlib.h>
 
 void CommandTests()
@@ -76,4 +77,20 @@ void CommandTests()
 	AssertEqual(frame[20], 6);
 	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Accepted);
 	AssertEqual(in.Cmd.Offset, -300);
+
+	/*
+	 * Step 7: Carry an enum as its u32 ordinal, under u32's TypeCode, and refuse an ordinal no member has.
+	 */
+	Assert(in.Cmd.Band == check::Band::Mid);
+	control::PackCommand<check::alpha::command::Cmd_Band>(frame, check::Band::High, 0);
+	AssertEqual(frame[20], 3);
+	AssertEqual(frame[24], 2);
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Accepted);
+	Assert(in.Cmd.Band == check::Band::High);
+	frame[24] = 3;
+	const uint32_t invalid = in.Rx.Commands.Invalid;
+	Assert(check::alpha::Receive(frame, sizeof(frame), in, 0) == control::rx_e::Rejected);
+	Assert(in.Cmd.Band == check::Band::High);
+	AssertEqual(in.Rx.Commands.Invalid, invalid + 1);
+	AssertEqual(std::string(check::Name(check::Band::Low)), std::string("Low"));
 }

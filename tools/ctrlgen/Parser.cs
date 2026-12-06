@@ -199,6 +199,9 @@ public sealed class Parser
 			case "nodetype":
 				NodeTypeStatement(c);
 				return;
+			case "enum" when _node == null:
+				EnumDefinition(c);
+				return;
 			case "calc":
 				if (_node != null)
 					CalcUse(c);
@@ -234,7 +237,7 @@ public sealed class Parser
 		else if (_machine != null)
 			MachineLine(c);
 		else
-			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, or a block with node, nodetype, calc, telemetry, share, commands or machine");
+			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service or enum, or a block with node, nodetype, calc, telemetry, share, commands or machine");
 	}
 
 	//service <Name> <address>:<port>, a line of its own outside any block.
@@ -299,7 +302,22 @@ public sealed class Parser
 		}
 
 		_use = null;
+		_node.Enums.Add(Enum(c));
+	}
 
+	//enum <Name> { <Member> ... }, alone in its own file: an enum of the model's, which any node or calc names alone.
+	private void EnumDefinition(Cursor c)
+	{
+		if (!_file.EndsWith(".enum"))
+			c.Fail("an enum outside a node goes in a .enum file of its own");
+		if (_definitions++ > 0)
+			c.Fail("a .enum file holds one enum; give this one a file of its own");
+		Model.Enums.Add(Enum(c));
+		Enter();
+	}
+
+	private static EnumSyntax Enum(Cursor c)
+	{
 		c.Next("enum");
 		string name = c.Word("the enum's name");
 		c.Expect("{");
@@ -310,7 +328,7 @@ public sealed class Parser
 			c.Accept(",");
 		}
 		c.End();
-		_node.Enums.Add(new EnumSyntax(name, members, c.Location));
+		return new EnumSyntax(name, members, c.Location);
 	}
 
 	//calc <Calc> [<Instance>] in a node's block: an instance of a calc, run in the order the file lists them, its lines following.
