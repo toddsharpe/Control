@@ -26,7 +26,7 @@ tools/scripts/demo_udp.sh 8 --decode   # with decode.py listening beside the gro
 ```
 
 `./build.sh` builds with [UBuild](https://github.com/toddsharpe/UBuild), fetching a release into `build/` when no
-checkout sits beside this one. It needs g++ with C++20, the .NET 10 SDK and zlib's headers; the tools need
+checkout sits beside this one. It needs g++ with C++20, the .NET 10 SDK with runtime 10.0.15 (SDK 10.0.115 or later) and zlib's headers; the tools need
 Python 3, and Graphviz draws each machine as a PDF when it is installed.
 
 ## A model
