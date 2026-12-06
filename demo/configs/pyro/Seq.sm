@@ -1,6 +1,7 @@
-# The ignition sequence: arm on the ground's word, then pulse the igniter for half a second when the flight computer calls for it.
+# The ignition sequence: arm on the ground's word, closing the arming relay, then pulse the igniter for half a second when the flight computer calls for it.
 machine Seq
 
+output bool Igniter.Arm
 output bool Igniter.Fire
 
 trigger arm     -> ARM     when Cmd.Arm == true
@@ -9,10 +10,12 @@ trigger fire    -> FIRE    when fc1.Flight.CurrentState == Ignition
 
 state Safe
 	ARM -> Armed
+	at 0 Igniter.Arm = false
 
 state Armed
 	FIRE -> Firing
 	DISARM -> Safe
+	at 0 Igniter.Arm = true
 
 state Firing
 	DONE -> Spent
@@ -21,3 +24,4 @@ state Firing
 	at 500ms timeout DONE
 
 state Spent
+	at 0 Igniter.Arm = false

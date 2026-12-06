@@ -9,5 +9,5 @@ telemetry MotorTelemetry TelemetryPeriod
 	f32               fc1.Gnc.Gimbal.Pitch
 	f32               fc1.Gnc.Gimbal.Yaw
 	Fc.Flight_State   fc1.Flight.CurrentState
-	u32               Rx.fc1.GimbalCommand.Count
+	u32               Rx.fc1.Fc_to_Motor.Count
 	u32               Rx.Rejected

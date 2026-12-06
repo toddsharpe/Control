@@ -13,6 +13,7 @@ public sealed class Codegen
 	private const string Frame = "\"control/Frame.h\"";
 	private const string Wire = "\"control/Wire.h\"";
 	private const string Command = "\"control/Command.h\"";
+	private const string Console = "\"control/Console.h\"";
 
 	private readonly string _ns;
 	private readonly string _dir;
@@ -552,6 +553,15 @@ public sealed class Codegen
 			case Runtime.PrintText:
 				_includes.Add("\"control/Print.h\"");
 				return $"Control::{call.Function}({list})";
+
+			case Runtime.IsConsole:
+			case Runtime.ShowConsole:
+				_includes.Add(Console);
+				return $"Control::{call.Function}({list})";
+
+			case Runtime.SendConsole:
+				_includes.Add(Console);
+				return $"Control::SendConsole<{Spell(call.TypeArgument)}>({list})";
 
 			default:
 				throw new InvalidOperationException($"no C++ for {call.Function}");

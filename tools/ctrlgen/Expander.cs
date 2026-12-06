@@ -19,8 +19,8 @@ public static class Expander
 	//The extension every file in the calcs directory carries.
 	public const string CalcExtension = ".calc";
 
-	//The extensions of the files that declare the constants and types a file that stands alone may name, which a render of one file reads from the configs.
-	public static readonly string[] Declaring = { ".const", ".type", ".enum", ".struct", ".node", ".sm" };
+	//The extensions of the files that declare the constants, types and services a file that stands alone may name, which a render of one file reads from the configs.
+	public static readonly string[] Declaring = { ".svc", ".const", ".type", ".enum", ".struct", ".node", ".sm" };
 
 	private static readonly TimeSpan GenTimeout = TimeSpan.FromSeconds(60);
 

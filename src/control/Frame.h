@@ -15,6 +15,7 @@ namespace Control
 	enum class frame_type_e : uint8_t
 	{
 		Telemetry = 0,
+		Console = 1,
 		Command = 2
 	};
 

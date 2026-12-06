@@ -17,11 +17,13 @@ public class ServiceTest
 	}
 
 	[TestMethod]
-	public void EveryShareAndCommandsBlockNamesAServiceAndTelemetryGoesOnTelemetry()
+	public void EveryShareAndCommandsBlockNamesAServiceAndTelemetryGoesOnTelemetryUnlessItNamesAnother()
 	{
 		Harness.Fails("M names no service; end its line with on <Service> (S, Telemetry, C)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns\n\tu8 Count\n")));
-		Harness.Fails("telemetry always goes on the service named Telemetry, so a .telem file names none", Harness.Model("telemetry At\n", ("At.telem", "telemetry At 100_000_000ns on S\n\tu8 Count\n")));
-		Harness.Fails("telemetry goes on the service named 'Telemetry', and the model has none; add it to the .svc file", ("nodes.node", Harness.NodesWith("telemetry At\n")), ("net.svc", "service S 239.255.1.1:40000\n"), ("At.telem", "telemetry At 100_000_000ns\n\tu8 Count\n"));
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\n", ("At.telem", "telemetry At 100_000_000ns on S\n\tu8 Count\n")));
+		Assert.AreEqual("S", result.Model.Messages.Single().Service.Name);
+		CollectionAssert.AreEqual(new[] { "S" }, result.Model.Find("ground1").Listens.Select(i => i.Name).ToArray());
+		Harness.Fails("telemetry goes on the service named 'Telemetry' unless it names another, and the model has none; add it to the .svc file", ("nodes.node", Harness.NodesWith("telemetry At\n")), ("net.svc", "service S 239.255.1.1:40000\n"), ("At.telem", "telemetry At 100_000_000ns\n\tu8 Count\n"));
 		Harness.Fails("a1's commands names no service", Harness.With("a.cmd", "commands a\nbool Cmd.Go\n"));
 	}
 

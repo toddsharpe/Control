@@ -263,6 +263,28 @@ public sealed class Value
 		return new Value(Enumerable.Repeat(element, type.Count).SelectMany(i => i).ToList());
 	}
 
+	//The slice of a value one member of its struct holds, the member named by its dotted path, or the whole value with no member.
+	public static Value Part(FieldType type, Value value, string member)
+	{
+		if (member == null)
+			return value;
+
+		int start = 0;
+		foreach (string part in member.Split('.'))
+		{
+			foreach (StructMember inner in type.Struct.Members)
+			{
+				if (inner.Name == part)
+				{
+					type = inner.Type;
+					break;
+				}
+				start += inner.Type.Leaves().Count();
+			}
+		}
+		return new Value(value.Elements.Skip(start).Take(type.Leaves().Count()).ToList());
+	}
+
 	//Resolves a value against a type: one value fills every slot of an array, a braced list gives each slot its own, and a struct takes a list of its members.
 	public static Value Parse(ValueSyntax syntax, FieldType type, Evaluator evaluator, Diagnostics diagnostics, string what)
 	{

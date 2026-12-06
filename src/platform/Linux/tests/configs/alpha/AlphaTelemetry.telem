@@ -33,4 +33,3 @@ telemetry AlphaTelemetry 100_000_000ns
 	Band              Cmd.Band
 	Pose              All.Pose
 	Pair[2]           Pairs
-	Pair              Seq.Signal

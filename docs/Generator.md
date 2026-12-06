@@ -20,9 +20,10 @@ ctrlgen --telem demo/configs/fc/FcTelemetry.telem demo/configs -o build/gen -n D
 ctrlgen --cmd demo/configs/fc/FcCommands.cmd -o build/gen -n Demo                     # needs no configs: it names only primitives
 ```
 
-- **The configs directory** is optional. ctrlgen reads from it only the files that declare constants and types: the
-  `.const`, `.type`, `.enum` and `.struct` files, and the `.node` and `.sm` files whose enums a file may name, as
-  `Fc.Flight_State`. A file naming only primitives and numbers needs none.
+- **The configs directory** is optional. ctrlgen reads from it only the files that declare what a file may name:
+  the `.svc`, `.const`, `.type`, `.enum` and `.struct` files, and the `.node` and `.sm` files whose enums a file may
+  name, as `Fc.Flight_State`. A file naming only primitives and numbers needs none; with the services, a frame is
+  checked against its service's `max`.
 - **Only the file is checked**, and the declarations it names; a share's receivers and service are names until a
   node lists it. Every node listing it is checked against it when the whole model builds.
 - **It writes only that header**, which includes the type headers the whole model writes for what it names.
@@ -67,9 +68,16 @@ The schema text, its MD5 and its DEFLATE'd stream are computed while resolving (
 
 Everything [Model.md](Model.md) says a model must be, and these across the whole system:
 
-- **Fields:** every field a telemetry or share names is a field of each node listing it, named once and in full, of
-  the type the file gives it, a typedef's name included, and a misspelling gets the nearest name.
-- **Definitions:** every telemetry and share is alone in its file, defined once, listed by some node, and sent every whole number of that node's cycles.
+- **Fields:** every field a telemetry or share names is a field of each node listing it, or a member of one, named
+  once and in full, of the type the file gives it, a typedef's name included, and a misspelling gets the nearest
+  name. No frame carries a field and a member of it.
+- **Definitions:** every telemetry and share is alone in its file, defined once, listed by some node, and sent every
+  whole number of that node's cycles, at an offset within its period that is a whole number of them too, and only
+  while its gate, a bool field of the sender, is true.
+- **Services:** every frame fits its service's `max`, a console's 1423 bytes among them, and a share never goes on
+  a sink, which no node hears.
+- **Consoles:** a node lists one at most, in its node file, on a service the model has, to a ground the manifest
+  lists unless it goes on a sink.
 - **Files that stand alone:** a calc, telemetry, share or commands block types everything it names, and names a
   node's enum by its node, `Fc.Flight_State`, never by a physical node, which only the manifest knows.
 - **One writer per field:** a node's own fields are its calc instances' outputs, so two instances wired to one
@@ -113,11 +121,11 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | File | Holds |
 |---|---|
 | `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
-| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, divider, service and `SPEC`, and a tag per command, deriving from its commands block's and adding its service and the node's name |
-| `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
+| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its offset in cycles), service and `SPEC`, a tag per command, deriving from its commands block's and adding its service and the node's name, and with a console a `Console` tag naming its service |
+| `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message; `Send`, which sends each message in its slot while its gate holds, then a console frame; `Receive`, which takes messages and commands and shows the consoles that come to it; and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
-| `Node.h` | `Node`, which `Control::Node` runs: its types, period, `Receive`, `Run` and `Send` |
+| `Node.h` | `Node`, which `Control::Node` runs: its types, period, `CONSOLE`, `Receive`, `Run` and `Send` |
 | `Program.h` | `Program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds |
 
 And per model, `Types.h`, in the namespace `<Namespace>`: the model's own enums.
@@ -136,8 +144,8 @@ Since a calc's views name no node and no field, one `Run` serves every instance,
 it on values of its own.
 
 And per telemetry and share, `message/<Name>.h`, in the namespace `<Namespace>::Message`, from its file alone:
-- `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE` and `PERIOD`, the same
-  whichever node sends it.
+- `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE`, `PERIOD` and `OFFSET`, the
+  same whichever node sends it.
 - `Payload`, a struct of its fields, each at its default and nested by its dotted name, with an `Each` that hands
   them out in the frame's order, so `Control::Put` and `Control::Get` pack and read a frame's payload through it.
   A `static_assert` checks the runtime packs it in the bytes ctrlgen counted.

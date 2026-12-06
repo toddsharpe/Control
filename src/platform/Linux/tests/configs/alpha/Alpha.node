@@ -1,11 +1,14 @@
 # Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two.
 node Alpha 100Hz
 
+console
 commands AlphaCommands
 machine Seq
 telemetry AlphaTelemetry
 telemetry Health
-share Data
+telemetry AlphaLog
+share Alpha_to_Beta
+share Alpha_to_Ground
 
 enum Mode { Idle Run Halt }
 

@@ -1,4 +1,4 @@
-share Data -> Beta 20_000_000ns on Links
+share Alpha_to_Beta -> Beta 20_000_000ns on Links
 	bool            All.B
 	u8              All.U8
 	u16             All.U16

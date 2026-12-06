@@ -6,7 +6,7 @@
 #
 # The nodes are the ones the Rocket manifest lists, each built by ./build.sh as build/exe/Linux/Rocket/<node>/<node>.
 #
-# With --decode, decode.py joins the Telemetry group beside the ground and prints fc1's telemetry from its schema alone.
+# With --decode, decode.py joins the Telemetry group beside the ground and prints fc1's telemetry from its schema alone, and any console frame it hears, as pyro1's igniter fired.
 
 set -euo pipefail
 

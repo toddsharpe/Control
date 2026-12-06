@@ -1,5 +1,5 @@
 # The sequence's state and whether the igniter fired, which lights the flight computer's engine, fifty times a second.
-share PyroStatus -> Fc 20ms on Links
+share Pyro_to_Fc -> Fc 20ms on Links
 	Pyro.Seq_State Seq.CurrentState
 	bool           Igniter.Continuity
 	bool           Igniter.Fired

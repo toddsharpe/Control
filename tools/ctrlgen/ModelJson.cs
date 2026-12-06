@@ -21,7 +21,9 @@ public static class ModelJson
 				index = service.Index,
 				address = string.Join(".", service.Address),
 				port = service.Port,
-				multicast = service.IsMulticast
+				multicast = service.IsMulticast,
+				max = service.Max == 0 ? (int?)null : service.Max,
+				sink = service.Sink
 			}),
 			enums = model.Enums.Concat(model.Definitions.SelectMany(i => i.Scope.Enums)).Concat(model.Nodes.SelectMany(i => i.Enums)).Select(i => new { name = i.SchemaName, members = i.Members }),
 			types = model.Aliases.Select(i => new { name = i.Name, type = i.Target.Schema }),
@@ -34,6 +36,7 @@ public static class ModelJson
 				rate = node.Rate,
 				listens = node.Listens.Select(i => i.Name),
 				command_service = node.CommandService?.Name,
+				console_service = node.ConsoleService?.Name,
 				fields = node.Fields.Select(field => new { name = field.Name, type = field.Type.Schema, kind = field.Kind.ToString().ToLowerInvariant() }),
 				calcs = node.Calcs.Select(use => new { name = use.Name, calc = use.Calc.Name, gate = use.Gate?.Name }),
 				commands = node.Commands.Select(command => new
@@ -59,6 +62,8 @@ public static class ModelJson
 				telemetry = message.Telemetry,
 				service = message.Service.Name,
 				period = message.Period,
+				offset = message.Definition.Offset,
+				gate = message.Gate?.Path,
 				size = message.FrameSize,
 				fragments = message.Fragments,
 				hash = Convert.ToHexString(message.Hash).ToLowerInvariant(),

@@ -3,7 +3,7 @@ node Beta 50Hz
 machine Watch
 telemetry BetaTelemetry
 telemetry Health
-share Back
+share Beta_to_Alpha
 
 calc Notice
 	Height = alpha1.All.Pose.Height

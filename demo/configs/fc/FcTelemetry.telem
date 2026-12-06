@@ -18,6 +18,6 @@ telemetry FcTelemetry TelemetryPeriod
 	Motor.Drive_State motor2.Drive.CurrentState
 	f32               motor1.Axis.Position
 	f32               motor2.Axis.Position
-	u32               Rx.motor1.MotorStatus.Count
-	u32               Rx.motor2.MotorStatus.Count
-	u32               Rx.pyro1.PyroStatus.Count
+	u32               Rx.motor1.Motor_to_Fc.Count
+	u32               Rx.motor2.Motor_to_Fc.Count
+	u32               Rx.pyro1.Pyro_to_Fc.Count

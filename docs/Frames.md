@@ -1,6 +1,6 @@
 # Frames
 
-Two frames travel, both Nighthawk's, all integers little-endian.
+Three frames travel, all Nighthawk's, all integers little-endian.
 
 ## The telemetry frame, for every message
 
@@ -40,11 +40,34 @@ unicast one, and by default listens on the demo's Telemetry service.
 
 ## Where frames go
 
-Each frame goes to the service its share or commands block names, or for telemetry to the service named `Telemetry`, from the model's `.svc` file ([Model.md](Model.md)).
-A multicast service delivers it to every node listening there. Each receiver then sorts what it hears:
-- **taken:** a message it receives, or a command addressed to it
+Each frame goes to the service its share or commands block names, or for a telemetry or console to the service
+named `Telemetry` unless it names another, from the model's `.svc` file ([Model.md](Model.md)).
+- **Sending:** a message goes on its sender's cycles in its slot, `cycle % DIVIDER == SLOT`, and only while its
+  gate, if it has one, is true.
+- **Delivery:** a multicast service delivers it to every node listening there, and a sink to none of the model's,
+  only to what listens outside it, such as a flash recorder.
+- **Size:** every frame fits the MTU and its service's `max`, which ctrlgen checks.
+
+Each receiver then sorts what it hears:
+- **taken:** a message it receives, a console it shows, or a command addressed to it
 - **ignored:** a frame the model sends to someone else, its own echo among them
 - **rejected and counted:** anything else, which no node of this model sent
+
+## The console frame
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | type, 1 |
+| 1 | 7 | the sender's name, zero-padded |
+| 8 | 8 | the sender's time |
+| 16 | 2 | the frame's sequence number among the sender's console frames |
+| 18 | 2 | zero |
+| 20 | 16 | the file name, `console`, zero-padded |
+| 36 | 1387 | the text, zero-padded to the frame's end |
+
+A frame is always 1423 bytes, Nighthawk's largest telemetry frame, so a node sends what its console took in a cycle
+as one frame and a receiver trims the padding. [tools/decode.py](../tools/decode.py) prints each one it hears as
+`console pyro1: ...`, and a ground node shows it on its own console, each line after the sender's name.
 
 ## The command frame
 

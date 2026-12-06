@@ -39,14 +39,14 @@ void UdpTests()
 	Assert(beta.Open());
 
 	/*
-	 * Step 2: Send Data to the Links group, which both join: beta takes it and alpha hears its own echo.
+	 * Step 2: Send Alpha_to_Beta to the Links group, which both join: beta takes it and alpha hears its own echo.
 	 */
 	Check::Alpha1::State state{};
 	Check::Alpha1::Inputs in{};
 	state.All.U32 = 4242;
-	uint8_t frame[Check::Alpha1::Data::SIZE];
-	Check::Alpha1::PackData(frame, state, in, 7, 0);
-	Assert(alpha.Send(Check::Alpha1::Data::SERVICE, frame, sizeof(frame)));
+	uint8_t frame[Check::Alpha1::Alpha_to_Beta::SIZE];
+	Check::Alpha1::PackAlpha_to_Beta(frame, state, in, 7, 0);
+	Assert(alpha.Send(Check::Alpha1::Alpha_to_Beta::SERVICE, frame, sizeof(frame)));
 
 	uint8_t buffer[Control::MAX_FRAME];
 	Check::Beta1::Inputs taken{};

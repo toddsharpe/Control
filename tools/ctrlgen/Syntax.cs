@@ -106,6 +106,9 @@ public sealed class NodeSyntax
 
 	//A manifest line's lines, which replace or add to its node's calc instances' lines.
 	public List<OverrideSyntax> Overrides { get; } = new();
+
+	//Where the node's console text goes, or null when it stays on the node.
+	public ConsoleSyntax Console { get; set; }
 }
 
 //A vehicle's manifest: its name, which names its build, and the line it starts on; its nodes are the node lines after it.
@@ -114,8 +117,11 @@ public sealed record VehicleSyntax(string Name, Location Location);
 //A line under a manifest's node line, <Instance>.<local> = ..., replacing or adding to one of its node's calc instances' lines.
 public sealed record OverrideSyntax(string Instance, BindingSyntax Binding);
 
-//A service: a name, and the address and port its frames go to.
-public sealed record ServiceSyntax(string Name, byte[] Address, int Port, Location Location);
+//A service: a name, the address and port its frames go to, the most bytes a frame on it may have (0 for no limit of its own) and whether no node of the model hears it.
+public sealed record ServiceSyntax(string Name, byte[] Address, int Port, int Max, bool Sink, Location Location);
+
+//console [on <Service>] in a node's file: the node's console text goes to the ground as Nighthawk's console frame, on the service named or Telemetry.
+public sealed record ConsoleSyntax(string Service, Location Location);
 
 //A node file's line naming a telemetry or share the node sends, a machine it runs or the commands it takes.
 public sealed record ReferenceSyntax(string Name, Location Location);
@@ -160,12 +166,19 @@ public sealed class MessageSyntax
 {
 	public string Name { get; init; }
 
+	//The service it goes on, or null for a telemetry on the service named Telemetry.
 	public string Service { get; init; }
 
 	public List<string> Receivers { get; init; } = new();
 
 	//The time between sends, an expression that must come to a time, such as 20ms.
 	public ExprSyntax Period { get; init; }
+
+	//How far into each period it goes, a time such as 3ms, or null for at its start.
+	public ExprSyntax Offset { get; init; }
+
+	//The sender's bool field it goes only while, or null for always.
+	public string Gate { get; init; }
 
 	public bool Telemetry { get; init; }
 
