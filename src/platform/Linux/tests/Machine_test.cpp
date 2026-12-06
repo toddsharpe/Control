@@ -10,7 +10,7 @@ namespace
 	using check::alpha::Seq_State;
 
 	/**
-	 * Runs alpha's machine one cycle at a time, as the node would before its Step, and keeps what it traced.
+	 * Runs alpha's machine one cycle at a time, as the node would before its calcs, and keeps what it traced.
 	 */
 	struct Rig
 	{

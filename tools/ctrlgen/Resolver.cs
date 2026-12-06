@@ -31,9 +31,12 @@ public sealed class Resolver
 	//The names every node's namespace already holds, which no enum, message or machine may take.
 	private static readonly HashSet<string> Generated = new()
 	{
-		"State", "Inputs", "Node", "Step", "Receive", "ReceiveCommand", "Send", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
+		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Send", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
 		"COMMANDS_JSON", "field", "command", "Name", "control"
 	};
+
+	//The names a calc's own header declares inside it, which no calc may take.
+	private static readonly HashSet<string> CalcReserved = new() { "Inputs", "Outputs", "State", "Params", "Run" };
 
 	//The fields every machine writes under its name, which no output may be called.
 	private static readonly HashSet<string> MachineReserved = new() { "CurrentState", "StateEntryTime", "CurrentPhase", "Enabled", "Tick", "Pending" };
@@ -58,11 +61,15 @@ public sealed class Resolver
 		resolver.Nodes(syntax);
 		resolver.Enums(syntax);
 		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
-		resolver.OwnFields(syntax);
+		resolver.Calcs(syntax);
+		resolver.CalcUses(syntax);
 		resolver.Commands(syntax);
 		resolver.MachineFields(machines);
+		resolver.Gates();
 		resolver.Messages(syntax);
 		resolver.MachineLogic(machines);
+		resolver.CalcInputs();
+		resolver.Flags();
 		resolver.Names();
 		resolver.Schemas();
 		resolver.Listens();
@@ -157,6 +164,8 @@ public sealed class Resolver
 				_d.Error(n.Location, "'Rx' holds every node's receive counts, so no node may be called it");
 			if (n.Name == "service")
 				_d.Error(n.Location, "'service' names the model's service indices, so no node may be called it");
+			if (n.Name == "calc")
+				_d.Error(n.Location, "'calc' names the namespace every calc's header declares in, so no node may be called it");
 			if (n.Rate <= 0 || 1_000_000_000 % n.Rate != 0)
 				_d.Error(n.Location, $"node '{n.Name}' runs at {n.Rate} Hz, which is not a whole number of nanoseconds a cycle");
 
@@ -271,7 +280,96 @@ public sealed class Resolver
 		return machines;
 	}
 
-	private void OwnFields(ModelSyntax syntax)
+	//Makes each calc from its file: its params, the fields it reads and writes and what it keeps, typed with no node in view.
+	private void Calcs(ModelSyntax syntax)
+	{
+		foreach (CalcSyntax c in syntax.Calcs)
+		{
+			if (!CheckIdentifier(c.Name, c.Location, "calc name"))
+				continue;
+			if (CalcReserved.Contains(c.Name))
+			{
+				_d.Error(c.Location, $"calc '{c.Name}' takes a name its own header declares inside it");
+				continue;
+			}
+			Calc first = _model.Calcs.FirstOrDefault(i => i.Name == c.Name);
+			if (first != null)
+			{
+				_d.Error(c.Location, $"calc '{c.Name}' is defined twice, first at {first.Location}");
+				continue;
+			}
+
+			Calc calc = new() { Name = c.Name, Location = c.Location };
+			foreach (FieldSyntax f in c.Params)
+				CalcPort(calc, PortRole.Param, f.Type, f.Name, f.Default, false, f.Location);
+			foreach (InputSyntax i in c.Inputs)
+				CalcPort(calc, PortRole.Input, i.Type, i.Name, null, i.Prev, i.Location);
+			foreach (FieldSyntax f in c.Outputs)
+				CalcPort(calc, PortRole.Output, f.Type, f.Name, f.Default, false, f.Location);
+			foreach (FieldSyntax f in c.State)
+				CalcPort(calc, PortRole.State, f.Type, f.Name, f.Default, false, f.Location);
+			_model.Calcs.Add(calc);
+		}
+	}
+
+	//Adds one line of a calc, typed and checked against its others: a param is one value, and an output may start at a param's.
+	private void CalcPort(Calc calc, PortRole role, TypeSyntax t, string name, ValueSyntax value, bool prev, Location location)
+	{
+		string what = role.ToString().ToLowerInvariant();
+		if (role == PortRole.Param ? !CheckIdentifier(name, location, "param name") : !CheckPath(name, location, $"{what} name"))
+			return;
+
+		Port other = calc.Ports.FirstOrDefault(i => i.Name == name);
+		if (other != null)
+		{
+			bool loop = (role == PortRole.Input && other.Role == PortRole.Output) || (role == PortRole.Output && other.Role == PortRole.Input);
+			_d.Error(location, loop
+				? $"calc '{calc.Name}' reads its own output '{name}', which out already holds"
+				: $"calc '{calc.Name}' declares '{name}' twice, the first at {other.Location}");
+			return;
+		}
+		Port group = calc.Ports.FirstOrDefault(i => i.Role == role && (i.Name.StartsWith(name + ".", StringComparison.Ordinal) || name.StartsWith(i.Name + ".", StringComparison.Ordinal)));
+		if (group != null)
+		{
+			_d.Error(location, $"calc '{calc.Name}' declares '{name}' and '{group.Name}', so one is a field and also the group holding the other");
+			return;
+		}
+
+		FieldType type = ResolveType(t, null);
+		if (type == null)
+			return;
+		if (role == PortRole.Param && type.IsArray)
+		{
+			_d.Error(location, $"param '{name}' is a {type}; a param is one value");
+			return;
+		}
+
+		Value initial = role == PortRole.Input ? null : role == PortRole.Param && value == null ? null : Value.Zero(type);
+		string param = null;
+		Port source = value is { IsList: false } && role == PortRole.Output ? calc.Params.FirstOrDefault(i => i.Name == value.Items[0]) : null;
+		if (source != null)
+		{
+			if (source.Type.Schema != type.Schema)
+			{
+				_d.Error(location, $"output '{name}' is a {type} but starts at param '{source.Name}', a {source.Type}");
+				return;
+			}
+			param = source.Name;
+			initial = null;
+		}
+		else if (value != null)
+		{
+			initial = Value.Parse(value, type, _d, $"'{name}'");
+			if (initial == null)
+				return;
+		}
+
+		Port port = new() { Role = role, Name = name, Type = type, Default = initial, Param = param, Prev = prev, Location = location };
+		(role switch { PortRole.Param => calc.Params, PortRole.Input => calc.Inputs, PortRole.Output => calc.Outputs, _ => calc.State }).Add(port);
+	}
+
+	//Lists each node's calcs in its file's order, setting their params and making the fields their outputs write, each field with that one writer.
+	private void CalcUses(ModelSyntax syntax)
 	{
 		foreach (NodeSyntax n in syntax.Nodes)
 		{
@@ -279,18 +377,159 @@ public sealed class Resolver
 			if (node == null)
 				continue;
 
-			foreach (FieldSyntax f in n.Fields)
+			foreach (CalcUseSyntax u in n.Calcs)
 			{
-				if (!CheckTopLevel(node, f.Name, f.Location, "field"))
+				Calc calc = _model.Calcs.FirstOrDefault(i => i.Name == u.Name);
+				if (calc == null)
+				{
+					_d.Error(u.Location, $"{node.Name} lists calc '{u.Name}', which no .calc file defines{SuggestName(u.Name, _model.Calcs.Select(i => i.Name))}");
+					continue;
+				}
+				if (node.Calcs.Any(i => i.Calc == calc))
+				{
+					_d.Error(u.Location, $"{node.Name} lists calc '{u.Name}' twice");
+					continue;
+				}
+
+				CalcUse use = new() { Calc = calc, Node = node, Location = u.Location, Order = node.Calcs.Count };
+				SetParams(use, u);
+				node.Calcs.Add(use);
+				calc.Uses.Add(use);
+
+				foreach (Port output in calc.Outputs)
+				{
+					if (!CheckTopLevel(node, output.Name, output.Location, "output"))
+						continue;
+
+					Field other = node.Own.FirstOrDefault(i => i.Name == output.Name);
+					if (other != null)
+					{
+						_d.Error(u.Location, $"{node.Name}'s '{output.Name}' would be written by both calc {other.Calc.Calc} and calc {calc}");
+						continue;
+					}
+
+					Value value = output.Param == null ? output.Default : use.Params[calc.Params.FindIndex(i => i.Name == output.Param)] ?? Value.Zero(output.Type);
+					Field field = new() { Name = output.Name, Type = output.Type, Default = value, Kind = FieldKind.Own, Location = output.Location, Node = node, Calc = use };
+					node.Own.Add(field);
+					use.Outputs.Add(field);
+				}
+			}
+		}
+
+		foreach (Calc calc in _model.Calcs.Where(i => i.Uses.Count == 0))
+			_d.Error(calc.Location, $"calc '{calc.Name}' is listed by no node; add `calc {calc.Name}` to the node file of each node that runs it");
+	}
+
+	//Sets each of a calc's params from the node's listing, or its default when the listing leaves it, leaving null one it could not set.
+	private void SetParams(CalcUse use, CalcUseSyntax u)
+	{
+		Calc calc = use.Calc;
+		Value[] values = new Value[calc.Params.Count];
+		bool[] set = new bool[calc.Params.Count];
+		foreach ((string name, ValueSyntax v) in u.Params)
+		{
+			int i = calc.Params.FindIndex(p => p.Name == name);
+			if (i < 0)
+			{
+				_d.Error(u.Location, $"calc '{calc.Name}' has no param '{name}'{SuggestName(name, calc.Params.Select(p => p.Name))}");
+				continue;
+			}
+			if (set[i])
+			{
+				_d.Error(u.Location, $"{use.Node.Name} sets {calc.Name}'s param '{name}' twice");
+				continue;
+			}
+
+			set[i] = true;
+			values[i] = Value.Parse(v, calc.Params[i].Type, _d, $"param '{name}'");
+		}
+
+		for (int i = 0; i < values.Length; i++)
+		{
+			if (set[i])
+				continue;
+			values[i] = calc.Params[i].Default;
+			if (values[i] == null)
+				_d.Error(u.Location, $"{use.Node.Name} lists calc '{calc.Name}' without setting its param '{calc.Params[i].Name}', which has no default");
+		}
+
+		use.Params.AddRange(values);
+	}
+
+	//Gates each calc a machine's phase names, so it runs only while that phase's flag for it is set.
+	private void Gates()
+	{
+		foreach (Machine machine in _model.Machines)
+		{
+			foreach ((string block, Field flag) in machine.Blocks)
+			{
+				CalcUse use = machine.Node.Calcs.FirstOrDefault(i => i.Calc.Name == block);
+				if (use == null)
+					continue;
+				if (use.Gate != null)
+				{
+					_d.Error(flag.Location, $"calc '{block}' is gated by both machine {use.Gate.Name} and machine {machine.Name}; one machine's phases gate a calc");
+					continue;
+				}
+
+				use.Gate = machine;
+				use.Flag = flag;
+			}
+		}
+	}
+
+	//Finds each calc's inputs on each node listing it: a field the node holds, of the type the calc says, read with prev exactly when its writer runs later in the cycle.
+	private void CalcInputs()
+	{
+		foreach (CalcUse use in _model.Nodes.SelectMany(i => i.Calcs))
+		{
+			Node node = use.Node;
+			foreach (Port input in use.Calc.Inputs)
+			{
+				Field field = node.Find(input.Name);
+				if (field == null)
+				{
+					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}', which is not a field of {node.Name}{Suggest(input.Name, node)}");
+					continue;
+				}
+				if (field.Type.Schema != input.Type.Schema)
+				{
+					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}' as a {input.Type}, but {node.Name}'s is a {field.Type}");
+					continue;
+				}
+
+				string later = field.Kind switch
+				{
+					FieldKind.Own when field.Calc.Order > use.Order => $"calc {field.Calc.Calc}",
+					FieldKind.Machine when field.Machine.After => $"machine {field.Machine.Name}",
+					_ => null
+				};
+				if (later != null && !input.Prev)
+					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}', which {later} writes later in {node.Name}'s cycle; read it with prev for last cycle's value, or run the writer first");
+				else if (later == null && input.Prev)
+					_d.Error(input.Location, $"calc '{use.Calc.Name}' reads '{input.Name}' with prev, but on {node.Name} it is written before {use.Calc.Name} runs, so it holds this cycle's value; read it with input");
+
+				use.Inputs.Add(field);
+			}
+		}
+	}
+
+	//Refuses a phase's flag that gates no calc and that nothing reads, which is most likely a calc's name misspelled.
+	private void Flags()
+	{
+		foreach (Machine machine in _model.Machines)
+		{
+			Node node = machine.Node;
+			foreach ((string block, Field flag) in machine.Blocks)
+			{
+				if (node.Calcs.Any(i => i.Calc.Name == block))
 					continue;
 
-				FieldType type = ResolveType(f.Type, node);
-				if (type == null)
-					continue;
-
-				Value value = f.Default == null ? Value.Zero(type) : Value.Parse(f.Default, type, _d, $"'{f.Name}'");
-				if (value != null)
-					node.Own.Add(new Field { Name = f.Name, Type = type, Default = value, Kind = FieldKind.Own, Location = f.Location, Node = node });
+				bool read = node.Calcs.Any(i => i.Inputs.Contains(flag))
+					|| node.Machines.Any(m => m.Triggers.Any(t => t.Conditions.Any(c => c.Field == flag)))
+					|| node.Sends.Any(m => m.Fields.Contains(flag));
+				if (!read)
+					_d.Error(flag.Location, $"phase enables '{block}', which is no calc of {node.Name} and which nothing reads{SuggestName(block, node.Calcs.Select(i => i.Calc.Name))}");
 			}
 		}
 	}
@@ -802,8 +1041,6 @@ public sealed class Resolver
 					_d.Error(p.Location, "'None' is the phase of a state with none");
 				if (!phases.Add(p.Name))
 					_d.Error(p.Location, $"machine '{m.Name}' declares phase '{p.Name}' twice");
-				if (p.Blocks.Count == 0)
-					_d.Error(p.Location, $"phase '{p.Name}' enables no blocks, so a state in it enables nothing");
 				if (!m.States.Any(s => s.Phase == p.Name))
 					_d.Error(p.Location, $"phase '{p.Name}' is declared but no state is in it");
 				machine.PhaseList.Add(new Phase(p.Name, p.Blocks, p.Location));
@@ -885,6 +1122,8 @@ public sealed class Resolver
 			}
 			foreach (Machine m in node.Machines)
 				Claim($"Run{m.Name}", $"machine {m.Name}", m.Location);
+			foreach (CalcUse c in node.Calcs)
+				Claim($"Run{c.Calc.Name}", $"calc {c.Calc.Name}", c.Location);
 		}
 	}
 
@@ -925,13 +1164,14 @@ public sealed class Resolver
 		EnumType type;
 		int dot = t.Name.IndexOf('.');
 		if (dot < 0)
-			type = node.FindEnum(t.Name);
+			type = node?.FindEnum(t.Name);
 		else
 			type = _model.Find(t.Name[..dot])?.FindEnum(t.Name[(dot + 1)..]);
 
 		if (type == null)
 		{
-			_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, an enum of {node.Name}'s, or <node>.<Enum>");
+			string enums = node == null ? "or <node>.<Enum>, the way a calc names an enum" : $"an enum of {node.Name}'s, or <node>.<Enum>";
+			_d.Error(t.Location, $"'{t.Name}' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, {enums}");
 			return null;
 		}
 

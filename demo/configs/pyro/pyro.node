@@ -4,5 +4,4 @@ node pyro 50Hz
 telemetry PyroTelemetry
 share PyroStatus
 
-bool  Igniter.Continuity = true
-bool  Igniter.Fired
+calc Latch

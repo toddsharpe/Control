@@ -55,7 +55,7 @@ public static class Program
 		RenderGraphs(result.Files.Keys.Where(i => i.EndsWith(".dot")).Select(i => Path.Combine(outDir, i)));
 
 		Model model = result.Model;
-		Console.WriteLine($"ctrlgen: {ns}: {model.Nodes.Count} nodes, {model.Messages.Count} messages, {model.Machines.Count()} machines, {model.Nodes.Sum(i => i.Commands.Count)} commands");
+		Console.WriteLine($"ctrlgen: {ns}: {model.Nodes.Count} nodes, {model.Calcs.Count} calcs, {model.Messages.Count} messages, {model.Machines.Count()} machines, {model.Nodes.Sum(i => i.Commands.Count)} commands");
 		return 0;
 	}
 

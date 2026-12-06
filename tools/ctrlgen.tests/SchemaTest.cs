@@ -12,7 +12,7 @@ public class SchemaTest
 	[TestMethod]
 	public void TheSchemaDeclaresEnumsFirstThenTypeColonNamePerField()
 	{
-		GeneratorResult result = Harness.Clean(("a.node", "node a 100Hz\nshare M\nenum Mode { Idle Run }\nMode Mode = Run\nf32[3] Imu.Accel\n\nnode b 10Hz\n"), ("net.svc", Harness.Services),
+		GeneratorResult result = Harness.Clean(("a.node", "node a 100Hz\nshare M\nenum Mode { Idle Run }\ncalc S\n\nnode b 10Hz\n"), ("S.calc", "calc S\noutput a.Mode Mode = Run\noutput f32[3] Imu.Accel\n"), ("net.svc", Harness.Services),
 			("M.share", "share M -> b 100_000_000ns on S\n\tMode\n\tImu.Accel\n"));
 
 		Message message = result.Model.Messages[0];

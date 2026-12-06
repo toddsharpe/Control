@@ -7,7 +7,7 @@ public class ParserTest
 	[TestMethod]
 	public void CommentsAndBlankLinesAreIgnored()
 	{
-		GeneratorResult result = Harness.Clean(("a.node", "# a comment\n\nnode a 100Hz   # trailing\n\tf32 X = -1.5e2   # indented\n"));
+		GeneratorResult result = Harness.Clean(("a.node", "# a comment\n\nnode a 100Hz   # trailing\n\tcalc W   # indented\n"), ("W.calc", "calc W\n\toutput f32 X = -1.5e2   # indented\n"));
 		Field field = result.Model.Nodes[0].Own[0];
 		Assert.AreEqual(-150.0, (double)field.Default.Elements[0]);
 	}
@@ -15,8 +15,8 @@ public class ParserTest
 	[TestMethod]
 	public void AnErrorNamesItsFileAndLine()
 	{
-		(GeneratorResult _, Diagnostics diagnostics) = Harness.Generate(("a.node", "node a 100Hz\nf32 X\nf32 $Y\n"));
-		Assert.AreEqual("a.node:3: error: unexpected character '$'", diagnostics.Errors[0].ToString());
+		(GeneratorResult _, Diagnostics diagnostics) = Harness.Generate(Harness.Lone("output f32 X\noutput f32 $Y\n"));
+		Assert.AreEqual("W.calc:3: error: unexpected character '$'", diagnostics.Errors[0].ToString());
 	}
 
 	[TestMethod]

@@ -17,13 +17,13 @@ public sealed record ValueSyntax(IReadOnlyList<string> Items, bool IsList, Locat
 //An enum a node declares.
 public sealed record EnumSyntax(string Name, IReadOnlyList<string> Members, Location Location);
 
-//A field a node, machine or command list declares, with its type and optional default.
+//A field a calc, machine or command list declares, with its type and optional default.
 public sealed record FieldSyntax(TypeSyntax Type, string Name, ValueSyntax Default, Location Location);
 
 //A field pattern a message lists: a field's name, *, or a prefix ending in .*.
 public sealed record PatternSyntax(string Text, Location Location);
 
-//A node: its name, its rate, and the enums and fields its own code writes.
+//A node: its name, its rate, its enums, the calcs it runs and what it sends.
 public sealed class NodeSyntax
 {
 	public string Name { get; init; }
@@ -34,7 +34,8 @@ public sealed class NodeSyntax
 
 	public List<EnumSyntax> Enums { get; } = new();
 
-	public List<FieldSyntax> Fields { get; } = new();
+	//The calcs the node runs, in the order it runs them.
+	public List<CalcUseSyntax> Calcs { get; } = new();
 
 	//The telemetry the node sends, by name.
 	public List<ReferenceSyntax> Telemetry { get; } = new();
@@ -48,6 +49,28 @@ public sealed record ServiceSyntax(string Name, byte[] Address, int Port, Locati
 
 //A node file's line naming a telemetry or share the node sends.
 public sealed record ReferenceSyntax(string Name, Location Location);
+
+//A node file's line naming a calc the node runs, with the values it sets for the calc's params.
+public sealed record CalcUseSyntax(string Name, IReadOnlyList<(string Name, ValueSyntax Value)> Params, Location Location);
+
+//A field a calc reads, Prev when its writer runs later in the cycle so it holds last cycle's value.
+public sealed record InputSyntax(TypeSyntax Type, string Name, bool Prev, Location Location);
+
+//A calc, in a file of its own: the params its listings set, the fields it reads and writes, and what it keeps between cycles.
+public sealed class CalcSyntax
+{
+	public string Name { get; init; }
+
+	public Location Location { get; init; }
+
+	public List<FieldSyntax> Params { get; } = new();
+
+	public List<InputSyntax> Inputs { get; } = new();
+
+	public List<FieldSyntax> Outputs { get; } = new();
+
+	public List<FieldSyntax> State { get; } = new();
+}
 
 //A telemetry or share, each in a file of its own: who receives it, its period, the service it goes on and which fields of its sender it carries.
 public sealed class MessageSyntax
@@ -92,7 +115,7 @@ public sealed record TransitionSyntax(string Command, string Target, Location Lo
 //A write to an output, or with Timeout set a command raised, on a tick after the state's entry.
 public sealed record EventSyntax(int Tick, string Output, ValueSyntax Value, string Timeout, Location Location);
 
-//A phase and the blocks of the node's code a state in it enables.
+//A phase and what a state in it enables: calcs, each run only then, or flags a calc reads.
 public sealed record PhaseSyntax(string Name, IReadOnlyList<string> Blocks, Location Location);
 
 //One state of a machine: its phase, the commands it acts on and its events.
@@ -137,6 +160,8 @@ public sealed class ModelSyntax
 	public List<ServiceSyntax> Services { get; } = new();
 
 	public List<NodeSyntax> Nodes { get; } = new();
+
+	public List<CalcSyntax> Calcs { get; } = new();
 
 	public List<MessageSyntax> Messages { get; } = new();
 

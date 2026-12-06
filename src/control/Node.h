@@ -22,7 +22,7 @@ namespace control
 	};
 
 	/**
-	 * A generated node as it runs: its fields, its link and its cycle count.
+	 * A generated node as it runs: its fields, what its calcs keep, its link and its cycle count.
 	 *
 	 * @tparam T_node The node's generated Node, which supplies its types, period, Receive, Run and Send.
 	 * @tparam T_transport The node's link.
@@ -33,6 +33,7 @@ namespace control
 	public:
 		using state_t = typename T_node::state_t;
 		using inputs_t = typename T_node::inputs_t;
+		using memory_t = typename T_node::memory_t;
 
 		/**
 		 * The time between cycles, which the loop running the node schedules it by.
@@ -40,20 +41,21 @@ namespace control
 		static constexpr nano_t PERIOD = T_node::PERIOD;
 
 		/**
-		 * Starts every field at its default.
+		 * Starts every field, and what each calc keeps, at its default.
 		 *
 		 * @param transport The node's link.
 		 */
 		explicit Node(T_transport& transport) :
 			state(),
 			inputs(),
+			memory(),
 			transport(transport),
 			cycle()
 		{
 		}
 
 		/**
-		 * Runs one cycle: takes in every waiting frame, runs the machines and Step, then sends what is due.
+		 * Runs one cycle: takes in every waiting frame, runs the machines and calcs, then sends what is due.
 		 *
 		 * @param now The cycle's time.
 		 */
@@ -64,13 +66,13 @@ namespace control
 			while ((length = transport.Receive(frame, sizeof(frame))) != 0)
 				T_node::Receive(frame, length, inputs, now);
 
-			T_node::Run(state, inputs, now);
+			T_node::Run(state, inputs, memory, now);
 			T_node::Send(transport, cycle, now, state, inputs);
 			cycle++;
 		}
 
 		/**
-		 * Gives the fields the node's code writes.
+		 * Gives the fields the node's calcs write.
 		 *
 		 * @return The state.
 		 */
@@ -102,6 +104,7 @@ namespace control
 	private:
 		state_t state;
 		inputs_t inputs;
+		memory_t memory;
 		T_transport& transport;
 		uint64_t cycle;
 	};

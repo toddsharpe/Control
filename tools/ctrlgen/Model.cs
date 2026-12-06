@@ -3,10 +3,10 @@ using System.Linq;
 
 namespace Ctrlgen;
 
-//Who writes a field: the node's own code, or the generated code that fills its inputs.
+//Who writes a field: one of the node's calcs, or the generated code that fills its inputs.
 public enum FieldKind
 {
-	//Written by the node's Step, held in State.
+	//An output of one of the node's calcs, held in State.
 	Own,
 
 	//A copy of a peer's field, written by the message that carries it.
@@ -45,6 +45,9 @@ public sealed class Field
 
 	//The machine that writes a machine field.
 	public Machine Machine { get; init; }
+
+	//The listing of the calc whose output an own field is.
+	public CalcUse Calc { get; init; }
 
 	//The CRC-32 of a command's name, which a command frame carries in place of the name.
 	public uint Hash { get; init; }
@@ -98,6 +101,9 @@ public sealed class Node
 
 	public List<EnumType> Enums { get; } = new();
 
+	//The calcs the node runs, in the order it runs them.
+	public List<CalcUse> Calcs { get; } = new();
+
 	public List<Field> Own { get; } = new();
 
 	public List<Field> Inputs { get; } = new();
@@ -121,6 +127,89 @@ public sealed class Node
 	public Field Find(string name) => Fields.FirstOrDefault(i => i.Name == name);
 
 	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name);
+}
+
+//What a calc's line declares: a param its listings set, a field it reads or writes, or a value it keeps.
+public enum PortRole
+{
+	Param,
+	Input,
+	Output,
+	State
+}
+
+//One line of a calc: its role, name and type, and its default or, for an output, the param that sets it.
+public sealed class Port
+{
+	public PortRole Role { get; init; }
+
+	public string Name { get; init; }
+
+	public FieldType Type { get; init; }
+
+	//The starting value, or null for an input, a param its listings must set, or an output whose param sets it.
+	public Value Default { get; init; }
+
+	//The param whose value an output starts at, set by each listing.
+	public string Param { get; init; }
+
+	//Whether an input reads a field written later in the cycle, so it holds last cycle's value.
+	public bool Prev { get; init; }
+
+	public Location Location { get; init; }
+
+	public override string ToString() => Name;
+}
+
+//A calc: the params its listings set, the fields it reads and writes, and what it keeps, each node listing it running its own copy.
+public sealed class Calc
+{
+	public string Name { get; init; }
+
+	public Location Location { get; init; }
+
+	public List<Port> Params { get; } = new();
+
+	public List<Port> Inputs { get; } = new();
+
+	public List<Port> Outputs { get; } = new();
+
+	public List<Port> State { get; } = new();
+
+	//Each node's listing of the calc.
+	public List<CalcUse> Uses { get; } = new();
+
+	public IEnumerable<Port> Ports => Params.Concat(Inputs).Concat(Outputs).Concat(State);
+
+	public override string ToString() => Name;
+}
+
+//A node's listing of a calc: where it runs in the node's cycle, its params' values, the fields its ports are and the flag that gates it.
+public sealed class CalcUse
+{
+	public Calc Calc { get; init; }
+
+	public Node Node { get; init; }
+
+	public Location Location { get; init; }
+
+	//The calc's place in the node's cycle.
+	public int Order { get; init; }
+
+	//Each param's value, in the calc's order.
+	public List<Value> Params { get; } = new();
+
+	//The node's field each input reads, in the calc's order.
+	public List<Field> Inputs { get; } = new();
+
+	//The node's field each output writes, in the calc's order.
+	public List<Field> Outputs { get; } = new();
+
+	//The machine whose phases gate the calc, or null when it runs every cycle.
+	public Machine Gate { get; set; }
+
+	//The flag the calc runs while, which its gate's phases set.
+	public Field Flag { get; set; }
 }
 
 //A message, or a node's telemetry: a frame of the sender's fields, sent to its receivers on a schedule.
@@ -174,7 +263,7 @@ public sealed record Trigger(string Name, string Command, IReadOnlyList<Conditio
 //A write to an output, or with Timeout set a command raised, on a tick after a state's entry.
 public sealed record Event(int Tick, Field Output, Value Value, string Timeout, Location Location);
 
-//A phase and the blocks a state in it enables.
+//A phase and what a state in it enables: calcs, each run only then, or flags a calc reads.
 public sealed record Phase(string Name, IReadOnlyList<string> Blocks, Location Location);
 
 //One state of a machine.
@@ -222,7 +311,7 @@ public sealed class Machine
 
 	public List<Field> Outputs { get; } = new();
 
-	//The blocks any phase enables, in the order states first reach them, and each one's flag.
+	//What any phase enables, in the order states first reach them, and each one's flag.
 	public List<(string Block, Field Flag)> Blocks { get; } = new();
 
 	public List<Trigger> Triggers { get; } = new();
@@ -247,6 +336,8 @@ public sealed class Model
 	public List<Service> Services { get; } = new();
 
 	public List<Node> Nodes { get; } = new();
+
+	public List<Calc> Calcs { get; } = new();
 
 	public List<Message> Messages { get; } = new();
 

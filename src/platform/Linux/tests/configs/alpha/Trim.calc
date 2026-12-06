@@ -1,0 +1,4 @@
+# Counts the cycles alpha's Final phase runs it, which Descend reads a cycle late.
+calc Trim
+
+output u32  Trim.Count

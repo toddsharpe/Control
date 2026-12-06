@@ -30,6 +30,7 @@ public static class ModelJson
 				listens = node.Listens.Select(i => i.Name),
 				command_service = node.CommandService?.Name,
 				fields = node.Fields.Select(field => new { name = field.Name, type = field.Type.Schema, kind = field.Kind.ToString().ToLowerInvariant() }),
+				calcs = node.Calcs.Select(use => new { name = use.Calc.Name, gate = use.Gate?.Name }),
 				commands = node.Commands.Select(command => new
 				{
 					name = command.Name,

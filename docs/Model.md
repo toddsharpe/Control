@@ -1,29 +1,32 @@
 # The model
 
 A model is a `configs` directory of text files, its subfolders' included, read in path order. A line holds one
-statement, a `#` starts a comment, and indentation is only for the reader. A block starts with `node`,
+statement, a `#` starts a comment, and indentation is only for the reader. A block starts with `node`, `calc`,
 `telemetry`, `share`, `commands` or `machine` and runs until the next one; a file starts outside any block.
 
 By convention:
-- **A subfolder per node type** holds that node's files: its `.node`, `.cmd` and machines, and the telemetry and
-  shares it sends.
-- **The configs root** holds what no one node owns: the services, and any telemetry or share several nodes list.
+- **A subfolder per node type** holds that node's files: its `.node`, `.cmd`, machines and calcs, and the telemetry
+  and shares it sends.
+- **The configs root** holds what no one node owns: the services, and any calc, telemetry or share several node
+  types list.
 
 ```
 demo/configs/
   services.svc
-  fc/        fc.node  fc.cmd  fc.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
-  motor/     motors.node.gen  motors.sm.gen  MotorTelemetry.telem  MotorStatus.share
-  pyro/      pyro.node  pyro.cmd  pyro.sm  PyroTelemetry.telem  PyroStatus.share
-  ground/    ground.node
+  fc/        fc.node  fc.cmd  fc.sm  Vehicle.calc  Nav.calc  Guide.calc  Control.calc  *Detect.calc
+             FcTelemetry.telem  GimbalCommand.share  FcStatus.share
+  motor/     motors.node.gen  motors.sm.gen  Actuator.calc  MotorTelemetry.telem  MotorStatus.share
+  pyro/      pyro.node  pyro.cmd  pyro.sm  Latch.calc  PyroTelemetry.telem  PyroStatus.share
+  ground/    ground.node  Print.calc
 ```
 
 Two nodes of one type, such as the demo's two motor controllers, share a folder: a loop in a `.gen` writes a node
-for each, and both list the same telemetry and shares.
+for each, and both list the same calcs, telemetry and shares.
 
 | File | Holds |
 |---|---|
-| `<node>.node` | a node's fields, and the telemetry and shares it sends, by name |
+| `<node>.node` | a node's enums, and the calcs it runs and the telemetry and shares it sends, by name |
+| `<Name>.calc` | one calc |
 | `<Name>.telem` | one telemetry |
 | `<Name>.share` | one share |
 | `<node>.cmd` | a node's commands |
@@ -51,31 +54,68 @@ Every share and every commands block names the service it goes on, and all telem
 receives, and of its commands. A frame on a shared
 service meant for another node, its own echo among them, is ignored and not counted.
 
-## Nodes and fields
+## Nodes and calcs
 
 ```
+# fc.node
 node fc 100Hz
 
 enum Mode { Idle Run Halt }
 
-f32       Baro.Altitude
-f32[3]    Imu.Accel = { 0, 0, 9.81 }
-Mode      Flight.Mode = Idle
-pyro.Seq_State  Shown.Seq
+calc Vehicle
+calc Nav
+calc Guide
+
+# Nav.calc
+calc Nav
+
+input  f32     Baro.Altitude
+input  f32[2]  Imu.Gyro
+output f32     Nav.Altitude
+output f32[2]  Nav.Angle
+output fc.Mode Nav.Mode = Idle
+state  f32     Last
+
+# Actuator.calc, which motor1 lists as calc Actuator Gimbal=0 Start=2.0
+calc Actuator
+
+param  u32     Gimbal
+param  f32     Start
+input  f32[2]  fc.Gnc.Gimbal
+prev   bool    Detect.Stall
+output f32     Axis.Position = Start
 ```
 
 - **A node** has a name of at most seven characters, which every frame's header carries, and a rate whose
-  period is a whole number of nanoseconds.
+  period is a whole number of nanoseconds. Its file lists its enums, then the calcs it runs, in the order it runs
+  them. It declares no fields: its fields are its calcs' outputs.
+- **A calc** is defined once, in a `.calc` file of its own, and each node listing it runs its own copy, with its
+  own fields and its own state. Its lines:
+  - `output` declares a field of each node running the calc, which only that calc writes. Two calcs writing
+    one field, or a calc writing one a command or machine also declares, is an error naming both.
+  - `input` reads a field the node holds by its exact name and type: another calc's output, a peer's copy, a
+    receipt, a command or a machine's field. A rename that misses a reader, or a type that changes under one,
+    fails at the reader's line.
+  - `prev` reads a field whose writer runs later in the cycle, a later calc or an `after` machine, so it holds
+    last cycle's value. An `input` on such a field is an error, and so is a `prev` on one written earlier. The
+    code is the same either way: as with Orion's `#prev`, it is a checked claim about the order.
+  - `state` is what the calc keeps between cycles, apart on each node.
+  - `param` is a value each listing sets, as `calc Actuator Gimbal=0`, or leaves at its default. An output may
+    start at a param, as `Axis.Position = Start` does.
+- **Each cycle** a node runs its calcs in its file's order, a calc a machine's phase names only while that phase
+  is current ([Machines](#machines)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
   `state.Baro.Altitude`.
-- **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum the node declares, or another
-  node's as `<node>.<Enum>`, a machine's `<Machine>_State` among them. Any of them takes extents, `f32[3]`
-  or `f32[3,3]`.
+- **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum, or any of them with extents,
+  `f32[3]` or `f32[3,3]`. A calc, which no one node owns, names an enum by its node, `<node>.<Enum>`, a machine's
+  `<Machine>_State` among them; a machine's output may name its own node's by name alone.
 - **A default** is `true` or `false`, a number (hex as `0xff`), an enum member, or for an array a braced list
   with one value per element, row by row. One value fills every element; no default is zero, false or the
   first member.
 - **Names** are C++ identifiers that are not keywords and do not end in `_t`. A field's first part may not be
-  `Rx`, a node's name or one of the node's machines, which name the fields generated code adds.
+  `Rx`, a node's name or one of the node's machines, which name the fields generated code adds. A calc may not be
+  called `Inputs`, `Outputs`, `State`, `Params` or `Run`, which its header declares, and no node may be called
+  `calc`.
 
 ## Telemetry and shares
 
@@ -155,11 +195,14 @@ state Landed
 	at 0 Recovery.Beacon = true
 	at 300 timeout SAFE
 
-phase Pad: pad
+phase Pad:
+phase Coast: ApogeeDetect
 ```
 
-See [StateMachines.md](StateMachines.md). `machine <Name> <node> after` runs the machine after the node's Step
-rather than before it.
+See [StateMachines.md](StateMachines.md). A phase lists calcs of the node, each of which then runs only while a
+state in that phase is current; any other name is a flag, `in.Flight.Enabled.<name>`, that a calc reads. A flag
+nothing reads is an error, since it is most likely a calc's name misspelled. `machine <Name> <node> after` runs
+the machine after the node's calcs rather than before them.
 
 ## Generating the text
 
@@ -169,13 +212,14 @@ folder and reads what it prints as `<name>.<ext>`. The expanded file lands at th
 
 ```sh
 #!/bin/sh
-# Writes motors.node: two motor controllers, alike but for where each starts.
-for unit in 1:2.0 2:-1.5; do
+# Writes motors.node: two motor controllers, alike but for the gimbal each drives and where it starts.
+for unit in 1:0:2.0 2:1:-1.5; do
+	rest=${unit#*:}
 	cat <<NODE
 node motor${unit%%:*} 100Hz
 telemetry MotorTelemetry
 share MotorStatus
-f32   Axis.Position = ${unit#*:}
+calc Actuator Gimbal=${rest%%:*} Start=${rest#*:}
 NODE
 done
 ```

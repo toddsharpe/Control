@@ -1,4 +1,4 @@
-# The flight's phases; Step runs guidance, control and each detector only in the phase that enables it.
+# The flight's phases, each running the calcs it names: guidance and each detector only in its own.
 machine Flight fc
 
 output bool Recovery.Beacon
@@ -43,8 +43,8 @@ state Landed
 
 state Abort
 
-phase Pad: pad
-phase Ignition: liftoff
-phase Boost: guidance control burnout
-phase Coast: apogee
-phase Descent: landed
+phase Pad:
+phase Ignition: LiftoffDetect
+phase Boost: Guide BurnoutDetect
+phase Coast: ApogeeDetect
+phase Descent: LandedDetect

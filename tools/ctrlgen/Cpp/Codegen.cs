@@ -34,16 +34,22 @@ public sealed class Codegen
 	//Where a unit's header goes under the output directory, which is also how others include it.
 	public string UnitPath(Node node, UnitKind kind) => node == null ? $"{_ns}/{kind}.h" : $"{_ns}/{node.Name}/{kind}.h";
 
+	//Where a calc's header goes, beside every other calc's.
+	public string CalcPath(Calc calc) => $"{_ns}/calc/{calc.Name}.h";
+
 	private CppFile File(Unit unit)
 	{
 		_node = unit.Node;
 		_includes = new SortedSet<string>(StringComparer.Ordinal) { "<cstdint>" };
 		foreach ((Node node, UnitKind kind) in unit.Uses)
 			_includes.Add($"\"{UnitPath(node, kind)}\"");
+		foreach (Calc calc in unit.Calcs ?? Array.Empty<Calc>())
+			_includes.Add($"\"{CalcPath(calc)}\"");
 
 		List<CppDecl> members = unit.Decls.SelectMany(Decl).ToList();
-		string scope = unit.Node == null ? _ns : $"{_ns}::{unit.Node.Name}";
-		return new CppFile(UnitPath(unit.Node, unit.Kind), _includes.ToList(), new CppDecl[] { new CppNamespace(scope, members, null) });
+		string scope = unit.Calc != null ? $"{_ns}::calc" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Name}";
+		string path = unit.Calc != null ? CalcPath(unit.Calc) : UnitPath(unit.Node, unit.Kind);
+		return new CppFile(path, _includes.ToList(), new CppDecl[] { new CppNamespace(scope, members, null) });
 	}
 
 	private IEnumerable<CppDecl> Decl(Decl decl)
@@ -59,6 +65,20 @@ public sealed class Codegen
 				List<CppDecl> members = Members(Tree(r.Fields));
 				_qualify = false;
 				return new[] { new CppStruct(r.Name, members, Dox(r.Description)) };
+			}
+
+			case ViewDecl v:
+			{
+				_qualify = true;
+				List<CppDecl> members = Views(Tree(v.Fields), v.Writable);
+				_qualify = false;
+				return new[] { new CppStruct(v.Name, members, Dox(v.Description)) };
+			}
+
+			case HolderDecl h:
+			{
+				List<CppDecl> members = h.Members.Select(i => (CppDecl)new CppVariable(null, Spell(i.Type), i.Name, "{}", null)).ToList();
+				return new[] { new CppStruct(h.Name, members, Dox(h.Description)) };
 			}
 
 			case TableDecl t:
@@ -163,6 +183,28 @@ public sealed class Codegen
 		return members;
 	}
 
+	//A view's members: a reference to each field, read-only unless the view writes them, an array's bound to the whole array.
+	private List<CppDecl> Views(Group group, bool writable)
+	{
+		List<CppDecl> members = new();
+		foreach (object child in group.Children)
+		{
+			if (child is Group inner)
+			{
+				members.Add(new CppStruct($"{inner.Name}_t", Views(inner, writable), null, inner.Name));
+				continue;
+			}
+
+			Field field = (Field)child;
+			string leaf = field.Name[(field.Name.LastIndexOf('.') + 1)..];
+			string element = (writable ? "" : "const ") + ElementCpp(field.Type);
+			members.Add(field.Type.IsArray
+				? new CppVariable(null, element, $"(&{leaf}){Extents(field.Type)}", null, null)
+				: new CppVariable(null, element + "&", leaf, null, null));
+		}
+		return members;
+	}
+
 	private CppDecl Table(TableDecl table)
 	{
 		_includes.Add("\"control/Field.h\"");
@@ -215,7 +257,7 @@ public sealed class Codegen
 	{
 		bool generic = f.TypeParams is { Count: > 0 };
 		string free = f.Constant ? "constexpr" : generic ? null : "inline";
-		string specifiers = f.Body == null ? null : _static > 0 ? (f.Constant ? "static constexpr" : "static") : free;
+		string specifiers = f.Body == null ? (_static > 0 ? "static" : null) : _static > 0 ? (f.Constant ? "static constexpr" : "static") : free;
 		HashSet<string> used = f.Body == null ? null : Names(f.Body);
 
 		List<string> parameters = new();
@@ -366,6 +408,12 @@ public sealed class Codegen
 				return $"sizeof({Expr(s.Value)})";
 			case Aggregate a:
 				return "{ " + string.Join(", ", a.Items.Select(Expr)) + " }";
+			case Bind b:
+			{
+				Dictionary<Field, Expr> values = b.Slots.Zip(b.Values).ToDictionary(i => i.First, i => i.Second);
+				string braces(Group group) => "{ " + string.Join(", ", group.Children.Select(i => i is Group inner ? braces(inner) : Expr(values[(Field)i]))) + " }";
+				return braces(Tree(b.Slots));
+			}
 			default:
 				throw new InvalidOperationException($"no C++ for {expr.GetType().Name}");
 		}
@@ -518,6 +566,9 @@ public sealed class Codegen
 			case Builtin.Service:
 				_includes.Add("\"control/Service.h\"");
 				return "control::service_t";
+			case Builtin.CalcCycle:
+				_includes.Add("\"control/Calc.h\"");
+				return "control::cycle_t";
 			case Builtin.Size:
 				_includes.Add("<cstddef>");
 				return "size_t";
@@ -605,6 +656,7 @@ public sealed class Codegen
 				case Not n: expr(n.Value); break;
 				case SizeOf s: expr(s.Value); break;
 				case Aggregate a: foreach (Expr i in a.Items) expr(i); break;
+				case Bind b: foreach (Expr i in b.Values) expr(i); break;
 			}
 		}
 		void stmt(Stmt s)

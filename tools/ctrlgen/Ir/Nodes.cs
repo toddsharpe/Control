@@ -21,6 +21,7 @@ public enum Builtin
 	FieldInfo,
 	FrameBytes,
 	Service,
+	CalcCycle,
 	Void
 }
 
@@ -133,6 +134,9 @@ public sealed record SizeOf(Expr Value) : Expr;
 //A braced list of values, such as a spec's.
 public sealed record Aggregate(IReadOnlyList<Expr> Items) : Expr;
 
+//A view's slots each bound to a value, braced as the view groups its slots by their dotted names.
+public sealed record Bind(IReadOnlyList<Field> Slots, IReadOnlyList<Expr> Values) : Expr;
+
 //The operators the generated code uses.
 public enum Op
 {
@@ -205,6 +209,12 @@ public sealed record EnumDecl(EnumType Enum, string Description) : Decl(Descript
 //A record of fields, each at its default, grouped by their dotted names.
 public sealed record RecordDecl(string Name, IReadOnlyList<Field> Fields, string Description) : Decl(Description);
 
+//A record of references to fields held elsewhere, grouped by their dotted names, through which a calc reads or, when Writable, writes them.
+public sealed record ViewDecl(string Name, IReadOnlyList<Field> Fields, bool Writable, string Description) : Decl(Description);
+
+//A record of members by type and name, each value-initialized.
+public sealed record HolderDecl(string Name, IReadOnlyList<Param> Members, string Description) : Decl(Description);
+
 //A table describing a record's fields by name, type and place.
 public sealed record TableDecl(string Name, UnitType Holder, IReadOnlyList<Field> Fields, string Description) : Decl(Description);
 
@@ -252,14 +262,16 @@ public enum UnitKind
 	Specs,
 	Messages,
 	Machines,
+	Calcs,
 	Node,
 	Services,
 	Model,
-	RoundTrip
+	RoundTrip,
+	Calc
 }
 
-//One generated unit: a node's (null for the model's) declarations of one kind, and the units it uses.
-public sealed record Unit(Node Node, UnitKind Kind, IReadOnlyList<Decl> Decls, IReadOnlyList<(Node Node, UnitKind Kind)> Uses);
+//One generated unit: a node's (null for the model's) declarations of one kind, or a calc's, and the units and calcs it uses.
+public sealed record Unit(Node Node, UnitKind Kind, IReadOnlyList<Decl> Decls, IReadOnlyList<(Node Node, UnitKind Kind)> Uses, Calc Calc = null, IReadOnlyList<Calc> Calcs = null);
 
 //The lowered model: every unit.
 public sealed record IrProgram(Model Model, IReadOnlyList<Unit> Units);

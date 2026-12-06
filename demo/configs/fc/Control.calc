@@ -1,0 +1,9 @@
+# Control's gimbal command to each motor: a PD law on each axis's error and rate while guidance runs, and centred otherwise.
+calc Control
+
+input  bool    Flight.Enabled.Guide
+input  f32[2]  Gnc.Target
+input  f32[2]  Nav.Angle
+input  f32[2]  Nav.Rate
+
+output f32[2]  Gnc.Gimbal

@@ -81,7 +81,7 @@ void NodeTests()
 	AssertEqual(ground.Inputs().Rx.Rejected, 0u);
 
 	/*
-	 * Step 6: Copy what the sender held when it packed the frame: alpha's 99th Step had counted to 7 + 99.
+	 * Step 6: Copy what the sender held when it packed the frame: alpha's Descend had counted to 7 + 99 on its 99th cycle.
 	 */
 	AssertEqual(beta.Inputs().alpha.All.U32, 106u);
 	Assert(beta.Inputs().alpha.All.Mode == check::alpha::Mode::Run);
@@ -97,7 +97,7 @@ void NodeTests()
 	Assert(ground.Inputs().alpha.Seq.CurrentState != check::alpha::Seq_State::Start);
 
 	/*
-	 * Step 8: Run an after-Step machine on what Step wrote this cycle: beta's Step saw Data at 0 ms and Watch left Waiting then.
+	 * Step 8: Run an after machine on what the calcs wrote this cycle: beta's Notice saw Data at 0 ms and Watch left Waiting then.
 	 */
 	{
 		static bus_t first;

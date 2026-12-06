@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace Ctrlgen.Tests;
 
 //Every rule a model can break is a generator error at its line, so none reaches the C++ compiler or a running node.
@@ -25,26 +27,27 @@ public class ResolverTest
 	[TestMethod]
 	public void ATypeIsAPrimitiveOrAnEnum()
 	{
-		Harness.Fails("'float' is not a type", ("a.node", "node a 10Hz\nfloat X\n"));
+		Harness.Fails("'float' is not a type", Harness.Lone("output float X\n"));
+		Harness.Fails("'Mode' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, or <node>.<Enum>, the way a calc names an enum", Harness.Lone("output Mode X\n", "enum Mode { Go Halt }\n"));
 	}
 
 	[TestMethod]
 	public void ADefaultFitsItsType()
 	{
-		Harness.Fails("256 does not fit a u8", ("a.node", "node a 10Hz\nu8 X = 256\n"));
-		Harness.Fails("so its list needs 3 values, not 2", ("a.node", "node a 10Hz\nf32[3] X = { 1, 2 }\n"));
-		Harness.Fails("'Stop' is not a member of a.Mode", ("a.node", "node a 10Hz\nenum Mode { Go Halt }\nMode X = Stop\n"));
+		Harness.Fails("256 does not fit a u8", Harness.Lone("output u8 X = 256\n"));
+		Harness.Fails("so its list needs 3 values, not 2", Harness.Lone("state f32[3] X = { 1, 2 }\n"));
+		Harness.Fails("'Stop' is not a member of a.Mode", Harness.Lone("output a.Mode X = Stop\n", "enum Mode { Go Halt }\n"));
 	}
 
 	[TestMethod]
 	public void AFieldNameStaysClearOfWhatTheGeneratorNames()
 	{
-		Harness.Fails("starts with node 'b'", ("a.node", "node a 10Hz\nf32 b.X\n\nnode b 10Hz\n"));
-		Harness.Fails("'Rx' holds a's receive counts", ("a.node", "node a 10Hz\nu32 Rx.Count\n"));
-		Harness.Fails("is a C++ keyword", ("a.node", "node a 10Hz\nf32 Baro.int\n"));
-		Harness.Fails("ends in _t", ("a.node", "node a 10Hz\nf32 Baro_t\n"));
-		Harness.Fails("both flatten to x_y_z", ("a.node", "node a 10Hz\nf32 x_y.z\nf32 x.y_z\n"));
-		Harness.Fails("is a field and also the group holding 'Baro.X'", ("a.node", "node a 10Hz\nf32 Baro\nf32 Baro.X\n"));
+		Harness.Fails("starts with node 'b'", Harness.Lone("output f32 b.X\n", "\nnode b 10Hz\n"));
+		Harness.Fails("'Rx' holds a's receive counts", Harness.Lone("output u32 Rx.Count\n"));
+		Harness.Fails("is a C++ keyword", Harness.Lone("output f32 Baro.int\n"));
+		Harness.Fails("ends in _t", Harness.Lone("output f32 Baro_t\n"));
+		Harness.Fails("both flatten to x_y_z", Harness.Lone("output f32 x_y.z\noutput f32 x.y_z\n"));
+		Harness.Fails("is a field and also the group holding 'Baro.X'", Harness.Lone("output f32 Baro\n", "calc V\n").Append(("V.calc", "calc V\noutput f32 Baro.X\n")).ToArray());
 	}
 
 	[TestMethod]
@@ -79,13 +82,13 @@ public class ResolverTest
 	[TestMethod]
 	public void TelemetryNeedsAGround()
 	{
-		Harness.Fails("telemetry goes to the node named 'ground', and the model has none", ("a.node", "node a 10Hz\ntelemetry At\nu8 X\n"), ("net.svc", Harness.Services), ("At.telem", "telemetry At 100_000_000ns\n\tX\n"));
+		Harness.Fails("telemetry goes to the node named 'ground', and the model has none", Harness.Lone("output u8 X\n", "telemetry At\n").Append(("net.svc", Harness.Services)).Append(("At.telem", "telemetry At 100_000_000ns\n\tX\n")).ToArray());
 	}
 
 	[TestMethod]
 	public void AFrameFitsADatagram()
 	{
-		Harness.Fails("past the 1472 bytes a datagram carries", ("a.node", "node a 10Hz\ntelemetry Bt\nf64[200] Big\n\nnode ground 10Hz\n"), ("net.svc", Harness.Services), ("Bt.telem", "telemetry Bt 100_000_000ns\n\tBig\n"));
+		Harness.Fails("past the 1472 bytes a datagram carries", Harness.Lone("output f64[200] Big\n", "telemetry Bt\n\nnode ground 10Hz\n").Append(("net.svc", Harness.Services)).Append(("Bt.telem", "telemetry Bt 100_000_000ns\n\tBig\n")).ToArray());
 	}
 
 	[TestMethod]

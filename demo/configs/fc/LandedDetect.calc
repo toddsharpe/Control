@@ -1,0 +1,6 @@
+# Landing: navigation's altitude reaches the ground.
+calc LandedDetect
+
+input  f32  Nav.Altitude
+
+output bool  Detect.Landed

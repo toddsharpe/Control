@@ -35,6 +35,6 @@ state Landed
 state Safed
 
 phase Cruise: cruise hold
-phase Final: final hold
+phase Final: final hold Trim
 
 trace

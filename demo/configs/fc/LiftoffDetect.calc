@@ -1,0 +1,6 @@
+# Liftoff: the accelerometer feels more than one and a half g.
+calc LiftoffDetect
+
+input  f32[3]  Imu.Accel
+
+output bool  Detect.Liftoff

@@ -140,6 +140,7 @@ public sealed class Parser
 	private string _file;
 	private int _definitions;
 	private NodeSyntax _node;
+	private CalcSyntax _calc;
 	private MessageSyntax _message;
 	private CommandsSyntax _commands;
 	private MachineSyntax _machine;
@@ -176,9 +177,10 @@ public sealed class Parser
 		}
 	}
 
-	private void Enter(NodeSyntax node = null, CommandsSyntax commands = null, MachineSyntax machine = null)
+	private void Enter(NodeSyntax node = null, CalcSyntax calc = null, CommandsSyntax commands = null, MachineSyntax machine = null)
 	{
 		_node = node;
+		_calc = calc;
 		_message = null;
 		_commands = commands;
 		_machine = machine;
@@ -191,6 +193,12 @@ public sealed class Parser
 		{
 			case "node":
 				NodeStatement(c);
+				return;
+			case "calc":
+				if (_node != null)
+					CalcUse(c);
+				else
+					CalcDefinition(c);
 				return;
 			case "telemetry":
 			case "share":
@@ -212,6 +220,8 @@ public sealed class Parser
 
 		if (_node != null)
 			NodeLine(c);
+		else if (_calc != null)
+			CalcLine(c);
 		else if (_message != null)
 			PatternLine(c);
 		else if (_commands != null)
@@ -219,7 +229,7 @@ public sealed class Parser
 		else if (_machine != null)
 			MachineLine(c);
 		else
-			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, or a block with node, telemetry, share, commands or machine");
+			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, or a block with node, calc, telemetry, share, commands or machine");
 	}
 
 	//service <Name> <address>:<port>, a line of its own outside any block.
@@ -243,14 +253,11 @@ public sealed class Parser
 		Enter(node: node);
 	}
 
-	//enum <Name> { <Member> ... }, or a field.
+	//enum <Name> { <Member> ... }
 	private void NodeLine(Cursor c)
 	{
 		if (!c.PeekIs("enum"))
-		{
-			_node.Fields.Add(Field(c));
-			return;
-		}
+			c.Fail($"'{c.Peek().Text}' is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs, each declared in its .calc file");
 
 		c.Next("enum");
 		string name = c.Word("the enum's name");
@@ -263,6 +270,71 @@ public sealed class Parser
 		}
 		c.End();
 		_node.Enums.Add(new EnumSyntax(name, members, c.Location));
+	}
+
+	//calc <Name> [<param>=<value> ...] in a node's block: a calc the node runs, in the order its file lists them.
+	private void CalcUse(Cursor c)
+	{
+		c.Next("calc");
+		string name = c.Word("the calc's name");
+		List<(string, ValueSyntax)> parameters = new();
+		while (!c.AtEnd)
+		{
+			string param = c.Word("a param's name");
+			c.Expect("=");
+			parameters.Add((param, Value(c)));
+		}
+		_node.Calcs.Add(new CalcUseSyntax(name, parameters, c.Location));
+	}
+
+	//calc <Name>, alone in its own file.
+	private void CalcDefinition(Cursor c)
+	{
+		if (!_file.EndsWith(".calc"))
+			c.Fail("a calc goes in a .calc file of its own");
+		if (_definitions++ > 0)
+			c.Fail("a .calc file holds one calc; give this one a file of its own");
+
+		c.Next("calc");
+		CalcSyntax calc = new() { Name = c.Word("the calc's name"), Location = c.Location };
+		c.End();
+		Model.Calcs.Add(calc);
+		Enter(calc: calc);
+	}
+
+	//param, input, prev, output or state, then a field.
+	private void CalcLine(Cursor c)
+	{
+		string kind = c.Peek().Text;
+		switch (kind)
+		{
+			case "param":
+				c.Next(kind);
+				_calc.Params.Add(Field(c));
+				return;
+			case "output":
+				c.Next(kind);
+				_calc.Outputs.Add(Field(c));
+				return;
+			case "state":
+				c.Next(kind);
+				_calc.State.Add(Field(c));
+				return;
+			case "input":
+			case "prev":
+			{
+				c.Next(kind);
+				TypeSyntax type = Type(c);
+				string name = c.Word("the field's name");
+				if (c.PeekIs("="))
+					c.Fail($"'{name}' is read from the field another writer owns, so an {kind} line takes no default");
+				c.End();
+				_calc.Inputs.Add(new InputSyntax(type, name, kind == "prev", c.Location));
+				return;
+			}
+		}
+
+		c.Fail($"'{kind}' is not a calc statement; expected param, input, prev, output or state");
 	}
 
 	//telemetry <Name> or share <Name> in a node's block: a telemetry or share the node sends.

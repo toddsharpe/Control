@@ -1,0 +1,7 @@
+# The igniter's latch: it notes the igniter fired once the Seq machine pulses it with continuity there.
+calc Latch
+
+input  bool  Seq.Igniter.Fire
+
+output bool  Igniter.Continuity = true
+output bool  Igniter.Fired
