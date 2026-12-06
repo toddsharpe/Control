@@ -36,7 +36,7 @@ namespace
 void FieldTests()
 {
 	/*
-	 * Step 1: Format every shape of field from the generated table, by name.
+	 * Step 1: Format every shape of field from the generated table, by name, a struct as a row per member and an array of structs as each slot's.
 	 */
 	const Check::Alpha1::State state{};
 	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "All.B"), "true");
@@ -48,11 +48,17 @@ void FieldTests()
 	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "Grid"), "[1, 2, 3, 4, 5, 6]");
 	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "Modes"), "[Halt, Idle]");
 	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "Ramp"), "[9, 9, 9, 9]");
+	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "All.Pose.Height"), "2.5");
+	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "All.Pose.Tilt"), "[1, -1]");
+	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "All.Pose.Level"), "High");
+	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "All.Pose.Pair.Count"), "-3");
+	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "Pairs[1].Count"), "-6");
+	AssertEqual(format(Check::Alpha1::STATE_FIELDS, &state, "All.Pose"), "missing");
 
 	const Check::Alpha1::Inputs in{};
 	AssertEqual(format(Check::Alpha1::INPUT_FIELDS, &in, "Seq.CurrentState"), "Start");
 	AssertEqual(format(Check::Alpha1::INPUT_FIELDS, &in, "Cmd.Gain"), "1");
-	AssertEqual(Check::Alpha1::STATE_FIELDS.size(), 20u);
+	AssertEqual(Check::Alpha1::STATE_FIELDS.size(), 29u);
 
 	/*
 	 * Step 2: Reach fields through their tags, typed, in State and in Inputs alike.

@@ -16,3 +16,5 @@ share Data -> Beta 20_000_000ns on Links
 	Ramp
 	Seq.CurrentState
 	Seq.Lamps
+	All.Pose
+	Pairs

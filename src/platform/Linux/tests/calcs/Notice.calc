@@ -2,6 +2,8 @@
 calc Notice
 
 input  u32  Rx.alpha1.Data.Count
+input  Meters  Height
 
 output u32   Count
 output bool  Seen
+output Meters  Top

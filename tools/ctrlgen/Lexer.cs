@@ -19,7 +19,7 @@ public sealed record Token(TokenKind Kind, string Text, Location Location)
 //Splits one model line into tokens, a # starting a comment that runs to the end of the line.
 public static class Lexer
 {
-	private static readonly string[] Symbols = { "->", ">=", "<=", "==", "!=", "{", "}", "[", "]", ",", "=", "<", ">", ":" };
+	private static readonly string[] Symbols = { "->", ">=", "<=", "==", "!=", "{", "}", "[", "]", ",", "=", "<", ">", ":", "+", "-", "*", "/", "%", "(", ")" };
 
 	//Tokenizes a line, or reports the first character no token starts with and returns null.
 	public static List<Token> Tokenize(string line, Location location, Diagnostics diagnostics)
@@ -49,10 +49,11 @@ public static class Lexer
 				i = ScanNumber(line, i);
 				tokens.Add(new Token(TokenKind.Number, line[start..i], location));
 			}
-			else if (char.IsAsciiLetter(c) || c == '_' || c == '*')
+			else if (char.IsAsciiLetter(c) || c == '_')
 			{
+				//A * belongs to a word only after a dot, as a wildcard such as Baro.* is written, so G*2 is three tokens.
 				int start = i;
-				while (i < line.Length && (char.IsAsciiLetterOrDigit(line[i]) || line[i] == '_' || line[i] == '.' || line[i] == '*'))
+				while (i < line.Length && (char.IsAsciiLetterOrDigit(line[i]) || line[i] == '_' || line[i] == '.' || (line[i] == '*' && line[i - 1] == '.')))
 					i++;
 				tokens.Add(new Token(TokenKind.Word, line[start..i], location));
 			}
@@ -83,19 +84,13 @@ public static class Lexer
 		if (char.IsAsciiDigit(c))
 			return true;
 
-		bool next = at + 1 < line.Length;
-		if (c == '.' && next && char.IsAsciiDigit(line[at + 1]))
-			return true;
-
-		return c == '-' && next && (char.IsAsciiDigit(line[at + 1]) || line[at + 1] == '.');
+		return c == '.' && at + 1 < line.Length && char.IsAsciiDigit(line[at + 1]);
 	}
 
-	//A sign, digits with an optional fraction and exponent, then any letters, so 100Hz is one token; an underscore between digits separates them.
+	//Digits with an optional fraction and exponent, then any letters, so 100Hz and 20ms are one token; an underscore between digits separates them, and a minus is an operator.
 	private static int ScanNumber(string line, int at)
 	{
 		int i = at;
-		if (line[i] == '-')
-			i++;
 		while (i < line.Length && (char.IsAsciiDigit(line[i]) || line[i] == '.' || (line[i] == '_' && i + 1 < line.Length && char.IsAsciiDigit(line[i + 1]))))
 			i++;
 

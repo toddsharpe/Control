@@ -47,15 +47,15 @@ public static class Graph
 		foreach (Trigger trigger in machine.Triggers.Where(i => i.Command == command))
 		{
 			foreach (Condition condition in trigger.Conditions)
-				label.Append($"\\n{condition.Field.Name} {condition.Op} {Text(condition)}");
+				label.Append($"\\n{condition.Path} {condition.Op} {Text(condition)}");
 		}
 		return label.ToString();
 	}
 
 	private static string Text(Condition condition)
 	{
-		if (condition.Field.Type.Enum != null)
-			return condition.Field.Type.Enum.Members[(int)condition.Threshold];
+		if (condition.Type.Enum != null)
+			return condition.Type.Enum.Members[(int)condition.Threshold];
 		return condition.Threshold is bool b ? (b ? "true" : "false") : System.Convert.ToString(condition.Threshold, System.Globalization.CultureInfo.InvariantCulture);
 	}
 }

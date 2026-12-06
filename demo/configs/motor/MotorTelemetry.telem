@@ -1,5 +1,5 @@
 # What each motor controller tells the ground, ten times a second.
-telemetry MotorTelemetry 100_000_000ns
+telemetry MotorTelemetry TelemetryPeriod
 	Drive.CurrentState
 	Drive.CurrentPhase
 	Axis.Position

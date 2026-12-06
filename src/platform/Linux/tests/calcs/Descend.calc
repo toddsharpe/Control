@@ -16,9 +16,11 @@ output i64           All.I64 = -9223372036854775808
 output f32           All.F32 = 1.5
 output f64           All.F64 = -0.25
 output Alpha.Mode    All.Mode = Run
-output f32[2,3]      Grid = { 1, 2, 3, 4, 5, 6 }
+output f32[Rows, Columns] Grid = { { 1, 2, 3 }, { 4, 5, 6 } }
 output Alpha.Mode[2] Modes = { Halt, Idle }
 output u16[4]        Ramp = 9
+output Pose          All.Pose
+output Pair[2]       Pairs = { { 2, 5 }, { 3, -6 } }
 output i32           Level = 100
 output bool          Go
 output u32           Lag

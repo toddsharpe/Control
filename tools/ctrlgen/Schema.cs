@@ -26,17 +26,39 @@ public static class Frame
 //A message's schema: the text decode.py reads, its MD5 and the DEFLATE'd stream each frame carries a fragment of.
 public static class Schema
 {
-	//Spells the fields' enums first, then type:name per field, as e:[A|B]:fc.Mode;fc.Mode:Flight.Mode;f32[3]:Imu.Accel.
+	//Spells the types the fields name first, each after any it names, then type:name per field, as e:[A|B]:fc.Mode;fc.Mode:Flight.Mode;f32[3]:Imu.Accel.
 	public static string Text(IReadOnlyList<Field> fields)
 	{
-		List<EnumType> enums = new();
-		foreach (Field field in fields)
+		List<string> declarations = new();
+		void Declare(FieldType type)
 		{
-			if (field.Type.Enum != null && !enums.Contains(field.Type.Enum))
-				enums.Add(field.Type.Enum);
+			string declaration;
+			if (type.Alias != null)
+			{
+				Declare(type.Alias.Target);
+				declaration = $"t:{type.Alias.Target.Schema}:{type.Alias.Name}";
+			}
+			else if (type.Struct != null)
+			{
+				foreach (StructMember member in type.Struct.Members)
+					Declare(member.Type);
+				declaration = $"s:[{string.Join(",", type.Struct.Members.Select(i => $"{i.Type.Schema}:{i.Name}"))}]:{type.Struct.Name}";
+			}
+			else if (type.Enum != null)
+			{
+				declaration = $"e:[{string.Join("|", type.Enum.Members)}]:{type.Enum.SchemaName}";
+			}
+			else
+			{
+				return;
+			}
+
+			if (!declarations.Contains(declaration))
+				declarations.Add(declaration);
 		}
 
-		IEnumerable<string> declarations = enums.Select(i => $"e:[{string.Join("|", i.Members)}]:{i.SchemaName}");
+		foreach (Field field in fields)
+			Declare(field.Type);
 		IEnumerable<string> devices = fields.Select(i => $"{i.Type.Schema}:{i.Name}");
 		return string.Join(";", declarations.Concat(devices));
 	}

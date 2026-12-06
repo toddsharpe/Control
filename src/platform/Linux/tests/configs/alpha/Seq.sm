@@ -4,6 +4,7 @@ machine Seq
 output i32   Gear
 output bool  Beacon
 output u8[2] Lamps
+output Pair  Signal
 
 trigger go     -> GO
 trigger near   -> NEAR   when Level <= 60
@@ -23,6 +24,7 @@ state Approach phase Final
 	at 0 Beacon = true
 	at 2 Gear = 1
 	at 2 Lamps = { 1, 2 }
+	at 2 Signal = { 4, -7 }
 
 state Flare phase Final
 	DOWN -> Landed

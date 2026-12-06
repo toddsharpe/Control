@@ -50,12 +50,12 @@ void FrameTests()
 	using Data = Check::Alpha1::Data;
 
 	/*
-	 * Step 1: Spell the schema as decode.py reads it: enums first, qualified by node, then type:name per field.
+	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field.
 	 */
 	const std::string text = Data::SCHEMA_TEXT;
-	Assert(text.starts_with("e:[Idle|Run|Halt]:Alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:Alpha.Seq_State;bool:All.B;u8:All.U8;"));
-	Assert(text.find(";f32[2,3]:Grid;Alpha.Mode[2]:Modes;u16[4]:Ramp;Alpha.Seq_State:Seq.CurrentState;u8[2]:Seq.Lamps") != std::string::npos);
-	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2);
+	Assert(text.starts_with("e:[Idle|Run|Halt]:Alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:Alpha.Seq_State;t:f32:Meters;e:[Low|Mid|High]:Band;s:[u8:Low,i32:Count]:Pair;s:[Meters:Height,f32[2]:Tilt,Band:Level,Pair:Pair]:Pose;bool:All.B;u8:All.U8;"));
+	Assert(text.find(";f32[2,3]:Grid;Alpha.Mode[2]:Modes;u16[4]:Ramp;Alpha.Seq_State:Seq.CurrentState;u8[2]:Seq.Lamps;Pose:All.Pose;Pair[2]:Pairs") != std::string::npos);
+	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2 + 21 + 10);
 
 	/*
 	 * Step 2: Lay the header out as Nighthawk's telemetry does, a fragment of the schema per frame in turn.

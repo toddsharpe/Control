@@ -13,23 +13,23 @@ calc Guide
 
 # A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
 calc Pid PitchPid
-	Kp = 1.0
-	Kd = 0.6
-	Limit = 5
+	Kp = PidKp
+	Kd = PidKd
+	Limit = GimbalLimit
 	Active = Flight.Enabled.Guide
-	Setpoint = Gnc.Target[0]
-	Measurement = Nav.Angle[0]
-	Rate = Nav.Rate[0]
+	Setpoint = Gnc.Target.Pitch
+	Measurement = Nav.Angle.Pitch
+	Rate = Nav.Rate.Pitch
 	Command = Gnc.Gimbal.Pitch
 
 calc Pid YawPid
-	Kp = 1.0
-	Kd = 0.6
-	Limit = 5
+	Kp = PidKp
+	Kd = PidKd
+	Limit = GimbalLimit
 	Active = Flight.Enabled.Guide
-	Setpoint = Gnc.Target[1]
-	Measurement = Nav.Angle[1]
-	Rate = Nav.Rate[1]
+	Setpoint = Gnc.Target.Yaw
+	Measurement = Nav.Angle.Yaw
+	Rate = Nav.Rate.Yaw
 	Command = Gnc.Gimbal.Yaw
 
 calc LiftoffDetect

@@ -1,0 +1,4 @@
+# A pitch and a yaw: navigation's angles and rates and guidance's targets are each one.
+struct Axes
+	f32 Pitch
+	f32 Yaw

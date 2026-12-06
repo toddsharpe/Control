@@ -8,7 +8,7 @@ void WireTests()
 	using Check::Alpha::Mode;
 
 	/*
-	 * Step 1: Count each type as the generator does: an enum four bytes, a bool one, an array its elements.
+	 * Step 1: Count each type as the generator does: an enum four bytes, a bool one, an array its elements, a struct its members without padding.
 	 */
 	static_assert(Control::WIRE_SIZE<bool> == 1);
 	static_assert(Control::WIRE_SIZE<uint8_t> == 1);
@@ -18,6 +18,10 @@ void WireTests()
 	static_assert(Control::WIRE_SIZE<Mode> == 4);
 	static_assert(Control::WIRE_SIZE<float[2][3]> == 24);
 	static_assert(Control::WIRE_SIZE<Mode[2]> == 8);
+	static_assert(Control::WIRE_SIZE<Check::Meters> == 4);
+	static_assert(Control::WIRE_SIZE<Check::Pair> == 5 && sizeof(Check::Pair) == 8);
+	static_assert(Control::WIRE_SIZE<Check::Pose> == 4 + 8 + 4 + 5);
+	static_assert(Control::WIRE_SIZE<Check::Pair[2]> == 10);
 
 	/*
 	 * Step 2: Write an enum as its u32 ordinal and a bool as one byte, and read both back.
@@ -69,5 +73,42 @@ void WireTests()
 		AssertEqual(low, INT64_MIN);
 		AssertEqual(high, UINT64_MAX);
 		AssertEqual(bytes[7], 0x80);
+	}
+
+	/*
+	 * Step 5: Write a struct member by member, nested ones and arrays within it too, with no padding between, and read it back.
+	 */
+	{
+		const Check::Pose pose{ 7.5f, { 2, -2 }, Check::Band::Low, { 9, -1000 } };
+		uint8_t bytes[Control::WIRE_SIZE<Check::Pose>] = {};
+		AssertEqual(Control::Put(bytes, pose), sizeof(bytes));
+		AssertEqual(bytes[16], 9);
+
+		int32_t count;
+		memcpy(&count, &bytes[17], sizeof(count));
+		AssertEqual(count, -1000);
+
+		Check::Pose back{};
+		AssertEqual(Control::Get(bytes, back), sizeof(bytes));
+		AssertEqual(back.Height, 7.5f);
+		AssertEqual(back.Tilt[1], -2.0f);
+		Assert(back.Level == Check::Band::Low);
+		AssertEqual(back.Pair.Count, -1000);
+		Assert(Control::Same(back, pose));
+	}
+
+	/*
+	 * Step 6: Compare structs as they pack, so padding holding different bytes does not make two equal values differ.
+	 */
+	{
+		Check::Pair a;
+		Check::Pair b;
+		memset(&a, 0x00, sizeof(a));
+		memset(&b, 0xff, sizeof(b));
+		a.Low = b.Low = 4;
+		a.Count = b.Count = 5;
+		Assert(Control::Same(a, b));
+		b.Count = 6;
+		Assert(!Control::Same(a, b));
 	}
 }

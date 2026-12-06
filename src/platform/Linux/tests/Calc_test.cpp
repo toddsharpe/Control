@@ -17,14 +17,17 @@ void CalcTests()
 	AssertEqual(cycle.Dt(), 0.01f);
 
 	/*
-	 * Step 2: Run a calc on values of the test's own, with no node: Notice copies the count it is given into the outputs it is given.
+	 * Step 2: Run a calc on values of the test's own, with no node: Notice copies the count and height it is given into the outputs it is given.
 	 */
 	const uint32_t frames = 3;
+	const Check::Meters height = 4.5f;
 	uint32_t count = 0;
 	bool seen = false;
-	Check::Calc::Notice::Run({ { { { frames } } } }, { count, seen }, cycle);
+	Check::Meters top = 0;
+	Check::Calc::Notice::Run({ { { { frames } } }, height }, { count, seen, top }, cycle);
 	AssertEqual(count, 3u);
 	Assert(seen);
+	AssertEqual(top, 4.5f);
 
 	/*
 	 * Step 3: Run alpha's calcs in its order, Trim only while the Final phase enables it, which Seq enters on the ninth cycle once Descend has brought Level down to 60.

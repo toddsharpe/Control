@@ -6,9 +6,9 @@ input  Fc.Flight_State  Flight.CurrentState
 input  f32              motor1.Axis.Position
 input  f32              motor2.Axis.Position
 
-output f32     Baro.Altitude
+output Meters  Baro.Altitude
 output f32     Baro.Pressure = 101325
-output f32[3]  Imu.Accel = { 0, 0, 9.81 }
+output f32[3]  Imu.Accel = { 0, 0, G }
 output f32[2]  Imu.Gyro
 
 # The truth, which only the sensors read.

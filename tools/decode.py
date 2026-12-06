@@ -104,6 +104,8 @@ class Schema:
     def slots(self, path, text):
         """A device flattened to what it actually occupies, in packed order."""
         decl = self.decls.get(text)
+        if decl and decl[0] == "alias" and self.decls.get(decl[1], ("",))[0] == "struct":
+            return self.slots(path, decl[1])
         if decl and decl[0] == "struct":
             out = []
             for ftype, fname in decl[1]:

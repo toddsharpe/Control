@@ -14,7 +14,7 @@ public sealed record SourceFile(string Name, string Text);
 public static class Expander
 {
 	//The extensions a configs file carries; a *.gen file's name with .gen removed must end in one.
-	public static readonly string[] Extensions = { ".svc", ".manifest", ".enum", ".node", ".telem", ".share", ".cmd", ".sm" };
+	public static readonly string[] Extensions = { ".svc", ".manifest", ".const", ".type", ".enum", ".struct", ".node", ".telem", ".share", ".cmd", ".sm" };
 
 	//The extension every file in the calcs directory carries.
 	public const string CalcExtension = ".calc";
@@ -85,7 +85,7 @@ public static class Expander
 			}
 			else
 			{
-				diagnostics.Error(location, $"'{name}' is not a model file (.svc, .manifest, .enum, .node, .telem, .share, .cmd, .sm or .gen)");
+				diagnostics.Error(location, $"'{name}' is not a model file (.svc, .manifest, .const, .type, .enum, .struct, .node, .telem, .share, .cmd, .sm or .gen)");
 			}
 		}
 	}

@@ -1,7 +1,7 @@
 # Runs after the calcs, so it sees what Notice wrote this cycle.
 machine Watch after
 
-trigger seen  -> SEEN  when Seen == true
+trigger seen  -> SEEN  when Seen == true and alpha1.All.Pose.Height > 0
 trigger lost  -> LOST  when alpha1.Seq.CurrentState == Safed
 
 state Waiting

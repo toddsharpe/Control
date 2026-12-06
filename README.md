@@ -51,23 +51,29 @@ machine Flight
 telemetry FcTelemetry
 share FcStatus
 calc Pid PitchPid
-	Kp = 1.0
-	Setpoint = Gnc.Target[0]
-	Measurement = Nav.Angle[0]
+	Kp = PidKp
+	Setpoint = Gnc.Target.Pitch
+	Measurement = Nav.Angle.Pitch
 	Command = Gnc.Gimbal.Pitch
 calc Pid YawPid
-	Kp = 1.0
-	Setpoint = Gnc.Target[1]
-	Measurement = Nav.Angle[1]
+	Kp = PidKp
+	Setpoint = Gnc.Target.Yaw
+	Measurement = Nav.Angle.Yaw
 	Command = Gnc.Gimbal.Yaw
 
+# Rocket.const and Axes.struct: a value named once, and a type of the model's
+const PidKp = 1.0
+struct Axes
+	f32 Pitch
+	f32 Yaw
+
 # FcTelemetry.telem: every 100 ms, each field written out
-telemetry FcTelemetry 100_000_000ns
+telemetry FcTelemetry 100ms
 	Gnc.Gimbal.Pitch
 	pyro.Seq.CurrentState
 
 # FcStatus.share: every 20 ms
-share FcStatus -> pyro 20_000_000ns on Links
+share FcStatus -> pyro 20ms on Links
 	Flight.CurrentState
 
 # FcCommands.cmd, which Fc.node lists as commands FcCommands

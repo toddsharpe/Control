@@ -212,8 +212,8 @@ public sealed class Calc
 	public override string ToString() => Name;
 }
 
-//The node's field a calc instance's input reads, or one element of it, and the line that wired it.
-public sealed record Wire(Field Field, IReadOnlyList<int> Indices, Location Location);
+//The node's field a calc instance's input reads, a member of it or one element of either, and the line that wired it.
+public sealed record Wire(Field Field, string Member, IReadOnlyList<int> Indices, Location Location);
 
 //A node's instance of a calc: its name, where it runs in the node's cycle, its params' values, the fields its ports are wired to and the flag that gates it.
 public sealed class CalcUse
@@ -301,7 +301,11 @@ public sealed class Message
 }
 
 //One comparison a trigger needs to hold.
-public sealed record Condition(Field Field, string Op, object Threshold, Location Location);
+public sealed record Condition(Field Field, string Member, FieldType Type, string Op, object Threshold, Location Location)
+{
+	//The field, and the member of it when the condition reads one, as the trigger names it.
+	public string Path => Member == null ? Field.Name : $"{Field.Name}.{Member}";
+}
 
 //What raises a command: its conditions all holding, or none listed.
 public sealed record Trigger(string Name, string Command, IReadOnlyList<Condition> Conditions, Location Location);
@@ -392,6 +396,12 @@ public sealed class Model
 	//The enums the model declares, which belong to no node.
 	public List<EnumType> Enums { get; } = new();
 
+	//The typedefs the model declares, each after any it names.
+	public List<AliasType> Aliases { get; } = new();
+
+	//The structs the model declares, each after any its members name.
+	public List<StructType> Structs { get; } = new();
+
 	public List<Calc> Calcs { get; } = new();
 
 	public List<Message> Messages { get; } = new();
@@ -401,4 +411,8 @@ public sealed class Model
 	public Node Find(string name) => Nodes.FirstOrDefault(i => i.Name == name);
 
 	public EnumType FindEnum(string name) => Enums.FirstOrDefault(i => i.Name == name);
+
+	public AliasType FindAlias(string name) => Aliases.FirstOrDefault(i => i.Name == name);
+
+	public StructType FindStruct(string name) => Structs.FirstOrDefault(i => i.Name == name);
 }

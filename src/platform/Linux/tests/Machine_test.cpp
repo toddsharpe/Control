@@ -51,7 +51,7 @@ void MachineTests()
 	AssertEqual(sm.StateEntryTime, 0);
 	AssertEqual(sm.Tick, 1u);
 	Assert(sm.Enabled.cruise && sm.Enabled.hold && !sm.Enabled.final);
-	AssertEqual(rig.trace, std::string("Seq state=Descent Gear=0 Beacon=false Lamps=[0,0]\n"));
+	AssertEqual(rig.trace, std::string("Seq state=Descent Gear=0 Beacon=false Lamps=[0,0] Signal={1,-3}\n"));
 
 	/*
 	 * Step 2: Stay while no trigger holds, then move on the first that does, stamping the entry.
@@ -68,7 +68,7 @@ void MachineTests()
 	AssertEqual(sm.Gear, 0);
 
 	/*
-	 * Step 3: Apply each event on its tick after entry: the gear and lamps two cycles in.
+	 * Step 3: Apply each event on its tick after entry: the gear, lamps and signal two cycles in, the signal a struct's members at once.
 	 */
 	rig.Cycle();
 	AssertEqual(sm.Gear, 0);
@@ -76,7 +76,9 @@ void MachineTests()
 	AssertEqual(sm.Gear, 1);
 	AssertEqual(sm.Lamps[0], 1);
 	AssertEqual(sm.Lamps[1], 2);
-	AssertEqual(rig.trace, std::string("Seq state=Approach Gear=1 Beacon=true Lamps=[1,2]\n"));
+	AssertEqual(sm.Signal.Low, 4);
+	AssertEqual(sm.Signal.Count, -7);
+	AssertEqual(rig.trace, std::string("Seq state=Approach Gear=1 Beacon=true Lamps=[1,2] Signal={4,-7}\n"));
 
 	/*
 	 * Step 4: Hold a trigger until every one of its conditions holds.

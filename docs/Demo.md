@@ -38,8 +38,8 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 
 | | |
 |---|---|
-| [demo/configs](../demo/configs) | the model: a subfolder per node, and the services and the manifest at the root |
-| [demo/configs/fc](../demo/configs/fc) | the flight computer's nine calc instances, run in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid` wired to each axis; and a detector per event, each run only in its phase |
+| [demo/configs](../demo/configs) | the model: a subfolder per node, and at the root the services, the manifest, `Rocket.const`'s shared values (the telemetry period, the PID gains, gravity), the `Axes` struct and the `Meters` typedef |
+| [demo/configs/fc](../demo/configs/fc) | the flight computer's nine calc instances, run in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`, whose angles and rates are `Axes`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid`, each wired to its axis's members, as `Nav.Angle.Pitch`; and a detector per event, each run only in its phase |
 | [demo/configs/motor](../demo/configs/motor) | the `Motor` node, which sends `MotorTelemetry` and `MotorStatus`, runs the `Drive` machine in `Drive.sm` and instances `Actuator`; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
 | [demo/calcs](../demo/calcs) | every calc the nodes instance |
 | [demo/fc](../demo/fc) | the bodies of the flight computer's own calcs: `Vehicle.cpp`, `Gnc.cpp` for navigation and guidance, and `Detect.cpp` |

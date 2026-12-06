@@ -17,7 +17,7 @@ state Armed
 state Firing
 	DONE -> Spent
 	at 0 Igniter.Fire = true
-	at 25 Igniter.Fire = false
-	at 25 timeout DONE
+	at 500ms Igniter.Fire = false
+	at 500ms timeout DONE
 
 state Spent

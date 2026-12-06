@@ -32,10 +32,10 @@ trace
 | Part | |
 |---|---|
 | `output <type> <name> [= <default>]` | a field the machine writes, `in.Seq.Drogue.Fire` |
-| `trigger <name> -> <COMMAND> [when <field> <op> <value> [and ...]]` | raises a command when every condition holds; none listed fires at once. A condition reads any scalar field of the node, against a literal of its type, by `==`, `!=`, `<`, `<=`, `>` or `>=`; an enum or a bool by `==` or `!=` only. An enum command, such as `Cmd.Mode == Hover`, is how the ground picks a mode |
+| `trigger <name> -> <COMMAND> [when <field> <op> <value> [and ...]]` | raises a command when every condition holds; none listed fires at once. A condition reads any scalar field of the node, or a scalar member of a struct field, `Nav.Angle.Pitch`, against a value of its type, a constant or an expression among them, by `==`, `!=`, `<`, `<=`, `>` or `>=`; an enum or a bool by `==` or `!=` only. An enum command, such as `Cmd.Mode == Hover`, is how the ground picks a mode |
 | `state <Name> [phase <Phase>]` | the first state listed is the initial one |
 | `<COMMAND> -> <State>` | a transition the state acts on |
-| `at <tick> <output> = <value>` | an event: writes an output that many cycles after the state's entry |
+| `at <tick> <output> = <value>` | an event: writes an output that many cycles after the state's entry. The tick is a count of cycles or a time that is a whole number of them, `at 500ms`, and a struct output takes a list of its members |
 | `at <tick> timeout <COMMAND>` | the last event: raises a command, which the state must act on |
 | `phase <Phase>: <name> ...` | what a state in the phase enables: a calc instance of the node, which then runs only in such a state, or a flag a calc reads. A phase may enable nothing |
 | `trace` | prints `Seq state=<State> <output>=<value> ...` every cycle |
@@ -78,10 +78,10 @@ with `prev`, since that machine writes it later in the cycle.
 
 Orion's `sm_validate`, each reported at its line:
 - the machine has at least one state, and no state or trigger is declared twice
-- every trigger reads a field the node has, as a scalar, against a literal its type accepts
+- every trigger reads a field the node has, or a member of one, as a scalar, against a value its type accepts
 - every transition goes to a state that exists, and a state acts on a command once
 - a timeout is a state's last event, and the state acts on it
-- every event writes one of the machine's outputs, with a value of its type
+- every event is on a whole tick and writes one of the machine's outputs, with a value of its type
 - every command raised is acted on somewhere, and every command acted on is raised by a trigger or a timeout
 - every phase a state names is declared, and every declared phase has a state in it
 - each calc instance a phase names is gated by one machine, and every other name a phase enables is read by something

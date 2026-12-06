@@ -52,14 +52,14 @@ public class CalcTest
 	}
 
 	[TestMethod]
-	public void AParamIsOneValueEachInstanceSetsUnlessItHasADefault()
+	public void AParamIsAValueEachInstanceSetsUnlessItHasADefault()
 	{
 		const string calc = "calc C\nparam f32 Gain\nparam u8 Lane = 2\noutput f32 Level = Gain\n";
 		Harness.Fails("a1's C leaves C's param 'Gain' unset, and it has no default", Harness.Model("calc C\n", ("C.calc", calc)));
 		Harness.Fails("calc 'C' has no port or param 'Gian' (did you mean 'Gain'?)", Harness.Model("calc C\n\tGian = 1\n", ("C.calc", calc)));
 		Harness.Fails("a1's C sets 'Gain' twice", Harness.Model("calc C\n\tGain = 1\n\tGain = 2\n", ("C.calc", calc)));
 		Harness.Fails("256 does not fit a u8", Harness.Model("calc C\n\tGain = 1\n\tLane = 256\n", ("C.calc", calc)));
-		Harness.Fails("param 'Gain' is a f32[2]; a param is one value", Harness.Model(("C.calc", "calc C\nparam f32[2] Gain\n")));
+		Harness.Fails("param 'Gain' is a f32[2], so its list needs 2 values, not 3", Harness.Model("calc C\n\tGain = { 1, 2, 3 }\n", ("C.calc", "calc C\nparam f32[2] Gain\n")));
 		Harness.Fails("output 'Level' is a u8 but starts at param 'Gain', a f32", Harness.Model(("C.calc", "calc C\nparam f32 Gain\noutput u8 Level = Gain\n")));
 
 		GeneratorResult result = Harness.Clean(Harness.Model("calc C\n\tGain = 1.5\n", "calc C\n\tGain = -2\n", ("C.calc", calc)));

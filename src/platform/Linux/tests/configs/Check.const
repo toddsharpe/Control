@@ -1,0 +1,4 @@
+# The values the test model's configs and calcs share, one built from another.
+const Rows = 2
+const Columns = Rows + 1
+const Altitude = 2.5

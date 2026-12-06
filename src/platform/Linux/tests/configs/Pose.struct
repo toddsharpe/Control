@@ -1,0 +1,6 @@
+# A member of every kind: a typedef, an array, an enum and another struct.
+struct Pose
+	Meters  Height = Altitude
+	f32[2]  Tilt = { 1, -1 }
+	Band    Level = High
+	Pair    Pair

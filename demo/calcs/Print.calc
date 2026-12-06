@@ -9,9 +9,9 @@ input  Fc.Flight_State     fc1.Flight.CurrentState
 input  Motor.Drive_State   motor1.Drive.CurrentState
 input  Motor.Drive_State   motor2.Drive.CurrentState
 input  Pyro.Seq_State      pyro1.Seq.CurrentState
-input  f32                 fc1.Nav.Altitude
-input  f32[2]              fc1.Nav.Angle
-input  f32[2]              fc1.Gnc.Target
+input  Meters              fc1.Nav.Altitude
+input  Axes                fc1.Nav.Angle
+input  Axes                fc1.Gnc.Target
 input  f32                 motor1.Axis.Position
 input  f32                 motor2.Axis.Position
 

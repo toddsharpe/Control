@@ -85,13 +85,74 @@ public sealed class EnumType
 	public string SchemaName => Owner == null ? Name : $"{Owner.Name}.{Name}";
 }
 
-//A field's type: a primitive or an enum, and any array extents, outermost first.
+//A struct the model declares: its members, in the order a frame packs them.
+public sealed class StructType
+{
+	public StructType(string name, Location location)
+	{
+		Name = name;
+		Location = location;
+	}
+
+	public string Name { get; }
+
+	public List<StructMember> Members { get; } = new();
+
+	public Location Location { get; }
+
+	public int Size => Members.Sum(i => i.Type.Size);
+}
+
+//One member of a struct: its name, its type and the value it starts at.
+public sealed record StructMember(string Name, FieldType Type, Value Default, Location Location);
+
+//A typedef the model declares: another name for a primitive, an enum or a struct, which the schema and the C++ spell.
+public sealed class AliasType
+{
+	public AliasType(string name, FieldType target, Location location)
+	{
+		Name = name;
+		Target = target;
+		Location = location;
+	}
+
+	public string Name { get; }
+
+	public FieldType Target { get; }
+
+	public Location Location { get; }
+}
+
+//One step from a value to a part of it: an array's element by its indices, or a struct's member by its name.
+public sealed record Step(IReadOnlyList<int> Indices, string Member);
+
+//A scalar a value holds, a primitive or an enum, and the steps that reach it.
+public sealed record Leaf(IReadOnlyList<Step> Steps, FieldType Type);
+
+//A field's type: a primitive, an enum or a struct, perhaps by a typedef's name, and any array extents, outermost first.
 public sealed class FieldType
 {
 	public FieldType(Primitive primitive, EnumType @enum, IReadOnlyList<int> extents)
+		: this(primitive, @enum, null, null, extents)
+	{
+	}
+
+	public FieldType(StructType @struct, IReadOnlyList<int> extents)
+		: this(Primitive.Bool, null, @struct, null, extents)
+	{
+	}
+
+	public FieldType(AliasType alias, IReadOnlyList<int> extents)
+		: this(alias.Target.Primitive, alias.Target.Enum, alias.Target.Struct, alias, extents)
+	{
+	}
+
+	private FieldType(Primitive primitive, EnumType @enum, StructType @struct, AliasType alias, IReadOnlyList<int> extents)
 	{
 		Primitive = primitive;
 		Enum = @enum;
+		Struct = @struct;
+		Alias = alias;
 		Extents = extents;
 	}
 
@@ -99,27 +160,79 @@ public sealed class FieldType
 
 	public EnumType Enum { get; }
 
+	public StructType Struct { get; }
+
+	//The typedef the type is named by, whose target the other properties describe.
+	public AliasType Alias { get; }
+
 	public IReadOnlyList<int> Extents { get; }
 
 	public bool IsArray => Extents.Count > 0;
 
+	//One primitive or enum, which a command, a trigger and a single slot of a value are.
+	public bool IsScalar => !IsArray && Struct == null;
+
 	public int Count => Extents.Aggregate(1, (i, j) => i * j);
 
-	public int ElementSize => Enum != null ? 4 : Primitives.Size(Primitive);
+	public int ElementSize => Struct?.Size ?? (Enum != null ? 4 : Primitives.Size(Primitive));
 
 	public int Size => ElementSize * Count;
 
-	public FieldType Element => new(Primitive, Enum, Array.Empty<int>());
+	public FieldType Element => new(Primitive, Enum, Struct, Alias, Array.Empty<int>());
 
-	public string ElementSchema => Enum?.SchemaName ?? Primitives.Name(Primitive);
+	//The type one index into the array reaches, its outermost extent peeled.
+	public FieldType Inner => new(Primitive, Enum, Struct, Alias, Extents.Skip(1).ToList());
+
+	public string ElementSchema => Alias?.Name ?? Struct?.Name ?? Enum?.SchemaName ?? Primitives.Name(Primitive);
 
 	//The type as the schema spells it, u32[4] or f32[3,3] for an array.
 	public string Schema => IsArray ? $"{ElementSchema}[{string.Join(",", Extents)}]" : ElementSchema;
 
+	//The nodes whose generated types the type needs, null for the model's own.
+	public IEnumerable<Node> Owners()
+	{
+		if (Alias != null || Struct != null)
+			yield return null;
+		else if (Enum != null)
+			yield return Enum.Owner;
+	}
+
+	//Every scalar the type holds, in the order a frame packs them: each array slot outermost index first, each struct member in order.
+	public IEnumerable<Leaf> Leaves()
+	{
+		for (int i = 0; i < Count; i++)
+		{
+			IReadOnlyList<Step> at = IsArray ? new[] { new Step(Unflatten(i), null) } : Array.Empty<Step>();
+			if (Struct == null)
+			{
+				yield return new Leaf(at, Element);
+				continue;
+			}
+
+			foreach (StructMember member in Struct.Members)
+			{
+				foreach (Leaf leaf in member.Type.Leaves())
+					yield return new Leaf(at.Append(new Step(null, member.Name)).Concat(leaf.Steps).ToList(), leaf.Type);
+			}
+		}
+	}
+
+	//Slot i of the array as its indices, outermost first.
+	public int[] Unflatten(int i)
+	{
+		int[] indices = new int[Extents.Count];
+		for (int d = Extents.Count - 1; d >= 0; d--)
+		{
+			indices[d] = i % Extents[d];
+			i /= Extents[d];
+		}
+		return indices;
+	}
+
 	public override string ToString() => Schema;
 }
 
-//A literal resolved against a type: one element per array slot, each a bool, a BigInteger, a double or an enum ordinal.
+//A value resolved against a type: one element per scalar the type holds, in its leaves' order, each a bool, a BigInteger, a double or an enum ordinal.
 public sealed class Value
 {
 	public Value(IReadOnlyList<object> elements)
@@ -129,100 +242,85 @@ public sealed class Value
 
 	public IReadOnlyList<object> Elements { get; }
 
-	//The value a field starts at when its declaration gives none: false, zero or the enum's first member.
-	public static Value Zero(FieldType type)
+	//The value a field starts at when its declaration gives none: false, zero or the enum's first member, and each struct member at its own default.
+	public static Value Default(FieldType type)
 	{
-		object element = type.Enum != null ? 0 : type.Primitive switch
+		List<object> element = new();
+		if (type.Struct != null)
 		{
-			Primitive.Bool => false,
-			Primitive.F32 or Primitive.F64 => 0.0,
-			_ => (object)BigInteger.Zero
-		};
-		return new Value(Enumerable.Repeat(element, type.Count).ToList());
+			foreach (StructMember member in type.Struct.Members)
+				element.AddRange(member.Default.Elements);
+		}
+		else
+		{
+			element.Add(type.Enum != null ? 0 : type.Primitive switch
+			{
+				Primitive.Bool => false,
+				Primitive.F32 or Primitive.F64 => 0.0,
+				_ => (object)BigInteger.Zero
+			});
+		}
+		return new Value(Enumerable.Repeat(element, type.Count).SelectMany(i => i).ToList());
 	}
 
-	//Resolves a literal against a type: one value fills every slot of an array, a braced list gives each slot its own.
-	public static Value Parse(ValueSyntax syntax, FieldType type, Diagnostics diagnostics, string what)
+	//Resolves a value against a type: one value fills every slot of an array, a braced list gives each slot its own, and a struct takes a list of its members.
+	public static Value Parse(ValueSyntax syntax, FieldType type, Evaluator evaluator, Diagnostics diagnostics, string what)
 	{
-		if (syntax.IsList && !type.IsArray)
+		List<object> elements = new();
+		return Fill(syntax, type, evaluator, elements, diagnostics, what) ? new Value(elements) : null;
+	}
+
+	private static bool Fill(ValueSyntax syntax, FieldType type, Evaluator evaluator, List<object> elements, Diagnostics diagnostics, string what)
+	{
+		if (type.IsArray)
+		{
+			if (!syntax.IsList)
+			{
+				List<object> one = new();
+				if (!Fill(syntax, type.Element, evaluator, one, diagnostics, what))
+					return false;
+				for (int i = 0; i < type.Count; i++)
+					elements.AddRange(one);
+				return true;
+			}
+			if (syntax.Items.Count == type.Count)
+				return syntax.Items.All(i => Fill(i, type.Element, evaluator, elements, diagnostics, what));
+			if (type.Extents.Count > 1 && syntax.Items.Count == type.Extents[0])
+				return syntax.Items.All(i => Fill(i, type.Inner, evaluator, elements, diagnostics, what));
+
+			diagnostics.Error(syntax.Location, $"{what} is a {type}, so its list needs {type.Count} values, not {syntax.Items.Count}");
+			return false;
+		}
+
+		if (type.Struct != null)
+		{
+			List<StructMember> members = type.Struct.Members;
+			if (!syntax.IsList || syntax.Items.Count != members.Count)
+			{
+				diagnostics.Error(syntax.Location, $"{what} is a {type}, so it takes a list of its {members.Count} members, {{ {string.Join(", ", members.Select(i => i.Name))} }}");
+				return false;
+			}
+			for (int i = 0; i < members.Count; i++)
+			{
+				if (!Fill(syntax.Items[i], members[i].Type, evaluator, elements, diagnostics, $"{what} member {members[i].Name}"))
+					return false;
+			}
+			return true;
+		}
+
+		if (syntax.IsList)
 		{
 			diagnostics.Error(syntax.Location, $"{what} is a {type}, so it takes one value, not a list");
-			return null;
+			return false;
 		}
-		if (syntax.IsList && syntax.Items.Count != type.Count)
+
+		object element = evaluator.Element(syntax.Expr, type, out string error);
+		if (element == null)
 		{
-			diagnostics.Error(syntax.Location, $"{what} is a {type}, so its list needs {type.Count} values, not {syntax.Items.Count}");
-			return null;
+			diagnostics.Error(syntax.Location, $"{what}: {error}");
+			return false;
 		}
-
-		List<object> elements = new();
-		foreach (string item in syntax.Items)
-		{
-			object element = ParseElement(item, type.Element, out string error);
-			if (element == null)
-			{
-				diagnostics.Error(syntax.Location, $"{what}: {error}");
-				return null;
-			}
-			elements.Add(element);
-		}
-
-		if (!syntax.IsList)
-			return new Value(Enumerable.Repeat(elements[0], type.Count).ToList());
-
-		return new Value(elements);
-	}
-
-	//Resolves one literal against a scalar type, or returns null and says why.
-	public static object ParseElement(string text, FieldType type, out string error)
-	{
-		error = null;
-		if (type.Enum != null)
-		{
-			int ordinal = type.Enum.Members.ToList().IndexOf(text);
-			if (ordinal < 0)
-				error = $"'{text}' is not a member of {type.Enum.SchemaName} ({string.Join(", ", type.Enum.Members)})";
-			return ordinal < 0 ? null : ordinal;
-		}
-
-		Primitive primitive = type.Primitive;
-		if (primitive == Primitive.Bool)
-		{
-			if (text == "true" || text == "false")
-				return text == "true";
-			error = $"'{text}' is not a bool; write true or false";
-			return null;
-		}
-
-		if (Primitives.IsFloat(primitive))
-		{
-			bool parsed = double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number);
-			if (!parsed || !double.IsFinite(number) || (primitive == Primitive.F32 && Math.Abs(number) > float.MaxValue))
-			{
-				error = $"'{text}' is not a finite {Primitives.Name(primitive)}";
-				return null;
-			}
-			return number;
-		}
-
-		if (!TryParseInteger(text, out BigInteger integer))
-		{
-			error = $"'{text}' is not an integer";
-			return null;
-		}
-		if (integer < Primitives.Min(primitive) || integer > Primitives.Max(primitive))
-		{
-			error = $"{text} does not fit a {Primitives.Name(primitive)}";
-			return null;
-		}
-		return integer;
-	}
-
-	private static bool TryParseInteger(string text, out BigInteger value)
-	{
-		text = text.Replace("_", "");
-		if (text.StartsWith("0x") || text.StartsWith("0X"))
-			return BigInteger.TryParse("0" + text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
-		return BigInteger.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
+		elements.Add(element);
+		return true;
 	}
 }

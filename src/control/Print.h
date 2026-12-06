@@ -1,6 +1,7 @@
 #pragma once
 
 #include "control/Platform.h"
+#include "control/Wire.h"
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
@@ -18,7 +19,7 @@ namespace Control
 	}
 
 	/**
-	 * Prints a value: a bool as true or false, an enum by the name its node's Name gives it, an array as [a,b,c].
+	 * Prints a value: a bool as true or false, an enum by the name its node's Name gives it, an array as [a,b,c], a struct as {a,b,c}.
 	 *
 	 * @param value The value.
 	 */
@@ -37,6 +38,18 @@ namespace Control
 				first = false;
 			}
 			PrintText("]");
+		}
+		else if constexpr (Record<T>)
+		{
+			PrintText("{");
+			bool first = true;
+			T::Each(value, [&first](const auto& member) {
+				if (!first)
+					PrintText(",");
+				Print(member);
+				first = false;
+			});
+			PrintText("}");
 		}
 		else if constexpr (std::is_enum_v<T>)
 			PrintText(Name(value));
