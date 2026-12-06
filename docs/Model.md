@@ -6,21 +6,24 @@ and indentation is only for the reader. A block starts with `vehicle`, `node`, `
 `share`, `commands` or `machine` and runs until the next one; a file starts outside any block.
 
 By convention:
-- **A subfolder per node** holds that node's files: its `.node`, its commands and machines, and the telemetry and
-  shares it sends.
+- **A subfolder per node** holds that node's files: its `.node`, its commands and machines, and the telemetry it
+  sends.
+- **`share/`** holds every share, each named for its route, `<Sender>_to_<Receiver>`, with the nodes' names as
+  their files write them: `Fc_to_Pyro.share` defines `share Fc_to_Pyro -> Pyro`.
 - **The configs root** holds what no one node owns: the services, the vehicle's manifest, the model's constants,
-  enums, typedefs and structs, and any telemetry or share several nodes list.
+  enums, typedefs and structs, and any telemetry several nodes list.
 - **The calcs directory** holds every calc, a recipe no node owns, which any node may instance.
 
 ```
 demo/configs/
-  services.svc  Rocket.manifest  Rocket.const  units.type  Axes.struct
-  fc/        Fc.node  FcCommands.cmd  Flight.sm  FcTelemetry.telem  GimbalCommand.share  FcStatus.share
-  motor/     Motor.node  Drive.sm  MotorTelemetry.telem  MotorStatus.share
-  pyro/      Pyro.node  PyroCommands.cmd  Seq.sm  PyroTelemetry.telem  PyroStatus.share
+  services.svc  Rocket.manifest  Rocket.const  units.type  Axes.struct  BoardInputs.struct  BoardOutputs.struct
+  fc/        Fc.node  FcCommands.cmd  Flight.sm  FcTelemetry.telem  FcRadio.telem  FcLog.telem
+  motor/     Motor.node  Drive.sm  MotorTelemetry.telem
+  pyro/      Pyro.node  PyroCommands.cmd  Seq.sm  PyroTelemetry.telem
   ground/    Ground.node
+  share/     Fc_to_Motor.share  Fc_to_Pyro.share  Motor_to_Fc.share  Pyro_to_Fc.share
 demo/calcs/
-  Vehicle.calc  Nav.calc  Guide.calc  Pid.calc  *Detect.calc  Actuator.calc  Latch.calc  Print.calc
+  Vehicle.calc  Nav.calc  Guide.calc  Pid.calc  *Detect.calc  Actuator.calc  BoardRead.calc  Latch.calc  BoardWrite.calc  Print.calc
 ```
 
 A `.node` file defines a node, and the vehicle's manifest lists the physical nodes, two of `Motor` for the demo's
@@ -36,7 +39,7 @@ two motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 | `<Name>.struct` | one struct of the model's ([Structs and typedefs](#structs-and-typedefs)) |
 | `calcs/<Name>.calc` | one calc; a `.calc` in the configs, or anything else in the calcs, is an error |
 | `<Name>.telem` | one telemetry |
-| `<Name>.share` | one share |
+| `<Sender>_to_<Receiver>.share` | one share, named for its route |
 | `<Name>.cmd` | one commands block, which each node listing it takes |
 | `<Name>.sm` | one state machine, which each node listing it runs |
 | `*.svc` | the services |
@@ -49,6 +52,8 @@ Any other extension is an error.
 service Links      239.255.47.1:47200
 service Telemetry  239.255.47.2:47201
 service Commands   239.255.47.3:47202
+service Radio      239.255.47.4:47203 max 223 sink
+service Log        239.255.47.5:47204 sink
 ```
 
 A service is where frames go: a name, then an IPv4 address and port.
@@ -56,10 +61,15 @@ A service is where frames go: a name, then an IPv4 address and port.
   send to it.
 - **A unicast address** can have one node listening, which binds it.
 - **Ports:** each service has a port of its own, since a socket bound to a port hears every group joined on it.
+- **`max <bytes>`** limits every frame on the service, its header included, as a radio's packet does: a
+  telemetry, share or console frame past it is an error. Every frame also fits the MTU.
+- **`sink`** marks a service no node of the model hears, such as a flash log or a radio whose receiver is outside
+  the model. A telemetry or console on a sink goes to no node, and needs no ground; a share, which names its
+  receivers, cannot go on one.
 
-Every share and every commands block names the service it goes on, and all telemetry goes on the service named
-`Telemetry`. Each node listens on every service that carries a frame for it: the services of the messages it
-receives, and of its commands. A frame on a shared
+Every share and every commands block names the service it goes on, and a telemetry or console goes on the service
+named `Telemetry` unless it names another. Each node listens on every service that carries a frame for it: the
+services of the messages it receives, of the consoles it shows, and of its commands. A frame on a shared
 service meant for another node, its own echo among them, is ignored and not counted.
 
 ## Calcs and nodes
@@ -246,7 +256,7 @@ A typedef, `type <Name> = <type>`, is another name for one primitive, enum or st
 node Motor 100Hz
 
 telemetry MotorTelemetry
-share MotorStatus
+share Motor_to_Fc
 
 calc Actuator
 	Home = Drive.Enabled.home
@@ -304,22 +314,35 @@ telemetry FcTelemetry 100ms
 	Fc.Flight_State Flight.CurrentState
 	Meters          Baro.Altitude
 	Pyro.Seq_State  pyro1.Seq.CurrentState
-	u32             Rx.pyro1.PyroStatus.Count
+	u32             Rx.pyro1.Pyro_to_Fc.Count
 
-# FcStatus.share
-share FcStatus -> Pyro, Ground 20ms on Links
+# share/Fc_to_Pyro.share
+share Fc_to_Pyro -> Pyro 20ms on Links
 	Fc.Flight_State Flight.CurrentState
 	Meters          Baro.Altitude
+
+# FcRadio.telem
+telemetry FcRadio TelemetryPeriod at TelemetryPeriod / 2 on Radio when Flight.Radio.Enabled
+	Fc.Flight_State Flight.CurrentState
+	f32             Nav.Angle.Pitch
+	f32             Nav.Angle.Yaw
 ```
 
-Each telemetry and each share is defined once, in a `.telem` or `.share` file of its own.
-- **A telemetry** goes to every physical node of the node called `Ground`, on the service called `Telemetry`; the
-  model must have both.
+Each telemetry and each share is defined once, in a `.telem` or `.share` file of its own:
+`telemetry <Name> <period> [at <offset>] [on <Service>] [when <gate>]`, or for a share
+`share <Name> -> <receivers> <period> [at <offset>] on <Service> [when <gate>]`.
+- **A telemetry** goes to every physical node of the node called `Ground`, on the service called `Telemetry` unless
+  it names another; the model must have both. On a sink it goes to no node.
 - **A share** goes to the physical nodes after `->`, on the service its `on <Service>` names. A node's name there,
   `-> Motor`, stands for every physical node of it but the sender.
 - **The period** is a time, `20ms` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles.
+- **The offset**, `at 50ms`, is how far into each period it goes, so frames sharing a period can take turns: a time
+  less than the period, a whole number of the sender's cycles. It is 0 when left out.
+- **The gate**, `when Flight.Radio.Enabled`, is a bool field of the sender, a member of one or a copy of a peer's:
+  the frame goes only on cycles it is true, as a radio goes once armed or a log once recording.
 - **Each field is written out**, by its type and full name, once: no wildcards, so the file says exactly what
-  travels. Frame order is line order.
+  travels. Frame order is line order. A field may be one member of a struct field, `Nav.Angle.Pitch`, and its
+  receivers keep a copy of that member alone; a frame cannot carry both a field and a member of it.
 - **The file stands alone.** It names types as a calc does, the model's alone and a node's enum by its node,
   `Fc.Flight_State`, so its frame's schema, hash and size come from the file and the declarations it names,
   whichever node sends it. `ctrlgen --telem` and `--share` render it alone ([Generator.md](Generator.md#one-file-alone)),
@@ -333,23 +356,41 @@ A physical node sends what its node's file lists, so `Fc.node` holds every telem
 node Fc 100Hz
 
 telemetry FcTelemetry
-share FcStatus
+share Fc_to_Pyro
 ```
 
 - **Every definition is listed by some node.** One listed by several, such as a health telemetry, is each one's
   own message, the frame its file defines, sent from that node's fields.
 - **Each node listing it is checked against it:** the node must hold every field the file names, with the type the
   file gives, a typedef's name included, so a rename or retype on the node fails at the file's line.
-- **The message takes the definition's name** under its sender: `fc1.FcStatus`.
+- **The message takes the definition's name** under its sender: `fc1.Fc_to_Pyro`.
 - **A receiver keeps a copy** of each field under the sender's name, `in.fc1.Baro.Altitude`, with the sender's
   type and default. It also gets a receipt per message:
-  - `in.Rx.fc1.FcStatus.Count`
+  - `in.Rx.fc1.Fc_to_Pyro.Count`
   - `.Time`, when it came
   - `.Stamp`, when it was sent
 
   `in.Rx.Rejected` counts frames nothing in the model sent.
 - **A received field can be sent on**: `pyro1.Seq.CurrentState` above forwards what pyro1 told fc1, and the ground
   gets it as `fc1.pyro1.Seq.CurrentState`.
+
+## Consoles
+
+```
+# Pyro.node
+node Pyro 50Hz
+console
+```
+
+A node whose file lists `console` sends what its console is written, a machine's trace or a calc's
+`Control::PrintText`, to the ground as Nighthawk's console frame, as a board with no terminal sends its printf
+([Frames.md](Frames.md#the-console-frame)).
+- **It goes** on the `Telemetry` service unless `console on <Service>` names another, to every physical node of
+  `Ground`, which shows each line after the sender's name, `pyro1: igniter fired`; on a sink it goes to no node.
+- **Each cycle** the node's text since the last cycle goes as one 1423-byte frame, and a cycle with none sends none.
+- **The platform decides** what its console keeps: Linux's writes to the terminal, and keeps a copy for frames only
+  in a node's own exe, which `NodeMain` asks for when the node lists a console. A whole flight in one process keeps
+  none, so its transcript is the terminal's alone.
 
 ## Commands
 

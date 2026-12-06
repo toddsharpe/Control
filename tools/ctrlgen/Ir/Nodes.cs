@@ -168,7 +168,10 @@ public enum Runtime
 	Send,
 	Print,
 	PrintText,
-	Same
+	Same,
+	SendConsole,
+	IsConsole,
+	ShowConsole
 }
 
 //A statement.

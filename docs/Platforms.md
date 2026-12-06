@@ -9,7 +9,7 @@ Everything that touches an operating system or a board lives in `src/platform/<P
 
 | | |
 |---|---|
-| `control/Platform.h` | its definitions of `Init`, `Write` (the console a machine's trace lands on), `GetTime`, `SleepUntil` and `Stopping` |
+| `control/Platform.h` | its definitions of `Init`, `Write` (the console a machine's trace lands on), `ReadConsole` (what the console took, for a node's console frames; nothing where it is a terminal), `GetTime`, `SleepUntil` and `Stopping` |
 | a `Transport` | a link to the model's services: Linux's is `Udp` |
 | `main` | the program's entry: one that runs a node on the platform's link, and one that runs a simulation |
 
@@ -33,6 +33,7 @@ has no other node to choose.
 | File | |
 |---|---|
 | `Platform.cpp` | the monotonic clock, `clock_nanosleep`, stdout, and Ctrl-C and SIGTERM asking a run to stop |
+| `Console.h` | `KeepConsole`, which has stdout keep a copy for a node's console frames, as a board without a terminal sends its console; a node's exe asks for it when its node lists a console |
 | `Udp.h`, `Udp.cpp` | a socket per service the node listens on, joining each multicast group, and one to send to any service |
 | `NodeMain.cpp` | `main` for one node: its exe's program names the node |
 | `Main.cpp` | `main` for a simulation |

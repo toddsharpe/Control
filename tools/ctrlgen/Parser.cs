@@ -234,6 +234,9 @@ public sealed class Parser
 			case "service":
 				ServiceStatement(c);
 				return;
+			case "console":
+				ConsoleStatement(c);
+				return;
 		}
 
 		if (_node != null)
@@ -252,15 +255,37 @@ public sealed class Parser
 			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, enum, const or type, or a block with vehicle, node, struct, calc, telemetry, share, commands or machine");
 	}
 
-	//service <Name> <address>:<port>, a line of its own outside any block.
+	//service <Name> <address>:<port> [max <bytes>] [sink], a line of its own outside any block.
 	private void ServiceStatement(Cursor c)
 	{
 		c.Next("service");
 		string name = c.Word("the service's name");
 		(byte[] address, int port) = c.Endpoint();
+		int max = 0;
+		if (c.Accept("max"))
+		{
+			max = c.Integer("the most bytes a frame on it may have");
+			if (max < Frame.HeaderSize || max > 65507)
+				c.Fail($"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit a datagram's 65507");
+		}
+		bool sink = c.Accept("sink");
 		c.End();
-		Model.Services.Add(new ServiceSyntax(name, address, port, c.Location));
+		Model.Services.Add(new ServiceSyntax(name, address, port, max, sink, c.Location));
 		Enter();
+	}
+
+	//console [on <Service>] in a node's file: the node's console text goes to the ground in console frames.
+	private void ConsoleStatement(Cursor c)
+	{
+		if (_node == null || _node.Manifest)
+			c.Fail("a console goes in its node's file, which every physical node of it shares");
+		c.Next("console");
+		string service = c.Service();
+		c.End();
+		if (_node.Console != null)
+			c.Fail($"{_node.Name} lists its console twice, first at {_node.Console.Location}");
+		_node.Console = new ConsoleSyntax(service, c.Location);
+		_use = null;
 	}
 
 	//vehicle <Name>, alone in its own file: the manifest whose node lines list the vehicle's physical nodes.
@@ -518,7 +543,7 @@ public sealed class Parser
 		list.Add(new ReferenceSyntax(name, c.Location));
 	}
 
-	//telemetry <Name> <period>ns, or share <Name> -> <receiver>[, <receiver>...] <period>ns on <Service>, alone in its own file.
+	//telemetry <Name> <period> [at <offset>] [on <Service>] [when <gate>], or share <Name> -> <receiver>[, <receiver>...] <period> [at <offset>] on <Service> [when <gate>], alone in its own file.
 	private void Definition(Cursor c, bool telemetry)
 	{
 		string kind = telemetry ? "telemetry" : "share";
@@ -539,12 +564,12 @@ public sealed class Parser
 				receivers.Add(c.Word("a receiving node"));
 		}
 		ExprSyntax period = Expression(c);
-		if (telemetry && c.PeekIs("on"))
-			c.Fail($"telemetry always goes on the service named {Resolver.TelemetryService}, so a .telem file names none");
-		string service = telemetry ? null : c.Service();
+		ExprSyntax offset = c.Accept("at") ? Expression(c) : null;
+		string service = c.Service();
+		string gate = c.Accept("when") ? c.Word("the bool field it goes while") : null;
 		c.End();
 
-		MessageSyntax message = new() { Name = name, Receivers = receivers, Period = period, Service = service, Telemetry = telemetry, Location = c.Location };
+		MessageSyntax message = new() { Name = name, Receivers = receivers, Period = period, Offset = offset, Service = service, Gate = gate, Telemetry = telemetry, Location = c.Location };
 		Model.Messages.Add(message);
 		Enter();
 		_message = message;

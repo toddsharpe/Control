@@ -4,8 +4,12 @@ telemetry PyroTelemetry TelemetryPeriod
 	bool            Seq.Igniter.Fire
 	bool            Igniter.Continuity
 	bool            Igniter.Fired
+	f32             Board.In.Bus
+	f32             Board.In.Continuity
+	bool            Board.Out.Arm
+	bool            Board.Out.Fire
 	Fc.Flight_State fc1.Flight.CurrentState
 	u32             Rx.Commands.Valid
 	u32             Rx.Commands.Invalid
-	u32             Rx.fc1.FcStatus.Count
+	u32             Rx.fc1.Fc_to_Pyro.Count
 	u32             Rx.Rejected

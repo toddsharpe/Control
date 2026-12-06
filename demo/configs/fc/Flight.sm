@@ -2,6 +2,8 @@
 machine Flight
 
 output bool Recovery.Beacon
+output bool Radio.Enabled
+output bool Log.Record
 
 trigger go       -> GO
 trigger arm      -> ARM      when Cmd.Arm == true and pyro1.Seq.CurrentState == Armed and motor1.Drive.CurrentState == Ready and motor2.Drive.CurrentState == Ready
@@ -15,18 +17,22 @@ trigger landed   -> LANDED   when Detect.Landed == true
 state Init phase Pad
 	GO -> Pad
 
+# The radio goes on once armed, and off again if disarmed.
 state Pad phase Pad
 	ARM -> Armed
+	at 0 Radio.Enabled = false
 
 # Launch is listed before disarm, so a launch on the cycle the ground disarms still lights the engine.
 state Armed phase Pad
 	LAUNCH -> Ignition
 	DISARM -> Pad
+	at 0 Radio.Enabled = true
 
 # The engine has three seconds to light, or the flight is called off.
 state Ignition phase Ignition
 	LIFTOFF -> Boost
 	NOLIGHT -> Abort
+	at 0 Log.Record = true
 	at 3s timeout NOLIGHT
 
 state Boost phase Boost

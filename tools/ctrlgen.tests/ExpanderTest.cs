@@ -120,7 +120,7 @@ public class ExpanderTest
 		string rendered = Write("model/M.share", "share M -> a Every on S\n\tMeters Height\n");
 		Diagnostics diagnostics = new();
 		var sources = Expander.LoadDeclaring(Path.Combine(_dir, "model"), Path.Combine(_dir, "out", "configs"), rendered, diagnostics);
-		CollectionAssert.AreEqual(new[] { "a.node", "k.const", "units.type" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+		CollectionAssert.AreEqual(new[] { "a.node", "k.const", "services.svc", "units.type" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
 
 		sources.Add(Expander.LoadOne(rendered, ".share", Path.Combine(_dir, "out", "configs"), diagnostics));
 		GeneratorResult result = Generator.Standalone(sources, "T", Generator.DefaultMtu, diagnostics);

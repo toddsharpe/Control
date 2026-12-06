@@ -49,7 +49,7 @@ namespace
 
 void FrameTests()
 {
-	using Data = Check::Alpha1::Data;
+	using Data = Check::Alpha1::Alpha_to_Beta;
 
 	/*
 	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field.
@@ -66,7 +66,7 @@ void FrameTests()
 	Check::Alpha1::Inputs in{};
 	uint8_t frame[Data::SIZE];
 	const uint64_t sequence = Data::SPEC.fragments + 1;
-	Check::Alpha1::PackData(frame, state, in, 0x0102030405060708LL, sequence);
+	Check::Alpha1::PackAlpha_to_Beta(frame, state, in, 0x0102030405060708LL, sequence);
 
 	const uint16_t index = sequence % Data::SPEC.fragments;
 	AssertEqual(frame[0], 0);
@@ -101,9 +101,9 @@ void FrameTests()
 	state.All.Pose.Height = 7.5f;
 	state.Pairs[1].Count = -6;
 	in.Seq.Lamps[1] = 9;
-	Check::Alpha1::PackData(frame, state, in, 0, 0);
+	Check::Alpha1::PackAlpha_to_Beta(frame, state, in, 0, 0);
 
-	Check::Message::Data::Payload payload{};
+	Check::Message::Alpha_to_Beta::Payload payload{};
 	AssertEqual(Control::Get(&frame[Control::HEADER_SIZE], payload), Data::SIZE - Control::HEADER_SIZE);
 	AssertEqual(payload.All.U16, 0x1234);
 	AssertEqual(payload.All.Pose.Height, 7.5f);
@@ -123,14 +123,14 @@ void FrameTests()
 	/*
 	 * Step 6: Inflate every message's schema stream back to its text, as decode.py will.
 	 */
-	schema_inflates<Check::Alpha1::Data>();
+	schema_inflates<Check::Alpha1::Alpha_to_Beta>();
 	schema_inflates<Check::Alpha1::AlphaTelemetry>();
 	schema_inflates<Check::Alpha1::Health>();
-	schema_inflates<Check::Beta1::Back>();
+	schema_inflates<Check::Beta1::Beta_to_Alpha>();
 	schema_inflates<Check::Beta1::BetaTelemetry>();
 	schema_inflates<Check::Beta1::Health>();
-	schema_inflates<Demo::Fc1::FcStatus>();
+	schema_inflates<Demo::Fc1::Fc_to_Pyro>();
 	schema_inflates<Demo::Fc1::FcTelemetry>();
-	schema_inflates<Demo::Pyro1::PyroStatus>();
+	schema_inflates<Demo::Pyro1::Pyro_to_Fc>();
 	schema_inflates<Demo::Pyro1::PyroTelemetry>();
 }

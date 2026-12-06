@@ -63,7 +63,7 @@ public class ResolverTest
 	[TestMethod]
 	public void AFieldIsNamedExactlyAndAMisspellingIsSuggested()
 	{
-		Harness.Fails("'Baro.Altitde' is not a field of a1, which sends M (did you mean 'Baro.Altitude'?)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tf32 Baro.Altitde\n")));
+		Harness.Fails("'Baro.Altitde' is not a field of a1, or a member of one, which sends M (did you mean 'Baro.Altitude'?)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tf32 Baro.Altitde\n")));
 		Harness.Fails("M names 'Count' twice", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n\tu8 Count\n")));
 	}
 

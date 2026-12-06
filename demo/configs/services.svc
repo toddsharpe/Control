@@ -3,3 +3,7 @@
 service Links      239.255.47.1:47200
 service Telemetry  239.255.47.2:47201
 service Commands   239.255.47.3:47202
+
+# Two sinks no node of the model hears: the radio, whose receiver is outside the model and whose packet holds 223 bytes, and the flight computer's log.
+service Radio      239.255.47.4:47203 max 223 sink
+service Log        239.255.47.5:47204 sink

@@ -3,6 +3,7 @@
    0.6 s  fc Pad      m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
    1.0 s  fc Armed    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
    2.0 s  fc Ignition m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+igniter fired
    2.1 s  fc Boost    m1 Active m2 Active pyro Firing  alt    0.2 m  pitch  0.00/ 0.0  yaw  0.38  gimbal  0.00  0.00
    2.4 s  fc Boost    m1 Active m2 Active pyro Firing  alt    2.5 m  pitch  0.04/ 0.0  yaw  0.85  gimbal -0.11 -1.42
    2.7 s  fc Boost    m1 Active m2 Active pyro Spent   alt    7.5 m  pitch  0.24/ 3.0  yaw  0.74  gimbal  2.44 -0.46
@@ -36,17 +37,21 @@ ground1's inputs at the end, by the generated field table:
   fc1.motor2.Drive.CurrentState  Safe
   fc1.motor1.Axis.Position       0
   fc1.motor2.Axis.Position       0
-  fc1.Rx.motor1.MotorStatus.Count 4990
-  fc1.Rx.motor2.MotorStatus.Count 4990
-  fc1.Rx.pyro1.PyroStatus.Count  2495
+  fc1.Rx.motor1.Motor_to_Fc.Count 4990
+  fc1.Rx.motor2.Motor_to_Fc.Count 4990
+  fc1.Rx.pyro1.Pyro_to_Fc.Count  2495
   pyro1.Seq.CurrentState         Spent
   pyro1.Seq.Igniter.Fire         false
-  pyro1.Igniter.Continuity       true
+  pyro1.Igniter.Continuity       false
   pyro1.Igniter.Fired            true
+  pyro1.Board.In.Bus             7.4
+  pyro1.Board.In.Continuity      0
+  pyro1.Board.Out.Arm            false
+  pyro1.Board.Out.Fire           false
   pyro1.fc1.Flight.CurrentState  Landed
   pyro1.Rx.Commands.Valid        1
   pyro1.Rx.Commands.Invalid      0
-  pyro1.Rx.fc1.FcStatus.Count    2491
+  pyro1.Rx.fc1.Fc_to_Pyro.Count  2491
   pyro1.Rx.Rejected              0
   motor1.Drive.CurrentState      Safe
   motor1.Drive.CurrentPhase      Hold
@@ -57,7 +62,7 @@ ground1's inputs at the end, by the generated field table:
   motor1.fc1.Gnc.Gimbal.Pitch    0
   motor1.fc1.Gnc.Gimbal.Yaw      0
   motor1.fc1.Flight.CurrentState Landed
-  motor1.Rx.fc1.GimbalCommand.Count 4981
+  motor1.Rx.fc1.Fc_to_Motor.Count 4981
   motor1.Rx.Rejected             0
   motor2.Drive.CurrentState      Safe
   motor2.Drive.CurrentPhase      Hold
@@ -68,7 +73,7 @@ ground1's inputs at the end, by the generated field table:
   motor2.fc1.Gnc.Gimbal.Pitch    0
   motor2.fc1.Gnc.Gimbal.Yaw      0
   motor2.fc1.Flight.CurrentState Landed
-  motor2.Rx.fc1.GimbalCommand.Count 4981
+  motor2.Rx.fc1.Fc_to_Motor.Count 4981
   motor2.Rx.Rejected             0
   Rx.Rejected                    0
   Rx.fc1.FcTelemetry.Count       500

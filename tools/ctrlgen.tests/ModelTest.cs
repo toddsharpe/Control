@@ -27,7 +27,7 @@ public class ModelTest
 			("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n"),
 			("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")));
 		Message telemetry = result.Model.Messages.Single(i => i.Telemetry);
-		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b1.Seen", "Rx.b1.N.Count" }, telemetry.Fields.Select(i => i.Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b1.Seen", "Rx.b1.N.Count" }, telemetry.Fields.Select(i => i.Path).ToArray());
 	}
 
 	[TestMethod]

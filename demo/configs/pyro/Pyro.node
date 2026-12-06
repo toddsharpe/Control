@@ -1,9 +1,16 @@
-# The pyro board: it lights the engine's igniter when the flight computer calls for ignition.
+# The pyro board: it lights the engine's igniter when the flight computer calls for ignition, reading and driving the igniter through its board, and its console goes to the ground.
 node Pyro 50Hz
 
+console
 commands PyroCommands
 machine Seq
 telemetry PyroTelemetry
-share PyroStatus
+share Pyro_to_Fc
 
+# The board's hardware: read first each cycle, latched, then driven with what the Seq machine decided.
+calc BoardRead
 calc Latch
+	Continuity = Board.In.Continuity
+calc BoardWrite
+	Arm = Seq.Igniter.Arm
+	Fire = Seq.Igniter.Fire

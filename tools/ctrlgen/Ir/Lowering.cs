@@ -172,11 +172,14 @@ public sealed class Lowering
 
 		foreach (Message message in node.Sends)
 		{
-			string to = message.Telemetry ? "the ground as telemetry" : string.Join(" and ", message.Receivers.Select(i => i.Name));
+			string to = message.Receivers.Count == 0 ? "no node" : message.Telemetry ? "the ground as telemetry" : string.Join(" and ", message.Receivers.Select(i => i.Name));
+			string at = message.Slot == 0 ? "" : $", {message.Definition.Offset} ns into each period";
+			string gate = message.Gate == null ? "" : $", while {message.Gate.Path} is true";
 			decls.Add(new ScopeDecl(message.Name, new List<Decl>
 			{
 				new ConstDecl(B(Builtin.Text), "NAME", new Text(message.FullName)),
 				new ConstDecl(B(Builtin.Cycle), "DIVIDER", new Number(message.Divider)),
+				new ConstDecl(B(Builtin.Cycle), "SLOT", new Number(message.Slot)),
 				new ConstDecl(B(Builtin.Size), "SERVICE", ServiceIndex(message.Service)),
 				new ConstDecl(B(Builtin.FrameSpec), "SPEC", new Aggregate(new Expr[]
 				{
@@ -186,7 +189,17 @@ public sealed class Lowering
 					L("FRAGMENTS"),
 					L("SIZE")
 				}))
-			}, $"The {message.Name} frame {node.Name} sends to {to} on {message.Service.Name}, every {message.Period} ns.", true, new UnitType(null, $"{UnitKind.Message}.{message.Name}")));
+			}, $"The {message.Name} frame {node.Name} sends to {to} on {message.Service.Name}, every {message.Period} ns{at}{gate}.", true, new UnitType(null, $"{UnitKind.Message}.{message.Name}")));
+		}
+
+		if (node.ConsoleService != null)
+		{
+			string to = node.ConsoleReceivers.Count == 0 ? "no node" : string.Join(" and ", node.ConsoleReceivers.Select(i => i.Name));
+			decls.Add(new ScopeDecl("Console", new List<Decl>
+			{
+				new ConstDecl(B(Builtin.Size), "SERVICE", ServiceIndex(node.ConsoleService)),
+				new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new Constant(new Symbol(node, null, "NODE_NAME")))
+			}, $"Where {node.Name}'s console frames go, which Control::SendConsole packs what its console took into: to {to} on {node.ConsoleService.Name}.", true));
 		}
 
 		if (node.Commands.Count > 0)
@@ -220,9 +233,9 @@ public sealed class Lowering
 		{
 			List<Stmt> body = new() { Do(Runtime.WriteHeader, L("frame"), new Constant(new Symbol(node, message.Name, "SPEC")), L("now"), L("sequence")) };
 			int offset = Frame.HeaderSize;
-			foreach (Field field in message.Fields)
+			foreach (Wire field in message.Fields)
 			{
-				body.Add(Do(Runtime.Put, new Offset(L("frame"), offset), Access(field)));
+				body.Add(Do(Runtime.Put, new Offset(L("frame"), offset), Wired(field)));
 				offset += field.Type.Size;
 			}
 
@@ -245,11 +258,21 @@ public sealed class Lowering
 				new Eval(new Invoke(new Symbol(node, null, $"Pack{message.Name}"), new Expr[] { L("frame"), L("state"), L("in"), L("now"), new Binary(Op.Divide, L("cycle"), divider) }))
 			};
 			due.Add(Do(Runtime.Send, L("transport"), new Constant(new Symbol(node, message.Name, "SERVICE")), L("frame"), new SizeOf(L("frame"))));
-			send.Add(new If(new Binary(Op.Equal, new Binary(Op.Modulo, L("cycle"), divider), new Number(0)), due));
+			Expr when = new Binary(Op.Equal, new Binary(Op.Modulo, L("cycle"), divider), new Constant(new Symbol(node, message.Name, "SLOT")));
+			if (message.Gate != null)
+				when = new Binary(Op.And, when, Wired(message.Gate));
+			send.Add(new If(when, due));
 		}
+		if (node.ConsoleService != null)
+		{
+			if (send.Count > 0)
+				send.Add(new Gap());
+			send.Add(new Eval(new Call(Runtime.SendConsole, new Expr[] { L("transport"), L("now") }, new UnitType(node, "Console"))));
+		}
+		string console = node.ConsoleService == null ? "" : ", then a console frame of what its console took";
 		decls.Add(new FunctionDecl("Send", B(Builtin.Void),
 			new[] { TransportParam(), new Param(B(Builtin.Cycle), "cycle", $"{node.Name}'s cycle count."), NowParam(), StateParam(node), InputsParam(node) },
-			send, "Sends each message due on a cycle to its service, which carries it to its receivers.", TypeParams: new[] { TransportType }));
+			send, $"Sends each message due on a cycle to its service, which carries it to its receivers{console}.", TypeParams: new[] { TransportType }));
 
 		Param bytes = new(B(Builtin.FrameBytes), "frame", "The frame.");
 		if (node.Commands.Count > 0)
@@ -284,20 +307,35 @@ public sealed class Lowering
 			addressed.Add(new Increment(In("Rx.Rejected")));
 			addressed.Add(new Return(Rejected));
 		}
+		int step = 1;
+		Note Step(string text) => new($"Step {step++}: {text}");
 		List<Stmt> receive = new()
 		{
-			new Note("Step 1: Take a command addressed to this node, and leave one addressed to another."),
+			Step("Take a command addressed to this node, and leave one addressed to another."),
 			new If(new Call(Runtime.IsCommand, new Expr[] { L("frame"), L("length") }), addressed),
-			new Gap(),
-			new Note("Step 2: Take each message this node receives.")
+			new Gap()
 		};
+
+		IEnumerable<Node> heard = _model.Nodes.Where(i => i.ConsoleService != null && node.Listens.Contains(i.ConsoleService) && !node.Consoles.Contains(i));
+		Expr From(Node sender) => new Call(Runtime.IsFor, new Expr[] { L("frame"), new Constant(new Symbol(sender, null, "NODE_NAME")) });
+		if (node.Consoles.Count > 0 || heard.Any())
+		{
+			List<Stmt> show = node.Consoles.Select(i => (Stmt)new If(From(i), new Stmt[] { Do(Runtime.ShowConsole, L("frame")), new Return(Accepted) })).ToList();
+			if (heard.Any())
+				show.Add(new If(heard.Select(From).Aggregate((i, j) => new Binary(Op.Or, i, j)), new Stmt[] { new Return(Ignored) }));
+			receive.Add(Step("Show the console frames of each node whose console comes here, and leave another's."));
+			receive.Add(new If(new Call(Runtime.IsConsole, new Expr[] { L("frame"), L("length") }), show));
+			receive.Add(new Gap());
+		}
+
+		receive.Add(Step("Take each message this node receives."));
 		foreach (Message message in node.Receives)
 		{
 			List<Stmt> take = new();
 			int offset = Frame.HeaderSize;
-			foreach (Field field in message.Fields)
+			foreach (Wire field in message.Fields)
 			{
-				take.Add(Do(Runtime.Get, new Offset(L("frame"), offset), In($"{message.Sender.Name}.{field.Name}")));
+				take.Add(Do(Runtime.Get, new Offset(L("frame"), offset), In($"{message.Sender.Name}.{field.Path}")));
 				offset += field.Type.Size;
 			}
 			take.Add(Do(Runtime.Received, L("frame"), In($"Rx.{message.Sender.Name}.{message.Name}"), L("now")));
@@ -311,12 +349,12 @@ public sealed class Lowering
 		{
 			Expr known = others.Select(i => (Expr)new Call(Runtime.Matches, new Expr[] { L("frame"), L("length"), new Constant(new Symbol(i.Sender, i.Name, "SPEC")) })).Aggregate((i, j) => new Binary(Op.Or, i, j));
 			receive.Add(new Gap());
-			receive.Add(new Note("Step 3: Leave a message the model sends another node on a service this one listens on, its own among them."));
+			receive.Add(Step("Leave a message the model sends another node on a service this one listens on, its own among them."));
 			receive.Add(new If(known, new Stmt[] { new Return(Ignored) }));
 		}
 
 		receive.Add(new Gap());
-		receive.Add(new Note("Step 4: Count anything else, which no node of this model sent."));
+		receive.Add(Step("Count anything else, which no node of this model sent."));
 		receive.Add(new Increment(In("Rx.Rejected")));
 		receive.Add(new Return(Rejected));
 		decls.Add(new FunctionDecl("Receive", B(Builtin.RxResult),
@@ -530,13 +568,16 @@ public sealed class Lowering
 			new ConstDecl(new DataType(U16Type), "FRAGMENTS", new Literal(U16Type, new BigInteger(definition.Fragments))),
 			new ConstDecl(B(Builtin.Size), "SIZE", new Number(definition.FrameSize)),
 			new ConstDecl(B(Builtin.Time), "PERIOD", new Number(definition.Period)),
+			new ConstDecl(B(Builtin.Time), "OFFSET", new Number(definition.Offset)),
 			new RecordDecl("Payload", devices, "The devices the frame carries, each at its default, which Each hands Control::Put and its kin in the frame's order.", true)
 		};
 
-		string what = definition.Telemetry ? "telemetry, which each node listing it sends to the ground" : $"share, which each node listing it sends to {string.Join(" and ", definition.Receivers)} on {definition.Service}";
+		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {definition.Service}" : $"share, which each node listing it sends to {string.Join(" and ", definition.Receivers)} on {definition.Service}";
+		string at = definition.Offset == 0 ? "" : $", {definition.Offset} ns into each period";
+		string gate = definition.Gate == null ? "" : $", while its sender's {definition.Gate} is true";
 		List<Decl> decls = new()
 		{
-			new ScopeDecl(definition.Name, members, $"The {definition.Name} {what}, every {definition.Period} ns.", true),
+			new ScopeDecl(definition.Name, members, $"The {definition.Name} {what}, every {definition.Period} ns{at}{gate}.", true),
 			new CheckDecl(new UnitType(null, $"{definition.Name}.Payload"), definition.PayloadSize)
 		};
 		return new Unit(null, UnitKind.Message, decls, TypeUses(definition.Devices.Select(i => i.Type)), new Definition(UnitKind.Message, definition.Name));
@@ -636,6 +677,7 @@ public sealed class Lowering
 				new ConstDecl(B(Builtin.Size), "INDEX", new Constant(new Symbol(node, null, "INDEX"))),
 				new ConstDecl(new DataType(U32Type), "RATE", new Literal(U32Type, new BigInteger(node.Rate))),
 				new ConstDecl(B(Builtin.Time), "PERIOD", new Number(node.Period)),
+				new ConstDecl(new DataType(BoolType), "CONSOLE", new Literal(BoolType, node.ConsoleService != null)),
 				new ConstDecl(new ViewType(B(Builtin.Service)), "SERVICES", new Constant(new Symbol(null, null, "SERVICES"))),
 				new ConstDecl(new ViewType(B(Builtin.Size)), "LISTENS", new Constant(new Symbol(node, null, "LISTENS"))),
 				new FunctionDecl("Receive", B(Builtin.RxResult), new[] { bytes, length, InputsParam(node, true), NowParam("The time it arrived.") },
@@ -712,10 +754,10 @@ public sealed class Lowering
 				};
 				for (int k = 0; k < message.Fields.Count; k++)
 				{
-					Field field = message.Fields[k];
+					Wire field = message.Fields[k];
 					int i = 0;
 					foreach ((Leaf leaf, object initial) in field.Type.Leaves().Zip(field.Default.Elements))
-						body.Add(new Assign(Reach(Access(field), leaf), new Literal(leaf.Type, Distinct(leaf.Type, initial, k, i++))));
+						body.Add(new Assign(Reach(Wired(field), leaf), new Literal(leaf.Type, Distinct(leaf.Type, initial, k, i++))));
 				}
 				body.Add(new Declare(new BufferType(new Constant(new Symbol(message.Sender, message.Name, "SIZE"))), "frame"));
 				body.Add(new Eval(new Invoke(new Symbol(message.Sender, null, $"Pack{message.Name}"), new Expr[] { L("frame"), L("state"), L("in"), new Number(123), new Number(0) })));
@@ -723,10 +765,10 @@ public sealed class Lowering
 				body.Add(new Declare(InputsType(receiver), "out", Zeroed: true));
 				body.Add(new Declare(B(Builtin.Int), "failures", new Number(0)));
 				body.Add(new If(new Binary(Op.NotEqual, new Invoke(new Symbol(receiver, null, "Receive"), new Expr[] { L("frame"), new SizeOf(L("frame")), L("out"), new Number(456) }), Accepted), new[] { fail }));
-				foreach (Field field in message.Fields)
+				foreach (Wire field in message.Fields)
 				{
-					Expr mirror = new Member(L("out"), $"{message.Sender.Name}.{field.Name}");
-					body.Add(new If(new Not(new Call(Runtime.Same, new[] { mirror, Access(field) })), new[] { fail }));
+					Expr mirror = new Member(L("out"), $"{message.Sender.Name}.{field.Path}");
+					body.Add(new If(new Not(new Call(Runtime.Same, new[] { mirror, Wired(field) })), new[] { fail }));
 				}
 				Expr receipt = new Member(L("out"), $"Rx.{message.Sender.Name}.{message.Name}");
 				Expr wrong = new Binary(Op.Or, new Binary(Op.Or,

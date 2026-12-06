@@ -13,7 +13,8 @@ calcs/: Pid.calc, Nav.calc ...    node Motor ──► motor1, motor2           
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
 a 52-byte header carrying the schema's MD5 and a fragment of the schema itself, so [`tools/decode.py`](tools/decode.py)
-reads any of them knowing nothing in advance. Commands are Nighthawk's command frame.
+reads any of them knowing nothing in advance. Commands are Nighthawk's command frame, and a node's console
+reaches the ground as Nighthawk's console frame.
 
 ## Try it
 
@@ -49,7 +50,7 @@ node Fc 100Hz
 commands FcCommands
 machine Flight
 telemetry FcTelemetry
-share FcStatus
+share Fc_to_Pyro
 calc Pid PitchPid
 	Kp = PidKp
 	Setpoint = Gnc.Target.Pitch
@@ -72,8 +73,8 @@ telemetry FcTelemetry 100ms
 	f32            Gnc.Gimbal.Pitch
 	Pyro.Seq_State pyro1.Seq.CurrentState
 
-# FcStatus.share: every 20 ms
-share FcStatus -> Pyro 20ms on Links
+# share/Fc_to_Pyro.share: every 20 ms, named for its route
+share Fc_to_Pyro -> Pyro 20ms on Links
 	Fc.Flight_State Flight.CurrentState
 
 # FcCommands.cmd, which Fc.node lists as commands FcCommands

@@ -1,4 +1,5 @@
-# Two multicast services and a unicast one, which only alpha listens on.
+# Two multicast services and a unicast one, which only alpha listens on, and a sink no node hears, whose frames hold 100 bytes at most.
 service Links      239.255.48.1:47210
 service Telemetry  239.255.48.2:47211
 service Commands   127.0.0.1:47212
+service Flash      239.255.48.4:47213 max 100 sink

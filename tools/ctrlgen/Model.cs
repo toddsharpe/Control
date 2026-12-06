@@ -73,6 +73,12 @@ public sealed class Service
 
 	public int Port { get; init; }
 
+	//The most bytes a frame on the service may have, its header's among them, or 0 for no limit past the datagram's.
+	public int Max { get; init; }
+
+	//Whether no node of the model hears the service, as a flash log or a radio only something outside the model receives.
+	public bool Sink { get; init; }
+
 	public Location Location { get; init; }
 
 	//The service's place in the model, which a transport addresses it by.
@@ -133,6 +139,15 @@ public sealed class Node
 
 	//The service the ground sends the node's commands on, or null when it takes none.
 	public Service CommandService { get; set; }
+
+	//The service the node's console frames go on, or null when its console stays on it.
+	public Service ConsoleService { get; set; }
+
+	//The physical nodes the node's console frames go to.
+	public List<Node> ConsoleReceivers { get; } = new();
+
+	//The physical nodes whose console frames the node takes and shows.
+	public List<Node> Consoles { get; } = new();
 
 	//Every service carrying a frame for the node, in the model's order, which it listens on.
 	public List<Service> Listens { get; } = new();
@@ -216,7 +231,26 @@ public sealed class Calc
 }
 
 //The node's field a calc instance's input reads, a member of it or one element of either, and the line that wired it.
-public sealed record Wire(Field Field, string Member, IReadOnlyList<int> Indices, Location Location);
+public sealed record Wire(Field Field, string Member, IReadOnlyList<int> Indices, Location Location)
+{
+	//The field, and the member of it when the wire reads one, as a line names it.
+	public string Path => Member == null ? Field.Name : $"{Field.Name}.{Member}";
+
+	//The type the wire reads: the field's, its member's, and an element's when it gives indices.
+	public FieldType Type
+	{
+		get
+		{
+			FieldType type = Field.Type;
+			foreach (string part in Member?.Split('.') ?? System.Array.Empty<string>())
+				type = type.Struct.Members.First(i => i.Name == part).Type;
+			return Indices.Count == 0 ? type : type.Element;
+		}
+	}
+
+	//What the wire's member holds while its field is at its default: the member's slice of the field's default.
+	public Value Default => Value.Part(Field.Type, Field.Default, Member);
+}
 
 //A node's instance of a calc: its name, where it runs in the node's cycle, its params' values, the fields its ports are wired to and the flag that gates it.
 public sealed class CalcUse
@@ -276,10 +310,16 @@ public sealed class MessageDefinition
 	//The time between sends, in nanoseconds.
 	public long Period { get; init; }
 
+	//How far into each period it goes, in nanoseconds.
+	public long Offset { get; init; }
+
+	//The sender's bool field it goes only while, by name, or null for always, which a model resolves on each sender.
+	public string Gate { get; init; }
+
 	//The nodes and physical nodes a share goes to, by name, which a model resolves.
 	public IReadOnlyList<string> Receivers { get; init; }
 
-	//The service a share goes on, by name, which a model resolves.
+	//The service it goes on, by name: a share's, or a telemetry's, Telemetry unless it names another; a model resolves it.
 	public string Service { get; init; }
 
 	public Location Location { get; init; }
@@ -322,8 +362,14 @@ public sealed class Message
 	//The sender's cycles per send.
 	public long Divider => Period / Sender.Period;
 
-	//The sender's field each device is, in the definition's order.
-	public List<Field> Fields { get; set; } = new();
+	//The cycle within each period it goes on, its offset in the sender's cycles.
+	public long Slot => Definition.Offset / Sender.Period;
+
+	//The sender's bool field it goes only while, or null for always.
+	public Wire Gate { get; set; }
+
+	//The sender's field, or member of one, each device is, in the definition's order.
+	public List<Wire> Fields { get; set; } = new();
 
 	public string Schema => Definition.Schema;
 

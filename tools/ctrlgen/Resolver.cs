@@ -33,7 +33,7 @@ public sealed class Resolver
 	private static readonly HashSet<string> Generated = new()
 	{
 		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Send", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
-		"COMMANDS_JSON", "Field", "Command", "Name", "Control"
+		"COMMANDS_JSON", "Field", "Command", "Console", "Name", "Control"
 	};
 
 	//The names a calc's own header declares inside it, which no calc may take.
@@ -93,6 +93,7 @@ public sealed class Resolver
 		resolver.MachineFields(machines);
 		resolver.Gates();
 		resolver.Messages();
+		resolver.Consoles();
 		resolver.MachineLogic(machines);
 		resolver.CalcInputs();
 		resolver.Flags();
@@ -106,6 +107,7 @@ public sealed class Resolver
 	public static Model Standalone(ModelSyntax syntax, string ns, int mtu, Diagnostics diagnostics)
 	{
 		Resolver resolver = new(ns, mtu, diagnostics);
+		resolver.Services(syntax);
 		resolver.Constants(syntax);
 		resolver.Definitions(syntax);
 		resolver.Enums(syntax);
@@ -142,7 +144,7 @@ public sealed class Resolver
 				continue;
 			}
 
-			Service service = new() { Name = s.Name, Address = s.Address, Port = s.Port, Location = s.Location, Index = _model.Services.Count };
+			Service service = new() { Name = s.Name, Address = s.Address, Port = s.Port, Max = s.Max, Sink = s.Sink, Location = s.Location, Index = _model.Services.Count };
 			if (service.Address[0] == 0 || service.Address[0] >= 240)
 				_d.Error(s.Location, $"service '{s.Name}' is at {service.Endpoint}, which no node can listen on");
 			_model.Services.Add(service);
@@ -177,7 +179,7 @@ public sealed class Resolver
 	{
 		foreach (Node node in _model.Nodes)
 		{
-			IEnumerable<Service> carrying = node.Receives.Select(i => i.Service).Append(node.CommandService).Where(i => i != null);
+			IEnumerable<Service> carrying = node.Receives.Select(i => i.Service).Concat(node.Consoles.Select(i => i.ConsoleService)).Append(node.CommandService).Where(i => i != null);
 			node.Listens.AddRange(carrying.Distinct().OrderBy(i => i.Index));
 		}
 
@@ -262,6 +264,7 @@ public sealed class Resolver
 		node.Calcs.AddRange(n.Calcs);
 		node.Telemetry.AddRange(d.Telemetry.Concat(n.Telemetry));
 		node.Shares.AddRange(d.Shares.Concat(n.Shares));
+		node.Console = d.Console;
 		_nodes.Add(node);
 	}
 
@@ -629,13 +632,18 @@ public sealed class Resolver
 				continue;
 			}
 
+			long period = Period(m);
+			if (m.Gate != null)
+				CheckPath(m.Gate, m.Location, "gate");
 			MessageDefinition definition = new()
 			{
 				Name = m.Name,
 				Telemetry = m.Telemetry,
-				Period = Period(m),
+				Period = period,
+				Offset = Offset(m, period),
+				Gate = m.Gate,
 				Receivers = m.Receivers,
-				Service = m.Service,
+				Service = m.Service ?? (m.Telemetry ? TelemetryService : null),
 				Location = m.Location
 			};
 			foreach (DeviceSyntax d in m.Devices)
@@ -673,6 +681,9 @@ public sealed class Resolver
 				_d.Error(m.Location, $"{m.Name} is a {definition.FrameSize}-byte frame, past the {_mtu} bytes a datagram carries");
 			if (definition.Fragments > Frame.MaxFragments)
 				_d.Error(m.Location, $"{m.Name}'s schema needs {definition.Fragments} fragments, past the {Frame.MaxFragments} decode.py accepts");
+			Service service = _model.Services.FirstOrDefault(i => i.Name == definition.Service);
+			if (service is { Max: > 0 } && definition.FrameSize > service.Max)
+				_d.Error(m.Location, $"{m.Name} is a {definition.FrameSize}-byte frame, past the {service.Max} bytes '{service.Name}' carries");
 			_model.MessageDefinitions.Add(definition);
 		}
 	}
@@ -689,6 +700,26 @@ public sealed class Resolver
 			_d.Error(m.Location, $"{m.Name} is sent every '{m.Period}', which is not a time; give it a unit, such as 20ms");
 		else if (time.Nanoseconds <= 0 || time.Nanoseconds > long.MaxValue)
 			_d.Error(m.Location, $"{m.Name} is sent every {time.Nanoseconds} ns; a period is positive");
+		else
+			return (long)time.Nanoseconds;
+		return 0;
+	}
+
+	//How far into each period a telemetry or share goes, in nanoseconds, or 0 once its error is reported.
+	private long Offset(MessageSyntax m, long period)
+	{
+		if (m.Offset == null)
+			return 0;
+
+		object at = _evaluator.Evaluate(m.Offset, out string error);
+		if (at == null)
+			_d.Error(m.Location, $"{m.Name}'s offset: {error}");
+		else if (at is Name name)
+			_d.Error(m.Location, $"{m.Name}'s offset: '{name}' names no constant");
+		else if (at is not Time time)
+			_d.Error(m.Location, $"{m.Name} goes '{m.Offset}' into each period, which is not a time; give it a unit, such as 3ms");
+		else if (time.Nanoseconds < 0 || (period > 0 && time.Nanoseconds >= period))
+			_d.Error(m.Location, $"{m.Name} goes {time.Nanoseconds} ns into each period, which is not within its {period} ns period");
 		else
 			return (long)time.Nanoseconds;
 		return 0;
@@ -1063,7 +1094,7 @@ public sealed class Resolver
 
 				bool read = node.Calcs.Any(i => i.Inputs.Any(w => w.Field == flag))
 					|| node.Machines.Any(m => m.Triggers.Any(t => t.Conditions.Any(c => c.Field == flag)))
-					|| node.Sends.Any(m => m.Fields.Contains(flag));
+					|| node.Sends.Any(m => m.Fields.Any(w => w.Field == flag) || m.Gate?.Field == flag);
 				if (!read)
 					_d.Error(flag.Location, $"phase enables '{block}', which is no calc instance of {node.Name} and which nothing reads{SuggestName(block, node.Calcs.Select(i => i.Name))}");
 			}
@@ -1253,8 +1284,8 @@ public sealed class Resolver
 			settled = true;
 			foreach (Message message in _model.Messages)
 			{
-				List<Field> fields = Expand(message, false);
-				if (!fields.Select(i => i.Name).SequenceEqual(message.Fields.Select(i => i.Name)))
+				List<Wire> fields = Expand(message, false);
+				if (!fields.Select(i => i.Path).SequenceEqual(message.Fields.Select(i => i.Path)))
 				{
 					message.Fields = fields;
 					settled = false;
@@ -1270,7 +1301,70 @@ public sealed class Resolver
 
 		Derive(true);
 		foreach (Message message in _model.Messages)
+		{
 			message.Fields = Expand(message, true);
+			message.Gate = Gate(message);
+		}
+	}
+
+	//The sender's bool field a message goes only while, which may be a member of one or a copy of a peer's, or null for always.
+	private Wire Gate(Message message)
+	{
+		string gate = message.Definition.Gate;
+		if (gate == null)
+			return null;
+
+		Field field = Reach(message.Sender, gate, out string member, out FieldType type);
+		if (field == null)
+		{
+			_d.Error(message.Location, $"{message} goes only while '{gate}', which is not a field of {message.Sender.Name}{Suggest(gate, message.Sender)}");
+			return null;
+		}
+		if (type.Schema != "bool")
+		{
+			_d.Error(message.Location, $"{message} goes only while '{gate}', a {type}; a gate is a bool");
+			return null;
+		}
+		return new Wire(field, member, Array.Empty<int>(), message.Location);
+	}
+
+	//Sends each node's console, when its file lists one, as Nighthawk's console frames: to the ground, or to no node on a sink.
+	private void Consoles()
+	{
+		foreach (NodeSyntax n in _nodes)
+		{
+			Node node = Owner(n);
+			ConsoleSyntax c = n.Console;
+			if (node == null || c == null)
+				continue;
+
+			Service service = c.Service == null ? _model.Services.FirstOrDefault(i => i.Name == TelemetryService) : FindService(c.Service, c.Location, $"{node.Name}'s console");
+			if (service == null)
+			{
+				if (c.Service == null)
+					_d.Error(c.Location, $"a console goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to the .svc file");
+				continue;
+			}
+			if (Frame.ConsoleSize > _mtu)
+				_d.Error(c.Location, $"a console frame is {Frame.ConsoleSize} bytes, past the {_mtu} bytes a datagram carries");
+			if (service.Max > 0 && Frame.ConsoleSize > service.Max)
+				_d.Error(c.Location, $"a console frame is {Frame.ConsoleSize} bytes, past the {service.Max} bytes '{service.Name}' carries");
+			node.ConsoleService = service;
+			if (service.Sink)
+				continue;
+
+			List<Node> grounds = Grounds();
+			if (grounds.Count == 0)
+			{
+				_d.Error(c.Location, $"a console goes to the physical nodes of the node named '{Ground}', and the manifest lists none");
+				continue;
+			}
+			foreach (Node ground in grounds.Where(i => i != node))
+			{
+				node.ConsoleReceivers.Add(ground);
+				ground.Consoles.Add(node);
+			}
+		}
 	}
 
 	//A telemetry or share as the node listing it sends it.
@@ -1283,8 +1377,22 @@ public sealed class Resolver
 			return null;
 		}
 
+		Service service = _model.Services.FirstOrDefault(i => i.Name == m.Service);
+		if (service == null)
+		{
+			if (m.Telemetry && m.Service == TelemetryService)
+				_d.Error(m.Location, $"telemetry goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to the .svc file");
+			else
+				FindService(m.Service, m.Location, m.Name);
+			return null;
+		}
+
 		List<Node> receivers = new();
-		if (m.Telemetry)
+		if (m.Telemetry && service.Sink)
+		{
+			//A sink carries the frame to something outside the model, so no node takes it.
+		}
+		else if (m.Telemetry)
 		{
 			List<Node> grounds = Grounds();
 			if (grounds.Count == 0)
@@ -1298,6 +1406,11 @@ public sealed class Resolver
 				return null;
 			}
 			receivers.AddRange(grounds);
+		}
+		else if (service.Sink)
+		{
+			_d.Error(m.Location, $"share '{m.Name}' goes on '{service.Name}', a sink no node hears; a frame for no node goes as telemetry");
+			return null;
 		}
 		else
 		{
@@ -1347,12 +1460,9 @@ public sealed class Resolver
 			_d.Error(m.Location, $"{full} is sent every {m.Period} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
-
-		Service service = m.Telemetry ? _model.Services.FirstOrDefault(i => i.Name == TelemetryService) : FindService(m.Service, m.Location, m.Name);
-		if (service == null)
+		if (m.Offset % sender.Period != 0)
 		{
-			if (m.Telemetry)
-				_d.Error(m.Location, $"telemetry goes on the service named '{TelemetryService}', and the model has none; add it to the .svc file");
+			_d.Error(m.Location, $"{full} goes {m.Offset} ns into each period, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
 
@@ -1370,9 +1480,9 @@ public sealed class Resolver
 		{
 			foreach (Node receiver in message.Receivers)
 			{
-				foreach (Field source in message.Fields)
+				foreach (Wire source in message.Fields)
 				{
-					string name = $"{message.Sender.Name}.{source.Name}";
+					string name = $"{message.Sender.Name}.{source.Path}";
 					if (made.TryGetValue((receiver, name), out Field other))
 					{
 						if (report)
@@ -1381,7 +1491,7 @@ public sealed class Resolver
 					}
 
 					Field mirror = Reuse(receiver, name, source.Type, source.Default, FieldKind.Mirror, message.Location);
-					mirror.Source = source;
+					mirror.Source = source.Field;
 					mirror.Writer = message;
 					made[(receiver, name)] = mirror;
 				}
@@ -1419,22 +1529,22 @@ public sealed class Resolver
 		return field;
 	}
 
-	//The sender's field each of a message's devices is, in order, each of the type its definition gives it.
-	private List<Field> Expand(Message message, bool report)
+	//The sender's field, or member of one, each of a message's devices is, in order, each of the type its definition gives it.
+	private List<Wire> Expand(Message message, bool report)
 	{
-		List<Field> fields = new();
+		List<Wire> fields = new();
 		foreach (Device device in message.Definition.Devices)
 		{
-			Field field = message.Sender.Find(device.Name);
+			Field field = Reach(message.Sender, device.Name, out string member, out FieldType type);
 			if (field == null)
 			{
 				if (report)
-					_d.Error(device.Location, $"'{device.Name}' is not a field of {message.Sender.Name}, which sends {message.Name}{Suggest(device.Name, message.Sender)}");
+					_d.Error(device.Location, $"'{device.Name}' is not a field of {message.Sender.Name}, or a member of one, which sends {message.Name}{Suggest(device.Name, message.Sender)}");
 				continue;
 			}
-			if (report && field.Type.Schema != device.Type.Schema)
-				_d.Error(device.Location, $"{message.Name} carries '{device.Name}' as a {device.Type}, but {message.Sender.Name}'s is a {field.Type}");
-			fields.Add(field);
+			if (report && type.Schema != device.Type.Schema)
+				_d.Error(device.Location, $"{message.Name} carries '{device.Name}' as a {device.Type}, but {message.Sender.Name}'s is a {type}");
+			fields.Add(new Wire(field, member, Array.Empty<int>(), device.Location));
 		}
 
 		return fields;

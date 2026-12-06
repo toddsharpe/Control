@@ -22,6 +22,16 @@ namespace Control::Platform
 	void Write(const char* const text, const size_t length);
 
 	/**
+	 * Takes what the console was written since the last take, up to a length, which a node's console frames carry to the ground; nothing where the console is a terminal of its own, as Linux's is until a node's exe keeps a copy.
+	 *
+	 * @param[out] text Where the text goes.
+	 * @param capacity The most bytes to take.
+	 *
+	 * @return The bytes taken.
+	 */
+	size_t ReadConsole(char* const text, const size_t capacity);
+
+	/**
 	 * Reads the platform's clock, which every node on one host shares.
 	 *
 	 * @return The time.

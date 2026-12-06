@@ -1,6 +1,7 @@
 #include "control/Node.h"
 #include "control/Run.h"
 #include "control/Time.h"
+#include "platform/Linux/Console.h"
 #include "platform/Linux/Udp.h"
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +36,8 @@ int main(int argc, char** argv)
 		return 1;
 
 	setvbuf(stdout, nullptr, _IOLBF, 0);
+	if constexpr (node_t::CONSOLE)
+		Control::Platform::KeepConsole(true);
 	auto node = Control::MakeNode<node_t>(udp);
 	fprintf(stderr, "%s: %u Hz, listening on", node_t::NAME, node_t::RATE);
 	for (const size_t index : node_t::LISTENS)

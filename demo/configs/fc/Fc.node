@@ -4,8 +4,10 @@ node Fc 100Hz
 commands FcCommands
 machine Flight
 telemetry FcTelemetry
-share GimbalCommand
-share FcStatus
+telemetry FcRadio
+telemetry FcLog
+share Fc_to_Motor
+share Fc_to_Pyro
 
 calc Vehicle
 calc Nav

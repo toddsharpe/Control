@@ -21,6 +21,9 @@ public static class Frame
 
 	//A command frame's length: a 24-byte header and an 8-byte value.
 	public const int CommandSize = 32;
+
+	//A console frame's length whatever its text: Nighthawk's, a 36-byte header and one chunk of text zero-padded to its end.
+	public const int ConsoleSize = 1423;
 }
 
 //A message's schema: the text decode.py reads, its MD5 and the DEFLATE'd stream each frame carries a fragment of.

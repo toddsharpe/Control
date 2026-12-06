@@ -29,7 +29,8 @@ Where each mistake is caught:
 | An exe recipe or the build's exe list out of step with the manifest | `./build.sh`, which rewrites them from it; `tools/manifest.py --check` reports it |
 | A trigger ordering an enum or a bool, or a node's enum hiding the model's | ctrlgen |
 | An enum command's ordinal that no member has | the receiver, which refuses it and counts it invalid |
-| A frame past the MTU | ctrlgen |
+| A frame past the MTU or its service's `max`, a console frame among them | ctrlgen |
+| A share on a sink no node hears, a gate that is not a bool field of the sender, or an offset outside its period or between the sender's cycles | ctrlgen |
 | Two names that collide once dots become underscores | ctrlgen |
 | A share or commands block on no service, telemetry with no `Telemetry` service, two services on one port, or a unicast service two nodes listen on | ctrlgen |
 | A telemetry or share no node lists, one listed but never defined, or two in one file | ctrlgen |

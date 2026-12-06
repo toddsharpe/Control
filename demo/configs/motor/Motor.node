@@ -3,7 +3,7 @@ node Motor 100Hz
 
 machine Drive
 telemetry MotorTelemetry
-share MotorStatus
+share Motor_to_Fc
 
 # Each motor's manifest line wires Command to the gimbal command it tracks and sets Start to where its gimbal rests.
 calc Actuator

@@ -13,7 +13,7 @@ void CalcTests()
 	static_assert(std::is_same_v<decltype(Check::Calc::Descend::Inputs::Cmd_t::Go), const bool&>);
 	static_assert(std::is_same_v<decltype(Check::Calc::Descend::Outputs::All_t::U32), uint32_t&>);
 	static_assert(std::is_same_v<decltype(Check::Calc::Descend::Outputs::Grid), float (&)[2][3]>);
-	static_assert(std::is_same_v<decltype(Check::Calc::Notice::Inputs::Rx_t::alpha1_t::Data_t::Count), const uint32_t&>);
+	static_assert(std::is_same_v<decltype(Check::Calc::Notice::Inputs::Rx_t::alpha1_t::Alpha_to_Beta_t::Count), const uint32_t&>);
 	AssertEqual(cycle.Dt(), 0.01f);
 
 	/*

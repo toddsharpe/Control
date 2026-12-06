@@ -1,0 +1,6 @@
+# Members of struct fields, on a sink, a third of the way into each period, while the beacon is on.
+telemetry AlphaLog 30ms at 10ms on Flash when Seq.Beacon
+	Meters All.Pose.Height
+	u8     All.Pose.Pair.Low
+	i32    Seq.Signal.Count
+	bool   Seq.Beacon

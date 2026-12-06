@@ -2,6 +2,6 @@ telemetry BetaTelemetry 100_000_000ns
 	u32              Count
 	Beta.Watch_State Watch.CurrentState
 	Alpha.Seq_State  alpha1.Seq.CurrentState
-	u32              Rx.alpha1.Data.Count
-	i64              Rx.alpha1.Data.Time
-	i64              Rx.alpha1.Data.Stamp
+	u32              Rx.alpha1.Alpha_to_Beta.Count
+	i64              Rx.alpha1.Alpha_to_Beta.Time
+	i64              Rx.alpha1.Alpha_to_Beta.Stamp

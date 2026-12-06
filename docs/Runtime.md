@@ -12,9 +12,10 @@ uses is apart, in [src/sim](../src/sim) ([Simulation](#simulation)).
 | `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
+| `Console.h` | the console frame, `PackConsole`, `IsConsole`, `SendConsole`, which sends what the platform's console took, and `ShowConsole`, which writes a received one after its sender's name |
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses, a struct as `{a,b}` |
-| `Platform.h` | what a platform defines: `Init`, `Write`, `GetTime`, `SleepUntil` and `Stopping` |
+| `Platform.h` | what a platform defines: `Init`, `Write`, `ReadConsole`, which gives what the console took since last asked or nothing where it is a terminal, `GetTime`, `SleepUntil` and `Stopping` |
 | `Service.h` | `service_t`, a service's name, address and port, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport>`, which runs a generated node on a link |
