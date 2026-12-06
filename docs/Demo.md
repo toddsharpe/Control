@@ -39,7 +39,7 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 |---|---|
 | [demo/configs](../demo/configs) | the model: a subfolder per node type, and the services at the root |
 | [demo/configs/fc](../demo/configs/fc) | the flight computer's nine calc instances, run in this order: `Vehicle`, the simulated rocket and its sensors; `Nav`; `Guide`, which only the Boost phase runs; `PitchPid` and `YawPid`, two instances of `Pid` wired to each axis; and a detector per event, each run only in its phase |
-| [demo/configs/motor](../demo/configs/motor) | both motor controllers' configs: `motors.node.gen` and `motors.sm.gen` write a node and a machine per controller from one loop, both list `MotorTelemetry` and `MotorStatus`, and each instances `Actuator`, wired to the gimbal command it tracks and started where it starts |
+| [demo/configs/motor](../demo/configs/motor) | the `Motor` node type, which sends `MotorTelemetry` and `MotorStatus`, runs the `Drive` machine in `Motor.sm` and instances `Actuator`; and `motors.node`, its two nodes, each wiring `Actuator` to the gimbal command it tracks and starting it where its gimbal rests |
 | [demo/calcs](../demo/calcs) | every calc the nodes instance |
 | [demo/fc](../demo/fc) | the bodies of the flight computer's own calcs: `Vehicle.cpp`, `Gnc.cpp` for navigation and guidance, and `Detect.cpp` |
 | [demo/motor](../demo/motor) | `Actuator`'s body, which both controllers run |

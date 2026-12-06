@@ -25,6 +25,7 @@ public static class ModelJson
 			nodes = model.Nodes.Select(node => new
 			{
 				name = node.Name,
+				type = node.Type?.Name,
 				index = node.Index,
 				rate = node.Rate,
 				listens = node.Listens.Select(i => i.Name),

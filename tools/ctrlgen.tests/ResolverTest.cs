@@ -28,7 +28,7 @@ public class ResolverTest
 	public void ATypeIsAPrimitiveOrAnEnum()
 	{
 		Harness.Fails("'float' is not a type", Harness.Lone("output float X\n"));
-		Harness.Fails("'Mode' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, or <node>.<Enum>, the way a calc names an enum", Harness.Lone("output Mode X\n", "enum Mode { Go Halt }\n"));
+		Harness.Fails("'Mode' is not a type: use bool, u8 to u64, i8 to i64, f32, f64, or <node>.<Enum> or <NodeType>.<Enum>, the way a calc names an enum", Harness.Lone("output Mode X\n", "enum Mode { Go Halt }\n"));
 	}
 
 	[TestMethod]

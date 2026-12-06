@@ -23,8 +23,11 @@ public sealed class Diagnostics
 
 	public bool Failed => _errors.Count > 0;
 
+	//Records a problem once, however many of a type's nodes the line it is on serves.
 	public void Error(Location location, string message)
 	{
-		_errors.Add(new Diagnostic(location, message));
+		Diagnostic diagnostic = new(location, message);
+		if (!_errors.Contains(diagnostic))
+			_errors.Add(diagnostic);
 	}
 }
