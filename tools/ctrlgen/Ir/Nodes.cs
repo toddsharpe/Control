@@ -212,8 +212,8 @@ public sealed record TypedefDecl(AliasType Alias, string Description) : Decl(Des
 //A struct of the model's: its members at their defaults, and the function walking them in a frame's order.
 public sealed record StructDecl(StructType Struct, string Description) : Decl(Description);
 
-//A record of fields, each at its default, grouped by their dotted names.
-public sealed record RecordDecl(string Name, IReadOnlyList<Field> Fields, string Description) : Decl(Description);
+//A record of fields, each at its default, grouped by their dotted names, and with Each set the function walking them in their order.
+public sealed record RecordDecl(string Name, IReadOnlyList<Field> Fields, string Description, bool Each = false) : Decl(Description);
 
 //A record of references to fields held elsewhere, grouped by their dotted names, through which a calc reads or, when Writable, writes them.
 public sealed record ViewDecl(string Name, IReadOnlyList<Field> Fields, bool Writable, string Description) : Decl(Description);
@@ -230,8 +230,8 @@ public sealed record ConstDecl(IrType Type, string Name, Expr Value, string Desc
 //A name for a type within a scope.
 public sealed record AliasDecl(string Name, IrType Type, string Description = null) : Decl(Description);
 
-//A scope of declarations: a type holding static members when Static is set, else a namespace.
-public sealed record ScopeDecl(string Name, IReadOnlyList<Decl> Members, string Description, bool Static) : Decl(Description);
+//A scope of declarations: a type holding static members when Static is set, deriving from Base when one is given, else a namespace.
+public sealed record ScopeDecl(string Name, IReadOnlyList<Decl> Members, string Description, bool Static, IrType Base = null) : Decl(Description);
 
 //A function, generic over its type parameters when it has any; a null body declares one the node's own sources define.
 public sealed record FunctionDecl(string Name, IrType Returns, IReadOnlyList<Param> Params, IReadOnlyList<Stmt> Body, string Description, string ReturnDoc = null, bool Constant = false, bool OneLine = false, IReadOnlyList<TypeParam> TypeParams = null) : Decl(Description);
@@ -258,7 +258,7 @@ public enum ParamMode
 public sealed record Param(IrType Type, string Name, string Doc, ParamMode Mode = ParamMode.In);
 
 //A check, made where the code compiles, that the runtime packs a type in the bytes the generator counted.
-public sealed record CheckDecl(FieldType Type) : Decl((string)null);
+public sealed record CheckDecl(IrType Type, int Size) : Decl((string)null);
 
 //The kinds of unit a node, or the model, generates.
 public enum UnitKind
@@ -274,11 +274,16 @@ public enum UnitKind
 	Services,
 	Model,
 	RoundTrip,
-	Calc
+	Calc,
+	Message,
+	Command
 }
 
-//One generated unit: a node's (null for the model's) declarations of one kind, or a calc's, and the units and calcs it uses.
-public sealed record Unit(Node Node, UnitKind Kind, IReadOnlyList<Decl> Decls, IReadOnlyList<(Node Node, UnitKind Kind)> Uses, Calc Calc = null, IReadOnlyList<Calc> Calcs = null);
+//A file of the model's that stands alone, a calc, a telemetry or share, or a commands block, which generates a header of its own.
+public sealed record Definition(UnitKind Kind, string Name);
+
+//One generated unit: a node's (null for the model's) declarations of one kind, or a definition's, and the units and definitions it uses.
+public sealed record Unit(Node Node, UnitKind Kind, IReadOnlyList<Decl> Decls, IReadOnlyList<(Node Node, UnitKind Kind)> Uses, Definition Definition = null, IReadOnlyList<Definition> Definitions = null);
 
 //The lowered model: every unit.
 public sealed record IrProgram(Model Model, IReadOnlyList<Unit> Units);

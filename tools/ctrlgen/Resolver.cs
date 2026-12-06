@@ -61,6 +61,10 @@ public sealed class Resolver
 	//Each calc instance's lines by local name, which its inputs are wired by once every field exists.
 	private readonly Dictionary<CalcUse, Dictionary<string, BindingSyntax>> _bindings = new();
 
+	//Each machine's file by name, and the machine whose enums each node's physical nodes share, holding only those enums.
+	private readonly Dictionary<string, MachineSyntax> _machines = new();
+	private readonly Dictionary<(NodeDefinition, string), Machine> _shared = new();
+
 	private Resolver(string ns, int mtu, Diagnostics diagnostics)
 	{
 		_d = diagnostics;
@@ -79,19 +83,37 @@ public sealed class Resolver
 		resolver.Nodes();
 		resolver.Enums(syntax);
 		resolver.Types(syntax);
-		List<(MachineSyntax, Machine)> machines = resolver.MachineShells(syntax);
+		resolver.MachineEnums(syntax);
+		List<(MachineSyntax, Machine)> machines = resolver.MachineShells();
+		resolver.MessageDefinitions(syntax);
+		resolver.CommandBlocks(syntax);
 		resolver.Calcs(syntax);
 		resolver.CalcUses();
-		resolver.Commands(syntax);
+		resolver.Commands();
 		resolver.MachineFields(machines);
 		resolver.Gates();
-		resolver.Messages(syntax);
+		resolver.Messages();
 		resolver.MachineLogic(machines);
 		resolver.CalcInputs();
 		resolver.Flags();
 		resolver.Names();
 		resolver.Schemas();
 		resolver.Listens();
+		return resolver._model;
+	}
+
+	//Resolves the files a render of one file reads: that telemetry, share, commands block or calc, and the constants and types the rest define, with no physical node, manifest or service in view.
+	public static Model Standalone(ModelSyntax syntax, string ns, int mtu, Diagnostics diagnostics)
+	{
+		Resolver resolver = new(ns, mtu, diagnostics);
+		resolver.Constants(syntax);
+		resolver.Definitions(syntax);
+		resolver.Enums(syntax);
+		resolver.Types(syntax);
+		resolver.MachineEnums(syntax);
+		resolver.MessageDefinitions(syntax);
+		resolver.CommandBlocks(syntax);
+		resolver.Calcs(syntax);
 		return resolver._model;
 	}
 
@@ -180,7 +202,7 @@ public sealed class Resolver
 				_d.Error(d.Location, $"node '{d.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (Node.Pascal(d.Name) is "Calc" or "Service" or "Program" || d.Name == "Rx")
+			if (Node.Pascal(d.Name) is "Calc" or "Message" or "Command" or "Service" or "Program" || d.Name == "Rx")
 			{
 				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own, {Node.Pascal(d.Name)}");
 				continue;
@@ -407,7 +429,7 @@ public sealed class Resolver
 	}
 
 	//The names the model's own namespace holds, which no enum of the model's may take.
-	private static readonly HashSet<string> ModelReserved = new() { "Name", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "Service", "Calc" };
+	private static readonly HashSet<string> ModelReserved = new() { "Name", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "Service", "Calc", "Message", "Command" };
 
 	//Makes the model's enums, then each node's, which every physical node of it shares.
 	private void Enums(ModelSyntax syntax)
@@ -472,56 +494,96 @@ public sealed class Resolver
 		return type;
 	}
 
-	//Makes each machine and its enums, before any field is typed, so a field can be typed by another node's machine.
-	private List<(MachineSyntax, Machine)> MachineShells(ModelSyntax syntax)
+	//Makes the enums of each machine a node lists in the node's namespace, before any field is typed, so a field, a frame or a calc can be typed by another node's machine.
+	private void MachineEnums(ModelSyntax syntax)
 	{
-		Dictionary<string, MachineSyntax> defined = new();
 		foreach (MachineSyntax m in syntax.Machines)
 		{
 			if (!CheckIdentifier(m.Name, m.Location, "machine name"))
 				continue;
-			if (defined.TryGetValue(m.Name, out MachineSyntax first))
+			if (_machines.TryGetValue(m.Name, out MachineSyntax first))
 			{
 				_d.Error(m.Location, $"machine '{m.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			defined[m.Name] = m;
+			_machines[m.Name] = m;
 		}
 
-		//A node's machine runs on each of its physical nodes, and every one of them shares the machine's enums.
+		foreach (NodeDefinition definition in _model.Definitions)
+		{
+			foreach (ReferenceSyntax r in _definitions[definition].Machines)
+			{
+				if (!_machines.TryGetValue(r.Name, out MachineSyntax m))
+				{
+					_d.Error(r.Location, $"{definition.Name} lists machine '{r.Name}', which no .sm file defines{SuggestName(r.Name, _machines.Keys)}");
+					continue;
+				}
+				if (_shared.ContainsKey((definition, m.Name)))
+					continue;
+
+				List<string> commands = new() { "NoCmd" };
+				foreach (TriggerSyntax t in m.Triggers)
+				{
+					if (!commands.Contains(t.Command))
+						commands.Add(t.Command);
+				}
+				foreach (TransitionSyntax t in m.States.SelectMany(i => i.Transitions))
+				{
+					if (!commands.Contains(t.Command))
+						commands.Add(t.Command);
+				}
+
+				Node owner = definition.Scope;
+				Machine shared = new() { Name = m.Name, Node = owner, Location = m.Location };
+				shared.States = AddEnum(owner, $"{m.Name}_State", m.States.Select(i => i.Name).Distinct().ToList(), m.Location);
+				shared.Commands = AddEnum(owner, $"{m.Name}_Command", commands, m.Location);
+				if (m.Phases.Count > 0)
+				{
+					List<string> phases = new() { "None" };
+					foreach (StateSyntax s in m.States)
+					{
+						if (s.Phase != null && !phases.Contains(s.Phase))
+							phases.Add(s.Phase);
+					}
+					shared.Phases = AddEnum(owner, $"{m.Name}_Phase", phases, m.Location);
+				}
+				_shared[(definition, m.Name)] = shared;
+			}
+		}
+	}
+
+	//Makes each machine on every physical node of each node listing it, sharing the enums its node's namespace holds.
+	private List<(MachineSyntax, Machine)> MachineShells()
+	{
 		List<(MachineSyntax, Machine)> machines = new();
 		HashSet<string> listed = new();
 		foreach (NodeDefinition definition in _model.Definitions)
 		{
 			foreach (ReferenceSyntax r in _definitions[definition].Machines)
 			{
-				if (!defined.TryGetValue(r.Name, out MachineSyntax m))
-				{
-					_d.Error(r.Location, $"{definition.Name} lists machine '{r.Name}', which no .sm file defines{SuggestName(r.Name, defined.Keys)}");
+				if (!_shared.TryGetValue((definition, r.Name), out Machine shared))
 					continue;
-				}
-				listed.Add(m.Name);
+				listed.Add(r.Name);
 
-				Machine shared = null;
+				MachineSyntax m = _machines[r.Name];
 				foreach (Node target in definition.Instances)
 				{
-					Machine machine = MachineShell(m, target, definition.Scope, shared);
+					Machine machine = MachineShell(m, target, shared);
 					if (machine == null)
 						continue;
-					shared ??= machine;
 					target.Machines.Add(machine);
 					machines.Add((m, machine));
 				}
 			}
 		}
 
-		foreach (MachineSyntax m in defined.Values.Where(i => !listed.Contains(i.Name)))
+		foreach (MachineSyntax m in _machines.Values.Where(i => !listed.Contains(i.Name)))
 			_d.Error(m.Location, $"machine '{m.Name}' is listed by no node; add `machine {m.Name}` to the node file of each node that runs it");
 		return machines;
 	}
 
-	//One physical node's machine, its enums made on the owner given or, when one is given, taken from the machine another physical node of its node has.
-	private Machine MachineShell(MachineSyntax m, Node node, Node owner, Machine shared)
+	//One physical node's machine, with the enums its node's namespace holds.
+	private Machine MachineShell(MachineSyntax m, Node node, Machine shared)
 	{
 		if (node.Machines.Any(i => i.Name == m.Name))
 		{
@@ -534,41 +596,154 @@ public sealed class Resolver
 			return null;
 		}
 
-		Machine machine = new() { Name = m.Name, Node = node, After = m.After, Trace = m.Trace, Location = m.Location };
-		if (shared != null)
+		return new Machine
 		{
-			machine.States = shared.States;
-			machine.Commands = shared.Commands;
-			machine.Phases = shared.Phases;
-			return machine;
-		}
+			Name = m.Name,
+			Node = node,
+			After = m.After,
+			Trace = m.Trace,
+			Location = m.Location,
+			States = shared.States,
+			Commands = shared.Commands,
+			Phases = shared.Phases
+		};
+	}
 
-		List<string> commands = new() { "NoCmd" };
-		foreach (TriggerSyntax t in m.Triggers)
+	//Makes each telemetry and share from its file alone: its devices, each typed with no node in view, its period and its frame's schema, which every node listing it sends.
+	private void MessageDefinitions(ModelSyntax syntax)
+	{
+		foreach (MessageSyntax m in syntax.Messages)
 		{
-			if (!commands.Contains(t.Command))
-				commands.Add(t.Command);
-		}
-		foreach (TransitionSyntax t in m.States.SelectMany(i => i.Transitions))
-		{
-			if (!commands.Contains(t.Command))
-				commands.Add(t.Command);
-		}
-
-		machine.States = AddEnum(owner, $"{m.Name}_State", m.States.Select(i => i.Name).Distinct().ToList(), m.Location);
-		machine.Commands = AddEnum(owner, $"{m.Name}_Command", commands, m.Location);
-		if (m.Phases.Count > 0)
-		{
-			List<string> phases = new() { "None" };
-			foreach (StateSyntax s in m.States)
+			string kind = m.Telemetry ? "telemetry" : "share";
+			if (!CheckIdentifier(m.Name, m.Location, $"{kind} name"))
+				continue;
+			MessageDefinition first = _model.MessageDefinitions.FirstOrDefault(i => i.Name == m.Name);
+			if (first != null)
 			{
-				if (s.Phase != null && !phases.Contains(s.Phase))
-					phases.Add(s.Phase);
+				_d.Error(m.Location, $"'{m.Name}' is defined twice, first at {first.Location}");
+				continue;
 			}
-			machine.Phases = AddEnum(owner, $"{m.Name}_Phase", phases, m.Location);
-		}
+			if (m.Name == "Payload")
+			{
+				_d.Error(m.Location, $"{kind} 'Payload' takes the name its header gives the struct of its devices");
+				continue;
+			}
 
-		return machine;
+			MessageDefinition definition = new()
+			{
+				Name = m.Name,
+				Telemetry = m.Telemetry,
+				Period = Period(m),
+				Receivers = m.Receivers,
+				Service = m.Service,
+				Location = m.Location
+			};
+			foreach (DeviceSyntax d in m.Devices)
+			{
+				if (!CheckPath(d.Name, d.Location, "device name"))
+					continue;
+				if (d.Name.Split('.')[0] == "Each")
+				{
+					_d.Error(d.Location, $"device '{d.Name}' starts with Each, which its header names the function walking the devices");
+					continue;
+				}
+				if (definition.Devices.Any(i => i.Name == d.Name))
+				{
+					_d.Error(d.Location, $"{m.Name} names '{d.Name}' twice");
+					continue;
+				}
+				Device group = definition.Devices.FirstOrDefault(i => i.Name.StartsWith(d.Name + ".", StringComparison.Ordinal) || d.Name.StartsWith(i.Name + ".", StringComparison.Ordinal));
+				if (group != null)
+				{
+					_d.Error(d.Location, $"{m.Name} carries '{d.Name}' and '{group.Name}', so one is a field and also the group holding the other");
+					continue;
+				}
+
+				FieldType type = ResolveDefined(d.Type, kind);
+				if (type != null)
+					definition.Devices.Add(new Device(d.Name, type, d.Location));
+			}
+			if (m.Devices.Count == 0)
+				_d.Error(m.Location, $"{m.Name} carries no fields");
+
+			definition.Schema = Schema.Text(definition.Devices);
+			definition.Hash = Schema.Hash(definition.Schema);
+			definition.Stream = Schema.Stream(definition.Schema);
+			if (definition.FrameSize > _mtu)
+				_d.Error(m.Location, $"{m.Name} is a {definition.FrameSize}-byte frame, past the {_mtu} bytes a datagram carries");
+			if (definition.Fragments > Frame.MaxFragments)
+				_d.Error(m.Location, $"{m.Name}'s schema needs {definition.Fragments} fragments, past the {Frame.MaxFragments} decode.py accepts");
+			_model.MessageDefinitions.Add(definition);
+		}
+	}
+
+	//A telemetry's or share's period in nanoseconds, or 0 once its error is reported.
+	private long Period(MessageSyntax m)
+	{
+		object every = _evaluator.Evaluate(m.Period, out string error);
+		if (every == null)
+			_d.Error(m.Location, $"{m.Name}'s period: {error}");
+		else if (every is Name name)
+			_d.Error(m.Location, $"{m.Name}'s period: '{name}' names no constant");
+		else if (every is not Time time)
+			_d.Error(m.Location, $"{m.Name} is sent every '{m.Period}', which is not a time; give it a unit, such as 20ms");
+		else if (time.Nanoseconds <= 0 || time.Nanoseconds > long.MaxValue)
+			_d.Error(m.Location, $"{m.Name} is sent every {time.Nanoseconds} ns; a period is positive");
+		else
+			return (long)time.Nanoseconds;
+		return 0;
+	}
+
+	//Makes each commands block from its file alone: each command typed with no node in view, the value it starts at and the CRC-32 its frames name it by.
+	private void CommandBlocks(ModelSyntax syntax)
+	{
+		foreach (CommandsSyntax c in syntax.Commands)
+		{
+			if (!CheckIdentifier(c.Name, c.Location, "commands name"))
+				continue;
+			CommandBlock first = _model.CommandBlocks.FirstOrDefault(i => i.Name == c.Name);
+			if (first != null)
+			{
+				_d.Error(c.Location, $"commands '{c.Name}' are defined twice, first at {first.Location}");
+				continue;
+			}
+
+			CommandBlock block = new() { Name = c.Name, Service = c.Service, Location = c.Location };
+			foreach (FieldSyntax f in c.Commands)
+			{
+				if (!CheckPath(f.Name, f.Location, "command name"))
+					continue;
+				Command flat = block.Commands.FirstOrDefault(i => i.Flat == f.Name.Replace('.', '_'));
+				if (flat != null)
+				{
+					_d.Error(f.Location, flat.Name == f.Name ? $"commands '{c.Name}' list '{f.Name}' twice" : $"'{f.Name}' and '{flat.Name}' both flatten to {flat.Flat}, which names a command's tag");
+					continue;
+				}
+
+				FieldType type = ResolveDefined(f.Type, "commands block");
+				if (type == null)
+					continue;
+				if (!type.IsScalar)
+				{
+					_d.Error(f.Location, $"command '{f.Name}' is a {type}; a command is one value, a primitive or an enum");
+					continue;
+				}
+
+				Value value = f.Default == null ? Value.Default(type) : Value.Parse(f.Default, type, _evaluator, _d, $"'{f.Name}'");
+				if (value == null)
+					continue;
+
+				uint hash = Schema.Crc32(f.Name);
+				Command other = block.Commands.FirstOrDefault(i => i.Hash == hash);
+				if (other != null)
+				{
+					_d.Error(f.Location, $"commands '{other.Name}' and '{f.Name}' share a CRC-32, so a command frame cannot tell them apart");
+					continue;
+				}
+				block.Commands.Add(new Command(f.Name, type, value, hash, f.Location));
+			}
+			_model.CommandBlocks.Add(block);
+		}
 	}
 
 	//Makes each calc from its file: its params, its ports and what it keeps, each by its local name and typed with no node in view.
@@ -626,7 +801,7 @@ public sealed class Resolver
 			return;
 		}
 
-		FieldType type = ResolveType(t, null);
+		FieldType type = ResolveDefined(t, "calc");
 		if (type == null)
 			return;
 
@@ -895,24 +1070,11 @@ public sealed class Resolver
 		}
 	}
 
-	//Gives each node's physical nodes the commands its file lists, one commands block at most, each block defined once in a file of its own.
-	private void Commands(ModelSyntax syntax)
+	//Gives each node's physical nodes the commands block its file lists, one at most, each command a field under the name the block gives it.
+	private void Commands()
 	{
-		Dictionary<string, CommandsSyntax> defined = new();
-		foreach (CommandsSyntax c in syntax.Commands)
-		{
-			if (!CheckIdentifier(c.Name, c.Location, "commands name"))
-				continue;
-			if (defined.TryGetValue(c.Name, out CommandsSyntax first))
-			{
-				_d.Error(c.Location, $"commands '{c.Name}' are defined twice, first at {first.Location}");
-				continue;
-			}
-			defined[c.Name] = c;
-		}
-
 		HashSet<string> listed = new();
-		List<(CommandsSyntax, Node)> blocks = new();
+		List<(CommandBlock, Node)> blocks = new();
 		foreach (NodeDefinition definition in _model.Definitions)
 		{
 			List<ReferenceSyntax> references = _definitions[definition].Commands;
@@ -921,50 +1083,29 @@ public sealed class Resolver
 			ReferenceSyntax r = references.FirstOrDefault();
 			if (r == null)
 				continue;
-			if (!defined.TryGetValue(r.Name, out CommandsSyntax c))
+			CommandBlock block = _model.CommandBlocks.FirstOrDefault(i => i.Name == r.Name);
+			if (block == null)
 			{
-				_d.Error(r.Location, $"{definition.Name} lists commands '{r.Name}', which no .cmd file defines{SuggestName(r.Name, defined.Keys)}");
+				_d.Error(r.Location, $"{definition.Name} lists commands '{r.Name}', which no .cmd file defines{SuggestName(r.Name, _model.CommandBlocks.Select(i => i.Name))}");
 				continue;
 			}
-			listed.Add(c.Name);
-			blocks.AddRange(definition.Instances.Select(i => (c, i)));
+			listed.Add(block.Name);
+			blocks.AddRange(definition.Instances.Select(i => (block, i)));
 		}
 
-		foreach (CommandsSyntax c in defined.Values.Where(i => !listed.Contains(i.Name)))
-			_d.Error(c.Location, $"commands '{c.Name}' are listed by no node; add `commands {c.Name}` to the node file of each node that takes them");
+		foreach (CommandBlock block in _model.CommandBlocks.Where(i => !listed.Contains(i.Name)))
+			_d.Error(block.Location, $"commands '{block.Name}' are listed by no node; add `commands {block.Name}` to the node file of each node that takes them");
 
-		foreach ((CommandsSyntax c, Node node) in blocks)
+		foreach ((CommandBlock block, Node node) in blocks)
 		{
-			node.CommandService = FindService(c.Service, c.Location, $"{node.Name}'s commands");
-
-			Dictionary<uint, Field> hashes = new();
-			foreach (FieldSyntax f in c.Commands)
+			node.CommandBlock = block;
+			node.CommandService = FindService(block.Service, block.Location, $"{node.Name}'s commands");
+			foreach (Command command in block.Commands)
 			{
-				if (!CheckTopLevel(node, f.Name, f.Location, "command"))
+				if (!CheckTopLevel(node, command.Name, command.Location, "command"))
 					continue;
 
-				FieldType type = ResolveType(f.Type, node);
-				if (type == null)
-					continue;
-				if (!type.IsScalar)
-				{
-					_d.Error(f.Location, $"command '{f.Name}' is a {type}; a command is one value, a primitive or an enum");
-					continue;
-				}
-
-				Value value = f.Default == null ? Value.Default(type) : Value.Parse(f.Default, type, _evaluator, _d, $"'{f.Name}'");
-				if (value == null)
-					continue;
-
-				uint hash = Schema.Crc32(f.Name);
-				if (hashes.TryGetValue(hash, out Field other))
-				{
-					_d.Error(f.Location, $"commands '{other.Name}' and '{f.Name}' share a CRC-32, so a command frame cannot tell them apart");
-					continue;
-				}
-
-				Field field = new() { Name = f.Name, Type = type, Default = value, Kind = FieldKind.Command, Location = f.Location, Node = node, Hash = hash };
-				hashes[hash] = field;
+				Field field = new() { Name = command.Name, Type = command.Type, Default = command.Default, Kind = FieldKind.Command, Location = command.Location, Node = node, Hash = command.Hash };
 				node.Commands.Add(field);
 				node.Inputs.Add(field);
 			}
@@ -1064,22 +1205,9 @@ public sealed class Resolver
 		return field;
 	}
 
-	//Makes a message for each telemetry and share a node's file lists, each defined once in a file of its own.
-	private void Messages(ModelSyntax syntax)
+	//Makes a message for each telemetry and share a node's file lists, each sending its definition's devices from the node's own fields.
+	private void Messages()
 	{
-		Dictionary<string, MessageSyntax> definitions = new();
-		foreach (MessageSyntax m in syntax.Messages)
-		{
-			if (!CheckIdentifier(m.Name, m.Location, m.Telemetry ? "telemetry name" : "share name"))
-				continue;
-			if (definitions.TryGetValue(m.Name, out MessageSyntax first))
-			{
-				_d.Error(m.Location, $"'{m.Name}' is defined twice, first at {first.Location}");
-				continue;
-			}
-			definitions[m.Name] = m;
-		}
-
 		HashSet<string> listed = new();
 		foreach (NodeSyntax n in _nodes)
 		{
@@ -1090,15 +1218,16 @@ public sealed class Resolver
 			foreach ((ReferenceSyntax reference, bool telemetry) in n.Telemetry.Select(i => (i, true)).Concat(n.Shares.Select(i => (i, false))))
 			{
 				string kind = telemetry ? "telemetry" : "share";
-				if (!definitions.TryGetValue(reference.Name, out MessageSyntax m) || m.Telemetry != telemetry)
+				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == reference.Name && i.Telemetry == telemetry);
+				if (definition == null)
 				{
-					IEnumerable<string> names = definitions.Values.Where(i => i.Telemetry == telemetry).Select(i => i.Name);
+					IEnumerable<string> names = _model.MessageDefinitions.Where(i => i.Telemetry == telemetry).Select(i => i.Name);
 					_d.Error(reference.Location, $"{node.Name} lists {kind} '{reference.Name}', which no {(telemetry ? ".telem" : ".share")} file defines{SuggestName(reference.Name, names)}");
 					continue;
 				}
 
-				listed.Add(m.Name);
-				Message message = Declare(m, node, reference.Location);
+				listed.Add(definition.Name);
+				Message message = Declare(definition, node, reference.Location);
 				if (message == null)
 					continue;
 
@@ -1109,10 +1238,10 @@ public sealed class Resolver
 			}
 		}
 
-		foreach (MessageSyntax m in definitions.Values.Where(i => !listed.Contains(i.Name)))
+		foreach (MessageDefinition definition in _model.MessageDefinitions.Where(i => !listed.Contains(i.Name)))
 		{
-			string kind = m.Telemetry ? "telemetry" : "share";
-			_d.Error(m.Location, $"{kind} '{m.Name}' is listed by no node; add `{kind} {m.Name}` to its sender's node file");
+			string kind = definition.Telemetry ? "telemetry" : "share";
+			_d.Error(definition.Location, $"{kind} '{definition.Name}' is listed by no node; add `{kind} {definition.Name}` to its sender's node file");
 		}
 
 		//A message may carry what another delivers, so fields settle over passes; each pass only adds, so the end is the same in any order.
@@ -1145,7 +1274,7 @@ public sealed class Resolver
 	}
 
 	//A telemetry or share as the node listing it sends it.
-	private Message Declare(MessageSyntax m, Node sender, Location listed)
+	private Message Declare(MessageDefinition m, Node sender, Location listed)
 	{
 		string full = $"{sender.Name}.{m.Name}";
 		if (sender.Sends.Any(i => i.Name == m.Name))
@@ -1213,25 +1342,9 @@ public sealed class Resolver
 			}
 		}
 
-		object every = _evaluator.Evaluate(m.Period, out string error);
-		if (every == null)
+		if (m.Period % sender.Period != 0)
 		{
-			_d.Error(m.Location, $"{full}'s period: {error}");
-			return null;
-		}
-		if (every is not Time time)
-		{
-			_d.Error(m.Location, $"{full} is sent every '{m.Period}', which is not a time; give it a unit, such as 20ms");
-			return null;
-		}
-		if (time.Nanoseconds <= 0 || time.Nanoseconds > long.MaxValue || time.Nanoseconds % sender.Period != 0)
-		{
-			_d.Error(m.Location, $"{full} is sent every {time.Nanoseconds} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
-			return null;
-		}
-		if (m.Patterns.Count == 0)
-		{
-			_d.Error(m.Location, $"{m.Name} carries no fields");
+			_d.Error(m.Location, $"{full} is sent every {m.Period} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return null;
 		}
 
@@ -1243,17 +1356,7 @@ public sealed class Resolver
 			return null;
 		}
 
-		return new Message
-		{
-			Name = m.Name,
-			Sender = sender,
-			Receivers = receivers,
-			Period = (long)time.Nanoseconds,
-			Telemetry = m.Telemetry,
-			Service = service,
-			Location = m.Location,
-			Patterns = m.Patterns
-		};
+		return new Message { Definition = m, Sender = sender, Receivers = receivers, Service = service };
 	}
 
 	//Rebuilds every node's mirrors and receipts from the messages' fields, reusing the field a previous pass made for a name.
@@ -1316,25 +1419,21 @@ public sealed class Resolver
 		return field;
 	}
 
-	//The sender's fields a message names, in order, each named exactly.
+	//The sender's field each of a message's devices is, in order, each of the type its definition gives it.
 	private List<Field> Expand(Message message, bool report)
 	{
 		List<Field> fields = new();
-		foreach (PatternSyntax pattern in message.Patterns)
+		foreach (Device device in message.Definition.Devices)
 		{
-			Field field = message.Sender.Find(pattern.Text);
+			Field field = message.Sender.Find(device.Name);
 			if (field == null)
 			{
 				if (report)
-					_d.Error(pattern.Location, $"'{pattern.Text}' is not a field of {message.Sender.Name}, which sends {message.Name}{Suggest(pattern.Text, message.Sender)}");
+					_d.Error(device.Location, $"'{device.Name}' is not a field of {message.Sender.Name}, which sends {message.Name}{Suggest(device.Name, message.Sender)}");
 				continue;
 			}
-			if (fields.Contains(field))
-			{
-				if (report)
-					_d.Error(pattern.Location, $"{message.Name} names '{pattern.Text}' twice");
-				continue;
-			}
+			if (report && field.Type.Schema != device.Type.Schema)
+				_d.Error(device.Location, $"{message.Name} carries '{device.Name}' as a {device.Type}, but {message.Sender.Name}'s is a {field.Type}");
 			fields.Add(field);
 		}
 
@@ -1599,27 +1698,28 @@ public sealed class Resolver
 		}
 	}
 
+	//A frame says only its sender and its schema's hash, and a service carries it to every node listening there.
 	private void Schemas()
 	{
-		foreach (Message message in _model.Messages)
-		{
-			message.Schema = Schema.Text(message.Fields);
-			message.Hash = Schema.Hash(message.Schema);
-			message.Stream = Schema.Stream(message.Schema);
-
-			if (message.FrameSize > _mtu)
-				_d.Error(message.Location, $"{message} is a {message.FrameSize}-byte frame, past the {_mtu} bytes a datagram carries");
-			if (message.Fragments > Frame.MaxFragments)
-				_d.Error(message.Location, $"{message}'s schema needs {message.Fragments} fragments, past the {Frame.MaxFragments} decode.py accepts");
-		}
-
-		//A frame says only its sender and its schema's hash, and a service carries it to every node listening there.
 		foreach (IGrouping<string, Message> group in _model.Messages.GroupBy(i => $"{i.Sender.Name}:{Convert.ToHexString(i.Hash)}"))
 		{
 			List<Message> same = group.ToList();
 			if (same.Count > 1)
 				_d.Error(same[1].Location, $"{same[0]} and {same[1]} carry the same fields, so no node can tell their frames apart");
 		}
+	}
+
+	//A type a file that stands alone names, a node's enum by its node, as Fc.Flight_State, since a physical node's name needs the manifest.
+	private FieldType ResolveDefined(TypeSyntax t, string what)
+	{
+		int dot = t.Name.IndexOf('.');
+		Node physical = dot < 0 ? null : _model.Find(t.Name[..dot]);
+		if (physical != null)
+		{
+			_d.Error(t.Location, $"'{t.Name}': a {what} names a node's enum by its node, as {physical.Definition.Name}.{t.Name[(dot + 1)..]}, so it stands alone");
+			return null;
+		}
+		return ResolveType(t, null);
 	}
 
 	private FieldType ResolveType(TypeSyntax t, Node node)

@@ -12,11 +12,11 @@ public class ManifestTest
 		("net.svc", Harness.Services),
 		("Fc.node", "node Fc 100Hz\nshare Cmd\ncalc Gnc\n"),
 		("Gnc.calc", "calc Gnc\noutput f32 Gimbal\n"),
-		("Cmd.share", "share Cmd -> Motor 10_000_000ns on S\n\tGimbal\n"),
+		("Cmd.share", "share Cmd -> Motor 10_000_000ns on S\n\tf32 Gimbal\n"),
 		("Motor.node", "node Motor 100Hz\ntelemetry Mt\nshare Status\ncalc Drive\n\tCommand = fc1.Gimbal\n"),
 		("Drive.calc", "calc Drive\nparam f32 Start = 0\ninput f32 Command\noutput f32 Position = Start\n"),
-		("Mt.telem", "telemetry Mt 100_000_000ns\n\tPosition\n\tRx.Rejected\n"),
-		("Status.share", "share Status -> Fc 10_000_000ns on S\n\tPosition\n"),
+		("Mt.telem", "telemetry Mt 100_000_000ns\n\tf32 Position\n\tu32 Rx.Rejected\n"),
+		("Status.share", "share Status -> Fc 10_000_000ns on S\n\tf32 Position\n"),
 		("Ground.node", "node Ground 10Hz\n"),
 		("Rocket.manifest", manifest)
 	}.Concat(more).ToArray();
@@ -85,6 +85,6 @@ public class ManifestTest
 		Harness.Fails("a node's machine goes in its node's file, which every physical node of it shares, not the manifest", Model(Rocket.Replace("node Fc\n", "node Fc\nmachine Run\n"), ("Motor.sm", "machine Run\nstate S\n")));
 		Harness.Fails("an enum goes in its node's file, not the manifest", Model(Rocket.Replace("node Fc\n", "node Fc\nenum Mode { A B }\n")));
 		Harness.Fails("node name 'groundstation1' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("node Ground", "node Groundstation"), ("Gs.node", "node Groundstation 10Hz\n")).Where(i => i.Item1 != "Ground.node").ToArray());
-		Harness.Fails("share 'Peer' from motor1 goes to no node", Model("vehicle Rocket\nnode Fc\nnode Motor\nnode Ground\n", ("Peer.share", "share Peer -> Motor 10_000_000ns on S\n\tPosition\n\tRx.Rejected\n\tfc1.Gimbal\n")).Select(i => i.Item1 == "Motor.node" ? (i.Item1, i.Item2.Replace("share Status\n", "share Status\nshare Peer\n")) : i).ToArray());
+		Harness.Fails("share 'Peer' from motor1 goes to no node", Model("vehicle Rocket\nnode Fc\nnode Motor\nnode Ground\n", ("Peer.share", "share Peer -> Motor 10_000_000ns on S\n\tf32 Position\n\tu32 Rx.Rejected\n\tf32 fc1.Gimbal\n")).Select(i => i.Item1 == "Motor.node" ? (i.Item1, i.Item2.Replace("share Status\n", "share Status\nshare Peer\n")) : i).ToArray());
 	}
 }

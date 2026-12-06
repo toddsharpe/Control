@@ -35,4 +35,21 @@ public static class Generator
 		files[$"{dir}/model.json"] = ModelJson.Write(model);
 		return new GeneratorResult(model, files);
 	}
+
+	//Renders the header of each file among the sources that stands alone, a telemetry, share, commands block or calc, from the constants and types the rest declare, with no node or manifest in view.
+	public static GeneratorResult Standalone(IReadOnlyList<SourceFile> sources, string ns, int mtu, Diagnostics diagnostics)
+	{
+		Parser parser = new(diagnostics);
+		foreach (SourceFile source in sources)
+			parser.Parse(source);
+
+		Model model = Resolver.Standalone(parser.Model, ns, mtu, diagnostics);
+		Dictionary<string, string> files = new();
+		if (diagnostics.Failed)
+			return new GeneratorResult(model, files);
+
+		foreach (CppFile file in Codegen.Generate(Lowering.Standalone(model)))
+			files[file.Path] = CppRenderer.Render(file);
+		return new GeneratorResult(model, files);
+	}
 }

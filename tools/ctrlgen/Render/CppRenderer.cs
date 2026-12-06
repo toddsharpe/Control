@@ -52,7 +52,7 @@ public static class CppRenderer
 				break;
 
 			case CppStruct s:
-				w.Open($"struct {s.Name}");
+				w.Open(s.Base == null ? $"struct {s.Name}" : $"struct {s.Name} : {s.Base}");
 				Members(w, s.Members);
 				w.Close(s.Declarator != null ? $" {s.Declarator};" : ";");
 				break;

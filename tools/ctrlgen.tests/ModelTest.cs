@@ -9,7 +9,7 @@ public class ModelTest
 	[TestMethod]
 	public void AReceiverGetsTheSendersFieldsUnderItsNameAndACountPerMessage()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tBaro.Altitude\n\tCount\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tf32 Baro.Altitude\n\tu8 Count\n")));
 		Node b = result.Model.Find("b1");
 		Field copy = b.Find("a1.Count");
 		Assert.AreEqual(FieldKind.Mirror, copy.Kind);
@@ -23,9 +23,9 @@ public class ModelTest
 	public void ATelemetryCarriesTheFieldsItNamesInOrderOwnAndReceivedAlike()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\nshare M\n", "share N\n",
-			("At.telem", "telemetry At 100_000_000ns\n\tCount\n\tBaro.Altitude\n\tb1.Seen\n\tRx.b1.N.Count\n"),
-			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"),
-			("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
+			("At.telem", "telemetry At 100_000_000ns\n\tu8 Count\n\tf32 Baro.Altitude\n\tbool b1.Seen\n\tu32 Rx.b1.N.Count\n"),
+			("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n"),
+			("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")));
 		Message telemetry = result.Model.Messages.Single(i => i.Telemetry);
 		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b1.Seen", "Rx.b1.N.Count" }, telemetry.Fields.Select(i => i.Name).ToArray());
 	}
@@ -34,8 +34,8 @@ public class ModelTest
 	public void AForwardedFieldSettlesWhateverOrderTheMessagesAreIn()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\n", "share N\n",
-			("At.telem", "telemetry At 100_000_000ns\n\tb1.Seen\n"),
-			("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
+			("At.telem", "telemetry At 100_000_000ns\n\tbool b1.Seen\n"),
+			("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")));
 		Assert.IsNotNull(result.Model.Find("ground1").Find("a1.b1.Seen"));
 	}
 

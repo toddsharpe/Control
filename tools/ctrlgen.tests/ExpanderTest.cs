@@ -108,6 +108,30 @@ public class ExpanderTest
 		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message.Contains("'a.node' is not a calc; the calcs directory holds only .calc and .calc.gen files")));
 	}
 
+	[TestMethod]
+	public void ARenderOfOneFileReadsItAndOnlyTheConfigsDeclaringConstantsAndTypes()
+	{
+		Write("model/services.svc", "service S 239.255.1.1:40000\n");
+		Write("model/t.manifest", "vehicle T\nnode a\n");
+		Write("model/a.node", "node a 10Hz\nshare M\n");
+		Write("model/k.const", "const Every = 20ms\n");
+		Write("model/units.type.gen", "#!/bin/sh\necho 'type Meters = f32'\n", true);
+		Write("model/N.share", "share N -> a Every on S\n\tu8 Count\n");
+		string rendered = Write("model/M.share", "share M -> a Every on S\n\tMeters Height\n");
+		Diagnostics diagnostics = new();
+		var sources = Expander.LoadDeclaring(Path.Combine(_dir, "model"), Path.Combine(_dir, "out", "configs"), rendered, diagnostics);
+		CollectionAssert.AreEqual(new[] { "a.node", "k.const", "units.type" }, sources.Select(i => Path.GetFileName(i.Name)).ToArray());
+
+		sources.Add(Expander.LoadOne(rendered, ".share", Path.Combine(_dir, "out", "configs"), diagnostics));
+		GeneratorResult result = Generator.Standalone(sources, "T", Generator.DefaultMtu, diagnostics);
+		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
+		CollectionAssert.AreEqual(new[] { "t/message/M.h" }, result.Files.Keys.ToArray());
+
+		Diagnostics wrong = new();
+		Assert.IsNull(Expander.LoadOne(rendered, ".telem", Path.Combine(_dir, "out", "configs"), wrong));
+		StringAssert.Contains(wrong.Errors.Single().Message, "'M.share' is not a .telem file");
+	}
+
 	//Loads the test's configs and calcs, as ctrlgen does a model's.
 	private System.Collections.Generic.List<SourceFile> Load(Diagnostics diagnostics) =>
 		Expander.Load(Path.Combine(_dir, "model"), Path.Combine(_dir, "out", "configs"), diagnostics, Path.Combine(_dir, "calcs"), Path.Combine(_dir, "out", "calcs"));

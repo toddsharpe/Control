@@ -1,9 +1,11 @@
 #include "Asserts.h"
 #include "check/Model.h"
 #include "control/Frame.h"
+#include "control/Wire.h"
 #include "demo/Model.h"
 #include <cstring>
 #include <string>
+#include <type_traits>
 #include <zlib.h>
 
 namespace
@@ -93,7 +95,33 @@ void FrameTests()
 	Assert(!Control::Matches(frame, sizeof(frame), Data::SPEC));
 
 	/*
-	 * Step 4: Inflate every message's schema stream back to its text, as decode.py will.
+	 * Step 4: Take a frame's payload into the struct the share's own header declares, and pack the same bytes back from it, as code built without the model can.
+	 */
+	state.All.U16 = 0x1234;
+	state.All.Pose.Height = 7.5f;
+	state.Pairs[1].Count = -6;
+	in.Seq.Lamps[1] = 9;
+	Check::Alpha1::PackData(frame, state, in, 0, 0);
+
+	Check::Message::Data::Payload payload{};
+	AssertEqual(Control::Get(&frame[Control::HEADER_SIZE], payload), Data::SIZE - Control::HEADER_SIZE);
+	AssertEqual(payload.All.U16, 0x1234);
+	AssertEqual(payload.All.Pose.Height, 7.5f);
+	AssertEqual(payload.Pairs[1].Count, -6);
+	AssertEqual(payload.Seq.Lamps[1], 9);
+	uint8_t packed[Data::SIZE - Control::HEADER_SIZE];
+	Control::Put(packed, payload);
+	AssertEqual(memcmp(packed, &frame[Control::HEADER_SIZE], sizeof(packed)), 0);
+
+	/*
+	 * Step 5: Send one frame per telemetry whatever node sends it, so alpha1's and beta1's Health share a schema and only their names tell them apart.
+	 */
+	static_assert(std::is_base_of_v<Check::Message::Health, Check::Alpha1::Health> && std::is_base_of_v<Check::Message::Health, Check::Beta1::Health>);
+	Assert(Check::Alpha1::Health::SPEC.hash == Check::Beta1::Health::SPEC.hash);
+	Assert(Check::Alpha1::Health::SPEC.node != Check::Beta1::Health::SPEC.node);
+
+	/*
+	 * Step 6: Inflate every message's schema stream back to its text, as decode.py will.
 	 */
 	schema_inflates<Check::Alpha1::Data>();
 	schema_inflates<Check::Alpha1::AlphaTelemetry>();

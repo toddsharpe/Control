@@ -1,13 +1,13 @@
 # What each motor controller tells the ground, ten times a second.
 telemetry MotorTelemetry TelemetryPeriod
-	Drive.CurrentState
-	Drive.CurrentPhase
-	Axis.Position
-	Axis.Velocity
-	Axis.Current
-	Axis.Homed
-	fc1.Gnc.Gimbal.Pitch
-	fc1.Gnc.Gimbal.Yaw
-	fc1.Flight.CurrentState
-	Rx.fc1.GimbalCommand.Count
-	Rx.Rejected
+	Motor.Drive_State Drive.CurrentState
+	Motor.Drive_Phase Drive.CurrentPhase
+	f32               Axis.Position
+	f32               Axis.Velocity
+	f32               Axis.Current
+	bool              Axis.Homed
+	f32               fc1.Gnc.Gimbal.Pitch
+	f32               fc1.Gnc.Gimbal.Yaw
+	Fc.Flight_State   fc1.Flight.CurrentState
+	u32               Rx.fc1.GimbalCommand.Count
+	u32               Rx.Rejected

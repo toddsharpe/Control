@@ -27,7 +27,7 @@ public class StructTest
 	[TestMethod]
 	public void AStructIsPackedMemberByMemberAndGeneratedWithAFunctionWalkingThem()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\ncalc P\n", ("P.calc", "calc P\noutput Pose Pose\noutput Vec[2] Path = { { 5, 6 }, { 7, 8 } }\n"), ("At.telem", "telemetry At 100ms\n\tPose\n\tPath\n")).Concat(Types).ToArray());
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\ncalc P\n", ("P.calc", "calc P\noutput Pose Pose\noutput Vec[2] Path = { { 5, 6 }, { 7, 8 } }\n"), ("At.telem", "telemetry At 100ms\n\tPose Pose\n\tVec[2] Path\n")).Concat(Types).ToArray());
 		Field pose = result.Model.Find("a1").Find("Pose");
 		Assert.AreEqual(8 + 4 + 4 + 2, pose.Type.Size);
 		CollectionAssert.AreEqual(new object[] { 1.0, 0.0, 2.5, 1, new BigInteger(3), new BigInteger(4) }, pose.Default.Elements.ToArray());
@@ -103,7 +103,7 @@ public class StructTest
 
 		Harness.Fails("command 'Cmd.Aim' is a Vec; a command is one value, a primitive or an enum", Harness.Model(("a.cmd", "commands a on C\nVec Cmd.Aim\n")).Concat(Types).ToArray());
 		GeneratorResult meters = Harness.Clean(Harness.Model(("a.cmd", "commands a on C\nMeters Cmd.Floor = 3\n")).Concat(Types).ToArray());
-		StringAssert.Contains(meters.Files["t/a1/Specs.h"], "using type = ::T::Meters;");
+		StringAssert.Contains(meters.Files["t/command/a.h"], "using type = ::T::Meters;");
 	}
 
 	[TestMethod]

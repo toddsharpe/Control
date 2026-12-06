@@ -12,8 +12,8 @@ public abstract record CppDecl(CppDox Dox);
 
 public sealed record CppNamespace(string Name, IReadOnlyList<CppDecl> Members, CppDox Dox) : CppDecl(Dox);
 
-//A struct; a Declarator names the member a nested struct also declares, as in struct Baro_t { ... } Baro;.
-public sealed record CppStruct(string Name, IReadOnlyList<CppDecl> Members, CppDox Dox, string Declarator = null) : CppDecl(Dox);
+//A struct, deriving from Base when one is given; a Declarator names the member a nested struct also declares, as in struct Baro_t { ... } Baro;.
+public sealed record CppStruct(string Name, IReadOnlyList<CppDecl> Members, CppDox Dox, string Declarator = null, string Base = null) : CppDecl(Dox);
 
 public sealed record CppEnum(string Name, string Underlying, IReadOnlyList<string> Members, CppDox Dox) : CppDecl(Dox);
 

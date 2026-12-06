@@ -1,11 +1,11 @@
 # What the pyro board tells the ground, ten times a second.
 telemetry PyroTelemetry TelemetryPeriod
-	Seq.CurrentState
-	Seq.Igniter.Fire
-	Igniter.Continuity
-	Igniter.Fired
-	fc1.Flight.CurrentState
-	Rx.Commands.Valid
-	Rx.Commands.Invalid
-	Rx.fc1.FcStatus.Count
-	Rx.Rejected
+	Pyro.Seq_State  Seq.CurrentState
+	bool            Seq.Igniter.Fire
+	bool            Igniter.Continuity
+	bool            Igniter.Fired
+	Fc.Flight_State fc1.Flight.CurrentState
+	u32             Rx.Commands.Valid
+	u32             Rx.Commands.Invalid
+	u32             Rx.fc1.FcStatus.Count
+	u32             Rx.Rejected

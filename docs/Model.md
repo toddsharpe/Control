@@ -190,8 +190,8 @@ An enum is a type like any other: a field, a calc's port or param, a machine's o
 each frame names it in its schema.
 - **The model's own**, in a `.enum` file of its own at the configs root, is named alone anywhere: `Band`. A node's
   enum may not take its name, since it would hide it.
-- **A node's**, its machines' among them, is named alone in the node's own lines and as `<Node>.<Enum>` elsewhere,
-  a calc among them: `Fc.Mode`. Every physical node of the node shares it
+- **A node's**, its machines' among them, is named alone in its node's machines and as `<Node>.<Enum>` elsewhere,
+  a calc, telemetry, share or commands block among them: `Fc.Mode`. Every physical node of the node shares it
   ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 - **A machine's** states, commands and phases are its node's enums `<Machine>_State`,
   `<Machine>_Command` and `<Machine>_Phase`.
@@ -285,7 +285,8 @@ many of it the vehicle has.
   every frame's header carries it.
 - **Shared enums:** a node's enums, its machines' among them, are declared once, in the node's own namespace, so
   `Motor.Drive_State` is every motor's state. A calc reads any motor's with one input type, and frames carry the
-  enum as `Motor.Drive_State`. A physical node's name finds them too, as `motor1.Drive_State`.
+  enum as `Motor.Drive_State`. In a machine a physical node's name finds them too, as `motor1.Drive_State`, but a
+  calc, telemetry, share or commands block stands alone, so it names them by their node.
 - **Names:** a node's name is a namespace of its own, and so is each physical node's.
 - **Checks:** each physical node is checked as if written out in full. An error on a line of its node's file is
   reported at that line, once for all its physical nodes unless it names the one it is about. A node in no
@@ -300,15 +301,15 @@ many of it the vehicle has.
 ```
 # FcTelemetry.telem
 telemetry FcTelemetry 100ms
-	Flight.CurrentState
-	Baro.Altitude
-	pyro.Seq.CurrentState
-	Rx.pyro.PyroStatus.Count
+	Fc.Flight_State Flight.CurrentState
+	Meters          Baro.Altitude
+	Pyro.Seq_State  pyro1.Seq.CurrentState
+	u32             Rx.pyro1.PyroStatus.Count
 
 # FcStatus.share
-share FcStatus -> pyro, ground 20ms on Links
-	Flight.CurrentState
-	Baro.Altitude
+share FcStatus -> Pyro, Ground 20ms on Links
+	Fc.Flight_State Flight.CurrentState
+	Meters          Baro.Altitude
 ```
 
 Each telemetry and each share is defined once, in a `.telem` or `.share` file of its own.
@@ -317,8 +318,12 @@ Each telemetry and each share is defined once, in a `.telem` or `.share` file of
 - **A share** goes to the physical nodes after `->`, on the service its `on <Service>` names. A node's name there,
   `-> Motor`, stands for every physical node of it but the sender.
 - **The period** is a time, `20ms` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles.
-- **Each field is written out**, by its full name, once: no wildcards, so the file says exactly what travels.
-  Frame order is line order.
+- **Each field is written out**, by its type and full name, once: no wildcards, so the file says exactly what
+  travels. Frame order is line order.
+- **The file stands alone.** It names types as a calc does, the model's alone and a node's enum by its node,
+  `Fc.Flight_State`, so its frame's schema, hash and size come from the file and the declarations it names,
+  whichever node sends it. `ctrlgen --telem` and `--share` render it alone ([Generator.md](Generator.md#one-file-alone)),
+  to `message/FcTelemetry.h`, with a `Payload` struct of its fields that `Control::Put` and `Get` pack and read.
 - **No two of a sender's frames may carry the same fields**, since a frame names only its sender and its schema's
   hash.
 
@@ -332,17 +337,19 @@ share FcStatus
 ```
 
 - **Every definition is listed by some node.** One listed by several, such as a health telemetry, is each one's
-  own message, made from that node's fields.
-- **The message takes the definition's name** under its sender: `fc.FcStatus`.
-- **A receiver keeps a copy** of each field under the sender's name, `in.fc.Baro.Altitude`, with the sender's
+  own message, the frame its file defines, sent from that node's fields.
+- **Each node listing it is checked against it:** the node must hold every field the file names, with the type the
+  file gives, a typedef's name included, so a rename or retype on the node fails at the file's line.
+- **The message takes the definition's name** under its sender: `fc1.FcStatus`.
+- **A receiver keeps a copy** of each field under the sender's name, `in.fc1.Baro.Altitude`, with the sender's
   type and default. It also gets a receipt per message:
-  - `in.Rx.fc.FcStatus.Count`
+  - `in.Rx.fc1.FcStatus.Count`
   - `.Time`, when it came
   - `.Stamp`, when it was sent
 
   `in.Rx.Rejected` counts frames nothing in the model sent.
-- **A received field can be sent on**: `pyro.Seq.CurrentState` above forwards what pyro told fc, and the ground
-  gets it as `fc.pyro.Seq.CurrentState`.
+- **A received field can be sent on**: `pyro1.Seq.CurrentState` above forwards what pyro1 told fc1, and the ground
+  gets it as `fc1.pyro1.Seq.CurrentState`.
 
 ## Commands
 
@@ -359,7 +366,8 @@ commands FcCommands
 
 Each command is a channel the ground sets by name: one primitive or one enum, or a typedef of one, no array or
 struct, held in `in.Cmd.Arm`
-until the next. An enum command travels as its ordinal, and `tools/command.py` takes a member's name for it. A
+until the next. A commands block stands alone, as a telemetry does, so it names a node's enum by its node, and
+`ctrlgen --cmd` renders its tags alone, to `command/FcCommands.h`. An enum command travels as its ordinal, and `tools/command.py` takes a member's name for it. A
 commands block is defined once, in a `.cmd` file of its own, on the service the ground sends them to, and a node
 lists the one block it takes. Each of its physical nodes gets
 `in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `Control::SendCommand` packs a frame from.
