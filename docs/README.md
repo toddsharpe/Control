@@ -33,6 +33,7 @@ Where each mistake is caught:
 | Two names that collide once dots become underscores | ctrlgen |
 | A share or commands block on no service, telemetry with no `Telemetry` service, two services on one port, or a unicast service two nodes listen on | ctrlgen |
 | A telemetry or share no node lists, one listed but never defined, or two in one file | ctrlgen |
+| A field a telemetry or share names that a node listing it lacks, or holds as another type | ctrlgen, at the file's line |
 | A period that is not a whole number of the sender's cycles | ctrlgen |
 | A broken state machine: an unreachable state, a command no state acts on | ctrlgen, as Orion checks one |
 | A calc's code misspelling a field or using it as the wrong type | the C++ compiler |

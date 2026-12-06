@@ -14,7 +14,7 @@ public class EnumTest
 	[TestMethod]
 	public void AModelEnumIsNamedAloneByAnyNodeOrCalcAndTravelsByItsOwnName()
 	{
-		GeneratorResult result = Harness.Clean(Model(("At.telem", "telemetry At 100_000_000ns\n\tLevel\n"), ("a.node", "node x 10Hz\ntelemetry At\ncalc C\n\tStart = Low\n")));
+		GeneratorResult result = Harness.Clean(Model(("At.telem", "telemetry At 100_000_000ns\n\tBand Level\n"), ("a.node", "node x 10Hz\ntelemetry At\ncalc C\n\tStart = Low\n")));
 		EnumType band = result.Model.Enums.Single();
 		Assert.IsNull(band.Owner);
 		Assert.AreSame(band, result.Model.Find("a1").Find("Level").Type.Enum);
@@ -57,13 +57,13 @@ public class EnumTest
 	public void AMachineWritesAnEnumAndATriggerComparesOneOrABoolOnlyForEquality()
 	{
 		const string machine = "machine M\noutput Band Gear = Low\ntrigger up -> UP when Level != Low and Seen == true\nstate Down\n\tUP -> Up\nstate Up\n\tat 0 Gear = High\n";
-		GeneratorResult result = Harness.Clean(Model(("a.sm", machine), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
+		GeneratorResult result = Harness.Clean(Model(("a.sm", machine), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")).Select(Listed).ToArray());
 		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.M.Gear = ::T::Band::High;");
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "state.Level != ::T::Band::Low");
 
-		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Model(("a.sm", machine.Replace("Level != Low", "Level > Low")), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
-		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Model(("a.sm", machine.Replace("Seen == true", "Seen <= true")), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")).Select(Listed).ToArray());
+		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Model(("a.sm", machine.Replace("Level != Low", "Level > Low")), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")).Select(Listed).ToArray());
+		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Model(("a.sm", machine.Replace("Seen == true", "Seen <= true")), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")).Select(Listed).ToArray());
 	}
 
 	//The model with b sharing a its Seen, which a1's machine reads as b1.Seen.

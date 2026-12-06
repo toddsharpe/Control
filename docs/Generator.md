@@ -4,9 +4,28 @@
 
 ```
 ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <Namespace> [--mtu <bytes>]
+ctrlgen --telem|--share|--cmd|--calc <file> [<configs-dir>] -o <out-dir> -n <Namespace> [--mtu <bytes>]
 ```
 
 The calcs are read from `--calcs`, or by default from the `calcs` directory beside the configs, when there is one.
+
+## One file alone
+
+A telemetry, share, commands block or calc stands alone: its file types everything it names, so its header needs
+no node, manifest or service. `--telem`, `--share`, `--cmd` and `--calc` each render that one file to the header
+the whole model writes for it, byte for byte:
+
+```
+ctrlgen --telem demo/configs/fc/FcTelemetry.telem demo/configs -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
+ctrlgen --cmd demo/configs/fc/FcCommands.cmd -o build/gen -n Demo                     # needs no configs: it names only primitives
+```
+
+- **The configs directory** is optional. ctrlgen reads from it only the files that declare constants and types: the
+  `.const`, `.type`, `.enum` and `.struct` files, and the `.node` and `.sm` files whose enums a file may name, as
+  `Fc.Flight_State`. A file naming only primitives and numbers needs none.
+- **Only the file is checked**, and the declarations it names; a share's receivers and service are names until a
+  node lists it. Every node listing it is checked against it when the whole model builds.
+- **It writes only that header**, which includes the type headers the whole model writes for what it names.
 
 It writes `<out-dir>/<namespace>/`, the namespace lowercased, and the build includes it as `"demo/fc1/Node.h"`.
 
@@ -18,6 +37,8 @@ Every namespace is PascalCase, as C#'s are, while folders stay lowercase:
 | `Demo::Fc1` | a physical node's code: its name, `fc1`, in PascalCase, with `Field` and `Command` tags inside |
 | `Demo::Motor` | a node's enums, its machines' among them, which its physical nodes share |
 | `Demo::Calc` | every calc |
+| `Demo::Message` | every telemetry and share, as its file alone defines it |
+| `Demo::Command` | every commands block, as its file alone defines it |
 | `Demo::Service` | an index per service |
 | `Program` | a node's program, which its exe's `main` runs |
 | `Control`, `Sim` | the runtime, and what only a simulation uses |
@@ -46,8 +67,11 @@ The schema text, its MD5 and its DEFLATE'd stream are computed while resolving (
 
 Everything [Model.md](Model.md) says a model must be, and these across the whole system:
 
-- **Fields:** every field a telemetry or share names is a field of each node listing it, named once and in full, and a misspelling gets the nearest name.
+- **Fields:** every field a telemetry or share names is a field of each node listing it, named once and in full, of
+  the type the file gives it, a typedef's name included, and a misspelling gets the nearest name.
 - **Definitions:** every telemetry and share is alone in its file, defined once, listed by some node, and sent every whole number of that node's cycles.
+- **Files that stand alone:** a calc, telemetry, share or commands block types everything it names, and names a
+  node's enum by its node, `Fc.Flight_State`, never by a physical node, which only the manifest knows.
 - **One writer per field:** a node's own fields are its calc instances' outputs, so two instances wired to one
   field, or one wired to a field a command or machine declares, are refused, naming both. Two messages carrying
   the same field to the same receiver are refused too.
@@ -89,7 +113,7 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | File | Holds |
 |---|---|
 | `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
-| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends (schema, hash, size, divider, service), and a tag per command |
+| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, divider, service and `SPEC`, and a tag per command, deriving from its commands block's and adding its service and the node's name |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message, `Send`, `Receive` and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with the instance's params and memory |
@@ -110,6 +134,16 @@ And per calc, `calc/<Calc>.h`, in the namespace `<Namespace>::Calc`:
 
 Since a calc's views name no node and no field, one `Run` serves every instance, on any node, and a test can run
 it on values of its own.
+
+And per telemetry and share, `message/<Name>.h`, in the namespace `<Namespace>::Message`, from its file alone:
+- `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE` and `PERIOD`, the same
+  whichever node sends it.
+- `Payload`, a struct of its fields, each at its default and nested by its dotted name, with an `Each` that hands
+  them out in the frame's order, so `Control::Put` and `Control::Get` pack and read a frame's payload through it.
+  A `static_assert` checks the runtime packs it in the bytes ctrlgen counted.
+
+And per commands block, `command/<Name>.h`, in the namespace `<Namespace>::Command::<Name>`: a tag per command,
+its `type`, `NAME` and `HASH`.
 
 And per model: `Services.h` (an index per service and the `SERVICES` table), `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, every node as one type), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).

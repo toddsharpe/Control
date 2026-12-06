@@ -1,20 +1,20 @@
 share Data -> Beta 20_000_000ns on Links
-	All.B
-	All.U8
-	All.U16
-	All.U32
-	All.U64
-	All.I8
-	All.I16
-	All.I32
-	All.I64
-	All.F32
-	All.F64
-	All.Mode
-	Grid
-	Modes
-	Ramp
-	Seq.CurrentState
-	Seq.Lamps
-	All.Pose
-	Pairs
+	bool            All.B
+	u8              All.U8
+	u16             All.U16
+	u32             All.U32
+	u64             All.U64
+	i8              All.I8
+	i16             All.I16
+	i32             All.I32
+	i64             All.I64
+	f32             All.F32
+	f64             All.F64
+	Alpha.Mode      All.Mode
+	f32[2, 3]       Grid
+	Alpha.Mode[2]   Modes
+	u16[4]          Ramp
+	Alpha.Seq_State Seq.CurrentState
+	u8[2]           Seq.Lamps
+	Pose            All.Pose
+	Pair[2]         Pairs

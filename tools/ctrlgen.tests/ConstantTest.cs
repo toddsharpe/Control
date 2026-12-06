@@ -43,13 +43,13 @@ public class ConstantTest
 	[TestMethod]
 	public void ANumberWithAUnitIsATimeWhichOnlyAPeriodAndATickTake()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b Fast * 2 + 1.5 * Fast on S\n\tCount\n"), ("k.const", "const Fast = 20ms\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", ("M.share", "share M -> b Fast * 2 + 1.5 * Fast on S\n\tu8 Count\n"), ("k.const", "const Fast = 20ms\n")));
 		Assert.AreEqual(70_000_000L, result.Model.Messages.Single().Period);
 
-		Harness.Fails("'(Fast + 1)': a time and a number do not add; give the number a unit", Harness.Model("share M\n", ("M.share", "share M -> b Fast + 1 on S\n\tCount\n"), ("k.const", "const Fast = 20ms\n")));
+		Harness.Fails("'(Fast + 1)': a time and a number do not add; give the number a unit", Harness.Model("share M\n", ("M.share", "share M -> b Fast + 1 on S\n\tu8 Count\n"), ("k.const", "const Fast = 20ms\n")));
 		Harness.Fails("'0.5ns' is not a whole number of nanoseconds", With("output f32 X\n", "const Tiny = 0.5ns\n"));
 		Harness.Fails("'Fast (20000000ns)' is a time, which only a message's period and an event's tick take", With("output f32 X = Fast\n", "const Fast = 20ms\n"));
-		Harness.Fails("a1.M is sent every 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("share M\n", ("M.share", "share M -> b 15ms on S\n\tCount\n")));
+		Harness.Fails("a1.M is sent every 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("share M\n", ("M.share", "share M -> b 15ms on S\n\tu8 Count\n")));
 	}
 
 	[TestMethod]

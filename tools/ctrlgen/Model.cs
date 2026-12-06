@@ -128,6 +128,9 @@ public sealed class Node
 
 	public List<Machine> Machines { get; } = new();
 
+	//The commands block the node takes, or null when it takes none.
+	public CommandBlock CommandBlock { get; set; }
+
 	//The service the ground sends the node's commands on, or null when it takes none.
 	public Service CommandService { get; set; }
 
@@ -258,30 +261,28 @@ public sealed class Vehicle
 	public List<Node> Nodes { get; } = new();
 }
 
-//A message, or a node's telemetry: a frame of the sender's fields, sent to its receivers on a schedule.
-public sealed class Message
+//A device a telemetry or share carries: the name its sender's field has, and the type the file gives it.
+public sealed record Device(string Name, FieldType Type, Location Location);
+
+//A telemetry or share as its file defines it: its devices, period and receivers, which fix its frame's schema whatever node sends it.
+public sealed class MessageDefinition
 {
 	public string Name { get; init; }
 
-	public Node Sender { get; init; }
-
-	public List<Node> Receivers { get; init; }
-
-	//The time between sends, in nanoseconds, a whole number of the sender's cycles.
-	public long Period { get; init; }
-
 	public bool Telemetry { get; init; }
 
-	public Service Service { get; init; }
+	public List<Device> Devices { get; } = new();
+
+	//The time between sends, in nanoseconds.
+	public long Period { get; init; }
+
+	//The nodes and physical nodes a share goes to, by name, which a model resolves.
+	public IReadOnlyList<string> Receivers { get; init; }
+
+	//The service a share goes on, by name, which a model resolves.
+	public string Service { get; init; }
 
 	public Location Location { get; init; }
-
-	public IReadOnlyList<PatternSyntax> Patterns { get; init; }
-
-	//The sender's cycles per send.
-	public long Divider => Period / Sender.Period;
-
-	public List<Field> Fields { get; set; } = new();
 
 	public string Schema { get; set; }
 
@@ -291,13 +292,73 @@ public sealed class Message
 
 	public int Fragments => Stream.Length / Frame.FragmentSize;
 
-	public int PayloadSize => Fields.Sum(i => i.Type.Size);
+	public int PayloadSize => Devices.Sum(i => i.Type.Size);
 
 	public int FrameSize => Frame.HeaderSize + PayloadSize;
+
+	public override string ToString() => Name;
+}
+
+//A message, or a node's telemetry: a frame of the sender's fields, sent to its receivers on a schedule.
+public sealed class Message
+{
+	public MessageDefinition Definition { get; init; }
+
+	public string Name => Definition.Name;
+
+	public Node Sender { get; init; }
+
+	public List<Node> Receivers { get; init; }
+
+	//The time between sends, in nanoseconds, a whole number of the sender's cycles.
+	public long Period => Definition.Period;
+
+	public bool Telemetry => Definition.Telemetry;
+
+	public Service Service { get; init; }
+
+	public Location Location => Definition.Location;
+
+	//The sender's cycles per send.
+	public long Divider => Period / Sender.Period;
+
+	//The sender's field each device is, in the definition's order.
+	public List<Field> Fields { get; set; } = new();
+
+	public string Schema => Definition.Schema;
+
+	public byte[] Hash => Definition.Hash;
+
+	public byte[] Stream => Definition.Stream;
+
+	public int Fragments => Definition.Fragments;
+
+	public int FrameSize => Definition.FrameSize;
 
 	public string FullName => $"{Sender.Name}.{Name}";
 
 	public override string ToString() => FullName;
+}
+
+//A command a commands block defines: its name and type, the value it starts at, and the CRC-32 of its name, which a command frame carries in its place.
+public sealed record Command(string Name, FieldType Type, Value Default, uint Hash, Location Location)
+{
+	//The command's name with each dot an underscore, which names its tag.
+	public string Flat => Name.Replace('.', '_');
+}
+
+//A commands block as its file defines it: the service the ground sends them on, by name, and each command.
+public sealed class CommandBlock
+{
+	public string Name { get; init; }
+
+	public string Service { get; init; }
+
+	public Location Location { get; init; }
+
+	public List<Command> Commands { get; } = new();
+
+	public override string ToString() => Name;
 }
 
 //One comparison a trigger needs to hold.
@@ -405,6 +466,12 @@ public sealed class Model
 	public List<Calc> Calcs { get; } = new();
 
 	public List<Message> Messages { get; } = new();
+
+	//Every telemetry and share as its file defines it, which each node listing it sends as a message of its own.
+	public List<MessageDefinition> MessageDefinitions { get; } = new();
+
+	//Every commands block as its file defines it, which each node listing it takes.
+	public List<CommandBlock> CommandBlocks { get; } = new();
 
 	public IEnumerable<Machine> Machines => Nodes.SelectMany(i => i.Machines);
 

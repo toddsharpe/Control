@@ -65,8 +65,8 @@ public sealed record EnumSyntax(string Name, IReadOnlyList<string> Members, Loca
 //A field a calc, machine or command list declares, with its type and optional default.
 public sealed record FieldSyntax(TypeSyntax Type, string Name, ValueSyntax Default, Location Location);
 
-//A field pattern a message lists: a field's name, *, or a prefix ending in .*.
-public sealed record PatternSyntax(string Text, Location Location);
+//A device a telemetry or share carries: its type, and its name, which its sender's field has.
+public sealed record DeviceSyntax(TypeSyntax Type, string Name, Location Location);
 
 //A node as its file defines it, or a manifest's line listing physical nodes of one: a name, a rate, enums, calc instances and what it sends.
 public sealed class NodeSyntax
@@ -155,7 +155,7 @@ public sealed class CalcSyntax
 	public List<FieldSyntax> State { get; } = new();
 }
 
-//A telemetry or share, each in a file of its own: who receives it, its period, the service it goes on and which fields of its sender it carries.
+//A telemetry or share, each in a file of its own: who receives it, its period, the service it goes on and the devices it carries, each typed so the file stands alone.
 public sealed class MessageSyntax
 {
 	public string Name { get; init; }
@@ -171,7 +171,7 @@ public sealed class MessageSyntax
 
 	public Location Location { get; init; }
 
-	public List<PatternSyntax> Patterns { get; } = new();
+	public List<DeviceSyntax> Devices { get; } = new();
 }
 
 //A commands block, in a file of its own, which each node listing it takes, on a service: each a channel with a type, which the ground sets by name.

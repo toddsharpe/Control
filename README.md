@@ -67,14 +67,14 @@ struct Axes
 	f32 Pitch
 	f32 Yaw
 
-# FcTelemetry.telem: every 100 ms, each field written out
+# FcTelemetry.telem: every 100 ms, each field by its type and name, so the file alone says what its frame is
 telemetry FcTelemetry 100ms
-	Gnc.Gimbal.Pitch
-	pyro.Seq.CurrentState
+	f32            Gnc.Gimbal.Pitch
+	Pyro.Seq_State pyro1.Seq.CurrentState
 
 # FcStatus.share: every 20 ms
-share FcStatus -> pyro 20ms on Links
-	Flight.CurrentState
+share FcStatus -> Pyro 20ms on Links
+	Fc.Flight_State Flight.CurrentState
 
 # FcCommands.cmd, which Fc.node lists as commands FcCommands
 commands FcCommands on Commands
@@ -97,6 +97,11 @@ void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, con
 `in` is read-only and `out` holds only the instance's own fields, so every field has one writer: a calc instance,
 a message or a machine. A rename that misses a wire fails at that wire, in ctrlgen or the compiler. See
 [docs/](docs/README.md).
+
+A telemetry, share, commands block or calc stands alone: its file types everything it names, so
+`ctrlgen --telem FcTelemetry.telem demo/configs -o out -n Demo` renders its header, the frame's schema, hash, size
+and a struct of its fields, with no node or manifest in view. Each node listing it must hold each field it names, with
+the type it gives.
 
 ## Layout
 

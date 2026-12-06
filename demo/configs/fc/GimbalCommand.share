@@ -1,5 +1,5 @@
 # The flight's phase and each axis's gimbal command, which the motor controllers drive to, every cycle.
 share GimbalCommand -> Motor 10ms on Links
-	Flight.CurrentState
-	Gnc.Gimbal.Pitch
-	Gnc.Gimbal.Yaw
+	Fc.Flight_State Flight.CurrentState
+	f32             Gnc.Gimbal.Pitch
+	f32             Gnc.Gimbal.Yaw

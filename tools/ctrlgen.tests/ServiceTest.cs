@@ -19,9 +19,9 @@ public class ServiceTest
 	[TestMethod]
 	public void EveryShareAndCommandsBlockNamesAServiceAndTelemetryGoesOnTelemetry()
 	{
-		Harness.Fails("M names no service; end its line with on <Service> (S, Telemetry, C)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns\n\tCount\n")));
-		Harness.Fails("telemetry always goes on the service named Telemetry, so a .telem file names none", Harness.Model("telemetry At\n", ("At.telem", "telemetry At 100_000_000ns on S\n\tCount\n")));
-		Harness.Fails("telemetry goes on the service named 'Telemetry', and the model has none; add it to the .svc file", ("nodes.node", Harness.NodesWith("telemetry At\n")), ("net.svc", "service S 239.255.1.1:40000\n"), ("At.telem", "telemetry At 100_000_000ns\n\tCount\n"));
+		Harness.Fails("M names no service; end its line with on <Service> (S, Telemetry, C)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns\n\tu8 Count\n")));
+		Harness.Fails("telemetry always goes on the service named Telemetry, so a .telem file names none", Harness.Model("telemetry At\n", ("At.telem", "telemetry At 100_000_000ns on S\n\tu8 Count\n")));
+		Harness.Fails("telemetry goes on the service named 'Telemetry', and the model has none; add it to the .svc file", ("nodes.node", Harness.NodesWith("telemetry At\n")), ("net.svc", "service S 239.255.1.1:40000\n"), ("At.telem", "telemetry At 100_000_000ns\n\tu8 Count\n"));
 		Harness.Fails("a1's commands names no service", Harness.With("a.cmd", "commands a\nbool Cmd.Go\n"));
 	}
 
@@ -29,16 +29,16 @@ public class ServiceTest
 	public void AUnicastServiceHasOneListener()
 	{
 		Harness.Fails("'U' is unicast at 127.0.0.1:40010, so only one node can listen on it, but a1 and b1 receive on it", Harness.Model("share M\n", "share N\n",
-			("u.svc", "service U 127.0.0.1:40010\n"), ("M.share", "share M -> b 100_000_000ns on U\n\tCount\n"), ("N.share", "share N -> a 100_000_000ns on U\n\tSeen\n")));
-		Harness.Clean(Harness.Model("share M\n", ("u.svc", "service U 127.0.0.1:40010\n"), ("M.share", "share M -> b 100_000_000ns on U\n\tCount\n")));
+			("u.svc", "service U 127.0.0.1:40010\n"), ("M.share", "share M -> b 100_000_000ns on U\n\tu8 Count\n"), ("N.share", "share N -> a 100_000_000ns on U\n\tbool Seen\n")));
+		Harness.Clean(Harness.Model("share M\n", ("u.svc", "service U 127.0.0.1:40010\n"), ("M.share", "share M -> b 100_000_000ns on U\n\tu8 Count\n")));
 	}
 
 	[TestMethod]
 	public void ANodeListensOnEveryServiceCarryingItsFrames()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("telemetry At\nshare M\n",
-			("At.telem", "telemetry At 100_000_000ns\n\tBaro.Altitude\n"),
-			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"),
+			("At.telem", "telemetry At 100_000_000ns\n\tf32 Baro.Altitude\n"),
+			("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n"),
 			("a.cmd", "commands a on C\nbool Cmd.Go\n")));
 		CollectionAssert.AreEqual(new[] { "C" }, result.Model.Find("a1").Listens.Select(i => i.Name).ToArray());
 		CollectionAssert.AreEqual(new[] { "S" }, result.Model.Find("b1").Listens.Select(i => i.Name).ToArray());
@@ -54,8 +54,8 @@ public class ServiceTest
 	public void AFrameForAnotherNodeOnAListenedServiceIsIgnoredAndAnythingElseRejected()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("share M\n", "share N\n",
-			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"),
-			("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
+			("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n"),
+			("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")));
 		string messages = result.Files["t/b1/Messages.h"];
 		StringAssert.Contains(messages, "if (Control::Matches(frame, length, N::SPEC))\n\t\t\treturn Control::rx_e::Ignored;");
 		StringAssert.Contains(messages, "in.Rx.Rejected++;\n\t\treturn Control::rx_e::Rejected;");

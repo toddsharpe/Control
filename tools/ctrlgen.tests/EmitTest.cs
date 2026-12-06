@@ -16,17 +16,17 @@ public class EmitTest
 		("Fuse.calc", "calc Fuse\nparam f32 Gain = 1\ninput f32[3] Imu.Accel\ninput a.Mode Mode\noutput f32 Fused\nstate f32 Sum\n"),
 		("B.calc", "calc B\noutput bool Seen\n"),
 		("a.sm", "machine M\nstate S phase P\nphase P: Fuse\n"),
-		("At.telem", "telemetry At 100_000_000ns\n\tImu.Accel\n"),
-		("M.share", "share M -> b 20_000_000ns on S\n\tMode\n\tImu.Accel\n"),
+		("At.telem", "telemetry At 100_000_000ns\n\tf32[3] Imu.Accel\n"),
+		("M.share", "share M -> b 20_000_000ns on S\n\ta.Mode Mode\n\tf32[3] Imu.Accel\n"),
 		("a.cmd", "commands a on C\nf32 Cmd.Gain = 1\n")
 	};
 
 	[TestMethod]
-	public void EachPhysicalNodeLowersToSevenUnitsEachNodeToOneTheModelToFourAndEachCalcToOne()
+	public void EachPhysicalNodeLowersToSevenUnitsEachNodeToOneTheModelToFourAndEachDefinitionToOne()
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		IrProgram program = Lowering.Lower(result.Model);
-		Assert.AreEqual(3 * 7 + 3 + 4 + 3, program.Units.Count);
+		Assert.AreEqual(3 * 7 + 3 + 4 + 3 + 2 + 1, program.Units.Count);
 		Unit specs = program.Units.Single(i => i.Node?.Name == "a1" && i.Kind == UnitKind.Specs);
 		CollectionAssert.AreEqual(new[] { "INDEX", "NODE_NAME", "LISTENS", "At", "M", "Command" }, specs.Decls.Select(Name).ToArray());
 	}
@@ -42,7 +42,7 @@ public class EmitTest
 	public void TheFilesAreEveryNodesHeadersThenTheModelsIndexRoundTripsAndJson()
 	{
 		GeneratorResult result = Harness.Clean(Model);
-		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/model.json" }, result.Files.Keys.ToArray());
+		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/message/At.h", "t/message/M.h", "t/command/a.h", "t/model.json" }, result.Files.Keys.ToArray());
 	}
 
 	[TestMethod]

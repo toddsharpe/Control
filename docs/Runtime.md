@@ -9,7 +9,7 @@ uses is apart, in [src/sim](../src/sim) ([Simulation](#simulation)).
 |---|---|
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
-| `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
+| `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Field.h` | `field_t`, which the field tables are made of, and `Format`, which prints a field by its table entry |

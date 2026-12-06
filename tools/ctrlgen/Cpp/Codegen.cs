@@ -36,8 +36,8 @@ public sealed class Codegen
 	//Where a unit's header goes under the output directory, which is also how others include it: folders stay lowercase, and a node's is named as the model names it.
 	public string UnitPath(Node node, UnitKind kind) => node == null ? $"{_dir}/{kind}.h" : $"{_dir}/{node.Name}/{kind}.h";
 
-	//Where a calc's header goes, beside every other calc's.
-	public string CalcPath(Calc calc) => $"{_dir}/calc/{calc.Name}.h";
+	//Where a definition's header goes, beside every other of its kind's: calc/Pid.h, message/FcTelemetry.h, command/FcCommands.h.
+	public string DefinitionPath(Definition definition) => $"{_dir}/{definition.Kind.ToString().ToLowerInvariant()}/{definition.Name}.h";
 
 	private CppFile File(Unit unit)
 	{
@@ -47,12 +47,12 @@ public sealed class Codegen
 		_includes = new SortedSet<string>(StringComparer.Ordinal) { "<cstdint>" };
 		foreach ((Node node, UnitKind kind) in unit.Uses)
 			_includes.Add($"\"{UnitPath(node, kind)}\"");
-		foreach (Calc calc in unit.Calcs ?? Array.Empty<Calc>())
-			_includes.Add($"\"{CalcPath(calc)}\"");
+		foreach (Definition definition in unit.Definitions ?? Array.Empty<Definition>())
+			_includes.Add($"\"{DefinitionPath(definition)}\"");
 
 		List<CppDecl> members = unit.Decls.SelectMany(Decl).ToList();
-		string scope = program ? "Program" : unit.Calc != null ? $"{_ns}::Calc" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Namespace}";
-		string path = unit.Calc != null ? CalcPath(unit.Calc) : UnitPath(unit.Node, unit.Kind);
+		string scope = program ? "Program" : unit.Definition != null ? $"{_ns}::{unit.Definition.Kind}" : unit.Node == null ? _ns : $"{_ns}::{unit.Node.Namespace}";
+		string path = unit.Definition != null ? DefinitionPath(unit.Definition) : UnitPath(unit.Node, unit.Kind);
 		return new CppFile(path, _includes.ToList(), new CppDecl[] { new CppNamespace(scope, members, null) });
 	}
 
@@ -74,6 +74,8 @@ public sealed class Codegen
 				_qualify = true;
 				List<CppDecl> members = Members(Tree(r.Fields));
 				_qualify = false;
+				if (r.Each)
+					members.Add(Each(r.Fields.Select(i => i.Name), "payload", "device", "the frame packs them"));
 				return new[] { new CppStruct(r.Name, members, Dox(r.Description)) };
 			}
 
@@ -102,10 +104,11 @@ public sealed class Codegen
 
 			case ScopeDecl s when s.Static:
 			{
+				string @base = s.Base == null ? null : Spell(s.Base);
 				_static++;
 				List<CppDecl> members = s.Members.SelectMany(Decl).ToList();
 				_static--;
-				return new[] { new CppStruct(s.Name, members, Dox(s.Description)) };
+				return new[] { new CppStruct(s.Name, members, Dox(s.Description), Base: @base) };
 			}
 
 			case ScopeDecl s:
@@ -117,8 +120,8 @@ public sealed class Codegen
 			case CheckDecl k:
 			{
 				_includes.Add(Wire);
-				string type = Spell(new DataType(k.Type));
-				return new[] { new CppStaticAssert($"Control::WIRE_SIZE<{type}> == {k.Type.Size}", $"ctrlgen and Control::Put disagree on {type}") };
+				string type = Spell(k.Type);
+				return new[] { new CppStaticAssert($"Control::WIRE_SIZE<{type}> == {k.Size}", $"ctrlgen and Control::Put disagree on {type}") };
 			}
 
 			default:
@@ -146,11 +149,17 @@ public sealed class Codegen
 		_qualify = true;
 		List<CppDecl> members = type.Members.Select(i => (CppDecl)new CppVariable(null, ElementCpp(i.Type), i.Name + Extents(i.Type), Initializer(i.Type, i.Default), null)).ToList();
 		_qualify = false;
-		List<CppStmt> body = type.Members.Select(i => (CppStmt)new CppLine($"function(self.{i.Name});")).ToList();
-		string[] tags = { "@tparam T_self The struct, const or not.", "@tparam T_function What takes each member.", "@param self The struct.", "@param function What each member goes to." };
-		members.Add(new CppFunction("static constexpr", "void", "Each", new[] { "T_self& self", "T_function&& function" }, body,
-			Dox("Hands each member to a function, in the order a frame packs them.", tags), Template: "template <typename T_self, typename T_function>"));
+		members.Add(Each(type.Members.Select(i => i.Name), "struct", "member", "a frame packs them"));
 		return new CppStruct(type.Name, members, Dox(decl.Description));
+	}
+
+	//The Each a struct or payload declares, handing a function each part it names, in the order given.
+	private static CppFunction Each(IEnumerable<string> parts, string holder, string part, string order)
+	{
+		List<CppStmt> body = parts.Select(i => (CppStmt)new CppLine($"function(self.{i});")).ToList();
+		string[] tags = { $"@tparam T_self The {holder}, const or not.", $"@tparam T_function What takes each {part}.", $"@param self The {holder}.", $"@param function What each {part} goes to." };
+		return new CppFunction("static constexpr", "void", "Each", new[] { "T_self& self", "T_function&& function" }, body,
+			Dox($"Hands each {part} to a function, in the order {order}.", tags), Template: "template <typename T_self, typename T_function>");
 	}
 
 	//A value as a C++ initializer: an array's slots in one list, each struct in braces of its own, and an array of structs braced per extent.

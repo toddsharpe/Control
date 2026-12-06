@@ -1,23 +1,23 @@
 # What the flight computer tells the ground, ten times a second.
 telemetry FcTelemetry TelemetryPeriod
-	Flight.CurrentState
-	Flight.CurrentPhase
-	Flight.Recovery.Beacon
-	Nav.Altitude
-	Nav.Velocity
-	Nav.Angle
-	Gnc.Target
-	Gnc.Gimbal.Pitch
-	Gnc.Gimbal.Yaw
-	Baro.Pressure
-	Stats.Apogee
-	Cmd.Arm
-	Cmd.Launch
-	pyro1.Seq.CurrentState
-	motor1.Drive.CurrentState
-	motor2.Drive.CurrentState
-	motor1.Axis.Position
-	motor2.Axis.Position
-	Rx.motor1.MotorStatus.Count
-	Rx.motor2.MotorStatus.Count
-	Rx.pyro1.PyroStatus.Count
+	Fc.Flight_State   Flight.CurrentState
+	Fc.Flight_Phase   Flight.CurrentPhase
+	bool              Flight.Recovery.Beacon
+	Meters            Nav.Altitude
+	f32               Nav.Velocity
+	Axes              Nav.Angle
+	Axes              Gnc.Target
+	f32               Gnc.Gimbal.Pitch
+	f32               Gnc.Gimbal.Yaw
+	f32               Baro.Pressure
+	Meters            Stats.Apogee
+	bool              Cmd.Arm
+	bool              Cmd.Launch
+	Pyro.Seq_State    pyro1.Seq.CurrentState
+	Motor.Drive_State motor1.Drive.CurrentState
+	Motor.Drive_State motor2.Drive.CurrentState
+	f32               motor1.Axis.Position
+	f32               motor2.Axis.Position
+	u32               Rx.motor1.MotorStatus.Count
+	u32               Rx.motor2.MotorStatus.Count
+	u32               Rx.pyro1.PyroStatus.Count

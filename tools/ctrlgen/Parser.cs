@@ -241,7 +241,7 @@ public sealed class Parser
 		else if (_calc != null)
 			CalcLine(c);
 		else if (_message != null)
-			PatternLine(c);
+			DeviceLine(c);
 		else if (_commands != null)
 			_commands.Commands.Add(Field(c));
 		else if (_machine != null)
@@ -550,16 +550,25 @@ public sealed class Parser
 		_message = message;
 	}
 
-	//A field the telemetry or share carries, named in full.
-	private void PatternLine(Cursor c)
+	//<type> <Name>, a device the telemetry or share carries: its type, then the sender's field it is, named in full.
+	private void DeviceLine(Cursor c)
 	{
 		if (c.PeekIs("*"))
 			c.Fail("'*': a telemetry or share names each field it carries, so write the fields out");
-		string pattern = c.Word("a field's name");
-		if (pattern.Contains('*'))
-			c.Fail($"'{pattern}': a telemetry or share names each field it carries, so write the fields out");
+		foreach (Token token in new[] { c.Peek(), c.PeekAt(1) })
+		{
+			if (token?.Kind == TokenKind.Word && token.Text.Contains('*'))
+				c.Fail($"'{token.Text}': a telemetry or share names each field it carries, so write the fields out");
+		}
+		if (c.PeekAt(1) == null)
+			c.Fail($"'{c.Peek().Text}' has no type; a telemetry or share gives each device its type and name, as f32 {c.Peek().Text}, so the file stands alone");
+
+		TypeSyntax type = Type(c);
+		string name = c.Word("the device's name");
+		if (c.PeekIs("="))
+			c.Fail($"'{name}' is its sender's field, so a telemetry or share line takes no default");
 		c.End();
-		_message.Patterns.Add(new PatternSyntax(pattern, c.Location));
+		_message.Devices.Add(new DeviceSyntax(type, name, c.Location));
 	}
 
 	//commands <Name> on <Service>, alone in its own file: the commands each node listing them takes.

@@ -26,8 +26,8 @@ public static class Frame
 //A message's schema: the text decode.py reads, its MD5 and the DEFLATE'd stream each frame carries a fragment of.
 public static class Schema
 {
-	//Spells the types the fields name first, each after any it names, then type:name per field, as e:[A|B]:fc.Mode;fc.Mode:Flight.Mode;f32[3]:Imu.Accel.
-	public static string Text(IReadOnlyList<Field> fields)
+	//Spells the types the devices name first, each after any it names, then type:name per device, as e:[A|B]:Fc.Mode;Fc.Mode:Flight.Mode;f32[3]:Imu.Accel.
+	public static string Text(IReadOnlyList<Device> devices)
 	{
 		List<string> declarations = new();
 		void Declare(FieldType type)
@@ -57,10 +57,9 @@ public static class Schema
 				declarations.Add(declaration);
 		}
 
-		foreach (Field field in fields)
-			Declare(field.Type);
-		IEnumerable<string> devices = fields.Select(i => $"{i.Type.Schema}:{i.Name}");
-		return string.Join(";", declarations.Concat(devices));
+		foreach (Device device in devices)
+			Declare(device.Type);
+		return string.Join(";", declarations.Concat(devices.Select(i => $"{i.Type.Schema}:{i.Name}")));
 	}
 
 	public static byte[] Hash(string text) => MD5.HashData(Encoding.ASCII.GetBytes(text));

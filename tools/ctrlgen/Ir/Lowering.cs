@@ -5,10 +5,11 @@ using System.Numerics;
 
 namespace Ctrlgen.Ir;
 
-//Lowers a resolved model to the IR: per node its types, fields, frame specs, messages, machines, calcs and runtime glue, then the model's index, round trips and a header per calc.
+//Lowers a resolved model to the IR: per node its types, fields, frame specs, messages, machines, calcs and runtime glue, then the model's index, round trips and a header per calc, telemetry, share and commands block.
 public sealed class Lowering
 {
 	private static readonly FieldType BoolType = new(Primitive.Bool, null, Array.Empty<int>());
+	private static readonly FieldType U16Type = new(Primitive.U16, null, Array.Empty<int>());
 	private static readonly FieldType U32Type = new(Primitive.U32, null, Array.Empty<int>());
 
 	private readonly Model _model;
@@ -37,9 +38,15 @@ public sealed class Lowering
 		units.Add(lowering.ServicesUnit());
 		units.Add(lowering.Index());
 		units.Add(lowering.RoundTrips());
-		units.AddRange(model.Calcs.Select(CalcUnit));
+		units.AddRange(Definitions(model));
 		return new IrProgram(model, units);
 	}
+
+	//Lowers only the headers of the files that stand alone, as a render of one file writes, which are the same headers the whole model's lowering writes.
+	public static IrProgram Standalone(Model model) => new(model, Definitions(model).ToList());
+
+	private static IEnumerable<Unit> Definitions(Model model) =>
+		model.Calcs.Select(CalcUnit).Concat(model.MessageDefinitions.Select(MessageUnit)).Concat(model.CommandBlocks.Select(CommandUnit));
 
 	private static BuiltinType B(Builtin kind) => new(kind);
 
@@ -169,20 +176,17 @@ public sealed class Lowering
 			decls.Add(new ScopeDecl(message.Name, new List<Decl>
 			{
 				new ConstDecl(B(Builtin.Text), "NAME", new Text(message.FullName)),
-				new ConstDecl(B(Builtin.Text), "SCHEMA_TEXT", new Text(message.Schema)),
-				new ConstDecl(new TableType(B(Builtin.Byte), message.Stream.Length), "SCHEMA", new Bytes(message.Stream)),
-				new ConstDecl(B(Builtin.Size), "SIZE", new Number(message.FrameSize)),
 				new ConstDecl(B(Builtin.Cycle), "DIVIDER", new Number(message.Divider)),
 				new ConstDecl(B(Builtin.Size), "SERVICE", ServiceIndex(message.Service)),
 				new ConstDecl(B(Builtin.FrameSpec), "SPEC", new Aggregate(new Expr[]
 				{
 					new Constant(new Symbol(node, null, "NODE_NAME")),
-					new Bytes(message.Hash),
+					L("HASH"),
 					L("SCHEMA"),
-					new Number(message.Fragments),
+					L("FRAGMENTS"),
 					L("SIZE")
 				}))
-			}, $"The {message.Name} frame {node.Name} sends to {to} on {message.Service.Name}, every {message.Period} ns.", true));
+			}, $"The {message.Name} frame {node.Name} sends to {to} on {message.Service.Name}, every {message.Period} ns.", true, new UnitType(null, $"{UnitKind.Message}.{message.Name}")));
 		}
 
 		if (node.Commands.Count > 0)
@@ -192,18 +196,17 @@ public sealed class Lowering
 			{
 				tags.Add(new ScopeDecl(command.Flat, new List<Decl>
 				{
-					new AliasDecl("type", new DataType(command.Type)),
-					new ConstDecl(B(Builtin.Text), "NAME", new Text(command.Name)),
-					new ConstDecl(new DataType(U32Type), "HASH", new Literal(U32Type, new BigInteger(command.Hash))),
 					new ConstDecl(B(Builtin.Size), "SERVICE", ServiceIndex(node.CommandService)),
 					new ConstDecl(B(Builtin.NodeName), "NODE_NAME", new Constant(new Symbol(node, null, "NODE_NAME")))
-				}, $"The {command.Name} command.", true));
+				}, $"The {command.Name} command.", true, new UnitType(null, $"{UnitKind.Command}.{node.CommandBlock.Name}.{command.Flat}")));
 			}
 			decls.Add(new ScopeDecl("Command", tags, $"A tag per command {node.Name} takes, which Control::SendCommand packs a frame from.", false));
 		}
 
-		IEnumerable<(Node, UnitKind)> types = node.Commands.SelectMany(i => i.Type.Owners()).Distinct().Select(i => (i, UnitKind.Types));
-		return new Unit(node, UnitKind.Specs, decls, types.Prepend(((Node)null, UnitKind.Services)).Distinct().ToList());
+		List<Definition> definitions = node.Sends.Select(i => new Definition(UnitKind.Message, i.Name)).ToList();
+		if (node.CommandBlock != null)
+			definitions.Add(new Definition(UnitKind.Command, node.CommandBlock.Name));
+		return new Unit(node, UnitKind.Specs, decls, new[] { ((Node)null, UnitKind.Services) }, Definitions: definitions);
 	}
 
 	private Unit Messages(Node node)
@@ -211,7 +214,7 @@ public sealed class Lowering
 		List<Decl> decls = new();
 		IEnumerable<FieldType> types = node.Sends.Concat(node.Receives).SelectMany(i => i.Fields).Select(i => i.Type).Concat(node.Commands.Select(i => i.Type));
 		foreach (IGrouping<string, FieldType> type in types.GroupBy(i => i.Schema).OrderBy(i => i.Key, StringComparer.Ordinal))
-			decls.Add(new CheckDecl(type.First()));
+			decls.Add(new CheckDecl(new DataType(type.First()), type.First().Size));
 
 		foreach (Message message in node.Sends)
 		{
@@ -483,7 +486,6 @@ public sealed class Lowering
 	{
 		List<Decl> members = new();
 		List<Param> run = new();
-		string instances = string.Join(", ", calc.Uses.Select(i => $"{i.Node.Name}.{i.Name}"));
 		if (calc.Inputs.Count > 0)
 		{
 			members.Add(new ViewDecl("Inputs", Slots(calc.Inputs), false, $"What {calc.Name} reads, by its own names: each a field another writer owns, a prev one still holding last cycle's value."));
@@ -507,9 +509,51 @@ public sealed class Lowering
 		run.Add(CycleParam());
 		members.Add(new FunctionDecl("Run", B(Builtin.Void), run, null, $"Runs one instance of {calc.Name} one cycle, which its sources define once for every instance."));
 
-		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, instanced as {instances}.", true);
-		IEnumerable<(Node, UnitKind)> uses = calc.Ports.SelectMany(i => i.Type.Owners()).Distinct().OrderBy(i => i?.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types));
-		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, uses.ToList(), calc);
+		ScopeDecl scope = new(calc.Name, members, $"The {calc.Name} calc, which any node may instance, each instance wired to fields of its own.", true);
+		return new Unit(null, UnitKind.Calc, new Decl[] { scope }, TypeUses(calc.Ports.Select(i => i.Type)), new Definition(UnitKind.Calc, calc.Name));
+	}
+
+	//The headers declaring the types a definition names, the model's and each node's whose enums it names, in name order.
+	private static List<(Node, UnitKind)> TypeUses(IEnumerable<FieldType> types) =>
+		types.SelectMany(i => i.Owners()).Distinct().OrderBy(i => i?.Name, StringComparer.Ordinal).Select(i => (i, UnitKind.Types)).ToList();
+
+	//A telemetry's or share's header, from its file alone: its frame's schema, hash and size, its period, and a struct of its devices, which Control::Put packs as the frame does.
+	private static Unit MessageUnit(MessageDefinition definition)
+	{
+		List<Field> devices = definition.Devices.Select(i => new Field { Name = i.Name, Type = i.Type, Default = Value.Default(i.Type), Location = i.Location }).ToList();
+		List<Decl> members = new()
+		{
+			new ConstDecl(B(Builtin.Text), "NAME", new Text(definition.Name)),
+			new ConstDecl(B(Builtin.Text), "SCHEMA_TEXT", new Text(definition.Schema)),
+			new ConstDecl(new TableType(B(Builtin.Byte), definition.Stream.Length), "SCHEMA", new Bytes(definition.Stream)),
+			new ConstDecl(B(Builtin.Hash), "HASH", new Bytes(definition.Hash)),
+			new ConstDecl(new DataType(U16Type), "FRAGMENTS", new Literal(U16Type, new BigInteger(definition.Fragments))),
+			new ConstDecl(B(Builtin.Size), "SIZE", new Number(definition.FrameSize)),
+			new ConstDecl(B(Builtin.Time), "PERIOD", new Number(definition.Period)),
+			new RecordDecl("Payload", devices, "The devices the frame carries, each at its default, which Each hands Control::Put and its kin in the frame's order.", true)
+		};
+
+		string what = definition.Telemetry ? "telemetry, which each node listing it sends to the ground" : $"share, which each node listing it sends to {string.Join(" and ", definition.Receivers)} on {definition.Service}";
+		List<Decl> decls = new()
+		{
+			new ScopeDecl(definition.Name, members, $"The {definition.Name} {what}, every {definition.Period} ns.", true),
+			new CheckDecl(new UnitType(null, $"{definition.Name}.Payload"), definition.PayloadSize)
+		};
+		return new Unit(null, UnitKind.Message, decls, TypeUses(definition.Devices.Select(i => i.Type)), new Definition(UnitKind.Message, definition.Name));
+	}
+
+	//A commands block's header, from its file alone: a tag per command, naming it, its type and the CRC-32 its frames carry, which each node taking them adds its own name and service to.
+	private static Unit CommandUnit(CommandBlock block)
+	{
+		List<Decl> tags = block.Commands.Select(i => (Decl)new ScopeDecl(i.Flat, new List<Decl>
+		{
+			new AliasDecl("type", new DataType(i.Type)),
+			new ConstDecl(B(Builtin.Text), "NAME", new Text(i.Name)),
+			new ConstDecl(new DataType(U32Type), "HASH", new Literal(U32Type, new BigInteger(i.Hash)))
+		}, $"The {i.Name} command.", true)).ToList();
+
+		ScopeDecl scope = new(block.Name, tags, $"The {block.Name} commands, which the ground sends on {block.Service} to each node taking them.", false);
+		return new Unit(null, UnitKind.Command, new Decl[] { scope }, TypeUses(block.Commands.Select(i => i.Type)), new Definition(UnitKind.Command, block.Name));
 	}
 
 	//A calc's ports as the slots of a view or record, each at its default.
@@ -552,7 +596,7 @@ public sealed class Lowering
 				body, use.Name == calc.Name ? $"Runs the {calc.Name} calc on {node.Name}'s fields." : $"Runs {use.Name}, an instance of the {calc.Name} calc, on {node.Name}'s fields."));
 		}
 
-		return new Unit(node, UnitKind.Calcs, decls, new[] { (node, UnitKind.State) }, Calcs: node.Calcs.Select(i => i.Calc).Distinct().ToList());
+		return new Unit(node, UnitKind.Calcs, decls, new[] { (node, UnitKind.State) }, Definitions: node.Calcs.Select(i => new Definition(UnitKind.Calc, i.Calc.Name)).Distinct().ToList());
 	}
 
 	//What an input is wired to: a field, a member of it, or one element of either.

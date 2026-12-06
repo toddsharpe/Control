@@ -47,7 +47,7 @@ public class MachineTest
 	public void ATriggerReadsAScalarFieldAgainstALiteralOfItsType()
 	{
 		Harness.Fails("trigger 'go' reads 'Cuont', which is not a field of a1 (did you mean 'Count'?)", Harness.With("a.sm", "machine M\ntrigger go -> GO when Cuont > 1\nstate A\n\tGO -> A\n"));
-		Harness.Fails("'yes' is not a bool", Harness.Model("", "share N\n", ("a.sm", "machine M\ntrigger go -> GO when b1.Seen == yes\nstate A\n\tGO -> A\n"), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
+		Harness.Fails("'yes' is not a bool", Harness.Model("", "share N\n", ("a.sm", "machine M\ntrigger go -> GO when b1.Seen == yes\nstate A\n\tGO -> A\n"), ("N.share", "share N -> a 100_000_000ns on S\n\tbool Seen\n")));
 		Harness.Fails("a f32[3]; compare one value", Harness.Lone("output f32[3] V\n").Append(("a.sm", "machine M\ntrigger go -> GO when V > 1\nstate A\n\tGO -> A\n")).ToArray());
 	}
 

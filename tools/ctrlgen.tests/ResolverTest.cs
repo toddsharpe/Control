@@ -54,43 +54,43 @@ public class ResolverTest
 	[TestMethod]
 	public void AShareGoesBetweenNodesEveryWholeNumberOfItsSendersCycles()
 	{
-		Harness.Fails("share 'M' goes to 'z', which names no node and no physical node", Harness.Model("share M\n", ("M.share", "share M -> z 100_000_000ns on S\n\tCount\n")));
-		Harness.Fails("a1.M is sent every 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("share M\n", ("M.share", "share M -> b 15_000_000ns on S\n\tCount\n")));
-		Harness.Fails("a1 cannot send 'M' to itself", Harness.Model("share M\n", ("M.share", "share M -> a1 100_000_000ns on S\n\tCount\n")));
-		Harness.Fails("share 'M' from a1 goes to no node", Harness.Model("share M\n", ("M.share", "share M -> a 100_000_000ns on S\n\tCount\n")));
+		Harness.Fails("share 'M' goes to 'z', which names no node and no physical node", Harness.Model("share M\n", ("M.share", "share M -> z 100_000_000ns on S\n\tu8 Count\n")));
+		Harness.Fails("a1.M is sent every 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("share M\n", ("M.share", "share M -> b 15_000_000ns on S\n\tu8 Count\n")));
+		Harness.Fails("a1 cannot send 'M' to itself", Harness.Model("share M\n", ("M.share", "share M -> a1 100_000_000ns on S\n\tu8 Count\n")));
+		Harness.Fails("share 'M' from a1 goes to no node", Harness.Model("share M\n", ("M.share", "share M -> a 100_000_000ns on S\n\tu8 Count\n")));
 	}
 
 	[TestMethod]
 	public void AFieldIsNamedExactlyAndAMisspellingIsSuggested()
 	{
-		Harness.Fails("'Baro.Altitde' is not a field of a1, which sends M (did you mean 'Baro.Altitude'?)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tBaro.Altitde\n")));
-		Harness.Fails("M names 'Count' twice", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tCount\n\tCount\n")));
+		Harness.Fails("'Baro.Altitde' is not a field of a1, which sends M (did you mean 'Baro.Altitude'?)", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tf32 Baro.Altitde\n")));
+		Harness.Fails("M names 'Count' twice", Harness.Model("share M\n", ("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n\tu8 Count\n")));
 	}
 
 	[TestMethod]
 	public void AReceivedFieldHasOneWriter()
 	{
 		Harness.Fails("b1's 'a1.Count' would be written by both a1.M and a1.N", Harness.Model("share M\nshare N\n",
-			("M.share", "share M -> b 100_000_000ns on S\n\tCount\n"), ("N.share", "share N -> b 100_000_000ns on S\n\tCount\n\tBaro.Altitude\n")));
+			("M.share", "share M -> b 100_000_000ns on S\n\tu8 Count\n"), ("N.share", "share N -> b 100_000_000ns on S\n\tu8 Count\n\tf32 Baro.Altitude\n")));
 	}
 
 	[TestMethod]
 	public void TwoMessagesFromOneSenderWithTheSameFieldsAreRefused()
 	{
 		Harness.Fails("a1.N and a1.P carry the same fields, so no node can tell their frames apart", Harness.Model("share N\nshare P\n",
-			("N.share", "share N -> Ground 100_000_000ns on S\n\tBaro.Altitude\n"), ("P.share", "share P -> b 20_000_000ns on S\n\tBaro.Altitude\n")));
+			("N.share", "share N -> Ground 100_000_000ns on S\n\tf32 Baro.Altitude\n"), ("P.share", "share P -> b 20_000_000ns on S\n\tf32 Baro.Altitude\n")));
 	}
 
 	[TestMethod]
 	public void TelemetryNeedsAGround()
 	{
-		Harness.Fails("telemetry goes to the physical nodes of the node named 'Ground', and the manifest lists none", Harness.Lone("output u8 X\n", "telemetry At\n").Append(("net.svc", Harness.Services)).Append(("At.telem", "telemetry At 100_000_000ns\n\tX\n")).ToArray());
+		Harness.Fails("telemetry goes to the physical nodes of the node named 'Ground', and the manifest lists none", Harness.Lone("output u8 X\n", "telemetry At\n").Append(("net.svc", Harness.Services)).Append(("At.telem", "telemetry At 100_000_000ns\n\tu8 X\n")).ToArray());
 	}
 
 	[TestMethod]
 	public void AFrameFitsADatagram()
 	{
-		Harness.Fails("past the 1472 bytes a datagram carries", Harness.Lone("output f64[200] Big\n", "telemetry Bt\n\nnode Ground 10Hz\n").Append(("net.svc", Harness.Services)).Append(("Bt.telem", "telemetry Bt 100_000_000ns\n\tBig\n")).ToArray());
+		Harness.Fails("past the 1472 bytes a datagram carries", Harness.Lone("output f64[200] Big\n", "telemetry Bt\n\nnode Ground 10Hz\n").Append(("net.svc", Harness.Services)).Append(("Bt.telem", "telemetry Bt 100_000_000ns\n\tf64[200] Big\n")).ToArray());
 	}
 
 	[TestMethod]
