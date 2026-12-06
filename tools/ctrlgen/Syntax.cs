@@ -35,18 +35,18 @@ public sealed record BinarySyntax(string Op, ExprSyntax Left, ExprSyntax Right, 
 	public override string ToString() => $"({Left} {Op} {Right})";
 }
 
-//A value as written: one expression, or a braced list of values.
+//A value as written: one expression, or a list of values, which may nest.
 public sealed record ValueSyntax(IReadOnlyList<ValueSyntax> Items, ExprSyntax Expr, Location Location)
 {
 	public bool IsList => Items != null;
 
-	public override string ToString() => IsList ? "{ " + string.Join(", ", Items) + " }" : Expr.ToString();
+	public override string ToString() => IsList ? "[" + string.Join(", ", Items) + "]" : Expr.ToString();
 }
 
-//A constant, in a .const file: its name and the expression it is, which takes a type only where it is used.
+//A constant, in a _const.yaml file: its name and the expression it is, which takes a type only where it is used.
 public sealed record ConstantSyntax(string Name, ExprSyntax Value, Location Location);
 
-//A typedef, in a .type file: another name for a primitive, an enum or a struct of the model's.
+//A typedef, in a _type.yaml file: another name for a primitive, an enum or a struct of the model's.
 public sealed record AliasSyntax(string Name, TypeSyntax Target, Location Location);
 
 //A struct the model declares in a file of its own: its members, in the order a frame packs them.
@@ -68,21 +68,21 @@ public sealed record FieldSyntax(TypeSyntax Type, string Name, ValueSyntax Defau
 //A device a telemetry or share carries: its type, and its name, which its sender's field has.
 public sealed record DeviceSyntax(TypeSyntax Type, string Name, Location Location);
 
-//A node as its file defines it, or a manifest's line listing physical nodes of one: a name, a rate, enums, calc instances and what it sends.
+//A node as its file defines it, or a manifest's entry listing physical nodes of one: a name, a rate, enums, calc instances and what it sends and receives.
 public sealed class NodeSyntax
 {
 	//The node's name, or a physical node's, which ctrlgen gives it.
 	public string Name { get; init; }
 
-	//The node a manifest's line lists physical nodes of.
+	//The node a manifest's entry lists physical nodes of.
 	public string Definition { get; init; }
 
 	public int Rate { get; init; }
 
-	//How many physical nodes a manifest's line stands for, each named by its node and its place among that node's.
+	//How many physical nodes a manifest's entry stands for, each named by its node and its place among that node's.
 	public int Count { get; init; } = 1;
 
-	//Whether this is a manifest's line, listing physical nodes, rather than a node's definition.
+	//Whether this is a manifest's entry, listing physical nodes, rather than a node's definition.
 	public bool Manifest { get; init; }
 
 	public Location Location { get; init; }
@@ -95,8 +95,11 @@ public sealed class NodeSyntax
 	//The telemetry the node sends, by name.
 	public List<ReferenceSyntax> Telemetry { get; } = new();
 
-	//The shares the node sends to other nodes, by name.
-	public List<ReferenceSyntax> Shares { get; } = new();
+	//The shares the node sends, by name, each named for its route, <Sender>_to_<Receiver>.
+	public List<ReferenceSyntax> ShareTx { get; } = new();
+
+	//The shares the node receives, by name.
+	public List<ReferenceSyntax> ShareRx { get; } = new();
 
 	//The machines the node runs, by name.
 	public List<ReferenceSyntax> Machines { get; } = new();
@@ -104,32 +107,32 @@ public sealed class NodeSyntax
 	//The commands the node takes, by the name of the block declaring them.
 	public List<ReferenceSyntax> Commands { get; } = new();
 
-	//A manifest line's lines, which replace or add to its node's calc instances' lines.
+	//A manifest entry's overrides, which replace or add to its node's calc instances' bindings.
 	public List<OverrideSyntax> Overrides { get; } = new();
 
 	//Where the node's console text goes, or null when it stays on the node.
 	public ConsoleSyntax Console { get; set; }
 }
 
-//A vehicle's manifest: its name, which names its build, and the line it starts on; its nodes are the node lines after it.
+//A vehicle's manifest: its name, which names its build, and the line it starts on; its nodes are its entries.
 public sealed record VehicleSyntax(string Name, Location Location);
 
-//A line under a manifest's node line, <Instance>.<local> = ..., replacing or adding to one of its node's calc instances' lines.
+//One of a manifest entry's overrides, <Instance>: { <local>: ... }, replacing or adding to one of its node's calc instances' bindings.
 public sealed record OverrideSyntax(string Instance, BindingSyntax Binding);
 
 //A service: a name, the address and port its frames go to, the most bytes a frame on it may have (0 for no limit of its own) and whether no node of the model hears it.
 public sealed record ServiceSyntax(string Name, byte[] Address, int Port, int Max, bool Sink, Location Location);
 
-//console [on <Service>] in a node's file: the node's console text goes to the ground as Nighthawk's console frame, on the service named or Telemetry.
+//console: true or <Service> in a node's file: the node's console text goes to the ground as Nighthawk's console frame, on the service named or Telemetry.
 public sealed record ConsoleSyntax(string Service, Location Location);
 
-//A node file's line naming a telemetry or share the node sends, a machine it runs or the commands it takes.
+//A node file's name for a telemetry or share the node sends or receives, a machine it runs or the commands it takes.
 public sealed record ReferenceSyntax(string Name, Location Location);
 
-//One line of a calc's instance: a local name, then the node's field it is wired to, an element of it, or a param's value.
+//One binding of a calc's instance: a local name, then the node's field it is wired to, an element of it, or a param's value.
 public sealed record BindingSyntax(string Local, string Path, IReadOnlyList<int> Indices, ValueSyntax Value, Location Location);
 
-//A node file's instance of a calc: the calc, the instance's name, and the lines wiring its ports and setting its params.
+//A node file's instance of a calc: the calc, the instance's name, and the bindings wiring its ports and setting its params.
 public sealed class CalcUseSyntax
 {
 	public string Calc { get; init; }
@@ -164,7 +167,7 @@ public sealed class CalcSyntax
 	public List<FieldSyntax> State { get; } = new();
 }
 
-//A telemetry or share, each in a file of its own: who receives it, its period, the service it goes on and the devices it carries, each typed so the file stands alone.
+//A telemetry or share, each in a file of its own: its period, the service it goes on and the devices it carries, each typed so the file stands alone; a share's nodes list it to send or receive.
 public sealed class MessageSyntax
 {
 	public string Name { get; init; }
@@ -172,16 +175,14 @@ public sealed class MessageSyntax
 	//The service it goes on, or null for a telemetry on the service named Telemetry.
 	public string Service { get; init; }
 
-	public List<string> Receivers { get; init; } = new();
-
 	//The time between sends, an expression that must come to a time, such as 20ms.
 	public ExprSyntax Period { get; init; }
 
 	//How far into each period it goes, a time such as 3ms, or null for at its start.
-	public ExprSyntax Offset { get; init; }
+	public ExprSyntax Phase { get; init; }
 
-	//The sender's bool field it goes only while, or null for always.
-	public string Gate { get; init; }
+	//The sender's bool fields it goes only while all are true.
+	public List<string> Gates { get; } = new();
 
 	public bool Telemetry { get; init; }
 
@@ -259,7 +260,7 @@ public sealed class ModelSyntax
 	//The nodes the node files define.
 	public List<NodeSyntax> Definitions { get; } = new();
 
-	//The manifest's lines, each listing physical nodes of a node.
+	//The manifest's entries, each listing physical nodes of a node.
 	public List<NodeSyntax> Nodes { get; } = new();
 
 	//The vehicle manifests, of which a model has one at most.

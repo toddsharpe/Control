@@ -1,9 +1,0 @@
-# Copies how many Alpha_to_Beta frames beta1 has taken, and notes once any has.
-calc Notice
-
-input  u32  Rx.alpha1.Alpha_to_Beta.Count
-input  Meters  Height
-
-output u32   Count
-output bool  Seen
-output Meters  Top

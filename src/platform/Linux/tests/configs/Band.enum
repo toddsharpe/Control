@@ -1,2 +1,0 @@
-# An enum of the model's own, which any node or calc names alone and alpha takes as a command.
-enum Band { Low Mid High }

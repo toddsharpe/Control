@@ -1,0 +1,18 @@
+# What the pyro board tells the ground, ten times a second.
+name: PyroTelemetry
+period: TelemetryPeriod
+service: Telemetry
+devices:
+  - { name: Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: Seq.Igniter.Fire, type: bool }
+  - { name: Igniter.Continuity, type: bool }
+  - { name: Igniter.Fired, type: bool }
+  - { name: Board.In.Bus, type: f32 }
+  - { name: Board.In.Continuity, type: f32 }
+  - { name: Board.Out.Arm, type: bool }
+  - { name: Board.Out.Fire, type: bool }
+  - { name: fc1.Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Rx.Commands.Valid, type: u32 }
+  - { name: Rx.Commands.Invalid, type: u32 }
+  - { name: Rx.fc1.Fc_to_Pyro.Count, type: u32 }
+  - { name: Rx.Rejected, type: u32 }

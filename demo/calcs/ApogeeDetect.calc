@@ -1,6 +1,0 @@
-# Apogee: navigation's climb turns negative.
-calc ApogeeDetect
-
-input  f32  Nav.Velocity
-
-output bool  Detect.Apogee

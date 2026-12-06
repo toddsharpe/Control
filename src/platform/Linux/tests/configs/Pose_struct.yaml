@@ -1,0 +1,7 @@
+# A member of every kind: a typedef, an array, an enum and another struct.
+name: Pose
+members:
+  - { name: Height, type: Meters, default: Altitude }
+  - { name: Tilt, type: "f32[2]", default: [1, -1] }
+  - { name: Level, type: Band, default: High }
+  - { name: Pair, type: Pair }

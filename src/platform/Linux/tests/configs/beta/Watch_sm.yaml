@@ -1,0 +1,19 @@
+# Runs after the calcs, so it sees what Notice wrote this cycle.
+name: Watch
+after: true
+triggers:
+  - name: seen
+    command: SEEN
+    when:
+      - Seen == true
+      - alpha1.All.Pose.Height > 0
+  - name: lost
+    command: LOST
+    when:
+      - alpha1.Seq.CurrentState == Safed
+states:
+  - name: Waiting
+    transitions: { SEEN: Watching }
+  - name: Watching
+    transitions: { LOST: Done }
+  - name: Done

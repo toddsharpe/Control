@@ -1,4 +1,0 @@
-# Members of a struct field to the ground, on alpha's odd cycles once the ground has set Go.
-share Alpha_to_Ground -> Ground 20ms at 10ms on Telemetry when Cmd.Go
-	i32 Seq.Signal.Count
-	u8  Seq.Signal.Low

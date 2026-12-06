@@ -1,18 +1,23 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
 
 namespace Ctrlgen;
 
-//Reads model files into declarations, one statement per line, the statement's first word saying what it is.
+//Reads model files into declarations: each file one YAML mapping of named properties, whose name says what it holds, as Pyro_node.yaml, and each expression, type or field in it one scalar.
 public sealed class Parser
 {
-	//Thrown to abandon the rest of a line once its error is reported.
-	private sealed class LineException : Exception
+	//Thrown to abandon the rest of an item once its error is reported.
+	private sealed class SkipException : Exception
 	{
 	}
 
-	//Walks one line's tokens, reporting what it expected when the line runs out or disagrees.
+	//Walks one scalar's tokens, reporting what it expected when the scalar runs out or disagrees.
 	private sealed class Cursor
 	{
 		private readonly List<Token> _tokens;
@@ -34,12 +39,10 @@ public sealed class Parser
 
 		public Token PeekAt(int ahead) => _at + ahead < _tokens.Count ? _tokens[_at + ahead] : null;
 
-		public bool PeekIs(string text) => !AtEnd && _tokens[_at].Is(text);
-
 		public Token Next(string expected)
 		{
 			if (AtEnd)
-				Fail($"expected {expected} at the end of the line");
+				Fail($"expected {expected} at the end");
 			return _tokens[_at++];
 		}
 
@@ -60,7 +63,7 @@ public sealed class Parser
 
 		public bool Accept(string text)
 		{
-			if (!PeekIs(text))
+			if (AtEnd || !_tokens[_at].Is(text))
 				return false;
 			_at++;
 			return true;
@@ -75,43 +78,6 @@ public sealed class Parser
 			return value;
 		}
 
-		//on <Service>, which ends a message's, telemetry's or commands' line, or null when the line has none.
-		public string Service()
-		{
-			if (!Accept("on"))
-				return null;
-			return Word("the service it goes on");
-		}
-
-		//An IPv4 address and port, 239.255.47.1:47200.
-		public (byte[] Address, int Port) Endpoint()
-		{
-			Token address = Next("an address such as 239.255.47.1");
-			string[] octets = address.Text.Split('.');
-			byte[] bytes = new byte[4];
-			bool valid = address.Kind == TokenKind.Number && octets.Length == 4;
-			for (int i = 0; valid && i < 4; i++)
-				valid = byte.TryParse(octets[i], NumberStyles.None, CultureInfo.InvariantCulture, out bytes[i]);
-			if (!valid)
-				Fail($"expected an IPv4 address such as 239.255.47.1, found '{address.Text}'");
-
-			Expect(":");
-			int port = Integer("a port");
-			if (port < 1 || port > 65535)
-				Fail($"port {port} is not between 1 and 65535");
-			return (bytes, port);
-		}
-
-		public int Rate()
-		{
-			Token token = Next("a rate such as 100Hz");
-			string text = token.Text;
-			int rate = 0;
-			if (token.Kind != TokenKind.Number || !text.EndsWith("Hz") || !int.TryParse(text[..^2], NumberStyles.None, CultureInfo.InvariantCulture, out rate))
-				Fail($"expected a rate such as 100Hz, found '{text}'");
-			return rate;
-		}
-
 		public void End()
 		{
 			if (!AtEnd)
@@ -121,24 +87,16 @@ public sealed class Parser
 		public void Fail(string message)
 		{
 			_diagnostics.Error(Location, message);
-			throw new LineException();
+			throw new SkipException();
 		}
 	}
 
 	private static readonly HashSet<string> Ops = new() { "==", "!=", "<", "<=", ">", ">=" };
 
+	private static readonly Regex YamlPosition = new(@"^\(Line: \d+, Col: \d+, Idx: \d+\) - \(Line: \d+, Col: \d+, Idx: \d+\): ");
+
 	private readonly Diagnostics _diagnostics;
 	private string _file;
-	private StructSyntax _struct;
-	private int _definitions;
-	private VehicleSyntax _vehicle;
-	private NodeSyntax _node;
-	private CalcUseSyntax _use;
-	private CalcSyntax _calc;
-	private MessageSyntax _message;
-	private CommandsSyntax _commands;
-	private MachineSyntax _machine;
-	private StateSyntax _state;
 
 	public Parser(Diagnostics diagnostics)
 	{
@@ -147,314 +105,448 @@ public sealed class Parser
 
 	public ModelSyntax Model { get; } = new();
 
-	//Parses one file, each file starting outside any block.
+	//Parses one file, as the kind its name ends in says: one YAML document, a mapping of that kind's named properties.
 	public void Parse(SourceFile file)
 	{
 		_file = file.Name;
-		_definitions = 0;
-		_vehicle = null;
-		Enter();
-		string[] lines = file.Text.Split('\n');
-		for (int i = 0; i < lines.Length; i++)
+		string kind = Expander.KindOf(Path.GetFileName(file.Name));
+		YamlStream stream = new();
+		try
 		{
-			Location location = new(file.Name, i + 1);
-			List<Token> tokens = Lexer.Tokenize(lines[i].TrimEnd('\r'), location, _diagnostics);
-			if (tokens == null || tokens.Count == 0)
-				continue;
-
-			try
-			{
-				Statement(new Cursor(tokens, location, _diagnostics));
-			}
-			catch (LineException)
-			{
-			}
+			stream.Load(new StringReader(file.Text));
 		}
-	}
-
-	private void Enter(NodeSyntax node = null, CalcSyntax calc = null, CommandsSyntax commands = null, MachineSyntax machine = null, StructSyntax @struct = null)
-	{
-		_struct = @struct;
-		_node = node;
-		_use = null;
-		_calc = calc;
-		_message = null;
-		_commands = commands;
-		_machine = machine;
-		_state = null;
-	}
-
-	private void Statement(Cursor c)
-	{
-		switch (c.Peek().Text)
+		catch (YamlException e)
 		{
-			case "node":
-				NodeStatement(c);
-				return;
-			case "vehicle":
-				VehicleStatement(c);
-				return;
-			case "enum" when _node == null:
-				EnumDefinition(c);
-				return;
-			case "const" when _node == null:
-				ConstantStatement(c);
-				return;
-			case "type" when _node == null:
-				AliasStatement(c);
-				return;
-			case "struct" when _node == null:
-				StructStatement(c);
-				return;
-			case "calc":
-				if (_node != null)
-					CalcUse(c);
-				else
-					CalcDefinition(c);
-				return;
-			case "telemetry":
-			case "share":
-				if (_node != null)
-					Reference(c);
-				else
-					Definition(c, c.Peek().Is("telemetry"));
-				return;
-			case "commands":
-				if (_node != null)
-					Reference(c);
-				else
-					CommandsStatement(c);
-				return;
-			case "machine":
-				if (_node != null)
-					Reference(c);
-				else
-					MachineStatement(c);
-				return;
-			case "service":
-				ServiceStatement(c);
-				return;
-			case "console":
-				ConsoleStatement(c);
-				return;
-		}
-
-		if (_node != null)
-			NodeLine(c);
-		else if (_calc != null)
-			CalcLine(c);
-		else if (_message != null)
-			DeviceLine(c);
-		else if (_commands != null)
-			_commands.Commands.Add(Field(c));
-		else if (_machine != null)
-			MachineLine(c);
-		else if (_struct != null)
-			_struct.Members.Add(Field(c));
-		else
-			c.Fail($"'{c.Peek().Text}' is not a statement here; a line starts with service, enum, const or type, or a block with vehicle, node, struct, calc, telemetry, share, commands or machine");
-	}
-
-	//service <Name> <address>:<port> [max <bytes>] [sink], a line of its own outside any block.
-	private void ServiceStatement(Cursor c)
-	{
-		c.Next("service");
-		string name = c.Word("the service's name");
-		(byte[] address, int port) = c.Endpoint();
-		int max = 0;
-		if (c.Accept("max"))
-		{
-			max = c.Integer("the most bytes a frame on it may have");
-			if (max < Frame.HeaderSize || max > 65507)
-				c.Fail($"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit a datagram's 65507");
-		}
-		bool sink = c.Accept("sink");
-		c.End();
-		Model.Services.Add(new ServiceSyntax(name, address, port, max, sink, c.Location));
-		Enter();
-	}
-
-	//console [on <Service>] in a node's file: the node's console text goes to the ground in console frames.
-	private void ConsoleStatement(Cursor c)
-	{
-		if (_node == null || _node.Manifest)
-			c.Fail("a console goes in its node's file, which every physical node of it shares");
-		c.Next("console");
-		string service = c.Service();
-		c.End();
-		if (_node.Console != null)
-			c.Fail($"{_node.Name} lists its console twice, first at {_node.Console.Location}");
-		_node.Console = new ConsoleSyntax(service, c.Location);
-		_use = null;
-	}
-
-	//vehicle <Name>, alone in its own file: the manifest whose node lines list the vehicle's physical nodes.
-	private void VehicleStatement(Cursor c)
-	{
-		if (!_file.EndsWith(".manifest"))
-			c.Fail("a vehicle goes in a .manifest file of its own");
-		if (_definitions++ > 0)
-			c.Fail("a .manifest file holds one vehicle");
-
-		c.Next("vehicle");
-		VehicleSyntax vehicle = new(c.Word("the vehicle's name"), c.Location);
-		c.End();
-		Model.Vehicles.Add(vehicle);
-		Enter();
-		_vehicle = vehicle;
-	}
-
-	//node <Name> <rate>Hz: a node's definition, which the vehicle's manifest lists physical nodes of; in a manifest, node <Name> [<count>].
-	private void NodeStatement(Cursor c)
-	{
-		if (_vehicle != null)
-		{
-			ManifestNode(c);
+			_diagnostics.Error(new Location(_file, (int)e.Start.Line), $"not YAML: {YamlPosition.Replace(e.Message, "")}");
 			return;
 		}
 
-		c.Next("node");
-		string name = c.Word("the node's name");
-		if (c.Peek()?.Kind == TokenKind.Word)
-			c.Fail($"'{c.Peek().Text}': a node file defines a node; only the vehicle's manifest lists physical nodes, as node {name}");
-		int rate = c.Rate();
-		c.End();
-		NodeSyntax node = new() { Name = name, Rate = rate, Location = c.Location };
-		Model.Definitions.Add(node);
-		Enter(node: node);
-	}
-
-	//node <Name> [<count>] in a manifest: that many physical nodes of the node, named as motor1, motor2 by the node and their place among its.
-	private void ManifestNode(Cursor c)
-	{
-		c.Next("node");
-		string definition = c.Word("the node the physical nodes are");
-		if (c.Peek()?.Kind == TokenKind.Word)
-			c.Fail($"'{c.Peek().Text}': a manifest names no physical node; ctrlgen names each by its node and its place among that node's, as {definition.ToLowerInvariant()}1");
-		int count = c.AtEnd ? 1 : c.Integer("how many physical nodes of it");
-		if (count < 1)
-			c.Fail($"{count} nodes of {definition}: a manifest's line stands for one physical node at least");
-		c.End();
-
-		NodeSyntax node = new() { Definition = definition, Count = count, Manifest = true, Location = c.Location };
-		Model.Nodes.Add(node);
-		Enter(node: node);
-	}
-
-	//enum <Name> { <Member> ... }, a line of the calc instance above it, or, right under a manifest's node line, a line overriding its node's.
-	private void NodeLine(Cursor c)
-	{
-		if (!c.PeekIs("enum"))
+		if (stream.Documents.Count == 0)
 		{
-			if (_use != null)
-				_use.Bindings.Add(Binding(c));
-			else if (_node.Manifest)
-				Override(c);
-			else
-				c.Fail($"'{c.Peek().Text}' is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs");
+			_diagnostics.Error(new Location(_file, 1), $"holds nothing; a {Expander.Describe(kind)} file holds one mapping of named properties");
 			return;
 		}
+		if (stream.Documents.Count > 1)
+			_diagnostics.Error(Locate(stream.Documents[1].RootNode), $"a {Expander.Describe(kind)} file holds one document; give the second a file of its own");
 
-		if (_node.Manifest)
-			c.Fail("an enum goes in its node's file, not the manifest");
-		_use = null;
-		_node.Enums.Add(Enum(c));
+		YamlNode root = stream.Documents[0].RootNode;
+		Guard(() =>
+		{
+			switch (kind)
+			{
+				case "svc":
+					Services(root);
+					break;
+				case "manifest":
+					Manifest(root);
+					break;
+				case "const":
+					Constants(root);
+					break;
+				case "type":
+					Aliases(root);
+					break;
+				case "enum":
+					Model.Enums.Add(Enum(root, "an enum"));
+					break;
+				case "struct":
+					Struct(root);
+					break;
+				case "node":
+					Node(root);
+					break;
+				case "telem":
+				case "share":
+					Message(root, kind == "telem");
+					break;
+				case "cmd":
+					Commands(root);
+					break;
+				case "sm":
+					Machine(root);
+					break;
+				case "calc":
+					Calc(root);
+					break;
+				default:
+					throw new InvalidOperationException($"no reader for '{file.Name}'");
+			}
+		});
 	}
 
-	//enum <Name> { <Member> ... }, alone in its own file: an enum of the model's, which any node or calc names alone.
-	private void EnumDefinition(Cursor c)
+	//services: each a name, an IPv4 address and a port, and optionally the most bytes a frame on it may have and whether it is a sink.
+	private void Services(YamlNode root)
 	{
-		if (!_file.EndsWith(".enum"))
-			c.Fail("an enum outside a node goes in a .enum file of its own");
-		if (_definitions++ > 0)
-			c.Fail("a .enum file holds one enum; give this one a file of its own");
-		Model.Enums.Add(Enum(c));
-		Enter();
+		Dictionary<string, YamlNode> file = Properties(root, "a services file", "services");
+		foreach (YamlNode item in Items(Need(file, "services", root, "a services file"), "services"))
+		{
+			Guard(() =>
+			{
+				Dictionary<string, YamlNode> p = Properties(item, "a service", "name", "address", "port", "max", "sink");
+				string name = Scalar(Need(p, "name", item, "a service"), "a service's name");
+				byte[] address = Address(Need(p, "address", item, "a service"));
+				YamlNode portNode = Need(p, "port", item, "a service");
+				int port = Integer(portNode, "a port");
+				if (port < 1 || port > 65535)
+					Fail(portNode, $"port {port} is not between 1 and 65535");
+				int max = 0;
+				if (p.TryGetValue("max", out YamlNode maxNode))
+				{
+					max = Integer(maxNode, "the most bytes a frame on it may have");
+					if (max < Frame.HeaderSize || max > 65507)
+						Fail(maxNode, $"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit a datagram's 65507");
+				}
+				bool sink = p.TryGetValue("sink", out YamlNode sinkNode) && Flag(sinkNode, "sink");
+				Model.Services.Add(new ServiceSyntax(name, address, port, max, sink, Locate(item)));
+			});
+		}
 	}
 
-	//const <Name> = <expression>, in a .const file, which may hold any number: a constant any expression names alone.
-	private void ConstantStatement(Cursor c)
+	//vehicle: its name, and nodes: each a node and how many physical nodes of it, with overrides of its calc instances' bindings and any calcs, telemetry and shares of its own.
+	private void Manifest(YamlNode root)
 	{
-		if (!_file.EndsWith(".const"))
-			c.Fail("a constant goes in a .const file");
-		c.Next("const");
-		string name = c.Word("the constant's name");
-		c.Expect("=");
-		ExprSyntax value = Expression(c);
-		c.End();
-		Model.Constants.Add(new ConstantSyntax(name, value, c.Location));
-		Enter();
+		Dictionary<string, YamlNode> file = Properties(root, "a manifest", "vehicle", "nodes");
+		YamlNode vehicleNode = Need(file, "vehicle", root, "a manifest");
+		Model.Vehicles.Add(new VehicleSyntax(Scalar(vehicleNode, "the vehicle's name"), Locate(vehicleNode)));
+		if (!file.TryGetValue("nodes", out YamlNode nodes))
+			return;
+
+		foreach (YamlNode item in Items(nodes, "a manifest's nodes"))
+		{
+			Guard(() =>
+			{
+				Dictionary<string, YamlNode> p = Properties(item, "a manifest's node", "node", "count", "overrides", "calcs", "telemetry", "share_tx", "share_rx");
+				string definition = Scalar(Need(p, "node", item, "a manifest's node"), "the node the physical nodes are");
+				int count = 1;
+				if (p.TryGetValue("count", out YamlNode countNode))
+				{
+					count = Integer(countNode, "how many physical nodes of it");
+					if (count < 1)
+						Fail(countNode, $"{count} nodes of {definition}: a manifest's node stands for one physical node at least");
+				}
+
+				NodeSyntax node = new() { Definition = definition, Count = count, Manifest = true, Location = Locate(item) };
+				if (p.TryGetValue("overrides", out YamlNode overrides))
+				{
+					foreach ((string instance, YamlNode lines, _) in Entries(overrides, "a manifest's overrides, each a calc instance's"))
+					{
+						foreach ((string local, YamlNode value, Location location) in Entries(lines, $"the overrides of {instance}"))
+							Guard(() => node.Overrides.Add(new OverrideSyntax(instance, Binding(local, value, location))));
+					}
+				}
+				Lists(node, p);
+				Model.Nodes.Add(node);
+			});
+		}
 	}
 
-	//type <Name> = <type>, in a .type file, which may hold any number: another name for a type, which any node or calc names alone.
-	private void AliasStatement(Cursor c)
+	//constants: each a name and the expression it names.
+	private void Constants(YamlNode root)
 	{
-		if (!_file.EndsWith(".type"))
-			c.Fail("a typedef goes in a .type file");
-		c.Next("type");
-		string name = c.Word("the type's name");
-		c.Expect("=");
-		TypeSyntax target = Type(c);
-		c.End();
-		Model.Aliases.Add(new AliasSyntax(name, target, c.Location));
-		Enter();
+		Dictionary<string, YamlNode> file = Properties(root, "a constants file", "constants");
+		foreach ((string name, YamlNode value, Location location) in Entries(Need(file, "constants", root, "a constants file"), "constants"))
+			Guard(() => Model.Constants.Add(new ConstantSyntax(name, Expression(value, $"constant '{name}'"), location)));
 	}
 
-	//struct <Name>, alone in its own file, its members following one per line.
-	private void StructStatement(Cursor c)
+	//types: each a name and the type it is another name for.
+	private void Aliases(YamlNode root)
 	{
-		if (!_file.EndsWith(".struct"))
-			c.Fail("a struct goes in a .struct file of its own");
-		if (_definitions++ > 0)
-			c.Fail("a .struct file holds one struct; give this one a file of its own");
-		c.Next("struct");
-		StructSyntax @struct = new() { Name = c.Word("the struct's name"), Location = c.Location };
-		c.End();
+		Dictionary<string, YamlNode> file = Properties(root, "a types file", "types");
+		foreach ((string name, YamlNode value, Location location) in Entries(Need(file, "types", root, "a types file"), "types"))
+			Guard(() => Model.Aliases.Add(new AliasSyntax(name, TypeOf(value), location)));
+	}
+
+	//name and members: an enum of the model's, or of a node's in its enums.
+	private EnumSyntax Enum(YamlNode node, string what)
+	{
+		Dictionary<string, YamlNode> p = Properties(node, what, "name", "members");
+		string name = Scalar(Need(p, "name", node, what), "the enum's name");
+		List<string> members = p.TryGetValue("members", out YamlNode list) ? Items(list, $"enum {name}'s members").Select(i => Scalar(i, "an enum member")).ToList() : new List<string>();
+		return new EnumSyntax(name, members, Locate(node));
+	}
+
+	//name and members: a struct of the model's, each member a name, a type and an optional default.
+	private void Struct(YamlNode root)
+	{
+		Dictionary<string, YamlNode> p = Properties(root, "a struct", "name", "members");
+		StructSyntax @struct = new() { Name = Scalar(Need(p, "name", root, "a struct"), "the struct's name"), Location = Locate(root) };
+		if (p.TryGetValue("members", out YamlNode members))
+		{
+			foreach (YamlNode item in Items(members, $"struct {@struct.Name}'s members"))
+				Guard(() => @struct.Members.Add(Field(item, "a member")));
+		}
 		Model.Structs.Add(@struct);
-		Enter(@struct: @struct);
 	}
 
-	private static EnumSyntax Enum(Cursor c)
+	//A node: its name and rate, its console, the commands it takes, the machines it runs, the telemetry and shares it sends and receives, its enums and its calc instances in the order it runs them.
+	private void Node(YamlNode root)
 	{
-		c.Next("enum");
-		string name = c.Word("the enum's name");
-		c.Expect("{");
-		List<string> members = new();
-		while (!c.Accept("}"))
+		Dictionary<string, YamlNode> p = Properties(root, "a node", "name", "rate", "console", "commands", "machines", "telemetry", "share_tx", "share_rx", "enums", "calcs");
+		string name = Scalar(Need(p, "name", root, "a node"), "the node's name");
+		NodeSyntax node = new() { Name = name, Rate = Rate(Need(p, "rate", root, "a node")), Location = Locate(root) };
+
+		if (p.TryGetValue("console", out YamlNode console))
 		{
-			members.Add(c.Word("an enum member or '}'"));
-			c.Accept(",");
+			string text = Scalar(console, "a console, true or the service it goes on");
+			if (text != "false")
+				node.Console = new ConsoleSyntax(text == "true" ? null : text, Locate(console));
 		}
-		c.End();
-		return new EnumSyntax(name, members, c.Location);
+		if (p.TryGetValue("commands", out YamlNode commands))
+			node.Commands.Add(new ReferenceSyntax(Scalar(commands, "the commands block the node takes, one at most"), Locate(commands)));
+		if (p.TryGetValue("machines", out YamlNode machines))
+			node.Machines.AddRange(References(machines, "the machines the node runs"));
+		if (p.TryGetValue("enums", out YamlNode enums))
+		{
+			foreach (YamlNode item in Items(enums, "a node's enums"))
+				Guard(() => node.Enums.Add(Enum(item, "a node's enum")));
+		}
+		Lists(node, p);
+		Model.Definitions.Add(node);
 	}
 
-	//calc <Calc> [<Instance>] in a node's block: an instance of a calc, run in the order the file lists them, its lines following.
-	private void CalcUse(Cursor c)
+	//The calcs, telemetry and shares a node or a manifest's node lists.
+	private void Lists(NodeSyntax node, Dictionary<string, YamlNode> p)
 	{
-		c.Next("calc");
-		string calc = c.Word("the calc's name");
-		string name = c.AtEnd ? null : c.Word("the instance's name");
-		c.End();
-		_use = new CalcUseSyntax { Calc = calc, Name = name, Location = c.Location };
-		_node.Calcs.Add(_use);
+		if (p.TryGetValue("telemetry", out YamlNode telemetry))
+			node.Telemetry.AddRange(References(telemetry, "the telemetry a node sends"));
+		if (p.TryGetValue("share_tx", out YamlNode tx))
+			node.ShareTx.AddRange(References(tx, "the shares a node sends"));
+		if (p.TryGetValue("share_rx", out YamlNode rx))
+			node.ShareRx.AddRange(References(rx, "the shares a node receives"));
+		if (p.TryGetValue("calcs", out YamlNode calcs))
+		{
+			foreach (YamlNode item in Items(calcs, "a node's calcs"))
+				Guard(() => node.Calcs.Add(CalcUse(item)));
+		}
 	}
 
-	//<Instance>.<local> = ..., one of the node's calc instances' lines, which replaces the node file's line for that local or adds to them.
-	private void Override(Cursor c)
+	//calc, an optional name, and bind: each port wired to a field and each param set to a value.
+	private CalcUseSyntax CalcUse(YamlNode item)
 	{
-		BindingSyntax binding = Binding(c);
-		int dot = binding.Local.IndexOf('.');
-		if (dot < 0)
-			c.Fail($"'{binding.Local}' names no calc instance; a line under a manifest's node line overrides one of the node's calc lines, as <Instance>.<port> = <field>");
-		_node.Overrides.Add(new OverrideSyntax(binding.Local[..dot], binding with { Local = binding.Local[(dot + 1)..] }));
+		Dictionary<string, YamlNode> p = Properties(item, "a calc instance", "calc", "name", "bind");
+		CalcUseSyntax use = new()
+		{
+			Calc = Scalar(Need(p, "calc", item, "a calc instance"), "the calc's name"),
+			Name = p.TryGetValue("name", out YamlNode name) ? Scalar(name, "the instance's name") : null,
+			Location = Locate(item)
+		};
+		if (p.TryGetValue("bind", out YamlNode bind))
+		{
+			foreach ((string local, YamlNode value, Location location) in Entries(bind, $"what {use.Name ?? use.Calc} binds"))
+				Guard(() => use.Bindings.Add(Binding(local, value, location)));
+		}
+		return use;
 	}
 
-	//<local> = <field>[<index>, ...], wiring a port, or <local> = <value>, setting a param.
-	private static BindingSyntax Binding(Cursor c)
+	//A telemetry or share, whose files are alike: its name, period and optional phase, the service it goes on, the gates it goes only while and the devices it carries, each a name and a type.
+	private void Message(YamlNode root, bool telemetry)
 	{
-		string local = c.Word("a port's or param's name");
-		c.Expect("=");
+		string kind = telemetry ? "a telemetry" : "a share";
+		Dictionary<string, YamlNode> p = Properties(root, kind, "name", "period", "phase", "service", "gates", "devices");
+		MessageSyntax message = new()
+		{
+			Name = Scalar(Need(p, "name", root, kind), "its name"),
+			Period = Expression(Need(p, "period", root, kind), "its period"),
+			Phase = p.TryGetValue("phase", out YamlNode phase) ? Expression(phase, "its phase") : null,
+			Service = Scalar(Need(p, "service", root, kind), "the service it goes on"),
+			Telemetry = telemetry,
+			Location = Locate(root)
+		};
+		if (p.TryGetValue("gates", out YamlNode gates))
+			message.Gates.AddRange(Items(gates, "its gates").Select(i => Scalar(i, "a gate, a bool field of its sender")));
+		if (p.TryGetValue("devices", out YamlNode devices))
+		{
+			foreach (YamlNode item in Items(devices, "its devices"))
+				Guard(() => message.Devices.Add(Device(item)));
+		}
+		Model.Messages.Add(message);
+	}
+
+	//name and type: a device a telemetry or share carries, its sender's field named in full.
+	private DeviceSyntax Device(YamlNode item)
+	{
+		Dictionary<string, YamlNode> p = Properties(item, "a device", "name", "type");
+		YamlNode nameNode = Need(p, "name", item, "a device");
+		string name = Scalar(nameNode, "the device's name");
+		if (name.Contains('*'))
+			Fail(nameNode, $"'{name}': a telemetry or share names each field it carries, so write the fields out");
+		if (!p.TryGetValue("type", out YamlNode type))
+			Fail(item, $"device '{name}' has no type; a telemetry or share gives each device its type and name, so the file stands alone");
+		return new DeviceSyntax(TypeOf(type), name, Locate(item));
+	}
+
+	//A commands block: its name, the service the ground sends them on and each command, a name, a type and an optional default.
+	private void Commands(YamlNode root)
+	{
+		Dictionary<string, YamlNode> p = Properties(root, "a commands block", "name", "service", "commands");
+		CommandsSyntax commands = new()
+		{
+			Name = Scalar(Need(p, "name", root, "a commands block"), "its name"),
+			Service = p.TryGetValue("service", out YamlNode service) ? Scalar(service, "the service they go on") : null,
+			Location = Locate(root)
+		};
+		if (p.TryGetValue("commands", out YamlNode list))
+		{
+			foreach (YamlNode item in Items(list, "its commands"))
+				Guard(() => commands.Commands.Add(Field(item, "a command")));
+		}
+		Model.Commands.Add(commands);
+	}
+
+	//A state machine: its name, whether it runs after the calcs and traces, its outputs, triggers, states and phases.
+	private void Machine(YamlNode root)
+	{
+		Dictionary<string, YamlNode> p = Properties(root, "a machine", "name", "after", "trace", "outputs", "triggers", "states", "phases");
+		MachineSyntax machine = new()
+		{
+			Name = Scalar(Need(p, "name", root, "a machine"), "its name"),
+			After = p.TryGetValue("after", out YamlNode after) && Flag(after, "after"),
+			Trace = p.TryGetValue("trace", out YamlNode trace) && Flag(trace, "trace"),
+			Location = Locate(root)
+		};
+
+		if (p.TryGetValue("outputs", out YamlNode outputs))
+		{
+			foreach (YamlNode item in Items(outputs, "its outputs"))
+				Guard(() => machine.Outputs.Add(Field(item, "an output")));
+		}
+		if (p.TryGetValue("triggers", out YamlNode triggers))
+		{
+			foreach (YamlNode item in Items(triggers, "its triggers"))
+				Guard(() => machine.Triggers.Add(Trigger(item)));
+		}
+		if (p.TryGetValue("states", out YamlNode states))
+		{
+			foreach (YamlNode item in Items(states, "its states"))
+				Guard(() => machine.States.Add(State(item)));
+		}
+		if (p.TryGetValue("phases", out YamlNode phases))
+		{
+			foreach ((string name, YamlNode blocks, Location location) in Entries(phases, "its phases, each with the blocks it enables"))
+				Guard(() => machine.Phases.Add(new PhaseSyntax(name, Items(blocks, $"phase {name}'s blocks").Select(i => Scalar(i, "a block's name")).ToList(), location)));
+		}
+		Model.Machines.Add(machine);
+	}
+
+	//name, command and when: a trigger raising its command when all its conditions hold, each <field> <op> <value>.
+	private TriggerSyntax Trigger(YamlNode item)
+	{
+		Dictionary<string, YamlNode> p = Properties(item, "a trigger", "name", "command", "when");
+		string name = Scalar(Need(p, "name", item, "a trigger"), "the trigger's name");
+		string command = Scalar(Need(p, "command", item, "a trigger"), "the command it raises");
+		List<ConditionSyntax> conditions = new();
+		if (p.TryGetValue("when", out YamlNode when))
+		{
+			foreach (YamlNode condition in Items(when, $"trigger {name}'s conditions"))
+			{
+				Cursor c = Tokens(condition, "a condition such as Cmd.Arm == true");
+				string field = c.Word("a field");
+				Token op = c.Next("a comparison");
+				if (!Ops.Contains(op.Text))
+					c.Fail($"expected a comparison (== != < <= > >=), found '{op.Text}'");
+				ExprSyntax value = Expression(c);
+				c.End();
+				conditions.Add(new ConditionSyntax(field, op.Text, value, c.Location));
+			}
+		}
+		return new TriggerSyntax(name, command, conditions, Locate(item));
+	}
+
+	//name, phase, transitions from each command to a state, and sequence: what it sets at each time after its entry, and when it times out.
+	private StateSyntax State(YamlNode item)
+	{
+		Dictionary<string, YamlNode> p = Properties(item, "a state", "name", "phase", "transitions", "sequence");
+		StateSyntax state = new()
+		{
+			Name = Scalar(Need(p, "name", item, "a state"), "the state's name"),
+			Phase = p.TryGetValue("phase", out YamlNode phase) ? Scalar(phase, "the state's phase") : null,
+			Location = Locate(item)
+		};
+		if (p.TryGetValue("transitions", out YamlNode transitions))
+		{
+			foreach ((string command, YamlNode target, Location location) in Entries(transitions, $"state {state.Name}'s transitions, each a command and the state it moves to"))
+				Guard(() => state.Transitions.Add(new TransitionSyntax(command, Scalar(target, "the state it moves to"), location)));
+		}
+		if (p.TryGetValue("sequence", out YamlNode sequence))
+		{
+			foreach (YamlNode entry in Items(sequence, $"state {state.Name}'s sequence"))
+				Guard(() => Sequence(state, entry));
+		}
+		return state;
+	}
+
+	//time, set and timeout: one entry of a state's sequence, the outputs it sets at a time after the state's entry, or the command it raises to end the state then.
+	private void Sequence(StateSyntax state, YamlNode entry)
+	{
+		Dictionary<string, YamlNode> p = Properties(entry, "a sequence's entry", "time", "set", "timeout");
+		ExprSyntax time = Expression(Need(p, "time", entry, "a sequence's entry"), "its time");
+		if (!p.ContainsKey("set") && !p.ContainsKey("timeout"))
+			Fail(entry, "a sequence's entry sets outputs at its time, or ends the state with a timeout");
+		if (p.TryGetValue("set", out YamlNode set))
+		{
+			foreach ((string output, YamlNode value, Location location) in Entries(set, "the outputs it sets, each with its value"))
+				Guard(() => state.Events.Add(new EventSyntax(time, output, Value(value), null, location)));
+		}
+		if (p.TryGetValue("timeout", out YamlNode timeout))
+			state.Events.Add(new EventSyntax(time, null, null, Scalar(timeout, "the command the timeout raises"), Locate(timeout)));
+	}
+
+	//A calc: its name, whether it has an Init, and its params, inputs, outputs and state, each a name, a type and a default or, for an input, whether it reads last cycle's value.
+	private void Calc(YamlNode root)
+	{
+		Dictionary<string, YamlNode> p = Properties(root, "a calc", "name", "init", "params", "inputs", "outputs", "state");
+		CalcSyntax calc = new()
+		{
+			Name = Scalar(Need(p, "name", root, "a calc"), "the calc's name"),
+			Init = p.TryGetValue("init", out YamlNode init) && Flag(init, "init"),
+			Location = Locate(root)
+		};
+		void Fields(string key, List<FieldSyntax> list)
+		{
+			if (!p.TryGetValue(key, out YamlNode fields))
+				return;
+			foreach (YamlNode item in Items(fields, $"its {key}"))
+				Guard(() => list.Add(Field(item, $"a calc's {key}")));
+		}
+
+		Fields("params", calc.Params);
+		if (p.TryGetValue("inputs", out YamlNode inputs))
+		{
+			foreach (YamlNode item in Items(inputs, "its inputs"))
+			{
+				Guard(() =>
+				{
+					Dictionary<string, YamlNode> input = Properties(item, "an input", "name", "type", "prev", "default");
+					string name = Scalar(Need(input, "name", item, "an input"), "the input's name");
+					if (input.ContainsKey("default"))
+						Fail(item, $"'{name}' is read from the field another writer owns, so an input takes no default");
+					bool prev = input.TryGetValue("prev", out YamlNode prevNode) && Flag(prevNode, "prev");
+					calc.Inputs.Add(new InputSyntax(TypeOf(Need(input, "type", item, "an input")), name, prev, Locate(item)));
+				});
+			}
+		}
+		Fields("outputs", calc.Outputs);
+		Fields("state", calc.State);
+		Model.Calcs.Add(calc);
+	}
+
+	//name, type and an optional default: a field a struct, calc, machine or commands block declares.
+	private FieldSyntax Field(YamlNode item, string what)
+	{
+		Dictionary<string, YamlNode> p = Properties(item, what, "name", "type", "default");
+		string name = Scalar(Need(p, "name", item, what), $"{what}'s name");
+		TypeSyntax type = TypeOf(Need(p, "type", item, what));
+		ValueSyntax value = p.TryGetValue("default", out YamlNode defaultNode) ? Value(defaultNode) : null;
+		return new FieldSyntax(type, name, value, Locate(item));
+	}
+
+	//A port's or param's binding: a field, perhaps one element of it, to wire, or a value to set, which the calc's port or param decides.
+	private BindingSyntax Binding(string local, YamlNode node, Location location)
+	{
+		if (node is YamlSequenceNode)
+			return new BindingSyntax(local, null, new List<int>(), Value(node), location);
+
+		Cursor c = Tokens(node, "a field or a value");
 		string path = null;
 		List<int> indices = new();
 		ValueSyntax value;
@@ -473,299 +565,71 @@ public sealed class Parser
 		}
 		else
 		{
-			value = Value(c);
+			value = new ValueSyntax(null, Expression(c), c.Location);
 		}
 		c.End();
-		return new BindingSyntax(local, path, indices, value, c.Location);
+		return new BindingSyntax(local, path, indices, value, location);
 	}
 
-	//calc <Name>, alone in its own file.
-	private void CalcDefinition(Cursor c)
+	//<count>Hz, a node's rate.
+	private int Rate(YamlNode node)
 	{
-		if (!_file.EndsWith(".calc"))
-			c.Fail("a calc goes in a .calc file of its own");
-		if (_definitions++ > 0)
-			c.Fail("a .calc file holds one calc; give this one a file of its own");
+		string text = Scalar(node, "a rate such as 100Hz");
+		int rate = 0;
+		if (!text.EndsWith("Hz") || !int.TryParse(text[..^2], NumberStyles.None, CultureInfo.InvariantCulture, out rate))
+			Fail(node, $"expected a rate such as 100Hz, found '{text}'");
+		return rate;
+	}
 
-		c.Next("calc");
-		CalcSyntax calc = new() { Name = c.Word("the calc's name"), Location = c.Location };
+	//An IPv4 address, 239.255.47.1.
+	private byte[] Address(YamlNode node)
+	{
+		string text = Scalar(node, "an IPv4 address such as 239.255.47.1");
+		string[] octets = text.Split('.');
+		byte[] bytes = new byte[4];
+		bool valid = octets.Length == 4;
+		for (int i = 0; valid && i < 4; i++)
+			valid = byte.TryParse(octets[i], NumberStyles.None, CultureInfo.InvariantCulture, out bytes[i]);
+		if (!valid)
+			Fail(node, $"expected an IPv4 address such as 239.255.47.1, found '{text}'");
+		return bytes;
+	}
+
+	private int Integer(YamlNode node, string what)
+	{
+		string text = Scalar(node, what);
+		if (!int.TryParse(text.Replace("_", ""), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int value))
+			Fail(node, $"expected {what}, found '{text}'");
+		return value;
+	}
+
+	private bool Flag(YamlNode node, string what)
+	{
+		string text = Scalar(node, $"{what}, true or false");
+		if (text != "true" && text != "false")
+			Fail(node, $"{what} is true or false, not '{text}'");
+		return text == "true";
+	}
+
+	//One value: an expression, or a sequence of values, which may nest, for an array's elements or a struct's members.
+	private ValueSyntax Value(YamlNode node)
+	{
+		if (node is YamlSequenceNode sequence)
+			return new ValueSyntax(sequence.Children.Select(Value).ToList(), null, Locate(node));
+		return new ValueSyntax(null, Expression(node, "a value"), Locate(node));
+	}
+
+	private ExprSyntax Expression(YamlNode node, string what)
+	{
+		Cursor c = Tokens(node, what);
+		ExprSyntax expr = Expression(c);
 		c.End();
-		Model.Calcs.Add(calc);
-		Enter(calc: calc);
+		return expr;
 	}
 
-	//param, input, prev, output or state, then a field, or init alone.
-	private void CalcLine(Cursor c)
+	private TypeSyntax TypeOf(YamlNode node)
 	{
-		string kind = c.Peek().Text;
-		switch (kind)
-		{
-			case "param":
-				c.Next(kind);
-				_calc.Params.Add(Field(c));
-				return;
-			case "output":
-				c.Next(kind);
-				_calc.Outputs.Add(Field(c));
-				return;
-			case "state":
-				c.Next(kind);
-				_calc.State.Add(Field(c));
-				return;
-			case "init":
-				c.Next(kind);
-				c.End();
-				if (_calc.Init)
-					c.Fail($"calc '{_calc.Name}' says init twice");
-				_calc.Init = true;
-				return;
-			case "input":
-			case "prev":
-			{
-				c.Next(kind);
-				TypeSyntax type = Type(c);
-				string name = c.Word("the field's name");
-				if (c.PeekIs("="))
-					c.Fail($"'{name}' is read from the field another writer owns, so an {kind} line takes no default");
-				c.End();
-				_calc.Inputs.Add(new InputSyntax(type, name, kind == "prev", c.Location));
-				return;
-			}
-		}
-
-		c.Fail($"'{kind}' is not a calc statement; expected param, input, prev, output, state or init");
-	}
-
-	//telemetry, share, machine or commands <Name> in a node's block: a telemetry or share the node sends, a machine it runs or the commands it takes, each defined in a file of its own.
-	private void Reference(Cursor c)
-	{
-		string kind = c.Next("a reference").Text;
-		_use = null;
-		string name = c.Word($"the {kind}'s name");
-		c.End();
-		if (_node.Manifest && kind is "machine" or "commands")
-			c.Fail($"a node's {kind} goes in its node's file, which every physical node of it shares, not the manifest");
-
-		List<ReferenceSyntax> list = kind switch { "telemetry" => _node.Telemetry, "share" => _node.Shares, "machine" => _node.Machines, _ => _node.Commands };
-		list.Add(new ReferenceSyntax(name, c.Location));
-	}
-
-	//telemetry <Name> <period> [at <offset>] [on <Service>] [when <gate>], or share <Name> -> <receiver>[, <receiver>...] <period> [at <offset>] on <Service> [when <gate>], alone in its own file.
-	private void Definition(Cursor c, bool telemetry)
-	{
-		string kind = telemetry ? "telemetry" : "share";
-		string extension = telemetry ? ".telem" : ".share";
-		if (!_file.EndsWith(extension))
-			c.Fail($"a {kind} goes in a {extension} file of its own");
-		if (_definitions++ > 0)
-			c.Fail($"a {extension} file holds one {kind}; give this one a file of its own");
-
-		c.Next(kind);
-		string name = c.Word($"the {kind}'s name");
-		List<string> receivers = new();
-		if (!telemetry)
-		{
-			c.Expect("->");
-			receivers.Add(c.Word("a receiving node"));
-			while (c.Accept(","))
-				receivers.Add(c.Word("a receiving node"));
-		}
-		ExprSyntax period = Expression(c);
-		ExprSyntax offset = c.Accept("at") ? Expression(c) : null;
-		string service = c.Service();
-		string gate = c.Accept("when") ? c.Word("the bool field it goes while") : null;
-		c.End();
-
-		MessageSyntax message = new() { Name = name, Receivers = receivers, Period = period, Offset = offset, Service = service, Gate = gate, Telemetry = telemetry, Location = c.Location };
-		Model.Messages.Add(message);
-		Enter();
-		_message = message;
-	}
-
-	//<type> <Name>, a device the telemetry or share carries: its type, then the sender's field it is, named in full.
-	private void DeviceLine(Cursor c)
-	{
-		if (c.PeekIs("*"))
-			c.Fail("'*': a telemetry or share names each field it carries, so write the fields out");
-		foreach (Token token in new[] { c.Peek(), c.PeekAt(1) })
-		{
-			if (token?.Kind == TokenKind.Word && token.Text.Contains('*'))
-				c.Fail($"'{token.Text}': a telemetry or share names each field it carries, so write the fields out");
-		}
-		if (c.PeekAt(1) == null)
-			c.Fail($"'{c.Peek().Text}' has no type; a telemetry or share gives each device its type and name, as f32 {c.Peek().Text}, so the file stands alone");
-
-		TypeSyntax type = Type(c);
-		string name = c.Word("the device's name");
-		if (c.PeekIs("="))
-			c.Fail($"'{name}' is its sender's field, so a telemetry or share line takes no default");
-		c.End();
-		_message.Devices.Add(new DeviceSyntax(type, name, c.Location));
-	}
-
-	//commands <Name> on <Service>, alone in its own file: the commands each node listing them takes.
-	private void CommandsStatement(Cursor c)
-	{
-		if (!_file.EndsWith(".cmd"))
-			c.Fail("a commands block goes in a .cmd file of its own");
-		if (_definitions++ > 0)
-			c.Fail("a .cmd file holds one commands block; give this one a file of its own");
-
-		c.Next("commands");
-		CommandsSyntax commands = new() { Name = c.Word("the commands' name"), Service = c.Service(), Location = c.Location };
-		c.End();
-		Model.Commands.Add(commands);
-		Enter(commands: commands);
-	}
-
-	//machine <Name> [after], alone in its own file: the machine each node listing it runs.
-	private void MachineStatement(Cursor c)
-	{
-		if (!_file.EndsWith(".sm"))
-			c.Fail("a machine goes in a .sm file of its own");
-		if (_definitions++ > 0)
-			c.Fail("a .sm file holds one machine; give this one a file of its own");
-
-		c.Next("machine");
-		string name = c.Word("the machine's name");
-		if (c.Peek()?.Kind == TokenKind.Word && !c.PeekIs("after"))
-			c.Fail($"'{c.Peek().Text}': a machine file defines a machine, and each node that runs it lists it, as machine {name} in its .node file");
-		bool after = c.Accept("after");
-		c.End();
-		MachineSyntax machine = new() { Name = name, After = after, Location = c.Location };
-		Model.Machines.Add(machine);
-		Enter(machine: machine);
-	}
-
-	private void MachineLine(Cursor c)
-	{
-		switch (c.Peek().Text)
-		{
-			case "output":
-				c.Next("output");
-				_machine.Outputs.Add(Field(c));
-				_state = null;
-				return;
-			case "trigger":
-				Trigger(c);
-				_state = null;
-				return;
-			case "state":
-				State(c);
-				return;
-			case "phase":
-				Phase(c);
-				_state = null;
-				return;
-			case "trace":
-				c.Next("trace");
-				c.End();
-				_machine.Trace = true;
-				_state = null;
-				return;
-		}
-
-		if (_state == null)
-			c.Fail($"'{c.Peek().Text}' is not a machine statement; expected output, trigger, state, phase or trace");
-
-		if (c.PeekIs("at"))
-			Event(c);
-		else
-			Transition(c);
-	}
-
-	//trigger <name> -> <COMMAND> [when <field> <op> <value> [and ...]]
-	private void Trigger(Cursor c)
-	{
-		c.Next("trigger");
-		string name = c.Word("the trigger's name");
-		c.Expect("->");
-		string command = c.Word("the command it raises");
-		List<ConditionSyntax> conditions = new();
-		if (c.Accept("when"))
-		{
-			do
-			{
-				string field = c.Word("a field");
-				Token op = c.Next("a comparison");
-				if (!Ops.Contains(op.Text))
-					c.Fail($"expected a comparison (== != < <= > >=), found '{op.Text}'");
-				conditions.Add(new ConditionSyntax(field, op.Text, Expression(c), c.Location));
-			}
-			while (c.Accept("and"));
-		}
-		c.End();
-		_machine.Triggers.Add(new TriggerSyntax(name, command, conditions, c.Location));
-	}
-
-	//state <Name> [phase <Phase>]
-	private void State(Cursor c)
-	{
-		c.Next("state");
-		string name = c.Word("the state's name");
-		string phase = c.Accept("phase") ? c.Word("the state's phase") : null;
-		c.End();
-		_state = new StateSyntax { Name = name, Phase = phase, Location = c.Location };
-		_machine.States.Add(_state);
-	}
-
-	//phase <Name>: <block> ...
-	private void Phase(Cursor c)
-	{
-		c.Next("phase");
-		string name = c.Word("the phase's name");
-		c.Expect(":");
-		List<string> blocks = new();
-		while (!c.AtEnd)
-		{
-			blocks.Add(c.Word("a block name"));
-			c.Accept(",");
-		}
-		_machine.Phases.Add(new PhaseSyntax(name, blocks, c.Location));
-	}
-
-	//<COMMAND> -> <State>
-	private void Transition(Cursor c)
-	{
-		string command = c.Word("a command");
-		c.Expect("->");
-		string target = c.Word("the state it moves to");
-		c.End();
-		_state.Transitions.Add(new TransitionSyntax(command, target, c.Location));
-	}
-
-	//at <tick> <output> = <value>, or at <tick> timeout <COMMAND>
-	private void Event(Cursor c)
-	{
-		c.Next("at");
-		ExprSyntax tick = Expression(c);
-		if (c.Accept("timeout"))
-		{
-			string command = c.Word("the command the timeout raises");
-			c.End();
-			_state.Events.Add(new EventSyntax(tick, null, null, command, c.Location));
-			return;
-		}
-
-		string output = c.Word("an output or timeout");
-		c.Expect("=");
-		ValueSyntax value = Value(c);
-		c.End();
-		_state.Events.Add(new EventSyntax(tick, output, value, null, c.Location));
-	}
-
-	//<type>[extents] <Name> [= <value>]
-	private static FieldSyntax Field(Cursor c)
-	{
-		TypeSyntax type = Type(c);
-		string name = c.Word("the field's name");
-		ValueSyntax value = c.Accept("=") ? Value(c) : null;
-		c.End();
-		return new FieldSyntax(type, name, value, c.Location);
-	}
-
-	private static TypeSyntax Type(Cursor c)
-	{
+		Cursor c = Tokens(node, "a type");
 		string name = c.Word("a type");
 		List<ExprSyntax> extents = new();
 		if (c.Accept("["))
@@ -775,22 +639,21 @@ public sealed class Parser
 			while (c.Accept(","));
 			c.Expect("]");
 		}
+		c.End();
 		return new TypeSyntax(name, extents, c.Location);
 	}
 
-	//One expression, or a braced list of values, which may nest.
-	private static ValueSyntax Value(Cursor c)
+	//A scalar's tokens, which an expression, a type or a field path is made of.
+	private Cursor Tokens(YamlNode node, string what)
 	{
-		if (!c.Accept("{"))
-			return new ValueSyntax(null, Expression(c), c.Location);
-
-		List<ValueSyntax> items = new();
-		while (!c.Accept("}"))
-		{
-			items.Add(Value(c));
-			c.Accept(",");
-		}
-		return new ValueSyntax(items, null, c.Location);
+		string text = Scalar(node, what);
+		Location location = Locate(node);
+		List<Token> tokens = Lexer.Tokenize(text, location, _diagnostics);
+		if (tokens == null)
+			throw new SkipException();
+		if (tokens.Count == 0)
+			Fail(node, $"expected {what}");
+		return new Cursor(tokens, location, _diagnostics);
 	}
 
 	//Terms joined by + and -, each of factors joined by *, / and %, each a number, a name, a negated factor or a parenthesized expression.
@@ -823,5 +686,93 @@ public sealed class Parser
 		if (token.Kind == TokenKind.Symbol)
 			c.Fail($"expected a value, found '{token.Text}'");
 		return token.Kind == TokenKind.Number ? new NumberSyntax(token.Text, c.Location) : new NameSyntax(token.Text, c.Location);
+	}
+
+	//A mapping's properties by key, refusing a key the mapping does not take.
+	private Dictionary<string, YamlNode> Properties(YamlNode node, string what, params string[] keys)
+	{
+		if (node is not YamlMappingNode map)
+			Fail(node, $"{what} is a mapping of named properties: {string.Join(", ", keys)}");
+
+		Dictionary<string, YamlNode> properties = new();
+		foreach ((YamlNode key, YamlNode value) in ((YamlMappingNode)node).Children)
+		{
+			string name = (key as YamlScalarNode)?.Value;
+			if (name == null || !keys.Contains(name))
+			{
+				_diagnostics.Error(Locate(key), $"'{name ?? key.ToString()}' is not one of {what}'s properties: {string.Join(", ", keys)}");
+				continue;
+			}
+			properties[name] = value;
+		}
+		return properties;
+	}
+
+	//A property a mapping must have.
+	private YamlNode Need(Dictionary<string, YamlNode> properties, string key, YamlNode owner, string what)
+	{
+		if (!properties.TryGetValue(key, out YamlNode value))
+			Fail(owner, $"{what} needs '{key}'");
+		return value;
+	}
+
+	//A mapping's entries, each a key, its value and where it is, in the order written.
+	private IEnumerable<(string Key, YamlNode Value, Location Location)> Entries(YamlNode node, string what)
+	{
+		if (node is not YamlMappingNode map)
+		{
+			Fail(node, $"{what} is a mapping");
+			yield break;
+		}
+		foreach ((YamlNode key, YamlNode value) in map.Children)
+		{
+			if (key is YamlScalarNode { Value: { Length: > 0 } name })
+				yield return (name, value, Locate(key));
+			else
+				_diagnostics.Error(Locate(key), $"{what} are named by plain names");
+		}
+	}
+
+	//A sequence's items, or a lone scalar as one.
+	private IEnumerable<YamlNode> Items(YamlNode node, string what)
+	{
+		if (node is YamlSequenceNode sequence)
+			return sequence.Children;
+		if (node is YamlScalarNode { Value: { Length: > 0 } })
+			return new[] { node };
+		if (node is YamlScalarNode)
+			return Array.Empty<YamlNode>();
+		Fail(node, $"{what} is a list");
+		return null;
+	}
+
+	private IEnumerable<ReferenceSyntax> References(YamlNode node, string what) => Items(node, what).Select(i => new ReferenceSyntax(Scalar(i, "a name"), Locate(i))).ToList();
+
+	//One plain value.
+	private string Scalar(YamlNode node, string what)
+	{
+		if (node is not YamlScalarNode { Value: { Length: > 0 } text })
+			Fail(node, $"expected {what}");
+		return ((YamlScalarNode)node).Value;
+	}
+
+	private Location Locate(YamlNode node) => new(_file, (int)node.Start.Line);
+
+	private void Fail(YamlNode node, string message)
+	{
+		_diagnostics.Error(Locate(node), message);
+		throw new SkipException();
+	}
+
+	//Runs a step, so an error in one item leaves the next to be read.
+	private static void Guard(Action step)
+	{
+		try
+		{
+			step();
+		}
+		catch (SkipException)
+		{
+		}
 	}
 }

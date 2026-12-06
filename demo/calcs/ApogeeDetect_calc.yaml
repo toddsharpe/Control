@@ -1,0 +1,6 @@
+# Apogee: navigation's climb turns negative.
+name: ApogeeDetect
+inputs:
+  - { name: Nav.Velocity, type: f32 }
+outputs:
+  - { name: Detect.Apogee, type: bool }

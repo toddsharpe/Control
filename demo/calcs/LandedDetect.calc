@@ -1,6 +1,0 @@
-# Landing: navigation's altitude reaches the ground.
-calc LandedDetect
-
-input  Meters  Nav.Altitude
-
-output bool  Detect.Landed

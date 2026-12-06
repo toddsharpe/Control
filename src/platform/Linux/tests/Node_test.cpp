@@ -144,7 +144,7 @@ void NodeTests()
 	/*
 	 * Step 11: Send a frame only in its slot and while its gate holds: Alpha_to_Ground on alpha's odd cycles once Go was set at 200 ms, the ground's last cycle at 900 ms taking them to the one sent at 890 ms.
 	 */
-	static_assert(Check::Alpha1::Alpha_to_Ground::DIVIDER == 2 && Check::Alpha1::Alpha_to_Ground::SLOT == 1 && Check::Message::Alpha_to_Ground::OFFSET == 10 * Control::MILLISECOND);
+	static_assert(Check::Alpha1::Alpha_to_Ground::DIVIDER == 2 && Check::Alpha1::Alpha_to_Ground::SLOT == 1 && Check::Message::Alpha_to_Ground::PHASE == 10 * Control::MILLISECOND);
 	AssertEqual(ground.Inputs().Rx.alpha1.Alpha_to_Ground.Count, 35u);
 	AssertEqual(ground.Inputs().Rx.alpha1.Alpha_to_Ground.Stamp, 890 * Control::MILLISECOND);
 	AssertEqual(ground.Inputs().alpha1.Seq.Signal.Count, alpha.Inputs().Seq.Signal.Count);

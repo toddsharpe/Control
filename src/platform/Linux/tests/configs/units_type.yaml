@@ -1,0 +1,3 @@
+# An altitude in metres, which a port reads or writes only as Meters.
+types:
+  Meters: f32

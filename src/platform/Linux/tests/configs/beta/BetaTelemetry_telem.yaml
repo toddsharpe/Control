@@ -1,0 +1,10 @@
+name: BetaTelemetry
+period: 100_000_000ns
+service: Telemetry
+devices:
+  - { name: Count, type: u32 }
+  - { name: Watch.CurrentState, type: Beta.Watch_State }
+  - { name: alpha1.Seq.CurrentState, type: Alpha.Seq_State }
+  - { name: Rx.alpha1.Alpha_to_Beta.Count, type: u32 }
+  - { name: Rx.alpha1.Alpha_to_Beta.Time, type: i64 }
+  - { name: Rx.alpha1.Alpha_to_Beta.Stamp, type: i64 }

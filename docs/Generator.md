@@ -16,16 +16,15 @@ no node, manifest or service. `--telem`, `--share`, `--cmd` and `--calc` each re
 the whole model writes for it, byte for byte:
 
 ```
-ctrlgen --telem demo/configs/fc/FcTelemetry.telem demo/configs -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
-ctrlgen --cmd demo/configs/fc/FcCommands.cmd -o build/gen -n Demo                     # needs no configs: it names only primitives
+ctrlgen --telem demo/configs/fc/FcTelemetry_telem.yaml demo/configs -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
+ctrlgen --cmd demo/configs/fc/FcCommands_cmd.yaml -o build/gen -n Demo                     # needs no configs: it names only primitives
 ```
 
 - **The configs directory** is optional. ctrlgen reads from it only the files that declare what a file may name:
-  the `.svc`, `.const`, `.type`, `.enum` and `.struct` files, and the `.node` and `.sm` files whose enums a file may
+  the `_svc`, `_const`, `_type`, `_enum` and `_struct` files, and the `_node` and `_sm` files whose enums a file may
   name, as `Fc.Flight_State`. A file naming only primitives and numbers needs none; with the services, a frame is
   checked against its service's `max`.
-- **Only the file is checked**, and the declarations it names; a share's receivers and service are names until a
-  node lists it. Every node listing it is checked against it when the whole model builds.
+- **Only the file is checked**, and the declarations it names; a share's route is a name until the nodes list it. Every node listing it is checked against it when the whole model builds.
 - **It writes only that header**, which includes the type headers the whole model writes for what it names.
 
 It writes `<out-dir>/<namespace>/`, the namespace lowercased, and the build includes it as `"demo/fc1/Node.h"`.
@@ -54,8 +53,8 @@ renders text. ctrlgen keeps the same three steps after its front end:
 
 | Stage | Where | What it does |
 |---|---|---|
-| Expand | `Expander.cs` | runs each `*.gen` and reads every model file below the configs directory, then every calc below the calcs directory, each in path order |
-| Parse | `Lexer.cs`, `Parser.cs` | one statement per line into declarations, `Syntax.cs` |
+| Expand | `Expander.cs` | runs each `*.yaml.gen` and reads every model file below the configs directory, then every calc below the calcs directory, each in path order |
+| Parse | `Parser.cs`, `Lexer.cs` | each file's YAML, read by YamlDotNet, into declarations, its scalars' expressions and types by the lexer, `Syntax.cs` |
 | Resolve | `Resolver.cs` | types every field, makes each node's fields from its calc instances' outputs and wires their inputs, makes each receiver's copies and receipts, checks every rule, `Model.cs` |
 | Lower | `Ir/Lowering.cs` | the model as units of declarations, statements and expressions, `Ir/Nodes.cs` |
 | Codegen | `Cpp/Codegen.cs` | the IR spelled as C++: names qualified where a member could hide them, runtime types, includes, `Cpp/Nodes.cs` |
@@ -71,12 +70,13 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Fields:** every field a telemetry or share names is a field of each node listing it, or a member of one, named
   once and in full, of the type the file gives it, a typedef's name included, and a misspelling gets the nearest
   name. No frame carries a field and a member of it.
-- **Definitions:** every telemetry and share is alone in its file, defined once, listed by some node, and sent every
-  whole number of that node's cycles, at an offset within its period that is a whole number of them too, and only
-  while its gate, a bool field of the sender, is true.
+- **Definitions:** every telemetry and share is alone in its file, defined once, sent by some node, and sent every
+  whole number of that node's cycles, at a phase within its period that is a whole number of them too, and only
+  while its gates, bool fields of the sender, are all true. A share is named for its route, `<Sender>_to_<Receiver>`,
+  which the sender's `share_tx` and the receiver's `share_rx` agree with.
 - **Services:** every frame fits its service's `max`, a console's 1423 bytes among them, and a share never goes on
   a sink, which no node hears.
-- **Consoles:** a node lists one at most, in its node file, on a service the model has, to a ground the manifest
+- **Consoles:** a node has one at most, in its node file, on a service the model has, to a ground the manifest
   lists unless it goes on a sink.
 - **Files that stand alone:** a calc, telemetry, share or commands block types everything it names, and names a
   node's enum by its node, `Fc.Flight_State`, never by a physical node, which only the manifest knows.
@@ -91,19 +91,19 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
   has, wires an output to a whole field, and sets every param without a default.
 - **Constants:** each is declared once and evaluates exactly, with no loop through others, and no constant takes
   an enum member's name. A value is checked against the type where it is used, and a time goes only where a
-  period or a tick does.
-- **Structs and typedefs:** each is declared once, a struct alone in its `.struct` file, and named apart from every
+  period, a phase or a sequence's time does.
+- **Structs and typedefs:** each is declared once, a struct alone in its `_struct.yaml` file, and named apart from every
   enum, primitive, node and generated name; no struct or typedef holds itself, or names a node's enum; a typedef
   names one value; and a struct is never a command.
-- **Enums:** the model's are each alone in a `.enum` file, defined once, and named apart from every node, node
+- **Enums:** the model's are each alone in an `_enum.yaml` file, defined once, and named apart from every node, node
   type and generated name in the model's namespace, and no node's enum hides one. A trigger compares an enum or a
   bool only for equality, and an enum command's default is one of its members.
 - **Machines and commands:** each is alone in its file, defined once and listed by some node, and a node lists one
   commands block at most.
 - **Nodes and the vehicle:** each node is defined once and listed by the manifest, which a model has one of at
-  most, alone in its file. The manifest lists physical nodes of nodes that exist, one at least per line, and names
-  none; the names it gives them fit a frame's header and clash with no other. Each line under a manifest's node line
-  overrides a calc instance its node has.
+  most, alone in its file. The manifest lists physical nodes of nodes that exist, one at least per entry, and names
+  none; the names it gives them fit a frame's header and clash with no other. Each of a manifest entry's overrides
+  is of a calc instance its node has.
 - **Phases:** each instance a phase names is gated by one machine, and any other name a phase enables is read by
   something.
 - **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
@@ -121,8 +121,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | File | Holds |
 |---|---|
 | `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
-| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its offset in cycles), service and `SPEC`, a tag per command, deriving from its commands block's and adding its service and the node's name, and with a console a `Console` tag naming its service |
-| `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message; `Send`, which sends each message in its slot while its gate holds, then a console frame; `Receive`, which takes messages and commands and shows the consoles that come to it; and `ReceiveCommand` |
+| `Specs.h` | the node's index, header name and `LISTENS`, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its phase in cycles), service and `SPEC`, a tag per command, deriving from its commands block's and adding its service and the node's name, and with a console a `Console` tag naming its service |
+| `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message; `Send`, which sends each message in its slot while its gates hold, then a console frame; `Receive`, which takes messages and commands and shows the consoles that come to it; and `ReceiveCommand` |
 | `Machines.h` | `Run<Machine>` per machine |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps, and `Run<Instance>` per instance, which binds the calc's views to the fields the instance is wired to and calls the calc's `Run` with its memory and its params as the template argument; and `Init<Instance>` likewise for a calc with `init` |
 | `Node.h` | `Node`, which `Control::Node` runs: its types, period, `CONSOLE`, `Init`, which starts each instance with an `Init` in the node's order, `Receive`, `Run` and `Send` |
@@ -149,7 +149,7 @@ params the model's instances give, once however many instances share it, which t
 they define the templates. It is the whole model's, so a render of the calc alone writes none.
 
 And per telemetry and share, `message/<Name>.h`, in the namespace `<Namespace>::Message`, from its file alone:
-- `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE`, `PERIOD` and `OFFSET`, the
+- `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE`, `PERIOD` and `PHASE`, the
   same whichever node sends it.
 - `Payload`, a struct of its fields, each at its default and nested by its dotted name, with an `Each` that hands
   them out in the frame's order, so `Control::Put` and `Control::Get` pack and read a frame's payload through it.

@@ -1,4 +1,0 @@
-# What the pyro board's hardware reads each cycle, which the board's own Read fills, as Nighthawk's BoardInputs is: the pyro bus's volts and the volts across the igniter.
-struct BoardInputs
-	f32 Bus = 7.4
-	f32 Continuity

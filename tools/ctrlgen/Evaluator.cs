@@ -126,7 +126,7 @@ public sealed class Evaluator
 		}
 		if (value is Time)
 		{
-			error = $"'{text}' is a time, which only a message's period and an event's tick take";
+			error = $"'{text}' is a time, which only a period, a phase and a sequence's time take";
 			return null;
 		}
 

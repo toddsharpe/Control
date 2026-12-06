@@ -1,0 +1,16 @@
+# What each motor controller tells the ground, ten times a second.
+name: MotorTelemetry
+period: TelemetryPeriod
+service: Telemetry
+devices:
+  - { name: Drive.CurrentState, type: Motor.Drive_State }
+  - { name: Drive.CurrentPhase, type: Motor.Drive_Phase }
+  - { name: Axis.Position, type: f32 }
+  - { name: Axis.Velocity, type: f32 }
+  - { name: Axis.Current, type: f32 }
+  - { name: Axis.Homed, type: bool }
+  - { name: fc1.Gnc.Gimbal.Pitch, type: f32 }
+  - { name: fc1.Gnc.Gimbal.Yaw, type: f32 }
+  - { name: fc1.Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Rx.fc1.Fc_to_Motor.Count, type: u32 }
+  - { name: Rx.Rejected, type: u32 }

@@ -40,10 +40,10 @@ unicast one, and by default listens on the demo's Telemetry service.
 
 ## Where frames go
 
-Each frame goes to the service its share or commands block names, or for a telemetry or console to the service
-named `Telemetry` unless it names another, from the model's `.svc` file ([Model.md](Model.md)).
-- **Sending:** a message goes on its sender's cycles in its slot, `cycle % DIVIDER == SLOT`, and only while its
-  gate, if it has one, is true.
+Each frame goes to the service its telemetry, share or commands block names, or for a console to the service named
+`Telemetry` unless it names another, from the model's `_svc.yaml` file ([Model.md](Model.md)).
+- **Sending:** a message goes on its sender's cycles in its slot, `cycle % DIVIDER == SLOT`, its phase in cycles,
+  and only while each of its gates is true.
 - **Delivery:** a multicast service delivers it to every node listening there, and a sink to none of the model's,
   only to what listens outside it, such as a flash recorder.
 - **Size:** every frame fits the MTU and its service's `max`, which ctrlgen checks.

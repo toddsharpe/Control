@@ -1,0 +1,6 @@
+# The flight's phase, which the pyro board lights the engine on, fifty times a second.
+name: Fc_to_Pyro
+period: 20ms
+service: Links
+devices:
+  - { name: Flight.CurrentState, type: Fc.Flight_State }

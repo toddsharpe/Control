@@ -10,59 +10,58 @@ public class CalcTest
 	[TestMethod]
 	public void AFieldHasOneWriter()
 	{
-		Harness.Fails("a1's 'Count' would be written by both calc C and calc A", Harness.Model("calc C\n", ("C.calc", "calc C\noutput u8 Count\n")));
-		Harness.Fails("is not a node statement; a node lists enums, calcs, telemetry and shares, and its fields are its calcs' outputs", ("a.node", "node a 10Hz\nf32 X\n"));
-		Harness.Fails("fc1 has two fields named 'Cmd.Go'", ("a.node", "node fc 10Hz\ncalc W\n"), ("W.calc", "calc W\noutput bool Cmd.Go\n"), ("net.svc", Harness.Services), ("fc.cmd", "commands fc on C\nbool Cmd.Go\n"));
+		Harness.Fails("a1's 'Count' would be written by both calc C and calc A", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\noutputs: [{ name: Count, type: u8 }]\n")));
+		Harness.Fails("'fields' is not one of a node's properties", ("a_node.yaml", "name: a\nrate: 10Hz\nfields: [X]\n"));
+		Harness.Fails("fc1 has two fields named 'Cmd.Go'", ("fc_node.yaml", "name: fc\nrate: 10Hz\ncalcs: [{ calc: W }]\n"), ("W_calc.yaml", "name: W\noutputs: [{ name: Cmd.Go, type: bool }]\n"), ("net_svc.yaml", Harness.Services), ("fc_cmd.yaml", "name: fc\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 	}
 
 	[TestMethod]
 	public void AnInputNamesAFieldOfItsTypeSoARenameFailsWhereItIsRead()
 	{
-		Harness.Fails("calc 'C' reads 'Cuont', which is not a field of a1 (did you mean 'Count'?)", Harness.Model("", "", ("C.calc", "calc C\ninput u8 Cuont\noutput bool X\n")).Select(Listed).ToArray());
-		Harness.Fails("calc 'C' reads 'Count' as a u16, but a1's is a u8", Harness.Model("", "", ("C.calc", "calc C\ninput u16 Count\noutput bool X\n")).Select(Listed).ToArray());
-		Harness.Fails("calc 'C' reads its own output 'X', which out already holds", Harness.Model("", "", ("C.calc", "calc C\noutput u8 X\ninput u8 X\n")).Select(Listed).ToArray());
+		Harness.Fails("calc 'C' reads 'Cuont', which is not a field of a1 (did you mean 'Count'?)", After(("C_calc.yaml", "name: C\ninputs: [{ name: Cuont, type: u8 }]\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("calc 'C' reads 'Count' as a u16, but a1's is a u8", After(("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u16 }]\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("calc 'C' reads its own output 'X', which out already holds", After(("C_calc.yaml", "name: C\noutputs: [{ name: X, type: u8 }]\ninputs: [{ name: X, type: u8 }]\n")));
 	}
 
-	//The base model with calc C instanced on a after a1's own calc.
-	private static (string, string) Listed((string Name, string Text) file) => file.Name == "nodes.node" ? (file.Name, file.Text.Replace("calc A\n", "calc A\ncalc C\n")) : file;
+	//The base model with calc C instanced on a after a1's own calc, and more files.
+	private static (string, string)[] After(params (string, string)[] files) =>
+		Harness.Model(files).Select(i => i.Item1 == "a_node.yaml" ? (i.Item1, i.Item2.Replace("calcs: [{ calc: A }]", "calcs: [{ calc: A }, { calc: C }]")) : i).ToArray();
 
 	[TestMethod]
 	public void PrevMarksExactlyTheFieldsWrittenLaterInTheCycle()
 	{
-		Harness.Fails("calc 'C' reads 'Count', which calc A writes later in a1's cycle; read it with prev", Harness.Model("calc C\n", ("C.calc", "calc C\ninput u8 Count\noutput bool X\n")));
-		Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\nprev u8 Count\noutput bool X\n")));
-		Harness.Fails("calc 'C' reads 'Count' with prev, but on a1 it is written before C runs", Harness.Model("", "", ("C.calc", "calc C\nprev u8 Count\noutput bool X\n")).Select(Listed).ToArray());
-		Harness.Fails("calc 'C' reads 'Cmd.Go' with prev, but on a1 it is written before C runs", Harness.Model("calc C\n", ("C.calc", "calc C\nprev bool Cmd.Go\noutput bool X\n"), ("a.cmd", "commands a on C\nbool Cmd.Go\n")));
-		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("calc C\n", ("C.calc", "calc C\ninput a.M_State M.CurrentState\noutput bool X\n"), ("a.sm", "machine M after\nstate S\n")));
-		Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\ninput a.M_State M.CurrentState\noutput bool X\n"), ("a.sm", "machine M\nstate S\n")));
+		Harness.Fails("calc 'C' reads 'Count', which calc A writes later in a1's cycle; read it with prev", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8 }]\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, prev: true }]\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("calc 'C' reads 'Count' with prev, but on a1 it is written before C runs", After(("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, prev: true }]\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("calc 'C' reads 'Cmd.Go' with prev, but on a1 it is written before C runs", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Cmd.Go, type: bool, prev: true }]\noutputs: [{ name: X, type: bool }]\n"), ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
+		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nafter: true\nstates: [{ name: S }]\n")));
+		Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
 	}
 
 	[TestMethod]
-	public void ACalcIsDefinedOnceInAFileOfItsOwnAndInstancedByTheNodesThatRunIt()
+	public void ACalcIsDefinedOnceAndInstancedByTheNodesThatRunIt()
 	{
-		Harness.Fails("a1 instances calc 'Q', which no .calc file defines", Harness.Model("calc Q\n"));
-		Harness.Fails("calc 'C' is instanced by no node; add `calc C` to the node file of each node that runs it", Harness.Model(("C.calc", "calc C\noutput bool X\n")));
-		Harness.Fails("calc 'A' is defined twice, first at A.calc:1", Harness.Model(("D.calc", "calc A\noutput bool X\n")));
-		Harness.Fails("a1 has two calc instances named 'A', the first at nodes.node:2; name this one, as calc A <Name>", Harness.Model("calc A\n"));
-		Harness.Fails("a calc goes in a .calc file of its own", Harness.Model(("C.node", "calc C\n")));
-		Harness.Fails("a .calc file holds one calc; give this one a file of its own", Harness.Model(("C.calc", "calc C\noutput bool X\ncalc D\noutput bool Y\n")));
-		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model(("Run.calc", "calc Run\n")));
-		Harness.Fails("'take' is not a calc statement; expected param, input, prev, output, state or init", Harness.Model(("C.calc", "calc C\ntake u8 Count\n")));
-		Harness.Fails("an input line takes no default", Harness.Model(("C.calc", "calc C\ninput u8 Count = 1\n")));
+		Harness.Fails("a1 instances calc 'Q', which no _calc.yaml file defines", Harness.Model("calcs: [{ calc: Q }]\n"));
+		Harness.Fails("calc 'C' is instanced by no node; add it to the calcs of each node that runs it", Harness.Model(("C_calc.yaml", "name: C\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("calc 'A' is defined twice, first at A_calc.yaml:1", Harness.Model(("D_calc.yaml", "name: A\noutputs: [{ name: X, type: bool }]\n")));
+		Harness.Fails("a1 has two calc instances named 'A', the first at a_node.yaml:3; give this one a name of its own", Harness.Model("calcs: [{ calc: A }]\n"));
+		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model(("Run_calc.yaml", "name: Run\n")));
+		Harness.Fails("'take' is not one of a calc's properties: name, init, params, inputs, outputs, state", Harness.Model(("C_calc.yaml", "name: C\ntake: [{ name: Count, type: u8 }]\n")));
+		Harness.Fails("'Count' is read from the field another writer owns, so an input takes no default", Harness.Model(("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, default: 1 }]\n")));
 	}
 
 	[TestMethod]
 	public void AParamIsAValueEachInstanceSetsUnlessItHasADefault()
 	{
-		const string calc = "calc C\nparam f32 Gain\nparam u8 Lane = 2\noutput f32 Level = Gain\n";
-		Harness.Fails("a1's C leaves C's param 'Gain' unset, and it has no default", Harness.Model("calc C\n", ("C.calc", calc)));
-		Harness.Fails("calc 'C' has no port or param 'Gian' (did you mean 'Gain'?)", Harness.Model("calc C\n\tGian = 1\n", ("C.calc", calc)));
-		Harness.Fails("a1's C sets 'Gain' twice", Harness.Model("calc C\n\tGain = 1\n\tGain = 2\n", ("C.calc", calc)));
-		Harness.Fails("256 does not fit a u8", Harness.Model("calc C\n\tGain = 1\n\tLane = 256\n", ("C.calc", calc)));
-		Harness.Fails("param 'Gain' is a f32[2], so its list needs 2 values, not 3", Harness.Model("calc C\n\tGain = { 1, 2, 3 }\n", ("C.calc", "calc C\nparam f32[2] Gain\n")));
-		Harness.Fails("output 'Level' is a u8 but starts at param 'Gain', a f32", Harness.Model(("C.calc", "calc C\nparam f32 Gain\noutput u8 Level = Gain\n")));
+		const string calc = "name: C\nparams:\n  - { name: Gain, type: f32 }\n  - { name: Lane, type: u8, default: 2 }\noutputs: [{ name: Level, type: f32, default: Gain }]\n";
+		static string Bound(string bind) => $"calcs:\n  - calc: C\n    bind: {{ {bind} }}\n";
+		Harness.Fails("a1's C leaves C's param 'Gain' unset, and it has no default", Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", calc)));
+		Harness.Fails("calc 'C' has no port or param 'Gian' (did you mean 'Gain'?)", Harness.Model(Bound("Gian: 1"), ("C_calc.yaml", calc)));
+		Harness.Fails("256 does not fit a u8", Harness.Model(Bound("Gain: 1, Lane: 256"), ("C_calc.yaml", calc)));
+		Harness.Fails("param 'Gain' is a f32[2], so its list needs 2 values, not 3", Harness.Model(Bound("Gain: [1, 2, 3]"), ("C_calc.yaml", "name: C\nparams: [{ name: Gain, type: \"f32[2]\" }]\n")));
+		Harness.Fails("output 'Level' is a u8 but starts at param 'Gain', a f32", Harness.Model(("C_calc.yaml", "name: C\nparams: [{ name: Gain, type: f32 }]\noutputs: [{ name: Level, type: u8, default: Gain }]\n")));
 
-		GeneratorResult result = Harness.Clean(Harness.Model("calc C\n\tGain = 1.5\n", "calc C\n\tGain = -2\n", ("C.calc", calc)));
+		GeneratorResult result = Harness.Clean(Harness.Model(Bound("Gain: 1.5"), Bound("Gain: -2"), ("C_calc.yaml", calc)));
 		Assert.AreEqual(1.5, (double)result.Model.Find("a1").Find("Level").Default.Elements[0]);
 		Assert.AreEqual(-2.0, (double)result.Model.Find("b1").Find("Level").Default.Elements[0]);
 		CalcUse use = result.Model.Find("a1").Calcs.Single(i => i.Calc.Name == "C");
@@ -72,7 +71,7 @@ public class CalcTest
 	[TestMethod]
 	public void ACalcTwoNodesInstanceIsEachOnesOwnWithOneHeader()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("calc C\n", "calc C\n", ("C.calc", "calc C\ninput u32 Rx.Rejected\noutput u32 Level\nstate u32 Last\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", "calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Rx.Rejected, type: u32 }]\noutputs: [{ name: Level, type: u32 }]\nstate: [{ name: Last, type: u32 }]\n")));
 		Calc calc = result.Model.Calcs.Single(i => i.Name == "C");
 		CollectionAssert.AreEqual(new[] { "a1", "b1" }, calc.Uses.Select(i => i.Node.Name).ToArray());
 		Assert.AreSame(calc.Uses[1], result.Model.Find("b1").Find("Level").Calc);
@@ -83,31 +82,34 @@ public class CalcTest
 	[TestMethod]
 	public void APhaseGatesTheCalcsItNamesAndAnyOtherNameIsAFlagSomethingReads()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("calc C\n", ("C.calc", "calc C\ninput bool M.Enabled.slow\noutput bool X\n"), ("a.sm", "machine M\nstate S phase P\nphase P: A slow\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("calcs: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.Enabled.slow, type: bool }]\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A, slow] }\n")));
 		Node a = result.Model.Find("a1");
 		CalcUse gated = a.Calcs.Single(i => i.Calc.Name == "A");
 		Assert.AreEqual("M", gated.Gate.Name);
 		Assert.AreEqual("M.Enabled.A", gated.Flag.Name);
 		Assert.IsNull(a.Calcs.Single(i => i.Calc.Name == "C").Gate);
 
-		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M\nstate S phase P\nphase P: Aa\n"));
-		Harness.Clean(Harness.Model("calc C Fast\n", ("C.calc", "calc C\noutput bool X\n"), ("a.sm", "machine M\nstate S phase P\nphase P: Fast\n")));
-		Harness.Fails("calc 'A' is gated by both machine M and machine N", Harness.Model("machine N\n", ("a.sm", "machine M\nstate S phase P\nphase P: A\n"), ("n.sm", "machine N\nstate S phase P\nphase P: A\n")));
+		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Aa] }\n"));
+		Harness.Clean(Harness.Model("calcs: [{ calc: C, name: Fast }]\n", ("C_calc.yaml", "name: C\noutputs: [{ name: X, type: bool }]\n"), ("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Fast] }\n")));
+		Harness.Fails("calc 'A' is gated by both machine N and machine M", Harness.Model("machines: [N]\n", ("a_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A] }\n"), ("n_sm.yaml", "name: N\nstates: [{ name: S, phase: P }]\nphases: { P: [A] }\n")));
 	}
 
 	//A PID recipe, its ports named for itself.
-	private const string Pid = "calc Pid\nparam f32 Kp\ninput f32 Setpoint\ninput f32 Measurement\noutput f32 Command\nstate f32 Integral\n";
+	private const string Pid = "name: Pid\nparams: [{ name: Kp, type: f32 }]\ninputs:\n  - { name: Setpoint, type: f32 }\n  - { name: Measurement, type: f32 }\noutputs: [{ name: Command, type: f32 }]\nstate: [{ name: Integral, type: f32 }]\n";
 
-	//Two instances of the PID on a, wired to its own fields and each another element of them.
-	private const string Loops = "calc Pid Pitch\n\tKp = 1.5\n\tSetpoint = Target[0]\n\tMeasurement = Angle[0]\n\tCommand = Out.Pitch\ncalc Pid Yaw\n\tKp = 2\n\tSetpoint = Target[1]\n\tMeasurement = Angle[1]\n\tCommand = Out.Yaw\n";
+	//Two instances of the PID on a, wired to its own fields and each another element of them, as items of a's calcs.
+	private const string Loops = "  - calc: Pid\n    name: Pitch\n    bind:\n      Kp: 1.5\n      Setpoint: Target[0]\n      Measurement: Angle[0]\n      Command: Out.Pitch\n  - calc: Pid\n    name: Yaw\n    bind:\n      Kp: 2\n      Setpoint: Target[1]\n      Measurement: Angle[1]\n      Command: Out.Yaw\n";
 
 	//What a1's PID loops read.
-	private const string Sensed = "calc Sense\noutput f32[2] Target\noutput f32[2] Angle\n";
+	private const string Sensed = "name: Sense\noutputs:\n  - { name: Target, type: \"f32[2]\" }\n  - { name: Angle, type: \"f32[2]\" }\n";
+
+	//The base model with a sensing, then running the loops given, then its own calc, with the PID given.
+	private static (string, string)[] Flying(string loops, string pid = Pid) => Harness.Model("calcs:\n  - calc: Sense\n" + loops, ("Pid_calc.yaml", pid), ("Sense_calc.yaml", Sensed));
 
 	[TestMethod]
 	public void ANodeInstancesOneCalcAsOftenAsItLikesEachWiredToItsOwnFields()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("calc Sense\n" + Loops, ("Pid.calc", Pid), ("Sense.calc", Sensed)));
+		GeneratorResult result = Harness.Clean(Flying(Loops));
 		Node a = result.Model.Find("a1");
 		CollectionAssert.AreEqual(new[] { "Sense", "Pitch", "Yaw", "A" }, a.Calcs.Select(i => i.Name).ToArray());
 		CalcUse yaw = a.Calcs.Single(i => i.Name == "Yaw");
@@ -129,8 +131,8 @@ public class CalcTest
 	[TestMethod]
 	public void ACalcsParamsAreItsInitsAndRunsTemplateArgumentAndEachSetIsInstancedOnce()
 	{
-		const string roll = "calc Pid Roll\n\tKp = 2\n\tSetpoint = Target[0]\n\tMeasurement = Angle[1]\n\tCommand = Out.Roll\n";
-		GeneratorResult result = Harness.Clean(Harness.Model("calc Sense\n" + Loops + roll, ("Pid.calc", Pid + "init\n"), ("Sense.calc", Sensed)));
+		const string roll = "  - calc: Pid\n    name: Roll\n    bind:\n      Kp: 2\n      Setpoint: Target[0]\n      Measurement: Angle[1]\n      Command: Out.Roll\n";
+		GeneratorResult result = Harness.Clean(Flying(Loops + roll, Pid + "init: true\n"));
 		string header = result.Files["t/calc/Pid.h"];
 		StringAssert.Contains(header, "template <Params param>\n\t\tstatic void Init(const Inputs& in, const Outputs& out, State& self);");
 		StringAssert.Contains(header, "template <Params param>\n\t\tstatic void Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle);");
@@ -150,24 +152,23 @@ public class CalcTest
 
 		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
 		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");
-		Harness.Fails("calc 'Pid' says init twice", Harness.Model("calc Sense\n" + Loops, ("Pid.calc", Pid + "init\ninit\n"), ("Sense.calc", Sensed)));
+		Harness.Fails("init is true or false, not 'yes'", Flying(Loops, Pid + "init: yes\n"));
 	}
 
 	[TestMethod]
 	public void AnInstanceWiresEachPortToAFieldOfItsTypeAndEachOutputToAWholeField()
 	{
-		(string, string)[] model(string loops) => Harness.Model("calc Sense\n" + loops, ("Pid.calc", Pid), ("Sense.calc", Sensed));
-		Harness.Fails("a1's 'Out.Pitch' would be written by both calc Pitch and calc Yaw", model(Loops.Replace("Out.Yaw", "Out.Pitch")));
-		Harness.Fails("calc 'Pid' has no port or param 'Setpiont' (did you mean 'Setpoint'?)", model(Loops.Replace("\tSetpoint = Target[0]", "\tSetpiont = Target[0]")));
-		Harness.Fails("calc 'Pid' has no port or param 'Integral'", model(Loops.Replace("\tKp = 1.5\n", "\tKp = 1.5\n\tIntegral = Target\n")));
-		Harness.Fails("output 'Command' writes a whole field, so it is wired to one by name, with no index", model(Loops.Replace("Command = Out.Pitch", "Command = Out.Pitch[0]")));
-		Harness.Fails("input 'Setpoint' is wired to a field, such as Nav.Altitude, not given a value", model(Loops.Replace("Setpoint = Target[0]", "Setpoint = 3")));
-		Harness.Fails("calc 'Yaw' reads 'Angle[2]', which is not an element of a1's f32[2] 'Angle'", model(Loops.Replace("Angle[1]", "Angle[2]")));
-		Harness.Fails("calc 'Yaw' reads 'Angle' as a f32, but a1's is a f32[2]", model(Loops.Replace("Angle[1]", "Angle")));
-		Harness.Fails("calc 'Yaw' reads 'Angel', which is not a field of a1 (did you mean 'Angle'?)", model(Loops.Replace("Angle[1]", "Angel[1]")));
-		Harness.Fails("param 'Kp' takes a value, not a field", model(Loops.Replace("Kp = 2", "Kp = Angle[0]")));
-		Harness.Fails("a1 has two calc instances named 'Pitch'", model(Loops.Replace("calc Pid Yaw", "calc Pid Pitch")));
-		Harness.Fails("calc 'Pitch' reads 'Measurement', which is not a field of a1", model(Loops.Replace("\tMeasurement = Angle[0]\n", "")));
-		Harness.Fails("'Kp' is not a node statement", Harness.Model("\tKp = 1\n"));
+		Harness.Fails("a1's 'Out.Pitch' would be written by both calc Pitch and calc Yaw", Flying(Loops.Replace("Out.Yaw", "Out.Pitch")));
+		Harness.Fails("calc 'Pid' has no port or param 'Setpiont' (did you mean 'Setpoint'?)", Flying(Loops.Replace("Setpoint: Target[0]", "Setpiont: Target[0]")));
+		Harness.Fails("calc 'Pid' has no port or param 'Integral'", Flying(Loops.Replace("Kp: 1.5\n", "Kp: 1.5\n      Integral: Target\n")));
+		Harness.Fails("output 'Command' writes a whole field, so it is wired to one by name, with no index", Flying(Loops.Replace("Command: Out.Pitch", "Command: Out.Pitch[0]")));
+		Harness.Fails("input 'Setpoint' is wired to a field, such as Nav.Altitude, not given a value", Flying(Loops.Replace("Setpoint: Target[0]", "Setpoint: 3")));
+		Harness.Fails("calc 'Yaw' reads 'Angle[2]', which is not an element of a1's f32[2] 'Angle'", Flying(Loops.Replace("Angle[1]", "Angle[2]")));
+		Harness.Fails("calc 'Yaw' reads 'Angle' as a f32, but a1's is a f32[2]", Flying(Loops.Replace("Angle[1]", "Angle")));
+		Harness.Fails("calc 'Yaw' reads 'Angel', which is not a field of a1 (did you mean 'Angle'?)", Flying(Loops.Replace("Angle[1]", "Angel[1]")));
+		Harness.Fails("param 'Kp' takes a value, not a field", Flying(Loops.Replace("Kp: 2", "Kp: Angle[0]")));
+		Harness.Fails("a1 has two calc instances named 'Pitch'", Flying(Loops.Replace("name: Yaw", "name: Pitch")));
+		Harness.Fails("calc 'Pitch' reads 'Measurement', which is not a field of a1", Flying(Loops.Replace("      Measurement: Angle[0]\n", "")));
+		Harness.Fails("'Kp' is not one of a node's properties", Harness.Model("Kp: 1\n"));
 	}
 }

@@ -1,0 +1,5 @@
+# The values the test model's configs and calcs share, one built from another.
+constants:
+  Rows: 2
+  Columns: Rows + 1
+  Altitude: 2.5

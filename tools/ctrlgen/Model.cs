@@ -175,7 +175,7 @@ public sealed class NodeDefinition
 	public override string ToString() => Name;
 }
 
-//What a calc's line declares: a param its instances set, a port each wires to a field it reads or writes, or a value it keeps.
+//What a calc's port declares: a param its instances set, a port each wires to a field it reads or writes, or a value it keeps.
 public enum PortRole
 {
 	Param,
@@ -184,7 +184,7 @@ public enum PortRole
 	State
 }
 
-//One line of a calc: its role, its local name and type, and its default or, for an output, the param that sets it.
+//One port of a calc: its role, its local name and type, and its default or, for an output, the param that sets it.
 public sealed class Port
 {
 	public PortRole Role { get; init; }
@@ -233,7 +233,7 @@ public sealed class Calc
 	public override string ToString() => Name;
 }
 
-//The node's field a calc instance's input reads, a member of it or one element of either, and the line that wired it.
+//The node's field a calc instance's input reads, a member of it or one element of either, and the binding that wired it.
 public sealed record Wire(Field Field, string Member, IReadOnlyList<int> Indices, Location Location)
 {
 	//The field, and the member of it when the wire reads one, as a line names it.
@@ -313,16 +313,13 @@ public sealed class MessageDefinition
 	//The time between sends, in nanoseconds.
 	public long Period { get; init; }
 
-	//How far into each period it goes, in nanoseconds.
-	public long Offset { get; init; }
+	//How far into each period it goes, its phase, in nanoseconds.
+	public long Phase { get; init; }
 
-	//The sender's bool field it goes only while, by name, or null for always, which a model resolves on each sender.
-	public string Gate { get; init; }
+	//The sender's bool fields it goes only while all are true, by name, which a model resolves on each sender.
+	public IReadOnlyList<string> Gates { get; init; }
 
-	//The nodes and physical nodes a share goes to, by name, which a model resolves.
-	public IReadOnlyList<string> Receivers { get; init; }
-
-	//The service it goes on, by name: a share's, or a telemetry's, Telemetry unless it names another; a model resolves it.
+	//The service it goes on, by name, which a model resolves.
 	public string Service { get; init; }
 
 	public Location Location { get; init; }
@@ -365,11 +362,11 @@ public sealed class Message
 	//The sender's cycles per send.
 	public long Divider => Period / Sender.Period;
 
-	//The cycle within each period it goes on, its offset in the sender's cycles.
-	public long Slot => Definition.Offset / Sender.Period;
+	//The cycle within each period it goes on, its phase in the sender's cycles.
+	public long Slot => Definition.Phase / Sender.Period;
 
-	//The sender's bool field it goes only while, or null for always.
-	public Wire Gate { get; set; }
+	//The sender's bool fields it goes only while all are true.
+	public List<Wire> Gates { get; set; } = new();
 
 	//The sender's field, or member of one, each device is, in the definition's order.
 	public List<Wire> Fields { get; set; } = new();

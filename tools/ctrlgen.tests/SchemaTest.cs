@@ -12,8 +12,9 @@ public class SchemaTest
 	[TestMethod]
 	public void TheSchemaDeclaresEnumsFirstThenTypeColonNamePerField()
 	{
-		GeneratorResult result = Harness.Clean(("a.node", "node a 100Hz\nshare M\nenum Mode { Idle Run }\ncalc S\n\nnode b 10Hz\n"), ("S.calc", "calc S\noutput a.Mode Mode = Run\noutput f32[3] Imu.Accel\n"), ("net.svc", Harness.Services),
-			("M.share", "share M -> b 100_000_000ns on S\n\ta.Mode Mode\n\tf32[3] Imu.Accel\n"));
+		GeneratorResult result = Harness.Clean(("a_node.yaml", "name: a\nrate: 100Hz\nshare_tx: [a_to_b]\nenums: [{ name: Mode, members: [Idle, Run] }]\ncalcs: [{ calc: S }]\n"), ("b_node.yaml", "name: b\nrate: 10Hz\nshare_rx: [a_to_b]\n"),
+			("S_calc.yaml", "name: S\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"), ("net_svc.yaml", Harness.Services),
+			("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000ns\nservice: S\ndevices:\n  - { name: Mode, type: a.Mode }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"));
 
 		Message message = result.Model.Messages[0];
 		Assert.AreEqual("e:[Idle|Run]:a.Mode;a.Mode:Mode;f32[3]:Imu.Accel", message.Schema);

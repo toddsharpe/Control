@@ -1,4 +1,0 @@
-# The ground station: it prints a line whenever any node's telemetry shows its state change, and through the boost.
-node Ground 10Hz
-
-calc Print

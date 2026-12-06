@@ -1,0 +1,7 @@
+name: AlphaCommands
+service: Commands
+commands:
+  - { name: Cmd.Go, type: bool }
+  - { name: Cmd.Gain, type: f32, default: 1 }
+  - { name: Cmd.Offset, type: i16 }
+  - { name: Cmd.Band, type: Band, default: Mid }

@@ -10,13 +10,13 @@ namespace Ctrlgen;
 //The command line: ctrlgen <configs-dir> [--calcs <calcs-dir>] -o <out-dir> -n <namespace> [--mtu <bytes>], or with --telem, --share, --cmd or --calc <file> a render of that one file, the configs directory then optional.
 public static class Program
 {
-	//The switch that renders one file that stands alone, by the extension its file carries.
+	//The switch that renders one file that stands alone, by the kind its file holds.
 	private static readonly Dictionary<string, string> Standalone = new()
 	{
-		["--telem"] = ".telem",
-		["--share"] = ".share",
-		["--cmd"] = ".cmd",
-		["--calc"] = Expander.CalcExtension
+		["--telem"] = "telem",
+		["--share"] = "share",
+		["--cmd"] = "cmd",
+		["--calc"] = Expander.CalcKind
 	};
 
 	public static int Main(string[] args)
@@ -94,7 +94,7 @@ public static class Program
 		Diagnostics diagnostics = new();
 		string root = Path.Combine(outDir, ns.ToLowerInvariant());
 		List<SourceFile> sources = modelDir == null ? new List<SourceFile>() : Expander.LoadDeclaring(modelDir, Path.Combine(root, "configs"), file, diagnostics);
-		SourceFile source = Expander.LoadOne(file, extension, Path.Combine(root, extension == Expander.CalcExtension ? "calcs" : "configs"), diagnostics);
+		SourceFile source = Expander.LoadOne(file, extension, Path.Combine(root, extension == Expander.CalcKind ? "calcs" : "configs"), diagnostics);
 		if (source != null)
 			sources.Add(source);
 

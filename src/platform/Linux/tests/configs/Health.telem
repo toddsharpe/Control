@@ -1,3 +1,0 @@
-# Listed by both Alpha and Beta, so each sends its own Health from its own fields.
-telemetry Health 100_000_000ns
-	u32 Rx.Rejected

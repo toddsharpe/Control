@@ -1,2 +1,0 @@
-# An altitude, in metres, which a calc's port reads or writes only as Meters, never as a bare f32.
-type Meters = f32

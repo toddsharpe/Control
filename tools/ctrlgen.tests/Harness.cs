@@ -7,57 +7,94 @@ namespace Ctrlgen.Tests;
 //Runs the generator over in-memory model files, as ctrlgen would over a directory of them.
 internal static class Harness
 {
-	//The smallest model a test adds to: two nodes, each running a calc, and the ground, whose physical nodes are a1, b1 and ground1.
-	internal const string Nodes = "node a 100Hz\ncalc A\n\nnode b 50Hz\ncalc B\n\nnode Ground 10Hz\n";
+	//The base nodes a test adds to, each in a file of its own: a and b, each running a calc, and the ground, whose physical nodes are a1, b1 and ground1, with the properties a test adds to a's and b's.
+	internal static (string, string)[] Nodes(string a = "", string b = "") => new[] { ("a_node.yaml", Node("a", "100Hz", "A", a)), ("b_node.yaml", Node("b", "50Hz", "B", b)), ("Ground_node.yaml", "name: Ground\nrate: 10Hz\n") };
 
-	//The base nodes with lines added to a's and b's blocks, such as the telemetry, shares and calcs each lists, its own calc last.
-	internal static string NodesWith(string a = "", string b = "") => $"node a 100Hz\n{a}calc A\n\nnode b 50Hz\n{b}calc B\n\nnode Ground 10Hz\n";
+	//A node's file: its name and rate, the properties a test adds in YAML, and its own calc, which runs after any calcs those list.
+	internal static string Node(string name, string rate, string calc, string more = "")
+	{
+		string own = $"{{ calc: {calc} }}";
+		string text = $"name: {name}\nrate: {rate}\n{more}";
+		Match block = Regex.Match(text, @"(?m)^calcs:\n((?:[ \t].*\n?)*)");
+		if (block.Success)
+			return text.Insert(block.Index + block.Length, (text[block.Index + block.Length - 1] == '\n' ? "" : "\n") + $"  - {own}\n");
+		Match inline = Regex.Match(text, @"(?m)^calcs: \[(.*)\]$");
+		if (inline.Success)
+			return text.Remove(inline.Index, inline.Length).Insert(inline.Index, $"calcs: [{inline.Groups[1].Value}, {own}]");
+		return text + $"calcs: [{own}]\n";
+	}
 
 	//The base nodes' calcs: a's writes Baro.Altitude and Count, and b's writes Seen.
-	internal static readonly (string, string)[] Calcs = { ("A.calc", "calc A\noutput f32 Baro.Altitude\noutput u8 Count = 3\n"), ("B.calc", "calc B\noutput bool Seen\n") };
+	internal static readonly (string, string)[] Calcs =
+	{
+		("A_calc.yaml", "name: A\noutputs:\n  - { name: Baro.Altitude, type: f32 }\n  - { name: Count, type: u8, default: 3 }\n"),
+		("B_calc.yaml", "name: B\noutputs:\n  - { name: Seen, type: bool }\n")
+	};
 
-	//A node a of its own running one calc W, the calc's lines and any more lines in a's file after its listing.
-	internal static (string, string)[] Lone(string calc, string more = "") => new[] { ("a.node", "node a 10Hz\ncalc W\n" + more), ("W.calc", "calc W\n" + calc) };
+	//A node a of its own running one calc W, with any more properties in a's file and what W binds, and the calc's properties.
+	internal static (string, string)[] Lone(string calc, string more = "", string bind = "")
+	{
+		string own = bind.Length == 0 ? "" : "calcs:\n  - calc: W\n    bind:\n" + string.Concat(bind.Split('\n', System.StringSplitOptions.RemoveEmptyEntries).Select(i => $"      {i}\n"));
+		string node = own.Length == 0 ? Node("a", "10Hz", "W", more) : $"name: a\nrate: 10Hz\n{more}{own}";
+		return new[] { ("a_node.yaml", node), ("W_calc.yaml", "name: W\n" + calc) };
+	}
 
 	//A model of the base nodes, the services and more files.
 	internal static (string, string)[] Model(params (string, string)[] files) => Model("", "", files);
 
-	//A model of the base nodes with lines added to a's block, the services and more files.
+	//A model of the base nodes with properties added to a's file, the services and more files.
 	internal static (string, string)[] Model(string a, params (string, string)[] files) => Model(a, "", files);
 
-	//A model of the base nodes with lines added to a's and b's blocks, the services and more files.
+	//A model of the base nodes with properties added to a's and b's files, the services and more files.
 	internal static (string, string)[] Model(string a, string b, params (string, string)[] files) =>
-		new[] { ("nodes.node", NodesWith(a, b)), ("net.svc", Services) }.Concat(Calcs).Concat(files).ToArray();
+		Nodes(a, b).Append(("net_svc.yaml", Services)).Concat(Calcs).Concat(files).ToArray();
+
+	//A share's file: its name, which says its route, its period, its devices in YAML, each { name, type }, its service and any more properties.
+	internal static (string, string) Share(string name, string period, string devices, string service = "S", string more = "") =>
+		($"{name}_share.yaml", $"name: {name}\nperiod: {period}\nservice: {service}\n{more}devices: [{devices}]\n");
+
+	//A telemetry's file, alike a share's but on the Telemetry service unless it names another.
+	internal static (string, string) Telem(string name, string period, string devices, string service = "Telemetry", string more = "") =>
+		($"{name}_telem.yaml", $"name: {name}\nperiod: {period}\nservice: {service}\n{more}devices: [{devices}]\n");
 
 	//Three multicast services a test's shares and commands go on.
-	internal const string Services = "service S 239.255.1.1:40000\nservice Telemetry 239.255.1.2:40001\nservice C 239.255.1.3:40002\n";
+	internal const string Services = "services:\n  - { name: S, address: 239.255.1.1, port: 40000 }\n  - { name: Telemetry, address: 239.255.1.2, port: 40001 }\n  - { name: C, address: 239.255.1.3, port: 40002 }\n";
 
 	//A manifest listing one physical node of each node the files define, in their order, for a test that brings none of its own.
 	private static IEnumerable<(string Name, string Text)> Manifest((string Name, string Text)[] files)
 	{
-		if (files.Any(i => i.Name.EndsWith(".manifest")))
+		if (files.Any(i => i.Name.EndsWith("_manifest.yaml")))
 			return Enumerable.Empty<(string Name, string Text)>();
-		IEnumerable<string> nodes = files.SelectMany(i => Regex.Matches(i.Text, @"(?m)^node (\w+) \S*Hz").Select(m => m.Groups[1].Value)).Distinct();
-		return new[] { ("test.manifest", "vehicle Test\n" + string.Concat(nodes.Select(i => $"node {i}\n"))) };
+		IEnumerable<string> nodes = files.Where(i => i.Name.EndsWith("_node.yaml")).Select(i => Regex.Match(i.Text, @"(?m)^name: (\w+)")).Where(i => i.Success).Select(i => i.Groups[1].Value).Distinct();
+		return new[] { ("test_manifest.yaml", "vehicle: Test\nnodes:\n" + string.Concat(nodes.Select(i => $"  - node: {i}\n"))) };
 	}
 
-	//The files with each node's file listing the machine or commands a file named after the node, as a.sm, defines, as a test means by naming it so.
+	//The files with each node's file listing the machine or commands a file named after the node defines, as a_sm.yaml, as a test means by naming it so.
 	private static (string Name, string Text)[] Listed((string Name, string Text)[] files)
 	{
 		List<(string Name, string Text)> listed = files.ToList();
-		foreach ((string name, string text) in files.Where(i => i.Name.EndsWith(".sm") || i.Name.EndsWith(".cmd")))
+		foreach ((string name, string text) in files.Where(i => i.Name.EndsWith("_sm.yaml") || i.Name.EndsWith("_cmd.yaml")))
 		{
-			Match defined = Regex.Match(text, @"(?m)^(machine|commands) (\w+)");
+			Match defined = Regex.Match(text, @"(?m)^name: (\w+)");
 			if (!defined.Success)
 				continue;
-			string node = name[..name.LastIndexOf('.')];
-			string line = $"{defined.Groups[1].Value} {defined.Groups[2].Value}";
-			for (int i = 0; i < listed.Count; i++)
-			{
-				Match header = Regex.Match(listed[i].Text, $@"(?m)^node {Regex.Escape(node)} \S*Hz\n");
-				if (header.Success && !Regex.IsMatch(listed[i].Text, $@"(?m)^{Regex.Escape(line)}$"))
-					listed[i] = (listed[i].Name, listed[i].Text.Insert(header.Index + header.Length, line + "\n"));
-			}
+			bool machine = name.EndsWith("_sm.yaml");
+			string node = name[..name.LastIndexOf('_')];
+			int at = listed.FindIndex(i => i.Name == $"{node}_node.yaml");
+			if (at < 0)
+				continue;
+
+			string file = listed[at].Text;
+			string key = machine ? "machines" : "commands";
+			Match existing = Regex.Match(file, $@"(?m)^{key}: (.*)$");
+			if (existing.Success && Regex.IsMatch(existing.Groups[1].Value, $@"\b{defined.Groups[1].Value}\b"))
+				continue;
+			Match rate = Regex.Match(file, @"(?m)^rate: .*\n");
+			if (!existing.Success)
+				file = file.Insert(rate.Index + rate.Length, machine ? $"machines: [{defined.Groups[1].Value}]\n" : $"commands: {defined.Groups[1].Value}\n");
+			else if (machine)
+				file = file.Remove(existing.Index, existing.Length).Insert(existing.Index, $"machines: [{existing.Groups[1].Value.Trim('[', ']')}, {defined.Groups[1].Value}]");
+			listed[at] = (listed[at].Name, file);
 		}
 		return listed.ToArray();
 	}
@@ -88,5 +125,5 @@ internal static class Harness
 	}
 
 	//A model of the base nodes and services and one more file.
-	internal static (string, string)[] With(string name, string text) => new[] { ("nodes.node", Nodes), ("net.svc", Services) }.Concat(Calcs).Append((name, text)).ToArray();
+	internal static (string, string)[] With(string name, string text) => Nodes().Append(("net_svc.yaml", Services)).Concat(Calcs).Append((name, text)).ToArray();
 }

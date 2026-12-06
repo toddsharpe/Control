@@ -1,0 +1,8 @@
+# The flight's phase and each axis's gimbal command, which the motor controllers drive to, every cycle.
+name: Fc_to_Motor
+period: 10ms
+service: Links
+devices:
+  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Gnc.Gimbal.Pitch, type: f32 }
+  - { name: Gnc.Gimbal.Yaw, type: f32 }

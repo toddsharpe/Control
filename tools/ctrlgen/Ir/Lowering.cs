@@ -175,8 +175,8 @@ public sealed class Lowering
 		foreach (Message message in node.Sends)
 		{
 			string to = message.Receivers.Count == 0 ? "no node" : message.Telemetry ? "the ground as telemetry" : string.Join(" and ", message.Receivers.Select(i => i.Name));
-			string at = message.Slot == 0 ? "" : $", {message.Definition.Offset} ns into each period";
-			string gate = message.Gate == null ? "" : $", while {message.Gate.Path} is true";
+			string at = message.Slot == 0 ? "" : $", {message.Definition.Phase} ns into each period";
+			string gate = message.Gates.Count == 0 ? "" : $", while {string.Join(" and ", message.Gates.Select(i => i.Path))} {(message.Gates.Count == 1 ? "is" : "are")} true";
 			decls.Add(new ScopeDecl(message.Name, new List<Decl>
 			{
 				new ConstDecl(B(Builtin.Text), "NAME", new Text(message.FullName)),
@@ -261,8 +261,8 @@ public sealed class Lowering
 			};
 			due.Add(Do(Runtime.Send, L("transport"), new Constant(new Symbol(node, message.Name, "SERVICE")), L("frame"), new SizeOf(L("frame"))));
 			Expr when = new Binary(Op.Equal, new Binary(Op.Modulo, L("cycle"), divider), new Constant(new Symbol(node, message.Name, "SLOT")));
-			if (message.Gate != null)
-				when = new Binary(Op.And, when, Wired(message.Gate));
+			foreach (Wire gate in message.Gates)
+				when = new Binary(Op.And, when, Wired(gate));
 			send.Add(new If(when, due));
 		}
 		if (node.ConsoleService != null)
@@ -615,13 +615,13 @@ public sealed class Lowering
 			new ConstDecl(new DataType(U16Type), "FRAGMENTS", new Literal(U16Type, new BigInteger(definition.Fragments))),
 			new ConstDecl(B(Builtin.Size), "SIZE", new Number(definition.FrameSize)),
 			new ConstDecl(B(Builtin.Time), "PERIOD", new Number(definition.Period)),
-			new ConstDecl(B(Builtin.Time), "OFFSET", new Number(definition.Offset)),
+			new ConstDecl(B(Builtin.Time), "PHASE", new Number(definition.Phase)),
 			new RecordDecl("Payload", devices, "The devices the frame carries, each at its default, which Each hands Control::Put and its kin in the frame's order.", true)
 		};
 
-		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {definition.Service}" : $"share, which each node listing it sends to {string.Join(" and ", definition.Receivers)} on {definition.Service}";
-		string at = definition.Offset == 0 ? "" : $", {definition.Offset} ns into each period";
-		string gate = definition.Gate == null ? "" : $", while its sender's {definition.Gate} is true";
+		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {definition.Service}" : $"share, which goes on {definition.Service} along the route its name says";
+		string at = definition.Phase == 0 ? "" : $", {definition.Phase} ns into each period";
+		string gate = definition.Gates.Count == 0 ? "" : $", while its sender's {string.Join(" and ", definition.Gates)} {(definition.Gates.Count == 1 ? "is" : "are")} true";
 		List<Decl> decls = new()
 		{
 			new ScopeDecl(definition.Name, members, $"The {definition.Name} {what}, every {definition.Period} ns{at}{gate}.", true),
