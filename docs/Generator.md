@@ -20,8 +20,8 @@ declares those types, so its header needs no manifest. ctrlgen renders it to the
 it, byte for byte:
 
 ```
-ctrlgen demo/configs/telem/FcTelemetry_telem.yaml -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
-ctrlgen demo/configs/node/Fc_node.yaml -o build/gen -n Demo              # writes the header of each file Fc names
+ctrlgen demo/configs/Fc/FcTelemetry_telem.yaml -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
+ctrlgen demo/configs/Fc/Fc_node.yaml -o build/gen -n Demo            # writes the header of each file Fc names
 ```
 
 - **It reads the file and what it imports**, and theirs in turn: the services, constants, types, enums and structs
@@ -57,7 +57,7 @@ renders text. ctrlgen keeps the same three steps after its front end:
 
 | Stage | Where | What it does |
 |---|---|---|
-| Load | `Expander.cs` | reads the root file, then each file it names at the path its kind and name fix, running a `*.yaml.gen` where only that is there, until nothing names a file unread |
+| Load | `Expander.cs` | reads the root file, then each file it names at the path its kind and name fix, in the naming node's folder first, running a `*.yaml.gen` where only that is there, until nothing names a file unread |
 | Parse | `Parser.cs`, `Lexer.cs` | each file's YAML, read by YamlDotNet, into declarations, its scalars' expressions and types by the lexer, `Syntax.cs` |
 | Resolve | `Resolver.cs` | types every field, makes each node's fields from its calc instances' outputs and wires their inputs, makes each receiver's copies and receipts, checks every rule, `Model.cs` |
 | Lower | `Ir/Lowering.cs` | the model as units of declarations, statements and expressions, `Ir/Nodes.cs` |

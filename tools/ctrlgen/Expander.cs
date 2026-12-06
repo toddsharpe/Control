@@ -11,10 +11,10 @@ namespace Ctrlgen;
 //One model file's text and the name diagnostics call it by.
 public sealed record SourceFile(string Name, string Text);
 
-//Reads a model from one root file, a manifest, a node or a file that stands alone, and every file it names in turn, each found at the path its kind and name fix under the configs directory; it reads no other file.
+//Reads a model from one root file, a manifest, a node or a file that stands alone, and every file it names in turn, each found at a path its kind and name fix under the configs directory, in its node's folder first when a node names it; it reads no other file.
 public static class Expander
 {
-	//The kinds a model file holds, each named by its file's suffix and kept in a folder of that name under the configs, as node/Pyro_node.yaml holds a node; a *.gen file's name with .gen removed must end in one.
+	//The kinds a model file holds, each named by its file's suffix and kept in a folder of that name under the configs, as share/Fc_to_Pyro_share.yaml holds a share, or in the folder of the one node it belongs to; a *.gen file's name with .gen removed must end in one.
 	public static readonly string[] Kinds = { "svc", "manifest", "const", "type", "enum", "struct", "node", "telem", "share", "cmd", "sm", "calc" };
 
 	//The kinds a file may import, which declare the services, constants, types and node enums it names.
@@ -53,8 +53,28 @@ public static class Expander
 	//What a kind is called where an error names one.
 	public static string Describe(string kind) => Names.GetValueOrDefault(kind ?? "", "model");
 
-	//Where a file of a kind and name is under the configs: <kind>/<name>_<kind>.yaml.
+	//Where a file of a kind and name is under the configs when no node owns it: <kind>/<name>_<kind>.yaml.
 	public static string PathOf(string kind, string name) => $"{kind}/{name}_{kind}.yaml";
+
+	//Where a file of a kind and name may be, in the order a load looks: a node's file in the node's folder, then in node/; any other file in the folder of the node naming it, when a node does, then in its kind's folder.
+	public static IEnumerable<string> PathsOf(string kind, string name, string node)
+	{
+		string folder = kind == "node" ? name : node;
+		if (folder != null)
+			yield return $"{folder}/{name}_{kind}.yaml";
+		yield return PathOf(kind, name);
+	}
+
+	//The node a file at a path belongs to: a node's file to its node, any other file to the node whose folder holds it, and one in its kind's folder or at the top to none.
+	private static string NodeOf(string path)
+	{
+		string name = Path.GetFileName(path);
+		if (KindOf(name) == "node")
+			return name[..^"_node.yaml".Length];
+		int slash = path.IndexOf('/');
+		string folder = slash < 0 ? null : path[..slash];
+		return folder == null || Names.ContainsKey(folder) ? null : folder;
+	}
 
 	private static readonly TimeSpan GenTimeout = TimeSpan.FromSeconds(60);
 
@@ -63,9 +83,11 @@ public static class Expander
 	{
 		Parser parser = new(diagnostics);
 		Dictionary<string, (SourceFile Source, IReadOnlyList<FileReference> References, bool Whole)> read = new();
+		Dictionary<FileReference, string> found = new();
 		Queue<(string Path, bool Whole)> queue = new();
 
-		void Follow(IEnumerable<FileReference> references, bool whole)
+		//Finds each file the file at a path names, looking first in the folder of the node it belongs to.
+		void Follow(IEnumerable<FileReference> references, string from, bool whole)
 		{
 			foreach (FileReference r in references)
 			{
@@ -74,12 +96,14 @@ public static class Expander
 					diagnostics.Error(r.Location, $"'{r.Name}' is not a plain name; a file is named by one, and found at {PathOf(r.Kind, "<name>")}");
 					continue;
 				}
-				string path = PathOf(r.Kind, r.Name);
-				if (!files.Exists(path))
+				string[] paths = PathsOf(r.Kind, r.Name, NodeOf(from)).ToArray();
+				string path = paths.FirstOrDefault(files.Exists);
+				if (path == null)
 				{
-					diagnostics.Error(r.Location, $"{(r.Import ? $"import '{r.Name}_{r.Kind}'" : $"{Describe(r.Kind)} '{r.Name}'")} would be {path}, and there is no such file");
+					diagnostics.Error(r.Location, $"{(r.Import ? $"import '{r.Name}_{r.Kind}'" : $"{Describe(r.Kind)} '{r.Name}'")} would be {string.Join(" or ", paths)}, and there is {(paths.Length == 1 ? "no such file" : "neither")}");
 					continue;
 				}
+				found[r] = path;
 				queue.Enqueue((path, whole && !r.Import));
 			}
 		}
@@ -98,7 +122,7 @@ public static class Expander
 				if (whole && !known.Whole)
 				{
 					read[path] = (known.Source, known.References, true);
-					Follow(known.References.Where(i => !i.Declaring), true);
+					Follow(known.References.Where(i => !i.Declaring), path, true);
 				}
 				continue;
 			}
@@ -106,20 +130,20 @@ public static class Expander
 			SourceFile source = files.Read(path, diagnostics);
 			IReadOnlyList<FileReference> references = source == null ? Array.Empty<FileReference>() : parser.Parse(source);
 			read[path] = (source, references, whole);
-			Follow(references.Where(i => whole || i.Declaring), whole);
+			Follow(references.Where(i => whole || i.Declaring), path, whole);
 		}
 
 		foreach ((SourceFile source, IReadOnlyList<FileReference> references, _) in read.Values.Where(i => i.Source != null))
 		{
 			parser.Model.Imports[source.Name] = references.Where(i => i.Import)
-				.Select(i => read.GetValueOrDefault(PathOf(i.Kind, i.Name)).Source?.Name)
+				.Select(i => found.TryGetValue(i, out string path) ? read.GetValueOrDefault(path).Source?.Name : null)
 				.Where(i => i != null)
 				.ToList();
 		}
 		return parser.Model;
 	}
 
-	//Finds the configs directory a root file is under and the file's path there: a manifest sits at the configs' top, and every other file in the folder its kind names.
+	//Finds the configs directory a root file is under and the file's path there: a manifest sits at the configs' top, and every other file in its kind's folder or its node's.
 	public static bool Locate(string file, out string configs, out string path, Diagnostics diagnostics)
 	{
 		string name = Path.GetFileName(file);
@@ -135,13 +159,8 @@ public static class Expander
 		}
 		if (kind == "manifest")
 			return true;
-		if (Path.GetFileName(folder) != kind)
-		{
-			diagnostics.Error(null, $"'{file}' is not in a {kind} folder; a {Describe(kind)} file is found at <configs>/{PathOf(kind, "<name>")}");
-			return false;
-		}
 		configs = Path.GetDirectoryName(folder);
-		path = $"{kind}/{produced}";
+		path = $"{Path.GetFileName(folder)}/{produced}";
 		return true;
 	}
 

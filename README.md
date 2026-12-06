@@ -7,7 +7,7 @@ that holds and moves it, so a misspelt field, a type two nodes disagree on or a 
 a build error, never a surprise on a running node.
 
 ```
-Rocket_manifest.yaml ─► node/Fc_node.yaml ─► share/Fc_to_Pyro_share.yaml ...  ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
+Rocket_manifest.yaml ─► Fc/Fc_node.yaml ─► share/Fc_to_Pyro_share.yaml ...  ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
   node Motor ──► motor1, motor2        each file found by the name that names it    (C#)      an exe per node: fc1, motor1 ...
 ```
 
@@ -31,8 +31,8 @@ Python 3, and Graphviz draws each machine as a PDF when it is installed.
 
 ## A model
 
-Each file is `<kind>/<name>_<kind>.yaml` under the configs, found by the name another file gives it, starting from
-the vehicle's manifest; ctrlgen never looks through a directory. A file imports what declares the names it uses.
+Each file is `<kind>/<name>_<kind>.yaml` under the configs, or in `<Node>/` when one node owns it, found by the name
+another file gives it, starting from the vehicle's manifest; ctrlgen never looks through a directory. A file imports what declares the names it uses.
 
 ```yaml
 # svc/services_svc.yaml
@@ -41,7 +41,7 @@ services:
   - { name: Telemetry, address: 239.255.47.2, port: 47201 }
   - { name: Commands, address: 239.255.47.3, port: 47202 }
 
-# calc/Pid_calc.yaml: a recipe, its ports by its own names
+# Fc/Pid_calc.yaml: a recipe, its ports by its own names
 name: Pid
 params: [{ name: Kp, type: f32 }]
 inputs:
@@ -50,7 +50,7 @@ inputs:
 outputs: [{ name: Command, type: f32 }]
 state: [{ name: Integral, type: f32 }]
 
-# node/Fc_node.yaml: every config it has, by name, and the calcs it instances, in order, each port bound to a field
+# Fc/Fc_node.yaml: every config it has, by name, and the calcs it instances, in order, each port bound to a field
 name: Fc
 rate: 100Hz
 imports: [Rocket_const]
@@ -74,7 +74,7 @@ constants:
 name: Axes
 members: [{ name: Pitch, type: f32 }, { name: Yaw, type: f32 }]
 
-# telem/FcTelemetry_telem.yaml: every 100 ms, each device by its name and type, so the file alone says what its frame is
+# Fc/FcTelemetry_telem.yaml: every 100 ms, each device by its name and type, so the file alone says what its frame is
 name: FcTelemetry
 imports: [services_svc, Pyro_node]
 period: 100ms
@@ -83,7 +83,7 @@ devices:
   - { name: Gnc.Gimbal.Pitch, type: f32 }
   - { name: pyro1.Seq.CurrentState, type: Pyro.Seq_State }
 
-# share/Fc_to_Pyro_share.yaml: every 20 ms, from Fc to Pyro as its name says, alike a telemetry's file
+# share/Fc_to_Pyro_share.yaml: every 20 ms, from Fc to Pyro as its name says, alike a telemetry's file, and shared, so in share/
 name: Fc_to_Pyro
 imports: [services_svc, Fc_node]
 period: 20ms
@@ -91,7 +91,7 @@ service: Links
 devices:
   - { name: Flight.CurrentState, type: Fc.Flight_State }
 
-# cmd/FcCommands_cmd.yaml, which Fc_node.yaml names as its commands
+# Fc/FcCommands_cmd.yaml, which Fc_node.yaml names as its commands
 name: FcCommands
 imports: [services_svc]
 service: Commands
@@ -119,7 +119,7 @@ a message or a machine. A rename that misses a wire fails at that wire, in ctrlg
 [docs/](docs/README.md).
 
 A telemetry, share, commands block or calc stands alone: its file types everything it names and imports what declares
-those types, so `ctrlgen demo/configs/telem/FcTelemetry_telem.yaml -o out -n Demo` renders its header, the frame's
+those types, so `ctrlgen demo/configs/Fc/FcTelemetry_telem.yaml -o out -n Demo` renders its header, the frame's
 schema, hash, size and a struct of its fields, with no manifest in view; ctrlgen on a node file renders each file the
 node names. Each node sending it must hold each field it names, with
 the type it gives.

@@ -15,10 +15,15 @@ ctrlgen never looks through a directory. It starts from one file and reads only 
 those files name in turn:
 - **The vehicle's manifest** is the root of a whole build. It names its nodes, each node's file names the commands,
   machines, telemetry, shares and calcs it has, and each of those names the files it imports.
-- **A name fixes a path.** A file of a kind is at `<kind>/<name>_<kind>.yaml` under the configs, so a node's
-  `share_tx: [Fc_to_Pyro]` is `share/Fc_to_Pyro_share.yaml` and its `calcs: [{ calc: Pid }]` is
-  `calc/Pid_calc.yaml`. The manifest sits at the top of the configs. A name with no file is an error where it is
-  named.
+- **A name fixes where to look.** A file no one node owns is at `<kind>/<name>_<kind>.yaml` under the configs, so
+  `share_tx: [Fc_to_Pyro]` is `share/Fc_to_Pyro_share.yaml`. The manifest sits at the top of the configs.
+- **A node's folder comes first.** A node's file is at `<Node>/<Node>_node.yaml`, or else `node/<Node>_node.yaml`.
+  A name in a node's file, or in a file in that node's folder, is looked for in the node's folder first and in its
+  kind's folder after, so Fc's `calcs: [{ calc: Nav }]` is `Fc/Nav_calc.yaml`, or else `calc/Nav_calc.yaml`. A name
+  with no file in either is an error where it is named.
+- **What is shared stays in its kind's folder:** every share, which two nodes name, and any file several nodes use or
+  a shared file imports, such as the services and a telemetry several nodes send. A file one node uses goes in its
+  folder, where no other node looks.
 - **A file's `name` is its file's**, `name: Fc_to_Pyro` in `Fc_to_Pyro_share.yaml`, since the name is how it is
   found.
 - **A file sees what it declares and what it imports.** `imports: [services_svc, Rocket_const, Fc_node]` names the
@@ -34,23 +39,25 @@ demo/configs/
   svc/      services_svc.yaml
   const/    Rocket_const.yaml
   type/     units_type.yaml
-  struct/   Axes_struct.yaml  BoardInputs_struct.yaml  BoardOutputs_struct.yaml
-  node/     Fc_node.yaml  Motor_node.yaml  Pyro_node.yaml  Ground_node.yaml
-  cmd/      FcCommands_cmd.yaml  PyroCommands_cmd.yaml
-  sm/       Flight_sm.yaml  Drive_sm.yaml  Seq_sm.yaml
-  telem/    FcTelemetry_telem.yaml  FcRadio_telem.yaml  FcLog_telem.yaml  MotorTelemetry_telem.yaml  PyroTelemetry_telem.yaml
+  struct/   Axes_struct.yaml
   share/    Fc_to_Motor_share.yaml  Fc_to_Pyro_share.yaml  Motor_to_Fc_share.yaml  Pyro_to_Fc_share.yaml
-  calc/     Vehicle_calc.yaml  Nav_calc.yaml  Guide_calc.yaml  Pid_calc.yaml  *Detect_calc.yaml  Actuator_calc.yaml
-            BoardRead_calc.yaml  Latch_calc.yaml  BoardWrite_calc.yaml  Print_calc.yaml
+  Fc/       Fc_node.yaml  FcCommands_cmd.yaml  Flight_sm.yaml  FcTelemetry_telem.yaml  FcRadio_telem.yaml  FcLog_telem.yaml
+            Vehicle_calc.yaml  Nav_calc.yaml  Guide_calc.yaml  Pid_calc.yaml  *Detect_calc.yaml
+  Motor/    Motor_node.yaml  Drive_sm.yaml  MotorTelemetry_telem.yaml  Actuator_calc.yaml
+  Pyro/     Pyro_node.yaml  PyroCommands_cmd.yaml  Seq_sm.yaml  PyroTelemetry_telem.yaml
+            BoardRead_calc.yaml  Latch_calc.yaml  BoardWrite_calc.yaml  BoardInputs_struct.yaml  BoardOutputs_struct.yaml
+  Ground/   Ground_node.yaml  Print_calc.yaml
 ```
 
 A node file defines a node, and the vehicle's manifest lists the physical nodes, two of `Motor` for the demo's two
 motor controllers ([Nodes and the vehicle](#nodes-and-the-vehicle)).
 
+Each kind's folder is `<kind>/`; a file one node uses may sit in `<Node>/` instead, a share never.
+
 | File | Holds | Named by |
 |---|---|---|
 | `<Vehicle>_manifest.yaml` | the vehicle and its physical nodes, by node ([Nodes and the vehicle](#nodes-and-the-vehicle)) | the command line |
-| `node/<Node>_node.yaml` | a node: its enums, calc instances, and the telemetry and shares it sends and receives | the manifest |
+| `<Node>/<Node>_node.yaml` | a node: its enums, calc instances, and the telemetry and shares it sends and receives | the manifest |
 | `const/<name>_const.yaml` | constants, any number ([Constants and expressions](#constants-and-expressions)) | imports |
 | `enum/<Name>_enum.yaml` | one enum of the model's ([Enums](#enums)) | imports |
 | `type/<name>_type.yaml` | typedefs, any number ([Structs and typedefs](#structs-and-typedefs)) | imports |
@@ -96,7 +103,7 @@ A calc is a recipe: its ports by names of its own, and the code its `Run` gives 
 each port to one of its fields, as often as it likes; the demo's flight computer runs one PID as two loops.
 
 ```yaml
-# configs/calc/Pid_calc.yaml
+# configs/Fc/Pid_calc.yaml
 name: Pid
 params:
   - { name: Kp, type: f32 }
@@ -113,7 +120,7 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# configs/node/Fc_node.yaml
+# configs/Fc/Fc_node.yaml
 name: Fc
 rate: 100Hz
 imports: [Rocket_const]
@@ -211,7 +218,7 @@ constants:
   PidKp: 1.0
   G: 9.81
 
-# configs/calc/Vehicle_calc.yaml
+# configs/Fc/Vehicle_calc.yaml
 imports: [Rocket_const]
 outputs:
   - { name: Imu.Accel, type: "f32[3]", default: [0, 0, G] }
@@ -241,7 +248,7 @@ mapping holds any number of them, and an expression names any constant its file 
 name: Band
 members: [Low, Mid, High]
 
-# configs/node/Fc_node.yaml
+# configs/Fc/Fc_node.yaml
 enums:
   - { name: Mode, members: [Idle, Run, Halt] }
 ```
@@ -273,7 +280,7 @@ members:
 types:
   Meters: f32
 
-# configs/calc/Nav_calc.yaml
+# configs/Fc/Nav_calc.yaml
 imports: [units_type, Axes_struct]
 inputs:
   - { name: Baro.Altitude, type: Meters }
@@ -308,7 +315,7 @@ the model's.
 ## Nodes and the vehicle
 
 ```yaml
-# configs/node/Motor_node.yaml
+# configs/Motor/Motor_node.yaml
 name: Motor
 rate: 100Hz
 machines: [Drive]
@@ -368,7 +375,7 @@ many of it the vehicle has.
 ## Telemetry and shares
 
 ```yaml
-# configs/telem/FcTelemetry_telem.yaml
+# configs/Fc/FcTelemetry_telem.yaml
 name: FcTelemetry
 imports: [services_svc, Rocket_const, units_type, Fc_node, Pyro_node]
 period: TelemetryPeriod
@@ -387,7 +394,7 @@ service: Links
 devices:
   - { name: Flight.CurrentState, type: Fc.Flight_State }
 
-# configs/telem/FcRadio_telem.yaml
+# configs/Fc/FcRadio_telem.yaml
 name: FcRadio
 imports: [services_svc, Rocket_const, units_type, Fc_node, Pyro_node]
 period: TelemetryPeriod
@@ -456,7 +463,7 @@ share_rx: [Pyro_to_Fc, Motor_to_Fc]
 ## Consoles
 
 ```yaml
-# configs/node/Pyro_node.yaml
+# configs/Pyro/Pyro_node.yaml
 name: Pyro
 rate: 50Hz
 imports: [services_svc]
@@ -477,7 +484,7 @@ A node whose file says `console: true` sends what its console is written, a mach
 ## Commands
 
 ```yaml
-# configs/cmd/FcCommands_cmd.yaml
+# configs/Fc/FcCommands_cmd.yaml
 name: FcCommands
 imports: [services_svc]
 service: Commands
@@ -485,7 +492,7 @@ commands:
   - { name: Cmd.Arm, type: bool }
   - { name: Cmd.Launch, type: bool }
 
-# configs/node/Fc_node.yaml
+# configs/Fc/Fc_node.yaml
 commands: FcCommands
 ```
 
@@ -500,7 +507,7 @@ gets `in.Rx.Commands.Valid` and `.Invalid`, and a tag per command that `Control:
 ## Machines
 
 ```yaml
-# configs/sm/Flight_sm.yaml
+# configs/Fc/Flight_sm.yaml
 name: Flight
 outputs:
   - { name: Recovery.Beacon, type: bool }
@@ -530,8 +537,8 @@ than before them.
 
 A manifest and constants cover what most models would loop for. For anything else, where a file would be, a file
 named `<name>_<kind>.yaml.gen` may be instead: any program, given a `#!` line and made executable. When ctrlgen
-reads `calc/Channels_calc.yaml` and finds only `calc/Channels_calc.yaml.gen`, it runs that from its own folder and
-reads what it prints. The expanded file lands at the same path under `build/gen/<namespace, lowercased>/configs/`,
+looks for `calc/Channels_calc.yaml` and finds only `calc/Channels_calc.yaml.gen`, it runs that from its own folder
+and reads what it prints. The expanded file lands at the same path under `build/gen/<namespace, lowercased>/configs/`,
 where errors point and where it can be read:
 
 ```sh
