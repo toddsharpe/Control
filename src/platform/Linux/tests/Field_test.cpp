@@ -38,27 +38,27 @@ void FieldTests()
 	/*
 	 * Step 1: Format every shape of field from the generated table, by name.
 	 */
-	const check::alpha::State state{};
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "All.B"), "true");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "All.U64"), "18446744073709551615");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "All.I64"), "-9223372036854775808");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "All.I32"), "-2147483648");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "All.F64"), "-0.25");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "All.Mode"), "Run");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "Grid"), "[1, 2, 3, 4, 5, 6]");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "Modes"), "[Halt, Idle]");
-	AssertEqual(format(check::alpha::STATE_FIELDS, &state, "Ramp"), "[9, 9, 9, 9]");
+	const check::alpha1::State state{};
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "All.B"), "true");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "All.U64"), "18446744073709551615");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "All.I64"), "-9223372036854775808");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "All.I32"), "-2147483648");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "All.F64"), "-0.25");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "All.Mode"), "Run");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "Grid"), "[1, 2, 3, 4, 5, 6]");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "Modes"), "[Halt, Idle]");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "Ramp"), "[9, 9, 9, 9]");
 
-	const check::alpha::Inputs in{};
-	AssertEqual(format(check::alpha::INPUT_FIELDS, &in, "Seq.CurrentState"), "Start");
-	AssertEqual(format(check::alpha::INPUT_FIELDS, &in, "Cmd.Gain"), "1");
-	AssertEqual(check::alpha::STATE_FIELDS.size(), 20u);
+	const check::alpha1::Inputs in{};
+	AssertEqual(format(check::alpha1::INPUT_FIELDS, &in, "Seq.CurrentState"), "Start");
+	AssertEqual(format(check::alpha1::INPUT_FIELDS, &in, "Cmd.Gain"), "1");
+	AssertEqual(check::alpha1::STATE_FIELDS.size(), 20u);
 
 	/*
 	 * Step 2: Reach fields through their tags, typed, in State and in Inputs alike.
 	 */
-	AssertEqual(std::string(check::alpha::field::Grid::NAME), "Grid");
-	AssertEqual(read<check::alpha::field::Grid>(state)[1][2], 6.0f);
-	Assert(read<check::alpha::field::All_Mode>(state) == check::alpha::Mode::Run);
-	AssertEqual(read<check::alpha::field::Cmd_Gain>(in), 1.0f);
+	AssertEqual(std::string(check::alpha1::field::Grid::NAME), "Grid");
+	AssertEqual(read<check::alpha1::field::Grid>(state)[1][2], 6.0f);
+	Assert(read<check::alpha1::field::All_Mode>(state) == check::Alpha::Mode::Run);
+	AssertEqual(read<check::alpha1::field::Cmd_Gain>(in), 1.0f);
 }

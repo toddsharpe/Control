@@ -1,8 +1,8 @@
 # Runs after the calcs, so it sees what Notice wrote this cycle.
-machine Watch beta after
+machine Watch Beta after
 
 trigger seen  -> SEEN  when Seen == true
-trigger lost  -> LOST  when alpha.Seq.CurrentState == Safed
+trigger lost  -> LOST  when alpha1.Seq.CurrentState == Safed
 
 state Waiting
 	SEEN -> Watching

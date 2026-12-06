@@ -1,4 +1,4 @@
-node beta 50Hz
+node Beta 50Hz
 
 telemetry BetaTelemetry
 telemetry Health

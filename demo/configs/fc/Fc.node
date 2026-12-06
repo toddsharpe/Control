@@ -1,5 +1,5 @@
 # The flight computer: its Flight machine runs the flight, and its calcs fly the simulated rocket, navigate, guide, control each axis and detect each event, in this order.
-node fc 100Hz
+node Fc 100Hz
 
 telemetry FcTelemetry
 share GimbalCommand

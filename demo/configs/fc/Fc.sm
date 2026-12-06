@@ -1,10 +1,10 @@
 # The flight's phases, each running the calcs it names: guidance and each detector only in its own.
-machine Flight fc
+machine Flight Fc
 
 output bool Recovery.Beacon
 
 trigger go       -> GO
-trigger arm      -> ARM      when Cmd.Arm == true and pyro.Seq.CurrentState == Armed and motor1.Drive.CurrentState == Ready and motor2.Drive.CurrentState == Ready
+trigger arm      -> ARM      when Cmd.Arm == true and pyro1.Seq.CurrentState == Armed and motor1.Drive.CurrentState == Ready and motor2.Drive.CurrentState == Ready
 trigger launch   -> LAUNCH   when Cmd.Launch == true
 trigger disarm   -> DISARM   when Cmd.Arm == false
 trigger liftoff  -> LIFTOFF  when Detect.Liftoff == true

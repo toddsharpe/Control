@@ -69,7 +69,7 @@ void demo::calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self,
 	/*
 	 * Step 1: Light the engine once the pyro board reports its igniter fired, the rocket leaving the pad with a little yaw.
 	 */
-	if (!self.Lit && in.pyro.Igniter.Fired)
+	if (!self.Lit && in.pyro1.Igniter.Fired)
 	{
 		self.Lit = true;
 		self.Burn = BURN;
@@ -82,7 +82,7 @@ void demo::calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self,
 	const float before = self.Velocity;
 	const bool thrusting = self.Burn > 0.0f;
 	const bool flying = self.Altitude > 0.0f || thrusting;
-	const bool chute = in.Flight.CurrentState == fc::Flight_State::Descent || in.Flight.CurrentState == fc::Flight_State::Landed;
+	const bool chute = in.Flight.CurrentState == Fc::Flight_State::Descent || in.Flight.CurrentState == Fc::Flight_State::Landed;
 	if (thrusting)
 	{
 		self.Velocity += THRUST * dt;

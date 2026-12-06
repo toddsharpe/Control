@@ -3,7 +3,7 @@
 	"Sources": "src",
 	"Exes": "exes",
 
-	# What ctrlgen writes, so a source includes a node's headers as "demo/fc/Node.h", and the root, so it includes the demo's own as "demo/Fly.h".
+	# What ctrlgen writes, so a source includes a node's headers as "demo/fc1/Node.h", and the root, so it includes the demo's own as "demo/Fly.h".
 	"IncludeDirs": [ "build/gen", "." ],
 
 	"Projects": [
@@ -12,6 +12,17 @@
 			"Exes": [
 				{ "Name": "Linux/Demo", "Toolchain": "Host" },
 				{ "Name": "Linux/Tests", "Toolchain": "Host" }
+			]
+		},
+		{
+			# An exe per node of the vehicle, which tools/manifest.py writes from demo/configs/Rocket.manifest; change the manifest, not this list.
+			"Name": "Rocket",
+			"Exes": [
+				{ "Name": "Linux/Rocket/fc1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/pyro1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/motor1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/motor2", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/ground1", "Toolchain": "Host" }
 			]
 		}
 	],

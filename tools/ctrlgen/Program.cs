@@ -65,7 +65,8 @@ public static class Program
 		RenderGraphs(result.Files.Keys.Where(i => i.EndsWith(".dot")).Select(i => Path.Combine(outDir, i)));
 
 		Model model = result.Model;
-		Console.WriteLine($"ctrlgen: {ns}: {model.Nodes.Count} nodes ({model.Types.Count} node type{(model.Types.Count == 1 ? "" : "s")}), {model.Calcs.Count} calcs ({model.Nodes.Sum(i => i.Calcs.Count)} instances), {model.Messages.Count} messages, {model.Machines.Count()} machines, {model.Nodes.Sum(i => i.Commands.Count)} commands");
+		string vehicle = model.Vehicle == null ? "no vehicle" : $"vehicle {model.Vehicle.Name}";
+		Console.WriteLine($"ctrlgen: {ns}: {vehicle}, {model.Nodes.Count} physical nodes of {model.Definitions.Count} nodes, {model.Calcs.Count} calcs ({model.Nodes.Sum(i => i.Calcs.Count)} instances), {model.Messages.Count} messages, {model.Machines.Count()} machines, {model.Nodes.Sum(i => i.Commands.Count)} commands");
 		return 0;
 	}
 

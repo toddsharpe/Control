@@ -11,7 +11,7 @@ dotnet test tools/ctrlgen.tests/ctrlgen.tests.csproj -c Release --nologo
 ./build.sh
 build/exe/Linux/Tests/Tests
 
-build/exe/Linux/Demo/Demo sim > build/sim.txt
+build/exe/Linux/Demo/Demo > build/sim.txt
 if diff -u demo/sim.txt build/sim.txt; then
 	echo "demo: the flight matches demo/sim.txt"
 else

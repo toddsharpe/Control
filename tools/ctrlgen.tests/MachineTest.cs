@@ -18,7 +18,7 @@ public class MachineTest
 		CollectionAssert.AreEqual(new[] { "None", "Fly" }, machine.Phases.Members.ToArray());
 		CollectionAssert.AreEqual(new[] { "A", "nav" }, machine.Blocks.Select(i => i.Block).ToArray());
 
-		string[] names = result.Model.Find("a").Inputs.Select(i => i.Name).ToArray();
+		string[] names = result.Model.Find("a1").Inputs.Select(i => i.Name).ToArray();
 		CollectionAssert.IsSubsetOf(new[] { "M.CurrentState", "M.StateEntryTime", "M.CurrentPhase", "M.Enabled.A", "M.Enabled.nav", "M.Gear", "M.Tick", "M.Pending" }, names);
 	}
 
@@ -39,15 +39,15 @@ public class MachineTest
 	{
 		Harness.Fails("is in phase 'Fyl', which no phase line declares", Harness.With("a.sm", "machine M a\nstate A phase Fyl\nphase Fly: alt\n"));
 		Harness.Fails("phase 'Fly' is declared but no state is in it", Harness.With("a.sm", "machine M a\nstate A\nphase Fly: alt\n"));
-		Harness.Fails("phase enables 'B', which is no calc instance of a and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M a\nstate A phase Fly\nphase Fly: B\n"));
+		Harness.Fails("phase enables 'B', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("a.sm", "machine M a\nstate A phase Fly\nphase Fly: B\n"));
 		Harness.Clean(Harness.With("a.sm", "machine M a\nstate A phase Fly\nphase Fly:\n"));
 	}
 
 	[TestMethod]
 	public void ATriggerReadsAScalarFieldAgainstALiteralOfItsType()
 	{
-		Harness.Fails("trigger 'go' reads 'Cuont', which is not a field of a (did you mean 'Count'?)", Harness.With("a.sm", "machine M a\ntrigger go -> GO when Cuont > 1\nstate A\n\tGO -> A\n"));
-		Harness.Fails("'yes' is not a bool", Harness.Model("", "share N\n", ("a.sm", "machine M a\ntrigger go -> GO when b.Seen == yes\nstate A\n\tGO -> A\n"), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
+		Harness.Fails("trigger 'go' reads 'Cuont', which is not a field of a1 (did you mean 'Count'?)", Harness.With("a.sm", "machine M a\ntrigger go -> GO when Cuont > 1\nstate A\n\tGO -> A\n"));
+		Harness.Fails("'yes' is not a bool", Harness.Model("", "share N\n", ("a.sm", "machine M a\ntrigger go -> GO when b1.Seen == yes\nstate A\n\tGO -> A\n"), ("N.share", "share N -> a 100_000_000ns on S\n\tSeen\n")));
 		Harness.Fails("a f32[3]; compare one value", Harness.Lone("output f32[3] V\n").Append(("a.sm", "machine M a\ntrigger go -> GO when V > 1\nstate A\n\tGO -> A\n")).ToArray());
 	}
 
@@ -62,6 +62,6 @@ public class MachineTest
 	public void AnotherNodesMachineTypesAField()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model(("c.node", "node c 10Hz\ncalc S\n"), ("S.calc", "calc S\noutput a.M_State Shown\n"), ("a.sm", Good)));
-		Assert.AreEqual("a.M_State", result.Model.Find("c").Own.Single().Type.Schema);
+		Assert.AreEqual("a.M_State", result.Model.Find("c1").Own.Single().Type.Schema);
 	}
 }

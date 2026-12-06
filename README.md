@@ -7,8 +7,8 @@ that holds and moves it, so a misspelt field, a type two nodes disagree on or a 
 a build error, never a surprise on a running node.
 
 ```
-configs/: services.svc, fc.node, FcTelemetry.telem, fc.cmd, fc.sm   ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc/State.h, ...
-calcs/: Pid.calc, Nav.calc ...    Motor.nodetype ──► motor1, motor2     (C#)      each calc's Run + runtime ──► a program
+configs/: Rocket.manifest, Fc.node, FcTelemetry.telem, Fc.sm ...      ──►  ctrlgen  ──►  demo/calc/Pid.h, demo/fc1/State.h, ...
+calcs/: Pid.calc, Nav.calc ...    node Motor ──► motor1, motor2           (C#)      an exe per node: fc1, motor1 ...
 ```
 
 Every frame on the wire, a message between nodes or telemetry to the ground, is Nighthawk's telemetry frame:
@@ -19,8 +19,8 @@ reads any of them knowing nothing in advance. Commands are Nighthawk's command f
 
 ```
 ./test.sh                          # the generator's tests, a build, the C++ tests and the demo's flight
-build/exe/Linux/Demo/Demo sim      # fly the demo in one process, on simulated time
-tools/scripts/demo_udp.sh          # fly it as three processes over UDP, on multicast kept to this host
+build/exe/Linux/Demo/Demo          # fly the demo in one process, on simulated time
+tools/scripts/demo_udp.sh          # fly it as an exe per node over UDP, on multicast kept to this host
 tools/scripts/demo_udp.sh 8 --decode   # with decode.py listening beside the ground
 ```
 
@@ -44,8 +44,8 @@ input  f32  Measurement
 output f32  Command
 state  f32  Integral
 
-# configs/fc/fc.node: the calcs it instances, in order, each port wired to a field, and everything it sends
-node fc 100Hz
+# configs/fc/Fc.node: the calcs it instances, in order, each port wired to a field, and everything it sends
+node Fc 100Hz
 telemetry FcTelemetry
 share FcStatus
 calc Pid PitchPid
@@ -97,9 +97,9 @@ a message or a machine. A rename that misses a wire fails at that wire, in ctrlg
 | [docs/](docs/README.md) | the model format, the generator, the frames, state machines, the runtime and the demo |
 | [src/control/](src/control) | the portable runtime: wire packing, frames, commands, and the node and run loops |
 | [src/sim/](src/sim) | what only a simulation uses: the in-process bus and simulated time |
-| [demo/](demo) | the demo: its configs and calcs, a folder per node type with its own calcs' code, the code they share, its program header and its transcript |
+| [demo/](demo) | the demo: its configs and calcs, a folder per node with its own calcs' code, the code they share, its program header and its transcript |
 | [src/platform/Linux/](src/platform/Linux) | the Linux platform: its clock, console and stop, the UDP link, `main`, and the host tests with their configs |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests |
-| [tools/](tools) | `decode.py`, `command.py`, and the scripts the build and demo run |
-| `Env_build.json`, [exes/](exes) | the UBuild recipes |
+| [tools/](tools) | `decode.py`, `command.py`, `manifest.py`, which writes an exe's recipe per node of the vehicle, and the scripts the build and demo run |
+| `Env_build.json`, [exes/](exes) | the UBuild recipes, each node's written from the manifest |

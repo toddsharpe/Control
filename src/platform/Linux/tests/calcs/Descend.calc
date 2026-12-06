@@ -1,4 +1,4 @@
-# Counts alpha's cycles and descends its Level, through outputs of every type with defaults written every way a literal can be.
+# Counts alpha1's cycles and descends its Level, through outputs of every type with defaults written every way a literal can be.
 calc Descend
 
 input  bool  Cmd.Go
@@ -15,9 +15,9 @@ output i32           All.I32 = -2147483648
 output i64           All.I64 = -9223372036854775808
 output f32           All.F32 = 1.5
 output f64           All.F64 = -0.25
-output alpha.Mode    All.Mode = Run
+output Alpha.Mode    All.Mode = Run
 output f32[2,3]      Grid = { 1, 2, 3, 4, 5, 6 }
-output alpha.Mode[2] Modes = { Halt, Idle }
+output Alpha.Mode[2] Modes = { Halt, Idle }
 output u16[4]        Ramp = 9
 output i32           Level = 100
 output bool          Go

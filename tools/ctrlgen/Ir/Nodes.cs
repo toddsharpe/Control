@@ -264,6 +264,7 @@ public enum UnitKind
 	Machines,
 	Calcs,
 	Node,
+	Program,
 	Services,
 	Model,
 	RoundTrip,

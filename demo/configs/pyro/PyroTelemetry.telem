@@ -4,8 +4,8 @@ telemetry PyroTelemetry 100_000_000ns
 	Seq.Igniter.Fire
 	Igniter.Continuity
 	Igniter.Fired
-	fc.Flight.CurrentState
+	fc1.Flight.CurrentState
 	Rx.Commands.Valid
 	Rx.Commands.Invalid
-	Rx.fc.FcStatus.Count
+	Rx.fc1.FcStatus.Count
 	Rx.Rejected
