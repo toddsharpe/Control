@@ -7,7 +7,7 @@ namespace Ctrlgen;
 //The nodes and the vehicle: each node's and task's definition, every physical node the manifest lists written out from it, and the tasks each runs beside it.
 public sealed partial class Analyzer
 {
-	//Checks each node's and task's definition, then writes out every physical node the manifest lists, numbered by its node in the manifest's order so motor1 is the first Motor it lists.
+	//Checks each node's and task's definition, then writes out every physical node the manifest lists, numbered by its node in the manifest's order so motor1 is the first motor it lists.
 	private void Definitions()
 	{
 		foreach (NodeDecl d in _declarations.Nodes)
@@ -20,15 +20,9 @@ public sealed partial class Analyzer
 				_d.Error(d.Location, first.Task || d.Task ? $"'{d.Name}' names both a node and a task, the first at {first.Location}" : $"node '{d.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (Node.Pascal(d.Name) is "Calc" or "Message" or "Command" or "Service" or "Program" || d.Name == "Rx")
+			if (d.Name is "Calc" or "Message" or "Command" or "Service" or "Program" or "Rx")
 			{
-				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own, {Node.Pascal(d.Name)}");
-				continue;
-			}
-			NodeDefinition same = _model.Definitions.FirstOrDefault(i => Node.Pascal(i.Name) == Node.Pascal(d.Name));
-			if (same != null)
-			{
-				_d.Error(d.Location, $"nodes '{same.Name}' and '{d.Name}' would share the namespace {Node.Pascal(d.Name)}");
+				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own, {d.Name}");
 				continue;
 			}
 
@@ -52,7 +46,7 @@ public sealed partial class Analyzer
 			for (int i = 0; i < entry.Count; i++)
 			{
 				numbered[definition] = numbered.GetValueOrDefault(definition) + 1;
-				string name = $"{definition.Name.ToLowerInvariant()}{numbered[definition]}";
+				string name = $"{definition.Name}{numbered[definition]}";
 				_manifest.Add(name);
 				_written.Add(WriteOut(entry, definition, name));
 			}
@@ -103,9 +97,9 @@ public sealed partial class Analyzer
 			if (w.Name.Length > Frame.NodeSize)
 				_d.Error(w.Location, $"node name '{w.Name}' is longer than the {Frame.NodeSize} characters a frame header carries");
 
-			NodeDefinition clash = _model.Definitions.FirstOrDefault(i => Node.Pascal(i.Name) == Node.Pascal(w.Name));
+			NodeDefinition clash = _model.Definitions.FirstOrDefault(i => i.Name == w.Name);
 			if (clash != null)
-				_d.Error(w.Location, $"node '{w.Name}' would share the namespace {Node.Pascal(w.Name)} with node '{clash.Name}'");
+				_d.Error(w.Location, $"node '{w.Name}' would share the namespace {w.Name} with node '{clash.Name}'");
 			Node node = new() { Name = w.Name, Period = Math.Max(w.Definition.Period, 1), Location = w.Location, Definition = w.Definition };
 			w.Definition.Instances.Add(node);
 			_model.Nodes.Add(node);

@@ -59,8 +59,8 @@ jobs:
       - name: Check
         run: |
           "$EXE" --version
-          "$EXE" src_demo/Rocket_manifest.yaml -o build/check -n Demo
-          "$EXE" src_demo/platform/linux/tests/configs/Check_manifest.yaml -o build/check -n Check
+          "$EXE" src_demo/rocket_manifest.yaml -o build/check -n Demo
+          "$EXE" src_demo/platform/linux/tests/configs/check_manifest.yaml -o build/check -n Check
           python tools/golden.py build/check
           ls -l "$EXE"
 

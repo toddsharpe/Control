@@ -124,7 +124,7 @@ public class CalcTest
 		StringAssert.Contains(calcs, "inline void RunYaw(const Views& views, Memory& memory, const Control::cycle_t& cycle)");
 		StringAssert.Contains(calcs, "::T::Calc::Pid::Run<::T::Calc::Pid::Params{ 2.0f }>(views.Yaw_in, views.Yaw_out, memory.Yaw, cycle);");
 		StringAssert.Contains(result.Files["t/calc/Pid.h"], "const float& Setpoint;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::A1::RunPitch(views, memory, cycle);\n\t\t\t::T::A1::RunYaw(views, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::a1::RunPitch(views, memory, cycle);\n\t\t\t::T::a1::RunYaw(views, memory, cycle);");
 	}
 
 	[TestMethod]
@@ -147,7 +147,7 @@ public class CalcTest
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "inline void InitRoll(const Views& views, Memory& memory)");
 		StringAssert.Contains(calcs, "::T::Calc::Pid::Init<::T::Calc::Pid::Params{ 2.0f }>(views.Roll_in, views.Roll_out, memory.Roll);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::A1::InitPitch(views, memory);\n\t\t\t::T::A1::InitYaw(views, memory);\n\t\t\t::T::A1::InitRoll(views, memory);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::a1::InitPitch(views, memory);\n\t\t\t::T::a1::InitYaw(views, memory);\n\t\t\t::T::a1::InitRoll(views, memory);");
 
 		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
 		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");

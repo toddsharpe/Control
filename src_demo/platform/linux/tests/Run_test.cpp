@@ -60,14 +60,14 @@ void RunTests()
 	 */
 	using bus_t = Sim::Bus<Check::NODE_COUNT>;
 	static bus_t bus;
-	bus_t::Port port = bus.Attach(Check::Alpha1::INDEX, Check::Alpha1::LISTENS);
+	bus_t::Port port = bus.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
 	FILE* const shown = stdout;
 	stdout = fopen("/dev/null", "w");
-	auto alpha = Control::MakeNode<Check::Alpha1::Node>(port);
-	const uint64_t ran = Control::Pace(alpha, Control::Platform::GetTime(), 3 * Check::Alpha1::Node::PERIOD);
+	auto alpha = Control::MakeNode<Check::alpha1::Node>(port);
+	const uint64_t ran = Control::Pace(alpha, Control::Platform::GetTime(), 3 * Check::alpha1::Node::PERIOD);
 	fclose(stdout);
 	stdout = shown;
 	AssertEqual(ran, alpha.Cycles());
-	AssertEqual(alpha.Inputs().Cycle.ControlTime % Check::Alpha1::Node::PERIOD, 0);
+	AssertEqual(alpha.Inputs().Cycle.ControlTime % Check::alpha1::Node::PERIOD, 0);
 	Assert(alpha.Inputs().Cycle.MaxCycleTime > 0);
 }

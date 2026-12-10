@@ -44,7 +44,7 @@ public class EnumTest
 		Harness.Fails("'Band' is not its file's name; Two_enum.yaml defines Two, since a file is found by the name it defines", Model(("Two_enum.yaml", "name: Band\nmembers: [A, B]\n")));
 		Harness.Fails("enum 'Nodes' takes a name the model's namespace already holds", Model(("Nodes_enum.yaml", "name: Nodes\nmembers: [A, B]\n")));
 		Harness.Fails("enum 'to_str' takes a name the model's namespace already holds", Model(("to_str_enum.yaml", "name: to_str\nmembers: [A, B]\n")));
-		Harness.Fails("enum 'B' takes a name the model's namespace already holds", Model(("B_enum.yaml", "name: B\nmembers: [X, Y]\n")));
+		Harness.Fails("enum 'b' takes a name the model's namespace already holds", Model(("b_enum.yaml", "name: b\nmembers: [X, Y]\n")));
 		Harness.Fails("a's enum 'Band' would hide the model's, at enum/Band_enum.yaml:1, wherever a names it alone", Model("enums: [{ name: Band, members: [X, Y] }]\n", ""));
 		Harness.Fails("enum 'Band' lists 'Mid' twice", Model().Select(i => i.Item1 == "Band_enum.yaml" ? (i.Item1, "name: Band\nmembers: [Low, Mid, Mid]\n") : i).ToArray());
 	}

@@ -12,23 +12,23 @@ public class ScopeTest
 	private static readonly Node Pyro1 = new() { Name = "pyro1", Period = 10_000_000 };
 
 	//The namespace scope of one of fc1's headers, as a model named Demo writes it.
-	private static Scope Fc1Scope() => new(new Header("demo/fc1/Messages.h", "Demo::Fc1"), "Demo", Speller.Space(Fc1));
+	private static Scope Fc1Scope() => new(new Header("demo/fc1/Messages.h", "Demo::fc1"), "Demo", Speller.Space(Fc1));
 
 	[TestMethod]
 	public void ANameIsBareOnlyAtTheNamespaceScopeOfItsOwnNamespace()
 	{
 		Scope ns = Fc1Scope();
 		Assert.AreEqual("Receive", ns.Names.Of(Fc1, "Receive"));
-		Assert.AreEqual("::Demo::Pyro1::NODE_NAME", ns.Names.Of(Pyro1, "NODE_NAME"));
+		Assert.AreEqual("::Demo::pyro1::NODE_NAME", ns.Names.Of(Pyro1, "NODE_NAME"));
 		Assert.AreEqual("::Demo::SERVICES", ns.Names.Model("SERVICES"));
 		Assert.AreEqual("::Demo::Message::At::Inputs", ns.Names.Message("At", "Inputs"));
 
 		//A header in the model's own namespace leaves the model's names bare, and one outside it leaves none.
 		Scope model = new(new Header("demo/RoundTrip.h", "Demo"), "Demo", "");
 		Assert.AreEqual("Service::radio", model.Names.Model("Service::radio"));
-		Assert.AreEqual("::Demo::Fc1::Receive", model.Names.Of(Fc1, "Receive"));
+		Assert.AreEqual("::Demo::fc1::Receive", model.Names.Of(Fc1, "Receive"));
 		Scope program = new(new Header("demo/fc1/Program.h", "Program"), "Demo", null);
-		Assert.AreEqual("::Demo::Fc1::Node", program.Names.Of(Fc1, "Node"));
+		Assert.AreEqual("::Demo::fc1::Node", program.Names.Of(Fc1, "Node"));
 		Assert.AreEqual("::Demo::SERVICES", program.Names.Model("SERVICES"));
 	}
 
@@ -44,8 +44,8 @@ public class ScopeTest
 			member = type.Names.Of(Fc1, "Receive");
 			type.Add(type.Struct("Inner", null, inner => nested = inner.Names.Of(Fc1, "Receive")));
 		}, ns.Names.Of(Fc1, "Base"));
-		Assert.AreEqual("::Demo::Fc1::Receive", member);
-		Assert.AreEqual("::Demo::Fc1::Receive", nested);
+		Assert.AreEqual("::Demo::fc1::Receive", member);
+		Assert.AreEqual("::Demo::fc1::Receive", nested);
 
 		//Its base is spelled where the struct is declared, outside it.
 		Assert.AreEqual("Base", node.Base);
@@ -57,10 +57,10 @@ public class ScopeTest
 			Assert.AreEqual("State", tags.Names.Of(Fc1, "State"));
 			tags.Add(tags.Struct("Count", null, tag => tagged = tag.Names.Of(Fc1, "State")));
 		});
-		Assert.AreEqual("::Demo::Fc1::State", tagged);
+		Assert.AreEqual("::Demo::fc1::State", tagged);
 
 		//An explicit instantiation names its template in full though it is declared at namespace scope.
-		Assert.AreEqual("::Demo::Fc1::Receive", ns.Qualified().Names.Of(Fc1, "Receive"));
+		Assert.AreEqual("::Demo::fc1::Receive", ns.Qualified().Names.Of(Fc1, "Receive"));
 		Assert.IsFalse(ns.Qualified().InType);
 	}
 
@@ -176,18 +176,18 @@ public class ScopeTest
 		StringAssert.Contains(messages, "\t\t\tPacknow(frame, views.now_in, now, cycle / now::DIVIDER);\n");
 		StringAssert.Contains(messages, "\t\t\treturn ReceiveCommand(frame, views.ac_out);\n");
 		StringAssert.Contains(messages, "\t\t\t\treturn Receive_S(frame, length, views, now);\n");
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "if (Control::Matches(frame, length, ::T::A1::now::SPEC))");
+		StringAssert.Contains(result.Files["t/b1/Messages.h"], "if (Control::Matches(frame, length, ::T::a1::now::SPEC))");
 
 		//Inside struct Node, which declares a Receive, a Send, a Run and an Init of its own, the node's functions are named in full.
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "\t\t\treturn ::T::A1::Receive(frame, length, service, views, now);\n");
-		StringAssert.Contains(node, "\t\t\t::T::A1::Send(transport, cycle, now, views);\n");
-		StringAssert.Contains(node, "\t\t\t::T::A1::RunA(views, memory, cycle);\n");
+		StringAssert.Contains(node, "\t\t\treturn ::T::a1::Receive(frame, length, service, views, now);\n");
+		StringAssert.Contains(node, "\t\t\t::T::a1::Send(transport, cycle, now, views);\n");
+		StringAssert.Contains(node, "\t\t\t::T::a1::RunA(views, memory, cycle);\n");
 		foreach (string hidden in new[] { "return Receive(", "\tSend(transport", "\tRunA(", "= INDEX;", "= LISTENS;", "= SERVICES;", " Views& views", " Memory& memory" })
 			Assert.IsFalse(node.Contains(hidden), $"struct Node names '{hidden}' bare");
 
 		//A spec's struct names its node's name and its service in full, and its base, declared outside it, as its namespace scope does.
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "\tstruct now : ::T::Message::now\n");
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "static constexpr Control::frame_spec_t SPEC = { ::T::A1::NODE_NAME, HASH, SCHEMA, FRAGMENTS, SIZE };");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "static constexpr Control::frame_spec_t SPEC = { ::T::a1::NODE_NAME, HASH, SCHEMA, FRAGMENTS, SIZE };");
 	}
 }

@@ -20,7 +20,7 @@ public class DispatchTest
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: Early }, { machine: M }, { calc: Late }]\n", ("M_sm.yaml", Machine), Reader("Early", true), Reader("Late")));
 		Node a = result.Model.Find("a1");
 		CollectionAssert.AreEqual(new[] { "Early", "M", "Late", "A" }, a.Dispatch.Select(i => i.Name).ToArray());
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::A1::RunEarly(views, memory, cycle);\n\t\t\t::T::A1::M::Run(views.M_out, now);\n\t\t\t::T::A1::RunLate(views, memory, cycle);\n\t\t\t::T::A1::RunA(views, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::a1::RunEarly(views, memory, cycle);\n\t\t\t::T::a1::M::Run(views.M_out, now);\n\t\t\t::T::a1::RunLate(views, memory, cycle);\n\t\t\t::T::a1::RunA(views, memory, cycle);");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"dispatch\": \\[\\s*\\{\\s*\"kind\": \"calc\",\\s*\"name\": \"Early\"\\s*\\},\\s*\\{\\s*\"kind\": \"machine\",\\s*\"name\": \"M\""));
 	}
 

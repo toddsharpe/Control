@@ -58,17 +58,17 @@ simulated time, so a run repeats exactly. Nothing a node runs on a board include
 compiles, and cycles them in the order given.
 
 ```cpp
-bus_t::Port fc_port = bus.Attach(Demo::Fc1::INDEX, Demo::Fc1::LISTENS);   // subscribed to fc's services
-Demo::Fc1::Links<Control::Linux::TripleBuffer> fc_links;                  // between fc1 and its task
-auto fc = Control::MakeNode<Demo::Fc1::Node>(fc_port, fc_links);          // Control::Node<Demo::Fc1::Node, bus_t::Port, ...>
-auto ctrl = Control::MakeTask<Demo::Fc1::FcCtrl::Task>(fc_links);         // a runner of its own, at 1 kHz
-auto pyro = Control::MakeNode<Demo::Pyro1::Node>(pyro_port);
+bus_t::Port fc_port = bus.Attach(Demo::fc1::INDEX, Demo::fc1::LISTENS);   // subscribed to fc's services
+Demo::fc1::Links<Control::Linux::TripleBuffer> fc_links;                  // between fc1 and its task
+auto fc = Control::MakeNode<Demo::fc1::Node>(fc_port, fc_links);          // Control::Node<Demo::fc1::Node, bus_t::Port, ...>
+auto ctrl = Control::MakeTask<Demo::fc1::FcCtrl::Task>(fc_links);         // a runner of its own, at 1 kHz
+auto pyro = Control::MakeNode<Demo::pyro1::Node>(pyro_port);
 Sim::Simulate(60 * Control::SECOND, operate, fc, ctrl, pyro);
 ```
 
 ## A node's cycle
 
-`Control::Node<Demo::Fc1::Node, T_transport>` holds the node's `State`, its `Inputs`, its `Memory`, what each
+`Control::Node<Demo::fc1::Node, T_transport>` holds the node's `State`, its `Inputs`, its `Memory`, what each
 calc instance keeps, and its `Views`, and counts its cycles. Its `State`, `Inputs` and `Views` are static and
 `constinit`, so its `Views` are bound as the program compiles, with no guard or startup code, and every node of one
 type shares them, so a program runs one node of a type at a time, and none is copied. Each cycle:
@@ -112,7 +112,7 @@ since it sends no telemetry of its own.
 
 ## A task's cycle
 
-`Control::Task<Demo::Fc1::FcCtrl::Task, T_links>` holds the task's `State`, `Inputs`, `Memory` and `Views` and counts its
+`Control::Task<Demo::fc1::FcCtrl::Task, T_links>` holds the task's `State`, `Inputs`, `Memory` and `Views` and counts its
 cycles, sharing with its node only through the links both are given: the node's generated `Links`, a triple buffer
 per share between them. Each cycle it takes the newest of what its node published, runs its dispatch, and publishes
 each share its node takes on that share's cycles, each through the share's view in its `Views`, as its node's frames
@@ -120,11 +120,11 @@ go. Nothing in the generated code waits, prints or allocates, so whatever the pl
 with can run it, a thread on Linux or a timer's interrupt on a board:
 
 ```cpp
-Demo::Fc1::Links<Control::Stm32h7::TripleBuffer> links;
-auto fc1 = Control::MakeNode<Demo::Fc1::Node>(transport, links);
-auto ctrl = Control::MakeTask<Demo::Fc1::FcCtrl::Task>(links);
+Demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;
+auto fc1 = Control::MakeNode<Demo::fc1::Node>(transport, links);
+auto ctrl = Control::MakeTask<Demo::fc1::FcCtrl::Task>(links);
 
-extern "C" void TIM2_IRQHandler()       // at 1 kHz, Demo::Fc1::FcCtrl::Task::PERIOD
+extern "C" void TIM2_IRQHandler()       // at 1 kHz, Demo::fc1::FcCtrl::Task::PERIOD
 {
 	TIM2->SR = 0;
 	ctrl.Cycle(now);
@@ -138,7 +138,7 @@ cycles: the reader of a field may lag its writer by a cycle, as a share between 
 ## Commanding a node
 
 ```cpp
-Control::SendCommand<Demo::Pad1::Command::Cmd_Arm>(transport, true, now);
+Control::SendCommand<Demo::pad1::Command::Cmd_Arm>(transport, true, now);
 ```
 
 The tag carries the node's name, its commands service, the command's CRC-32 and its type, so a value of the wrong type

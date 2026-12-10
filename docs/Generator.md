@@ -14,8 +14,8 @@ path its kind and name fix ([Model.md](Model.md#how-ctrlgen-finds-the-files)). I
 - **A node file** renders each telemetry, share, commands block and calc the node names, as each would render alone.
 - **A telemetry, share, commands block or calc** renders alone. `--telem`, `--share`, `--cmd` or `--calc` before it
   says which kind it must be.
-- **The namespace** is the manifest's vehicle's name, `Rocket`, unless `-n` names another, as the build's `-n Demo`
-  does; a render of one file has no vehicle in view, so it needs `-n`.
+- **`-n`** names the root namespace every generated name goes in, as the build's `-n Demo`. Every run needs it;
+  ctrlgen assumes none.
 - **`--lang`** names the languages to write, a comma between them; `cpp` is the only one yet, and the one written
   when none is named.
 - **`--budget`** works out link budgets from any of those files, writing nothing ([Link budgets](#link-budgets)).
@@ -73,13 +73,13 @@ ctrlgen src_demo/nodes/fc/fc_node.yaml -o build/gen -n Demo                    #
 
 It writes `<out-dir>/<namespace>/`, the namespace lowercased, and the build includes it as `"demo/fc1/Node.h"`.
 
-Every namespace is PascalCase, as C#'s are, while folders stay lowercase:
+Every namespace below `-n`'s is a name as the model writes it, never recased:
 
 | Namespace | Holds |
 |---|---|
 | `Demo` | the model's own: `-n Demo`, its enums, services and node list |
-| `Demo::Fc1` | a physical node's code: its name, `fc1`, in PascalCase, with `Field` and `Command` tags inside |
-| `Demo::Motor` | a node's enums, its machines' among them, which its physical nodes share |
+| `Demo::fc1` | a physical node's code: its name, `fc1`, with `Field` and `Command` tags inside |
+| `Demo::motor` | a node's enums, its machines' among them, which its physical nodes share |
 | `Demo::Calc` | every calc |
 | `Demo::Message` | every telemetry and share, as its file alone defines it |
 | `Demo::Command` | every commands block, as its file alone defines it |

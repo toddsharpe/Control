@@ -35,7 +35,7 @@ ctrlgen reads the file it is given and only what that file names, each at the pa
 ```
 ctrlgen src_demo/nodes/fc/telem/FcTelemetry_telem.yaml -o out -n Demo   # one file
 ctrlgen src_demo/nodes/fc/fc_node.yaml -o out -n Demo                   # a node
-ctrlgen src_demo/Rocket_manifest.yaml -o out -n Demo                    # the whole vehicle
+ctrlgen src_demo/rocket_manifest.yaml -o out -n Demo                    # the whole vehicle
 ```
 
 | Given | Writes |
@@ -179,10 +179,10 @@ commands:
   - { name: Cmd.Arm, type: bool }
   - { name: Cmd.Launch, type: bool }
 
-# Rocket_manifest.yaml: the physical nodes, and the group each one's commands go on
+# rocket_manifest.yaml: the physical nodes, and the group each one's commands go on
 imports:
   - services_svc
-vehicle: Rocket
+vehicle: rocket
 nodes:
   - node: fc
   - node: pad
@@ -224,7 +224,7 @@ generated function runs it on them with its params:
 
 ```cpp
 // build/gen/demo/fc1/FcCtrl/Calcs.h
-constexpr Views(::Demo::Fc1::FcCtrl::State& state, const ::Demo::Fc1::FcCtrl::Inputs& in) :
+constexpr Views(::Demo::fc1::FcCtrl::State& state, ::Demo::fc1::FcCtrl::Inputs& in) :
 	...
 	PitchPid_in{ in.Flight.Enabled.Guide, in.fc_gnc1.Gnc.Target.Pitch, in.fc_gnc1.Nav.Angle.Pitch, in.fc_gnc1.Nav.Rate.Pitch },
 	PitchPid_out{ state.Gnc.Gimbal.Pitch },
@@ -244,16 +244,16 @@ everything generated, it reaches the node's fields only through `Views`: a machi
 
 ```cpp
 // build/gen/demo/fc1/Node.h
-static void Run(const ::Demo::Fc1::Views& views, ::Demo::Fc1::Memory& memory, const Control::nano_t now)
+static void Run(const ::Demo::fc1::Views& views, ::Demo::fc1::Memory& memory, const Control::nano_t now)
 {
 	Control::cycle_t cycle = { now, PERIOD };
-	::Demo::Fc1::RunPadLink(views, memory, cycle);
-	::Demo::Fc1::Flight::Run(views.Flight_in, views.Flight_out, now);
-	::Demo::Fc1::RunVehicle(views, memory, cycle);
+	::Demo::fc1::RunPadLink(views, memory, cycle);
+	::Demo::fc1::Flight::Run(views.Flight_in, views.Flight_out, now);
+	::Demo::fc1::RunVehicle(views, memory, cycle);
 	if (views.Flight_out.Enabled.LiftoffDetect)
-		::Demo::Fc1::RunLiftoffDetect(views, memory, cycle);
+		::Demo::fc1::RunLiftoffDetect(views, memory, cycle);
 	...
-	::Demo::Fc1::RunMotorsHealthy(views, memory, cycle);
+	::Demo::fc1::RunMotorsHealthy(views, memory, cycle);
 }
 ```
 
@@ -265,9 +265,9 @@ it with can run it. Each side publishes a share from its `Inputs` and takes it i
 and writes, the slot stamped when it was published and counted in by a receipt as a frame is:
 
 ```cpp
-Demo::Fc1::Links<Control::Stm32h7::TripleBuffer> links;            // a triple buffer per share between them
-auto fc1 = Control::MakeNode<Demo::Fc1::Node>(transport, links);
-auto ctrl = Control::MakeTask<Demo::Fc1::FcCtrl::Task>(links);
+Demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;            // a triple buffer per share between them
+auto fc1 = Control::MakeNode<Demo::fc1::Node>(transport, links);
+auto ctrl = Control::MakeTask<Demo::fc1::FcCtrl::Task>(links);
 
 extern "C" void TIM2_IRQHandler()                                  // at 1 kHz, FcCtrl::Task::PERIOD
 {
@@ -279,7 +279,7 @@ extern "C" void TIM2_IRQHandler()                                  // at 1 kHz, 
 ```cpp
 // build/gen/demo/fc1/FcCtrl/Task.h
 template <typename T_links>
-static void Take(T_links& links, const ::Demo::Fc1::FcCtrl::Views& views, const Control::nano_t now)
+static void Take(T_links& links, const ::Demo::fc1::FcCtrl::Views& views, const Control::nano_t now)
 {
 	if (links.Fc_to_FcCtrl.Take())
 	{

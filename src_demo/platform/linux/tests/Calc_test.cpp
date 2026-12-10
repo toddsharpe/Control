@@ -33,26 +33,26 @@ void CalcTests()
 	/*
 	 * Step 3: Run alpha's calcs in its order, Trim only while the Final phase enables it, which Seq enters on the ninth cycle once Descend has brought Level down to 60.
 	 */
-	Check::Alpha1::State state{};
-	Check::Alpha1::Inputs in{};
-	Check::Alpha1::Memory memory{};
-	const Check::Alpha1::Views views(state, in);
+	Check::alpha1::State state{};
+	Check::alpha1::Inputs in{};
+	Check::alpha1::Memory memory{};
+	const Check::alpha1::Views views(state, in);
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");
 	for (int i = 0; i < 8; i++)
-		Check::Alpha1::Node::Run(views, memory, i * 10 * Control::MILLISECOND);
+		Check::alpha1::Node::Run(views, memory, i * 10 * Control::MILLISECOND);
 	const bool before = in.Seq.Enabled.Trim;
 	const uint32_t idle = state.Trim.Count;
-	Check::Alpha1::Node::Run(views, memory, 80 * Control::MILLISECOND);
+	Check::alpha1::Node::Run(views, memory, 80 * Control::MILLISECOND);
 	const uint32_t first = state.Trim.Count;
 	const uint32_t first_lag = state.Lag;
-	Check::Alpha1::Node::Run(views, memory, 90 * Control::MILLISECOND);
+	Check::alpha1::Node::Run(views, memory, 90 * Control::MILLISECOND);
 	fclose(stdout);
 	stdout = console;
 
 	Assert(!before);
 	AssertEqual(idle, 0u);
-	Assert(in.Seq.CurrentState == Check::Alpha::Seq_State::Approach && in.Seq.Enabled.Trim);
+	Assert(in.Seq.CurrentState == Check::alpha::Seq_State::Approach && in.Seq.Enabled.Trim);
 	AssertEqual(first, 1u);
 	AssertEqual(state.Trim.Count, 2u);
 	AssertEqual(state.Level, 50);
@@ -74,8 +74,8 @@ void CalcTests()
 	/*
 	 * Step 6: Start each instance once, before its first cycle, with its own params as its Init's template argument: Tally's step is two and Trim's one.
 	 */
-	Check::Alpha1::Memory started{};
-	Check::Alpha1::Node::Init(views, started);
+	Check::alpha1::Memory started{};
+	Check::alpha1::Node::Init(views, started);
 	AssertEqual(started.Tally.Started, 2u);
 	AssertEqual(started.Trim.Started, 1u);
 	AssertEqual(started.Tally.Marked, -12);
@@ -92,14 +92,14 @@ void CalcTests()
 	Check::Calc::Sum::Run({ fields }, { total }, cycle);
 	AssertEqual(total, 6u);
 
-	Check::Beta1::State beta{};
-	Check::Beta1::Inputs beta_in{};
-	Check::Beta1::Memory beta_memory{};
-	const Check::Beta1::Views beta_views(beta, beta_in);
+	Check::beta1::State beta{};
+	Check::beta1::Inputs beta_in{};
+	Check::beta1::Memory beta_memory{};
+	const Check::beta1::Views beta_views(beta, beta_in);
 	beta_in.Rx.alpha1.Alpha_to_Beta.Count = 3;
 	beta_in.alpha1.All.U32 = 4;
-	Check::Beta1::RunNotice(beta_views, beta_memory, cycle);
-	Check::Beta1::RunSum(beta_views, beta_memory, cycle);
+	Check::beta1::RunNotice(beta_views, beta_memory, cycle);
+	Check::beta1::RunSum(beta_views, beta_memory, cycle);
 	AssertEqual(beta.Total, 110u);
-	AssertEqual(Check::Beta1::Views::value_Sum_Counts_3, 100u);
+	AssertEqual(Check::beta1::Views::value_Sum_Counts_3, 100u);
 }

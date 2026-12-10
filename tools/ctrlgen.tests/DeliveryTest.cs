@@ -104,7 +104,7 @@ public class DeliveryTest
 		StringAssert.Contains(result.Files["t/b1/Node.h"], "static constexpr bool CONSOLE = false;");
 
 		GeneratorResult heard = Harness.Clean(Harness.Model("console: true\nshare_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", "Telemetry")));
-		StringAssert.Contains(heard.Files["t/b1/Messages.h"], "if (Control::IsFor(frame, ::T::A1::NODE_NAME))\n\t\t\t\treturn Control::rx_e::Ignored;");
+		StringAssert.Contains(heard.Files["t/b1/Messages.h"], "if (Control::IsFor(frame, ::T::a1::NODE_NAME))\n\t\t\t\treturn Control::rx_e::Ignored;");
 
 		Assert.AreEqual("Flash", Harness.Clean(Harness.Model("console: Flash\n", Flash)).Model.Find("a1").ConsoleService.Name);
 		Assert.IsNull(Harness.Clean(Harness.Model("console: false\n")).Model.Find("a1").ConsoleService);

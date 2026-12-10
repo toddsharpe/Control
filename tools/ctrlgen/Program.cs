@@ -45,8 +45,8 @@ public static class Program
 			return Usage($"unexpected '{unexpected}'");
 		if (options.Budget && options.File != null)
 			return Budgets(options);
-		if (options.File == null || options.OutDir == null)
-			return Usage("a file and -o are needed");
+		if (options.File == null || options.OutDir == null || options.Namespace == null)
+			return Usage("a file, -o and -n are needed: -n names the namespace the generated code goes in");
 		return Generate(options);
 	}
 
@@ -93,13 +93,11 @@ public static class Program
 		Diagnostics diagnostics = new();
 		if (!Locate(options, diagnostics, out string configs, out string path, out FileKind kind, out int status))
 			return status;
-		string ns = options.Namespace ?? (kind == Kinds.Manifest ? Vehicle(Path.Combine(configs, path)) : null);
-		if (ns == null)
-			return Usage(kind == Kinds.Manifest ? "the manifest names no vehicle, so -n names the namespace" : "a render of one file needs -n, the namespace its headers go in");
-		if (ns.Length == 0 || !char.IsAsciiLetterUpper(ns[0]) || !ns.All(char.IsAsciiLetterOrDigit))
-			return Usage($"namespace '{ns}' is not PascalCase: a capital letter, then letters and digits");
+		string ns = options.Namespace;
+		if (ns.Length == 0 || !char.IsAsciiLetter(ns[0]) || !ns.All(i => char.IsAsciiLetterOrDigit(i) || i == '_'))
+			return Usage($"namespace '{ns}' is not a name: a letter, then letters, digits and underscores");
 
-		//The namespace is PascalCase and its folder lowercase, so -n Demo writes build/gen/demo.
+		//The namespace is as written and its folder lowercase, so -n Demo writes build/gen/demo.
 		string root = Path.Combine(options.OutDir, ns.ToLowerInvariant());
 		DiskFiles files = new(configs, Path.Combine(root, "configs"));
 		if (kind != Kinds.Manifest)
@@ -197,17 +195,6 @@ public static class Program
 		return 0;
 	}
 
-	//The vehicle a manifest on disk names, in PascalCase, as the namespace a run without -n writes; null when it is a *.gen or names none.
-	private static string Vehicle(string manifest)
-	{
-		if (!File.Exists(manifest))
-			return null;
-		Reader reader = new(new Diagnostics());
-		reader.Read(new SourceFile(manifest, File.ReadAllText(manifest)));
-		string vehicle = reader.Declarations.Vehicles.FirstOrDefault()?.Name;
-		return string.IsNullOrEmpty(vehicle) ? null : Node.Pascal(vehicle);
-	}
-
 	private static int Failed(Diagnostics diagnostics, string file)
 	{
 		foreach (Diagnostic diagnostic in diagnostics.Errors)
@@ -219,7 +206,7 @@ public static class Program
 	private static int Usage(string problem)
 	{
 		Console.Error.WriteLine($"ctrlgen: {problem}");
-		Console.Error.WriteLine($"usage: ctrlgen [{string.Join("|", Kinds.Standalone.Select(i => $"--{i.Suffix}"))}] <file> -o <out-dir> [-n <namespace>] [--lang {string.Join("|", Languages.All.Select(i => i.Name))}] [--mtu <bytes>]");
+		Console.Error.WriteLine($"usage: ctrlgen [{string.Join("|", Kinds.Standalone.Select(i => $"--{i.Suffix}"))}] <file> -o <out-dir> -n <namespace> [--lang {string.Join("|", Languages.All.Select(i => i.Name))}] [--mtu <bytes>]");
 		Console.Error.WriteLine("       ctrlgen --budget [--telem|--share] <file>");
 		Console.Error.WriteLine("       ctrlgen --schemas <dir>");
 		Console.Error.WriteLine("       ctrlgen --version");

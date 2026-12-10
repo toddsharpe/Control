@@ -78,8 +78,8 @@ The machine keeps its state and outputs in the node's `Inputs`:
 ```cpp
 struct Seq_t
 {
-	::Demo::Pyro::Seq_State CurrentState = ::Demo::Pyro::Seq_State::Safe;
-	::Demo::Pyro::Seq_State PreviousState = ::Demo::Pyro::Seq_State::Safe;
+	::Demo::pyro::Seq_State CurrentState = ::Demo::pyro::Seq_State::Safe;
+	::Demo::pyro::Seq_State PreviousState = ::Demo::pyro::Seq_State::Safe;
 	int64_t StateEntryTime = 0LL;
 	struct Igniter_t
 	{
@@ -87,7 +87,7 @@ struct Seq_t
 		bool Fire = false;
 	} Igniter;
 	uint32_t Tick = 0u;
-	::Demo::Pyro::Seq_Command Pending = ::Demo::Pyro::Seq_Command::NoCmd;
+	::Demo::pyro::Seq_Command Pending = ::Demo::pyro::Seq_Command::NoCmd;
 } Seq;
 ```
 
@@ -108,16 +108,16 @@ struct Seq
 		{
 			struct Flight_t
 			{
-				const ::Demo::Fc::Flight_State& CurrentState;
+				const ::Demo::fc::Flight_State& CurrentState;
 			} Flight;
 		} fc1;
 	};
 
 	struct Outputs
 	{
-		::Demo::Pyro::Seq_State& CurrentState;
-		::Demo::Pyro::Seq_State& PreviousState;
-		::Demo::Pyro::Seq_Command& Pending;
+		::Demo::pyro::Seq_State& CurrentState;
+		::Demo::pyro::Seq_State& PreviousState;
+		::Demo::pyro::Seq_Command& Pending;
 		uint32_t& Tick;
 		int64_t& StateEntryTime;
 		struct Igniter_t
@@ -132,15 +132,15 @@ struct Seq
 		// Step 1: Raise the first command whose trigger holds, among those the state acts on.
 		switch (out.CurrentState)
 		{
-			case ::Demo::Pyro::Seq_State::Safe:
-				if (out.Pending == ::Demo::Pyro::Seq_Command::NoCmd && in.Cmd.Arm == true)
-					out.Pending = ::Demo::Pyro::Seq_Command::ARM;
+			case ::Demo::pyro::Seq_State::Safe:
+				if (out.Pending == ::Demo::pyro::Seq_Command::NoCmd && in.Cmd.Arm == true)
+					out.Pending = ::Demo::pyro::Seq_Command::ARM;
 				break;
-			case ::Demo::Pyro::Seq_State::Armed:
-				if (out.Pending == ::Demo::Pyro::Seq_Command::NoCmd && in.Cmd.Arm == false)
-					out.Pending = ::Demo::Pyro::Seq_Command::DISARM;
-				if (out.Pending == ::Demo::Pyro::Seq_Command::NoCmd && in.fc1.Flight.CurrentState == ::Demo::Fc::Flight_State::Ignition)
-					out.Pending = ::Demo::Pyro::Seq_Command::FIRE;
+			case ::Demo::pyro::Seq_State::Armed:
+				if (out.Pending == ::Demo::pyro::Seq_Command::NoCmd && in.Cmd.Arm == false)
+					out.Pending = ::Demo::pyro::Seq_Command::DISARM;
+				if (out.Pending == ::Demo::pyro::Seq_Command::NoCmd && in.fc1.Flight.CurrentState == ::Demo::fc::Flight_State::Ignition)
+					out.Pending = ::Demo::pyro::Seq_Command::FIRE;
 				break;
 			default:
 				break;
@@ -149,36 +149,36 @@ struct Seq
 		// Step 2: Take the pending command's transition, then clear it.
 		switch (out.CurrentState)
 		{
-			case ::Demo::Pyro::Seq_State::Safe:
-				if (out.Pending == ::Demo::Pyro::Seq_Command::ARM)
+			case ::Demo::pyro::Seq_State::Safe:
+				if (out.Pending == ::Demo::pyro::Seq_Command::ARM)
 				{
 					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::Pyro::Seq_State::Armed;
+					out.CurrentState = ::Demo::pyro::Seq_State::Armed;
 					out.Tick = 0u;
 					out.StateEntryTime = now;
 				}
 				break;
-			case ::Demo::Pyro::Seq_State::Armed:
-				if (out.Pending == ::Demo::Pyro::Seq_Command::FIRE)
+			case ::Demo::pyro::Seq_State::Armed:
+				if (out.Pending == ::Demo::pyro::Seq_Command::FIRE)
 				{
 					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::Pyro::Seq_State::Firing;
+					out.CurrentState = ::Demo::pyro::Seq_State::Firing;
 					out.Tick = 0u;
 					out.StateEntryTime = now;
 				}
-				if (out.Pending == ::Demo::Pyro::Seq_Command::DISARM)
+				if (out.Pending == ::Demo::pyro::Seq_Command::DISARM)
 				{
 					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::Pyro::Seq_State::Safe;
+					out.CurrentState = ::Demo::pyro::Seq_State::Safe;
 					out.Tick = 0u;
 					out.StateEntryTime = now;
 				}
 				break;
-			case ::Demo::Pyro::Seq_State::Firing:
-				if (out.Pending == ::Demo::Pyro::Seq_Command::DONE)
+			case ::Demo::pyro::Seq_State::Firing:
+				if (out.Pending == ::Demo::pyro::Seq_Command::DONE)
 				{
 					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::Pyro::Seq_State::Spent;
+					out.CurrentState = ::Demo::pyro::Seq_State::Spent;
 					out.Tick = 0u;
 					out.StateEntryTime = now;
 				}
@@ -186,29 +186,29 @@ struct Seq
 			default:
 				break;
 		}
-		out.Pending = ::Demo::Pyro::Seq_Command::NoCmd;
+		out.Pending = ::Demo::pyro::Seq_Command::NoCmd;
 
 		// Step 4: Apply the events due on this tick of the state, a timeout raising its command for the next cycle.
 		switch (out.CurrentState)
 		{
-			case ::Demo::Pyro::Seq_State::Safe:
+			case ::Demo::pyro::Seq_State::Safe:
 				if (out.Tick == 0u)
 					out.Igniter.Arm = false;
 				break;
-			case ::Demo::Pyro::Seq_State::Armed:
+			case ::Demo::pyro::Seq_State::Armed:
 				if (out.Tick == 0u)
 					out.Igniter.Arm = true;
 				break;
-			case ::Demo::Pyro::Seq_State::Firing:
+			case ::Demo::pyro::Seq_State::Firing:
 				if (out.Tick == 0u)
 					out.Igniter.Fire = true;
 				if (out.Tick == 25u)
 				{
 					out.Igniter.Fire = false;
-					out.Pending = ::Demo::Pyro::Seq_Command::DONE;
+					out.Pending = ::Demo::pyro::Seq_Command::DONE;
 				}
 				break;
-			case ::Demo::Pyro::Seq_State::Spent:
+			case ::Demo::pyro::Seq_State::Spent:
 				if (out.Tick == 0u)
 					out.Igniter.Arm = false;
 				break;
@@ -235,10 +235,10 @@ Seq_out{ in.Seq.CurrentState, in.Seq.PreviousState, in.Seq.Pending, in.Seq.Tick,
 The machine runs where the node's dispatch lists it:
 
 ```cpp
-static void Run(const ::Demo::Pyro1::Views& views, ::Demo::Pyro1::Memory& memory, const Control::nano_t now)
+static void Run(const ::Demo::pyro1::Views& views, ::Demo::pyro1::Memory& memory, const Control::nano_t now)
 {
 	Control::cycle_t cycle = { now, PERIOD };
-	::Demo::Pyro1::Seq::Run(views.Seq_in, views.Seq_out, now);
+	::Demo::pyro1::Seq::Run(views.Seq_in, views.Seq_out, now);
 	// …
 }
 ```

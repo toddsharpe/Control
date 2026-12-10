@@ -10,7 +10,7 @@ public static class Layout
 	//The folder the shared files no kind's folder holds are in, the constants, types, structs and shares among them.
 	public const string Imports = "imports";
 
-	//The folder each node's own folder is in, nodes/<node, lowercased>/, as nodes/fc/ is Fc's.
+	//The folder each node's own folder is in, nodes/<node>/, as nodes/fc/ is fc's.
 	public const string Nodes = "nodes";
 
 	//Where a file of a kind and name is under the configs when no node owns it: <kind>/<name>_<kind>.yaml.
@@ -21,7 +21,7 @@ public static class Layout
 	{
 		if (kind == Kinds.Node)
 		{
-			yield return $"{Nodes}/{name.ToLowerInvariant()}/{kind.FileOf(name)}";
+			yield return $"{Nodes}/{name}/{kind.FileOf(name)}";
 			yield return PathOf(kind, name);
 			yield break;
 		}
@@ -38,7 +38,7 @@ public static class Layout
 		if (parts.Length >= 3 && parts[0] == Nodes)
 			return parts[1];
 		string name = Path.GetFileName(path);
-		return Kinds.Of(name) == Kinds.Node ? Kinds.StemOf(name, Kinds.Node).ToLowerInvariant() : null;
+		return Kinds.Of(name) == Kinds.Node ? Kinds.StemOf(name, Kinds.Node) : null;
 	}
 
 	//The node folder that owns a file in a kind's folder there, nodes/<node>/<kind>/<file>, by the name an error calls the file, whatever leads its path; null for a file at the top, which every node shares.
@@ -54,7 +54,7 @@ public static class Layout
 		string[] parts = file.Replace('\\', '/').Split('/');
 		if (parts.Length >= 3 && parts[^3] == Nodes && Kinds.Of(parts[^1]) == Kinds.Node)
 			return parts[^2];
-		return OwnerOf(file) ?? (Kinds.Of(parts[^1]) == Kinds.Node ? Kinds.StemOf(parts[^1], Kinds.Node).ToLowerInvariant() : null);
+		return OwnerOf(file) ?? (Kinds.Of(parts[^1]) == Kinds.Node ? Kinds.StemOf(parts[^1], Kinds.Node) : null);
 	}
 
 	//Finds the configs directory a file on disk is under and its path there, from where its kind says it sits; false after saying where it would go.

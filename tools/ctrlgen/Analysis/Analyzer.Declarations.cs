@@ -51,7 +51,7 @@ public sealed partial class Analyzer
 
 	//Whether a name is one the model's own generated code already holds: a name it keeps, a node's or a physical node's namespace, or a round trip's.
 	private bool HeldByModel(string name) =>
-		ModelReserved.Contains(name) || _model.Definitions.Any(i => Node.Pascal(i.Name) == name) || _model.Nodes.Any(i => Node.Pascal(i.Name) == name) || name.StartsWith("RoundTrip_");
+		ModelReserved.Contains(name) || _model.Definitions.Any(i => i.Name == name) || _model.Nodes.Any(i => i.Name == name) || name.StartsWith("RoundTrip_");
 
 	//Makes the model's enums, then each node's, which every physical node of it shares.
 	private void Enums()

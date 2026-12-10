@@ -14,9 +14,13 @@ OBJ := $(OUT)/obj
 EXE := $(OUT)/exe/Linux
 SCRIPTS := $(ROOT)/tools/scripts
 
-MANIFEST := Rocket_manifest.yaml
-VEHICLE := Rocket
-CHECK := platform/linux/tests/configs/Check_manifest.yaml
+# Each model and the root namespace its generated code goes in, which ctrlgen writes under build/gen/<namespace, lowercased>.
+MANIFEST := rocket_manifest.yaml
+NAMESPACE := Demo
+VEHICLE := rocket
+CHECK := platform/linux/tests/configs/check_manifest.yaml
+CHECK_NAMESPACE := Check
+DEMO_GEN := $(GEN)/$(shell echo $(NAMESPACE) | tr '[:upper:]' '[:lower:]')
 
 CPPFLAGS := -I. -I$(GEN) -MMD -MP
 CXXFLAGS := -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
@@ -36,16 +40,16 @@ CHECK_MODELS := $(shell find $(dir $(CHECK)) -name '*.yaml' -o -name '*.gen')
 DEMO_MODELS := $(filter-out $(CHECK_MODELS),$(patsubst ./%,%,$(shell find . -name '*.yaml' -o -name '*.gen')))
 
 $(GEN)/demo.stamp: $(DEMO_MODELS) $(CTRLGEN)
-	$(SCRIPTS)/generate.sh $(abspath $(MANIFEST)) Demo
+	$(SCRIPTS)/generate.sh $(abspath $(MANIFEST)) $(NAMESPACE)
 	@touch $@
 
 $(GEN)/check.stamp: $(CHECK_MODELS) $(CTRLGEN)
-	$(SCRIPTS)/generate.sh $(abspath $(CHECK)) Check
+	$(SCRIPTS)/generate.sh $(abspath $(CHECK)) $(CHECK_NAMESPACE)
 	@touch $@
 
 # The vehicle's nodes, from the model.json ctrlgen writes; make generates both models to remake this file, then reads it, so nothing compiles before generation is done.
 $(GEN)/nodes.mk: $(GEN)/demo.stamp $(GEN)/check.stamp
-	@python3 -c 'import json, sys; print("NODES :=", " ".join(json.load(open(sys.argv[1]))["vehicle"]["nodes"]))' $(GEN)/demo/model.json > $@
+	@python3 -c 'import json, sys; print("NODES :=", " ".join(json.load(open(sys.argv[1]))["vehicle"]["nodes"]))' $(DEMO_GEN)/model.json > $@
 
 ifneq ($(MAKECMDGOALS),clean)
 include $(GEN)/nodes.mk
@@ -72,7 +76,7 @@ OBJS := $(DEMO_OBJS) $(TESTS_OBJS) $(NODE_OBJS) $(NODES:%=$(OBJ)/$(VEHICLE)/%/No
 # Each node's exe shares every calc and the pyro board, which the linker drops where the node runs none of it, and names its own program.
 $(OBJ)/Demo/%.o: DEFINES = -DCONTROL_PROGRAM=\"sim/Program.h\"
 $(OBJ)/$(VEHICLE)/%.o: CXXFLAGS += -ffunction-sections -fdata-sections
-$(OBJ)/$(VEHICLE)/%/NodeMain.o: DEFINES = -DCONTROL_PROGRAM=\"demo/$*/Program.h\"
+$(OBJ)/$(VEHICLE)/%/NodeMain.o: DEFINES = -DCONTROL_PROGRAM=\"$(notdir $(DEMO_GEN))/$*/Program.h\"
 
 all: $(NODE_EXES)
 

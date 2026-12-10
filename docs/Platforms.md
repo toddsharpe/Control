@@ -55,7 +55,7 @@ Linux's `main` gives each a thread of its own, and a board's would give each a t
 | `boards/pyro/Board.cpp` | the pyro board's `Read` and `Write`, empty until its drivers are written; each returns false |
 
 ```
-build/exe/Linux/Rocket/<node>/<node> [seconds]   one node over UDP on the model's services, until Ctrl-C with no length
+build/exe/Linux/rocket/<node>/<node> [seconds]   one node over UDP on the model's services, until Ctrl-C with no length
 build/exe/Linux/Demo/Demo [seconds]              every node in one process, on simulated time
 ```
 
