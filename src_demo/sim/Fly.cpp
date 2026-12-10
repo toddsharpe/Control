@@ -61,7 +61,7 @@ void Demo::Fly(const Control::nano_t duration)
 	 */
 	static bus_t bus;
 	bus_t::Port fc1_port = bus.Attach(Fc1::INDEX, Fc1::LISTENS);
-	bus_t::Port fcgnc1_port = bus.Attach(Fcgnc1::INDEX, Fcgnc1::LISTENS);
+	bus_t::Port fc_gnc1_port = bus.Attach(Fc_gnc1::INDEX, Fc_gnc1::LISTENS);
 	bus_t::Port pad1_port = bus.Attach(Pad1::INDEX, Pad1::LISTENS);
 	bus_t::Port motor1_port = bus.Attach(Motor1::INDEX, Motor1::LISTENS);
 	bus_t::Port motor2_port = bus.Attach(Motor2::INDEX, Motor2::LISTENS);
@@ -70,7 +70,7 @@ void Demo::Fly(const Control::nano_t duration)
 
 	Fc1::Links<Control::Linux::TripleBuffer> fc1_links;
 	auto fc1 = Control::MakeNode<Fc1::Node>(fc1_port, fc1_links);
-	auto fcgnc1 = Control::MakeNode<Fcgnc1::Node>(fcgnc1_port);
+	auto fc_gnc1 = Control::MakeNode<Fc_gnc1::Node>(fc_gnc1_port);
 	auto pad1 = Control::MakeNode<Pad1::Node>(pad1_port);
 	auto motor1 = Control::MakeNode<Motor1::Node>(motor1_port);
 	auto motor2 = Control::MakeNode<Motor2::Node>(motor2_port);
@@ -124,7 +124,7 @@ void Demo::Fly(const Control::nano_t duration)
 		if (!changed && !boosting)
 			return;
 
-		const auto& nav = fcgnc1.State().Nav;
+		const auto& nav = fc_gnc1.State().Nav;
 		printf("%6.1f s  pad %-9s fc %-8s m1 %-6s m2 %-6s pyro %-6s  alt %6.1f m  pitch %5.2f/%4.1f  yaw %5.2f  gimbal %5.2f %5.2f\n",
 			static_cast<double>(now) / Control::SECOND,
 			Pad::to_str(pad),
@@ -134,7 +134,7 @@ void Demo::Fly(const Control::nano_t duration)
 			Pyro::to_str(seq),
 			static_cast<double>(nav.Altitude),
 			static_cast<double>(nav.Angle.Pitch),
-			static_cast<double>(fcgnc1.State().Gnc.Target.Pitch),
+			static_cast<double>(fc_gnc1.State().Gnc.Target.Pitch),
 			static_cast<double>(nav.Angle.Yaw),
 			static_cast<double>(motor1.State().Axis.Position),
 			static_cast<double>(motor2.State().Axis.Position));
@@ -146,7 +146,7 @@ void Demo::Fly(const Control::nano_t duration)
 		shown.pyro = seq;
 		shown.lines++;
 	};
-	Sim::Simulate(duration, [&](const Control::nano_t now) { operate(now); show(now); }, fc1, fc1_ctrl, fcgnc1, pad1, motor1, motor2, pyro1);
+	Sim::Simulate(duration, [&](const Control::nano_t now) { operate(now); show(now); }, fc1, fc1_ctrl, fc_gnc1, pad1, motor1, motor2, pyro1);
 
 	/*
 	 * Step 5: Print what the pad ended up holding, by its generated field table.

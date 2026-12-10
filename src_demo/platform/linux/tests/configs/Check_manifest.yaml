@@ -1,6 +1,6 @@
 # The test model's physical nodes: alpha1, beta1, which runs its Doubler task beside it, and ground1.
 vehicle: Check
 nodes:
-  - node: Alpha
-  - node: Beta
-  - node: Ground
+  - node: alpha
+  - node: beta
+  - node: ground

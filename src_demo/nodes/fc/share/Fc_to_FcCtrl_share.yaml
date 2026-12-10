@@ -5,6 +5,6 @@ imports:
 period: 10_000_000
 devices:
   - { name: Flight.Enabled.Guide, type: bool }
-  - { name: fcgnc1.Gnc.Target, type: Axes }
-  - { name: fcgnc1.Nav.Angle, type: Axes }
-  - { name: fcgnc1.Nav.Rate, type: Axes }
+  - { name: fc_gnc1.Gnc.Target, type: Axes }
+  - { name: fc_gnc1.Nav.Angle, type: Axes }
+  - { name: fc_gnc1.Nav.Rate, type: Axes }

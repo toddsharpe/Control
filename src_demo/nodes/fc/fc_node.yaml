@@ -1,5 +1,5 @@
-# The flight computer: its Flight machine runs the flight, armed and lit by the pad, and its calcs fly the simulated rocket, detect each event and roll up the motors' health, in this order, while its fcgnc1 core navigates and guides and its FcCtrl task controls each axis beside it.
-name: Fc
+# The flight computer: its Flight machine runs the flight, armed and lit by the pad, and its calcs fly the simulated rocket, detect each event and roll up the motors' health, in this order, while its fc_gnc1 core navigates and guides and its FcCtrl task controls each axis beside it.
+name: fc
 imports:
   - Rocket_const
 period: 10_000_000
@@ -13,7 +13,7 @@ share_tx:
   - { node: motor2, share: Fc_to_Motor }
   - { node: pyro1, share: Fc_to_Pyro }
   - { node: FcCtrl, share: Fc_to_FcCtrl }
-  - { node: fcgnc1, share: Fc_to_FcGnc }
+  - { node: fc_gnc1, share: Fc_to_FcGnc }
   - { node: pad1, share: Fc_to_Pad }
   - { node: pad1, share: FcRadio }
 share_rx:
@@ -21,7 +21,7 @@ share_rx:
   - { node: motor1, share: Motor_to_Fc }
   - { node: motor2, share: Motor_to_Fc }
   - { node: FcCtrl, share: FcCtrl_to_Fc }
-  - { node: fcgnc1, share: FcGnc_to_Fc }
+  - { node: fc_gnc1, share: FcGnc_to_Fc }
   - { node: pad1, share: Pad_to_Fc }
 dispatch:
   # The pad's link, heard within the last second or not, which gates the pad's arm and its word to light the engine.
@@ -36,13 +36,13 @@ dispatch:
   - calc: Vehicle
   - calc: LiftoffDetect
   - calc: BurnoutDetect
-  # The apogee and landing, from where fcgnc1 says the rocket is.
+  # The apogee and landing, from where fc_gnc1 says the rocket is.
   - calc: ApogeeDetect
     bind:
-      Nav.Velocity: fcgnc1.Nav.Velocity
+      Nav.Velocity: fc_gnc1.Nav.Velocity
   - calc: LandedDetect
     bind:
-      Nav.Altitude: fcgnc1.Nav.Altitude
+      Nav.Altitude: fc_gnc1.Nav.Altitude
   # Every motor's health as one flag, which arming waits for; a motor the manifest adds is added here too.
   - calc: All
     name: MotorsHealthy

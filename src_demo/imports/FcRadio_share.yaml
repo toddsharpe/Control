@@ -4,17 +4,17 @@ imports:
   - services_svc
   - Rocket_const
   - units_type
-  - Fc_node
-  - Pyro_node
+  - fc_node
+  - pyro_node
 period: TelemetryPeriod
 phase: TelemetryPeriod / 2
 service: radio
 gates:
   - Flight.Radio.Enabled
 devices:
-  - { name: Flight.CurrentState, type: Fc.Flight_State }
-  - { name: fcgnc1.Nav.Altitude, type: Meters }
-  - { name: fcgnc1.Nav.Velocity, type: f32 }
-  - { name: fcgnc1.Nav.Angle.Pitch, type: f32 }
-  - { name: fcgnc1.Nav.Angle.Yaw, type: f32 }
-  - { name: pyro1.Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: Flight.CurrentState, type: fc.Flight_State }
+  - { name: fc_gnc1.Nav.Altitude, type: Meters }
+  - { name: fc_gnc1.Nav.Velocity, type: f32 }
+  - { name: fc_gnc1.Nav.Angle.Pitch, type: f32 }
+  - { name: fc_gnc1.Nav.Angle.Yaw, type: f32 }
+  - { name: pyro1.Seq.CurrentState, type: pyro.Seq_State }

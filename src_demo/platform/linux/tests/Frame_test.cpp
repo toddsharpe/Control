@@ -55,8 +55,8 @@ void FrameTests()
 	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field.
 	 */
 	const std::string text = Data::SCHEMA_TEXT;
-	Assert(text.starts_with("e:[Idle|Run|Halt]:Alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:Alpha.Seq_State;t:f32:Meters;e:[Low|Mid|High]:Band;s:[u8:Low,i32:Count]:Pair;s:[Meters:Height,f32[2]:Tilt,Band:Level,Pair:Pair]:Pose;bool:All.B;u8:All.U8;"));
-	Assert(text.find(";f32[2,3]:Grid;Alpha.Mode[2]:Modes;u16[4]:Ramp;Alpha.Seq_State:Seq.CurrentState;u8[2]:Seq.Lamps;Pose:All.Pose;u32:All.Pose.Tally;Pair[2]:Pairs") != std::string::npos);
+	Assert(text.starts_with("e:[Idle|Run|Halt]:alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:alpha.Seq_State;t:f32:Meters;e:[Low|Mid|High]:Band;s:[u8:Low,i32:Count]:Pair;s:[Meters:Height,f32[2]:Tilt,Band:Level,Pair:Pair]:Pose;bool:All.B;u8:All.U8;"));
+	Assert(text.find(";f32[2,3]:Grid;alpha.Mode[2]:Modes;u16[4]:Ramp;alpha.Seq_State:Seq.CurrentState;u8[2]:Seq.Lamps;Pose:All.Pose;u32:All.Pose.Tally;Pair[2]:Pairs") != std::string::npos);
 	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2 + 21 + 4 + 10);
 
 	/*

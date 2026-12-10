@@ -2,8 +2,8 @@
 name: Beta_to_Ground
 imports:
   - services_svc
-  - Alpha_node
+  - alpha_node
 period: 100_000_000
 service: Telemetry
 devices:
-  - { name: alpha1.Seq.CurrentState, type: Alpha.Seq_State }
+  - { name: alpha1.Seq.CurrentState, type: alpha.Seq_State }

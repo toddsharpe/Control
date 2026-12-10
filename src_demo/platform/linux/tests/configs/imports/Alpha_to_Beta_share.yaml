@@ -3,7 +3,7 @@ imports:
   - services_svc
   - Pair_struct
   - Pose_struct
-  - Alpha_node
+  - alpha_node
 period: 20_000_000
 service: Links
 devices:
@@ -18,11 +18,11 @@ devices:
   - { name: All.I64, type: i64 }
   - { name: All.F32, type: f32 }
   - { name: All.F64, type: f64 }
-  - { name: Alpha.Mode, type: Alpha.Mode }
+  - { name: Alpha.Mode, type: alpha.Mode }
   - { name: Grid, type: "f32[2, 3]" }
-  - { name: Modes, type: "Alpha.Mode[2]" }
+  - { name: Modes, type: "alpha.Mode[2]" }
   - { name: Ramp, type: "u16[4]" }
-  - { name: Seq.CurrentState, type: Alpha.Seq_State }
+  - { name: Seq.CurrentState, type: alpha.Seq_State }
   - { name: Seq.Lamps, type: "u8[2]" }
   - { name: All.Pose, type: Pose }
   - { name: All.Pose.Tally, type: u32 }

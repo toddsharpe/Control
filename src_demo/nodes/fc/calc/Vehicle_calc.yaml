@@ -3,10 +3,10 @@ name: Vehicle
 imports:
   - Rocket_const
   - units_type
-  - Fc_node
+  - fc_node
 inputs:
   - { name: pyro1.Igniter.Fired, type: bool }
-  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Flight.CurrentState, type: fc.Flight_State }
   - { name: motor1.Axis.Position, type: f32 }
   - { name: motor2.Axis.Position, type: f32 }
 outputs:

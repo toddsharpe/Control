@@ -14,7 +14,7 @@ flowchart LR
   node["node<br>*_node.yaml"] --> ctrlgen
   manifest["vehicle manifest<br>*_manifest.yaml"] --> ctrlgen
   ctrlgen -- ".h / .cpp" --> build["build system"]
-  build --> fc1["fc1.elf"] & fcgnc1["fcgnc1.elf"] & pyro1["pyro1.elf"] & motor1["motor1.elf"] & motor2["motor2.elf"] & pad1["pad1.elf"]
+  build --> fc1["fc1.elf"] & fc_gnc1["fc_gnc1.elf"] & pyro1["pyro1.elf"] & motor1["motor1.elf"] & motor2["motor2.elf"] & pad1["pad1.elf"]
 ```
 
 ```
@@ -34,7 +34,7 @@ ctrlgen reads the file it is given and only what that file names, each at the pa
 
 ```
 ctrlgen src_demo/nodes/fc/telem/FcTelemetry_telem.yaml -o out -n Demo   # one file
-ctrlgen src_demo/nodes/fc/Fc_node.yaml -o out -n Demo                   # a node
+ctrlgen src_demo/nodes/fc/fc_node.yaml -o out -n Demo                   # a node
 ctrlgen src_demo/Rocket_manifest.yaml -o out -n Demo                    # the whole vehicle
 ```
 
@@ -80,8 +80,8 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# nodes/fc/Fc_node.yaml: what the node has, and its dispatch, the machines and calcs it runs in order
-name: Fc
+# nodes/fc/fc_node.yaml: what the node has, and its dispatch, the machines and calcs it runs in order
+name: fc
 period: 10_000_000
 tasks:
   - FcCtrl
@@ -93,7 +93,7 @@ share_tx:
 share_rx:
   - { node: pyro1, share: Pyro_to_Fc }
   - { node: FcCtrl, share: FcCtrl_to_Fc }
-  - { node: fcgnc1, share: FcGnc_to_Fc }
+  - { node: fc_gnc1, share: FcGnc_to_Fc }
 dispatch:
   - machine: Flight
   - calc: Vehicle
@@ -104,9 +104,9 @@ imports:
   - Rocket_const
 period: 1_000_000
 share_rx:
-  - { node: Fc, share: Fc_to_FcCtrl }
+  - { node: fc, share: Fc_to_FcCtrl }
 share_tx:
-  - { node: Fc, share: FcCtrl_to_Fc }
+  - { node: fc, share: FcCtrl_to_Fc }
 dispatch:
   - calc: Pid
     name: PitchPid
@@ -115,13 +115,13 @@ dispatch:
       Kd: PidKd
       Limit: GimbalLimit
       Active: Flight.Enabled.Guide
-      Setpoint: fcgnc1.Gnc.Target.Pitch
-      Measurement: fcgnc1.Nav.Angle.Pitch
-      Rate: fcgnc1.Nav.Rate.Pitch
+      Setpoint: fc_gnc1.Gnc.Target.Pitch
+      Measurement: fc_gnc1.Nav.Angle.Pitch
+      Rate: fc_gnc1.Nav.Rate.Pitch
       Command: Gnc.Gimbal.Pitch
   - calc: Pid
     name: YawPid
-    bind: { Kp: PidKp, Kd: PidKd, Limit: GimbalLimit, Active: Flight.Enabled.Guide, Setpoint: fcgnc1.Gnc.Target.Yaw, Measurement: fcgnc1.Nav.Angle.Yaw, Rate: fcgnc1.Nav.Rate.Yaw, Command: Gnc.Gimbal.Yaw }
+    bind: { Kp: PidKp, Kd: PidKd, Limit: GimbalLimit, Active: Flight.Enabled.Guide, Setpoint: fc_gnc1.Gnc.Target.Yaw, Measurement: fc_gnc1.Nav.Angle.Yaw, Rate: fc_gnc1.Nav.Rate.Yaw, Command: Gnc.Gimbal.Yaw }
 
 # imports/Rocket_const.yaml and imports/Axes_struct.yaml: a value named once, and a type of the model's
 constants:
@@ -136,23 +136,23 @@ members:
 name: FcTelemetry
 imports:
   - services_svc
-  - Pyro_node
+  - pyro_node
 period: 100_000_000
 service: telem_general
 devices:
   - { name: Gnc.Gimbal.Pitch, type: f32 }
-  - { name: pyro1.Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: pyro1.Seq.CurrentState, type: pyro.Seq_State }
 
-# nodes/fc/share/Fc_to_FcCtrl_share.yaml: from Fc to its task FcCtrl, so through a triple buffer, every 10 ms
+# nodes/fc/share/Fc_to_FcCtrl_share.yaml: from fc to its task FcCtrl, so through a triple buffer, every 10 ms
 name: Fc_to_FcCtrl
 imports:
   - Axes_struct
 period: 10_000_000
 devices:
   - { name: Flight.Enabled.Guide, type: bool }
-  - { name: fcgnc1.Nav.Angle, type: Axes }
+  - { name: fc_gnc1.Nav.Angle, type: Axes }
 
-# imports/FcGnc_to_Fc_share.yaml: from FcGnc to Fc, two cores of one machine, through shared memory
+# imports/FcGnc_to_Fc_share.yaml: from fc_gnc to fc, two cores of one machine, through shared memory
 name: FcGnc_to_Fc
 imports:
   - services_svc
@@ -163,15 +163,15 @@ devices:
   - { name: Nav.Angle, type: Axes }
   - { name: Gnc.Target, type: Axes }
 
-# imports/Fc_to_Pyro_share.yaml: every 20 ms, from Fc to Pyro as its name says
+# imports/Fc_to_Pyro_share.yaml: every 20 ms, from fc to pyro as its name says
 name: Fc_to_Pyro
 imports:
   - services_svc
-  - Fc_node
+  - fc_node
 period: 20_000_000
 service: share_fc_to_pyro
 devices:
-  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Flight.CurrentState, type: fc.Flight_State }
 
 # nodes/pad/cmd/PadCommands_cmd.yaml: what the operator sets on the pad, which counts down and tells fc1 to light the engine
 name: PadCommands
@@ -184,8 +184,8 @@ imports:
   - services_svc
 vehicle: Rocket
 nodes:
-  - node: Fc
-  - node: Pad
+  - node: fc
+  - node: pad
     services:
       PadCommands: cmd_pad1
 ```
@@ -226,7 +226,7 @@ generated function runs it on them with its params:
 // build/gen/demo/fc1/FcCtrl/Calcs.h
 constexpr Views(::Demo::Fc1::FcCtrl::State& state, const ::Demo::Fc1::FcCtrl::Inputs& in) :
 	...
-	PitchPid_in{ in.Flight.Enabled.Guide, in.fcgnc1.Gnc.Target.Pitch, in.fcgnc1.Nav.Angle.Pitch, in.fcgnc1.Nav.Rate.Pitch },
+	PitchPid_in{ in.Flight.Enabled.Guide, in.fc_gnc1.Gnc.Target.Pitch, in.fc_gnc1.Nav.Angle.Pitch, in.fc_gnc1.Nav.Rate.Pitch },
 	PitchPid_out{ state.Gnc.Gimbal.Pitch },
 	...
 
@@ -285,7 +285,7 @@ static void Take(T_links& links, const ::Demo::Fc1::FcCtrl::Views& views, const 
 	{
 		const Control::stamped_t<::Demo::Message::Fc_to_FcCtrl::Payload>& slot = links.Fc_to_FcCtrl.Front();
 		Control::Copy(views.fc1_Fc_to_FcCtrl_out.Flight.Enabled.Guide, slot.payload.Flight.Enabled.Guide);
-		Control::Copy(views.fc1_Fc_to_FcCtrl_out.fcgnc1.Nav.Angle, slot.payload.fcgnc1.Nav.Angle);
+		Control::Copy(views.fc1_Fc_to_FcCtrl_out.fc_gnc1.Nav.Angle, slot.payload.fc_gnc1.Nav.Angle);
 		...
 		Control::Taken(slot, views.fc1_Fc_to_FcCtrl_out.Receipt, now);
 	}
@@ -302,8 +302,8 @@ sends it.
 struct FcTelemetry
 {
 	static constexpr const char* NAME = "FcTelemetry";
-	static constexpr const char* SCHEMA_TEXT = "...;Fc.Flight_State:Flight.CurrentState;Meters:Nav.Altitude;Axes:Nav.Angle;...";
-	static constexpr Control::hash_t HASH = { 0xcc, 0xf6, 0x22, 0x4a, ... };
+	static constexpr const char* SCHEMA_TEXT = "...;fc.Flight_State:Flight.CurrentState;Meters:Nav.Altitude;Axes:Nav.Angle;...";
+	static constexpr Control::hash_t HASH = { 0xed, 0xaa, 0x31, 0xb3, ... };
 	static constexpr size_t SIZE = 154;
 	static constexpr Control::nano_t PERIOD = 100000000;
 	...
@@ -323,7 +323,7 @@ inline void PackFcTelemetry(uint8_t (&frame)[FcTelemetry::SIZE], const ::Demo::M
 	Control::Put(&frame[52], in.Flight.CurrentState);
 	Control::Put(&frame[56], in.Flight.CurrentPhase);
 	Control::Put(&frame[60], in.Flight.Recovery.Beacon);
-	Control::Put(&frame[61], in.fcgnc1.Nav.Altitude);
+	Control::Put(&frame[61], in.fc_gnc1.Nav.Altitude);
 	...
 }
 

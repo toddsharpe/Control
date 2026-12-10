@@ -1,5 +1,5 @@
 # Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two into All.Pose.Tally beside Descend's Pose.
-name: Alpha
+name: alpha
 imports:
   - services_svc
 period: 10_000_000

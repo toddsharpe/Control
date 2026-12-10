@@ -1,5 +1,5 @@
 # The test model's ground station, which hears alpha's Alpha_to_Ground share and what beta forwards of alpha's in Beta_to_Ground.
-name: Ground
+name: ground
 period: 100_000_000
 share_rx:
   - { node: alpha1, share: Alpha_to_Ground }

@@ -1,5 +1,5 @@
 # The pyro board: it lights the engine's igniter when the flight computer calls for ignition, reading and driving the igniter through its board, and its console goes out on telem_general.
-name: Pyro
+name: pyro
 imports:
   - services_svc
 period: 20_000_000

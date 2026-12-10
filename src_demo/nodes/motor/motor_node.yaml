@@ -1,5 +1,5 @@
 # A motor controller for one gimbal axis: its Drive machine homes the axis, holds it centred and tracks the flight computer's command for it through the boost.
-name: Motor
+name: motor
 period: 10_000_000
 telemetry:
   - MotorTelemetry

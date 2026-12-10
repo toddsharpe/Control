@@ -1,5 +1,5 @@
 # The pad: its Launch machine counts down and tells the flight computer to light the engine, checking on every cycle of the count that it hears fc1 on its link and on its radio.
-name: Pad
+name: pad
 imports:
   - Rocket_const
 period: 100_000_000

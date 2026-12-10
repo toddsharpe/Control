@@ -5,8 +5,8 @@ This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++
 ## The model
 
 ```yaml
-# src_demo/nodes/pyro/Pyro_node.yaml
-name: Pyro
+# src_demo/nodes/pyro/pyro_node.yaml
+name: pyro
 imports:
   - services_svc
 period: 20_000_000
@@ -35,7 +35,7 @@ dispatch:
 # src_demo/Rocket_manifest.yaml
 nodes:
   # …
-  - node: Pyro
+  - node: pyro
     services:
       Pyro_to_Fc: share_pyro1_to_fc
       PyroCommands: cmd_pyro1

@@ -2,10 +2,10 @@
 name: Fc_to_Motor
 imports:
   - services_svc
-  - Fc_node
+  - fc_node
 period: 10_000_000
 service: share_fc_to_motor
 devices:
-  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Flight.CurrentState, type: fc.Flight_State }
   - { name: Gnc.Gimbal.Pitch, type: f32 }
   - { name: Gnc.Gimbal.Yaw, type: f32 }

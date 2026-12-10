@@ -10,19 +10,19 @@ name: PyroTelemetry
 imports:
   - services_svc
   - Rocket_const
-  - Fc_node
-  - Pyro_node
+  - fc_node
+  - pyro_node
 period: TelemetryPeriod
 service: telem_general
 devices:
-  - { name: Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: Seq.CurrentState, type: pyro.Seq_State }
   - { name: Seq.Igniter.Arm, type: bool }
   - { name: Seq.Igniter.Fire, type: bool }
   - { name: Igniter.Continuity, type: bool }
   - { name: Igniter.Fired, type: bool }
   - { name: Board.In.Bus, type: f32 }
   - { name: Board.In.Continuity, type: f32 }
-  - { name: fc1.Flight.CurrentState, type: Fc.Flight_State }
+  - { name: fc1.Flight.CurrentState, type: fc.Flight_State }
   - { name: Rx.Commands.Valid, type: u32 }
   - { name: Rx.Commands.Invalid, type: u32 }
   - { name: Rx.fc1.Fc_to_Pyro.Count, type: u32 }
@@ -46,7 +46,7 @@ services:
 ```
 
 ```yaml
-# src_demo/nodes/pyro/Pyro_node.yaml
+# src_demo/nodes/pyro/pyro_node.yaml
 period: 20_000_000
 telemetry:
   - PyroTelemetry
@@ -60,11 +60,11 @@ This header is the same whichever node sends the message:
 struct PyroTelemetry
 {
 	static constexpr const char* NAME = "PyroTelemetry";
-	static constexpr const char* SCHEMA_TEXT = "e:[Safe|Armed|Firing|Spent]:Pyro.Seq_State;e:[Init|Pad|Ready|Armed|Ignition|Boost|Coast|Descent|Landed|Abort]:Fc.Flight_State;Pyro.Seq_State:Seq.CurrentState;bool:Seq.Igniter.Arm;bool:Seq.Igniter.Fire;bool:Igniter.Continuity;bool:Igniter.Fired;f32:Board.In.Bus;f32:Board.In.Continuity;Fc.Flight_State:fc1.Flight.CurrentState;u32:Rx.Commands.Valid;u32:Rx.Commands.Invalid;u32:Rx.fc1.Fc_to_Pyro.Count;u32:Rx.Rejected;i64:Cycle.ControlTime;u32:Cycle.SkippedCycles;i64:Cycle.MaxCycleTime";
+	static constexpr const char* SCHEMA_TEXT = "e:[Safe|Armed|Firing|Spent]:pyro.Seq_State;e:[Init|Pad|Ready|Armed|Ignition|Boost|Coast|Descent|Landed|Abort]:fc.Flight_State;pyro.Seq_State:Seq.CurrentState;bool:Seq.Igniter.Arm;bool:Seq.Igniter.Fire;bool:Igniter.Continuity;bool:Igniter.Fired;f32:Board.In.Bus;f32:Board.In.Continuity;fc.Flight_State:fc1.Flight.CurrentState;u32:Rx.Commands.Valid;u32:Rx.Commands.Invalid;u32:Rx.fc1.Fc_to_Pyro.Count;u32:Rx.Rejected;i64:Cycle.ControlTime;u32:Cycle.SkippedCycles;i64:Cycle.MaxCycleTime";
 	static constexpr uint8_t SCHEMA[] = {
 		// … the schema text, DEFLATE'd
 	};
-	static constexpr Control::hash_t HASH = { 0xb7, 0x35, 0xc0, 0xb9, 0xbf, 0x47, 0x9c, 0x21, 0x61, 0x46, 0x30, 0x25, 0xbc, 0xda, 0xd3, 0xd7 };
+	static constexpr Control::hash_t HASH = { 0x85, 0x87, 0x8c, 0xb0, 0x6f, 0x01, 0xa3, 0xd1, 0x6a, 0x73, 0xd3, 0x4d, 0x52, 0x6f, 0x5a, 0x48 };
 	static constexpr uint16_t FRAGMENTS = 16;
 	static constexpr size_t SIZE = 108;
 	static constexpr Control::nano_t PERIOD = 100000000;
@@ -163,11 +163,11 @@ PyroTelemetry_in{ { in.Seq.CurrentState, { in.Seq.Igniter.Arm, in.Seq.Igniter.Fi
 The payload starts after the 52-byte header:
 
 ```cpp
-static_assert(Control::WIRE_SIZE<::Demo::Fc::Flight_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::Fc::Flight_State");
-static_assert(Control::WIRE_SIZE<::Demo::Pyro::Seq_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::Pyro::Seq_State");
 static_assert(Control::WIRE_SIZE<bool> == 1, "ctrlgen and Control::Put disagree on bool");
 static_assert(Control::WIRE_SIZE<float> == 4, "ctrlgen and Control::Put disagree on float");
+static_assert(Control::WIRE_SIZE<::Demo::Fc::Flight_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::Fc::Flight_State");
 static_assert(Control::WIRE_SIZE<int64_t> == 8, "ctrlgen and Control::Put disagree on int64_t");
+static_assert(Control::WIRE_SIZE<::Demo::Pyro::Seq_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::Pyro::Seq_State");
 static_assert(Control::WIRE_SIZE<uint32_t> == 4, "ctrlgen and Control::Put disagree on uint32_t");
 
 inline void PackPyroTelemetry(uint8_t (&frame)[PyroTelemetry::SIZE], const ::Demo::Message::PyroTelemetry::Inputs& in, const Control::nano_t now, const uint64_t sequence)

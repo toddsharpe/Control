@@ -5,12 +5,12 @@
 
 | Physical node | Node | Rate | |
 |---|---|---|---|
-| `fc1` | `Fc` | 100 Hz | the flight computer: its `Flight` machine runs the flight, armed by the pad and lit at the end of its countdown, and its calcs fly the simulated rocket and detect each event |
-| `fcgnc1` | `FcGnc` | 100 Hz | the flight computer's second core, a node of its own on the same machine and an exe of its own: it navigates and guides on fc1's sensors, talking with fc1 only through shared memory |
+| `fc1` | `fc` | 100 Hz | the flight computer: its `Flight` machine runs the flight, armed by the pad and lit at the end of its countdown, and its calcs fly the simulated rocket and detect each event |
+| `fc_gnc1` | `fc_gnc` | 100 Hz | the flight computer's second core, a node of its own on the same machine and an exe of its own: it navigates and guides on fc1's sensors, talking with fc1 only through shared memory |
 | `fc1.FcCtrl` | `FcCtrl`, a task | 1000 Hz | the flight computer's control loop, beside it: a PID loop per axis on what fc1 shares with it, sharing each gimbal command back; the simulation runs it as a runner of its own and fc1's exe on a thread of its own |
-| `motor1`, `motor2` | `Motor` | 100 Hz | the motor controllers for the engine's gimbal, `motor1` on pitch and `motor2` on yaw: each one's `Drive` machine homes its axis, holds it centred, and tracks the flight computer's command through the boost |
-| `pyro1` | `Pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition, reading and driving the igniter through its board, and its console goes out on `telem_general` |
-| `pad1` | `Pad` | 10 Hz | the pad: its `Launch` machine arms once fc1 is ready, counts down five seconds with launch held, checking fc1's link and radio every cycle, and tells fc1 to light the engine, an abort returning it to Idle for a new attempt |
+| `motor1`, `motor2` | `motor` | 100 Hz | the motor controllers for the engine's gimbal, `motor1` on pitch and `motor2` on yaw: each one's `Drive` machine homes its axis, holds it centred, and tracks the flight computer's command through the boost |
+| `pyro1` | `pyro` | 50 Hz | the pyro board: its `Seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition, reading and driving the igniter through its board, and its console goes out on `telem_general` |
+| `pad1` | `pad` | 10 Hz | the pad: its `Launch` machine arms once fc1 is ready, counts down five seconds with launch held, checking fc1's link and radio every cycle, and tells fc1 to light the engine, an abort returning it to Idle for a new attempt |
 
 ## How they talk
 
@@ -26,12 +26,12 @@
 | `Pad_to_Fc` | pad | fc | `share_pad1_to_fc` | 100 ms | the pad armed, counting, telling fc to light the engine, or aborted |
 | `FcLog` | fc | no node, for whatever listens | `telem_log` | 20 ms, 10 ms in, from ignition | navigation, guidance, the gimbal and the raw sensors, for the flight computer's log |
 | pyro1's console | pyro | no node, for whatever listens | `telem_general` | each cycle it prints | `igniter fired`, which decode.py shows as `console pyro1: igniter fired` |
-| `Fc_to_FcGnc` | fc | fcgnc1 | `shm_fc_to_gnc`, shared memory | 10 ms | whether guidance runs, and the barometer's altitude and the gyro |
-| `FcGnc_to_Fc` | fcgnc1 | fc | `shm_gnc_to_fc`, shared memory | 10 ms | where navigation says the rocket is, its apogee, and guidance's targets |
-| `Fc_to_FcCtrl` | fc | its FcCtrl task | a triple buffer | 10 ms, each fc cycle | whether guidance runs, and each axis's target, angle and rate as fcgnc1 last sent them |
+| `Fc_to_FcGnc` | fc | fc_gnc1 | `shm_fc_to_gnc`, shared memory | 10 ms | whether guidance runs, and the barometer's altitude and the gyro |
+| `FcGnc_to_Fc` | fc_gnc1 | fc | `shm_gnc_to_fc`, shared memory | 10 ms | where navigation says the rocket is, its apogee, and guidance's targets |
+| `Fc_to_FcCtrl` | fc | its FcCtrl task | a triple buffer | 10 ms, each fc cycle | whether guidance runs, and each axis's target, angle and rate as fc_gnc1 last sent them |
 | `FcCtrl_to_Fc` | its FcCtrl task | fc | a triple buffer | 5 ms, every fifth FcCtrl cycle | each axis's gimbal command, which fc sends on to the motors and in its telemetry |
 
-The attitude loop closes across four nodes and fc's task. fcgnc1 navigates on fc's sensors, FcCtrl commands each gimbal from what fc last shared, each motor moves its axis no faster
+The attitude loop closes across four nodes and fc's task. fc_gnc1 navigates on fc's sensors, FcCtrl commands each gimbal from what fc last shared, each motor moves its axis no faster
 than its slew allows and reports where it is, and fc's simulated rocket turns by the positions the motors report.
 
 ## The flight
@@ -66,9 +66,9 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 | | |
 |---|---|
 | [src_demo](../src_demo) | the demo: its manifest, which every build starts from, and what its nodes share: the services in `svc/` (the radio and the log among them), the shared calcs in `calc/`, `Pid`, a PID loop, `All`, whether every flag of a list input is true, and `Fresh`, whether a frame was heard lately, each beside its code, and in `imports/` `Rocket_const.yaml`'s shared values (the telemetry period, the PID gains, how long a link may be quiet, gravity), the `Axes` struct, the `Meters` typedef and every share between nodes, each named for its route: `Fc_to_Motor`, `Fc_to_Pyro`, `Motor_to_Fc`, `Pyro_to_Fc`, `Fc_to_Pad`, `Pad_to_Fc`, `FcRadio`, fc's radio to the pad, and `Fc_to_FcGnc` and `FcGnc_to_Fc`, which go through shared memory |
-| [src_demo/nodes/fc](../src_demo/nodes/fc) | the flight computer: its `Flight` machine, telemetry, and seven calc instances, run in this order: `PadLink`, an instance of `Fresh` saying whether the pad's link was heard within the last second; `Vehicle`, the simulated rocket and its sensors; a detector per event, each run only in its phase; and `MotorsHealthy`, an instance of `All` reading every motor's health; each of its own calcs' code is beside its file in `calc/`. Its `FcCtrl` task, in `task/`, runs `PitchPid` and `YawPid`, two instances of `Pid`, each wired to its axis's members, as `Nav.Angle.Pitch`, on the shares in `share/`: `Fc_to_FcCtrl`, guidance's flag and fcgnc1's targets, angles and rates, and `FcCtrl_to_Fc`, the gimbal commands |
-| [src_demo/nodes/fcgnc](../src_demo/nodes/fcgnc) | the flight computer's second core: `Nav`, whose angles and rates are `Axes`, and `Guide`, which guides while fc1's Boost phase enables it, each beside its code, reading fc1's sensors as `fc1.Baro.Altitude` and `fc1.Imu.Gyro` |
-| [src_demo/nodes/motor](../src_demo/nodes/motor) | the `Motor` node, which sends `MotorTelemetry` and `Motor_to_Fc`, its health among them, runs the `Drive` machine and instances `Actuator`, whose code both controllers run; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
+| [src_demo/nodes/fc](../src_demo/nodes/fc) | the flight computer: its `Flight` machine, telemetry, and seven calc instances, run in this order: `PadLink`, an instance of `Fresh` saying whether the pad's link was heard within the last second; `Vehicle`, the simulated rocket and its sensors; a detector per event, each run only in its phase; and `MotorsHealthy`, an instance of `All` reading every motor's health; each of its own calcs' code is beside its file in `calc/`. Its `FcCtrl` task, in `task/`, runs `PitchPid` and `YawPid`, two instances of `Pid`, each wired to its axis's members, as `Nav.Angle.Pitch`, on the shares in `share/`: `Fc_to_FcCtrl`, guidance's flag and fc_gnc1's targets, angles and rates, and `FcCtrl_to_Fc`, the gimbal commands |
+| [src_demo/nodes/fc_gnc](../src_demo/nodes/fc_gnc) | the flight computer's second core: `Nav`, whose angles and rates are `Axes`, and `Guide`, which guides while fc1's Boost phase enables it, each beside its code, reading fc1's sensors as `fc1.Baro.Altitude` and `fc1.Imu.Gyro` |
+| [src_demo/nodes/motor](../src_demo/nodes/motor) | the `motor` node, which sends `MotorTelemetry` and `Motor_to_Fc`, its health among them, runs the `Drive` machine and instances `Actuator`, whose code both controllers run; the manifest wires each motor's `Actuator` to the gimbal command it tracks and starts it where its gimbal rests |
 | [src_demo/nodes/pyro](../src_demo/nodes/pyro) | the pyro board: its commands, `Seq` machine, telemetry, its board's `Board.h`, its hardware as `Read` and `Write`, and its board's calcs, `BoardRead`, `Latch` and `BoardWrite`, with their `BoardInputs` and `BoardOutputs` structs |
 | [src_demo/nodes/pad](../src_demo/nodes/pad) | the pad: its commands, `Launch` machine, and `FcLink` and `RadioLink`, two instances of `Fresh` |
 | [src_demo/runtime](../src_demo/runtime) | the portable runtime ([Runtime.md](Runtime.md)) |
@@ -97,7 +97,7 @@ program header, [src_demo/sim/Program.h](../src_demo/sim/Program.h).
 tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
-- **An exe per node:** `fc1`, `fcgnc1`, `pyro1`, `motor1`, `motor2` and `pad1`, each built as
+- **An exe per node:** `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2` and `pad1`, each built as
   `build/exe/Linux/Rocket/<node>/<node>` with its identity fixed, on the services in
   [services_svc.yaml](../src_demo/svc/services_svc.yaml), each on the monotonic clock.
   - **telem_general** (239.255.47.2:47201) carries every node's telemetry, and pyro1's console, which no node hears.
@@ -108,7 +108,7 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
     names its group.
   - **share_fc_to_pad** (239.255.48.6:47305) carries fc1's word to the pad, and **share_pad1_to_fc**
     (239.255.48.7:47306) the pad's to fc1, which pad1's manifest line names.
-  - **shm_fc_to_gnc** and **shm_gnc_to_fc** are shared memory between fc1 and fcgnc1, the flight computer's two cores.
+  - **shm_fc_to_gnc** and **shm_gnc_to_fc** are shared memory between fc1 and fc_gnc1, the flight computer's two cores.
   - **cmd_pad1** (239.255.49.1:47400) and **cmd_pyro1** (239.255.49.2:47401) carry the operator's commands, a group
     per commanded node, which its manifest line names.
   - **radio** (239.255.47.4:47203) carries `FcRadio` to the pad, whose countdown checks it hears it, and

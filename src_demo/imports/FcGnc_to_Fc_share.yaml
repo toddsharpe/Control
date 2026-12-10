@@ -1,4 +1,4 @@
-# Where fcgnc1 says the rocket is and where guidance wants it, every cycle of its own, through shared memory.
+# Where fc_gnc1 says the rocket is and where guidance wants it, every cycle of its own, through shared memory.
 name: FcGnc_to_Fc
 imports:
   - services_svc
