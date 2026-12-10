@@ -43,14 +43,14 @@ states:
 ```
 
 ```yaml
-# src_demo/nodes/pyro/Pyro_node.yaml
+# src_demo/nodes/pyro/pyro_node.yaml
 period: 20_000_000
 dispatch:
   - machine: Seq
   # …
 ```
 
-## Its enums: `Pyro/Types.h`
+## Its enums: `pyro/Types.h`
 
 ```cpp
 enum class Seq_State : uint32_t

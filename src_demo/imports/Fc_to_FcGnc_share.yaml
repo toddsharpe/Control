@@ -1,4 +1,4 @@
-# What fcgnc1 navigates and guides on, every cycle of fc's, through shared memory: whether guidance runs, and the sensors.
+# What fc_gnc1 navigates and guides on, every cycle of fc's, through shared memory: whether guidance runs, and the sensors.
 name: Fc_to_FcGnc
 imports:
   - services_svc

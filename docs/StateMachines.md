@@ -8,7 +8,7 @@ the same parts and the same cycle as Orion's `StateMachine` block
 `Seq_in` and `Seq_out`.
 
 ```yaml
-# Seq_sm.yaml, which Pyro_node.yaml lists in its machines
+# Seq_sm.yaml, which pyro_node.yaml lists in its machines
 name: Seq
 trace: true
 outputs:

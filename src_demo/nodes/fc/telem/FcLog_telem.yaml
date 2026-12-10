@@ -4,19 +4,19 @@ imports:
   - services_svc
   - units_type
   - Axes_struct
-  - Fc_node
+  - fc_node
 period: 20_000_000
 phase: 10_000_000
 service: telem_log
 gates:
   - Flight.Log.Record
 devices:
-  - { name: Flight.CurrentState, type: Fc.Flight_State }
-  - { name: fcgnc1.Nav.Altitude, type: Meters }
-  - { name: fcgnc1.Nav.Velocity, type: f32 }
-  - { name: fcgnc1.Nav.Angle, type: Axes }
-  - { name: fcgnc1.Nav.Rate, type: Axes }
-  - { name: fcgnc1.Gnc.Target, type: Axes }
+  - { name: Flight.CurrentState, type: fc.Flight_State }
+  - { name: fc_gnc1.Nav.Altitude, type: Meters }
+  - { name: fc_gnc1.Nav.Velocity, type: f32 }
+  - { name: fc_gnc1.Nav.Angle, type: Axes }
+  - { name: fc_gnc1.Nav.Rate, type: Axes }
+  - { name: fc_gnc1.Gnc.Target, type: Axes }
   - { name: Gnc.Gimbal.Pitch, type: f32 }
   - { name: Gnc.Gimbal.Yaw, type: f32 }
   - { name: Imu.Accel, type: "f32[3]" }

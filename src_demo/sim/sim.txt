@@ -40,10 +40,10 @@ pad1's inputs at the end, by the generated field table:
   fc1.Flight.ReadyForLaunch      false
   fc1.Flight.Armed               false
   fc1.Flight.CurrentState        Landed
-  fc1.fcgnc1.Nav.Altitude        0
-  fc1.fcgnc1.Nav.Velocity        0
-  fc1.fcgnc1.Nav.Angle.Pitch     3.05216
-  fc1.fcgnc1.Nav.Angle.Yaw       0.0625751
+  fc1.fc_gnc1.Nav.Altitude       0
+  fc1.fc_gnc1.Nav.Velocity       0
+  fc1.fc_gnc1.Nav.Angle.Pitch    3.05216
+  fc1.fc_gnc1.Nav.Angle.Yaw      0.0625751
   fc1.pyro1.Seq.CurrentState     Spent
   Rx.Rejected                    0
   Rx.Commands.Valid              5

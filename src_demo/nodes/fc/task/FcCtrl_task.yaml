@@ -4,9 +4,9 @@ imports:
   - Rocket_const
 period: 1_000_000
 share_rx:
-  - { node: Fc, share: Fc_to_FcCtrl }
+  - { node: fc, share: Fc_to_FcCtrl }
 share_tx:
-  - { node: Fc, share: FcCtrl_to_Fc }
+  - { node: fc, share: FcCtrl_to_Fc }
 dispatch:
   # A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
   - calc: Pid
@@ -16,9 +16,9 @@ dispatch:
       Kd: PidKd
       Limit: GimbalLimit
       Active: Flight.Enabled.Guide
-      Setpoint: fcgnc1.Gnc.Target.Pitch
-      Measurement: fcgnc1.Nav.Angle.Pitch
-      Rate: fcgnc1.Nav.Rate.Pitch
+      Setpoint: fc_gnc1.Gnc.Target.Pitch
+      Measurement: fc_gnc1.Nav.Angle.Pitch
+      Rate: fc_gnc1.Nav.Rate.Pitch
       Command: Gnc.Gimbal.Pitch
   - calc: Pid
     name: YawPid
@@ -27,7 +27,7 @@ dispatch:
       Kd: PidKd
       Limit: GimbalLimit
       Active: Flight.Enabled.Guide
-      Setpoint: fcgnc1.Gnc.Target.Yaw
-      Measurement: fcgnc1.Nav.Angle.Yaw
-      Rate: fcgnc1.Nav.Rate.Yaw
+      Setpoint: fc_gnc1.Gnc.Target.Yaw
+      Measurement: fc_gnc1.Nav.Angle.Yaw
+      Rate: fc_gnc1.Nav.Rate.Yaw
       Command: Gnc.Gimbal.Yaw

@@ -40,7 +40,7 @@ Where each mistake is caught:
 | Two names that collide once dots become underscores | ctrlgen |
 | A telemetry, share or commands block on no service the model has, two services on one port, or a unicast service two nodes listen on | ctrlgen |
 | A telemetry or share no node sends, one listed but never defined, or two in one file | ctrlgen |
-| A share entry naming no physical node, a node's name, as `Motor`, or a node that does not list it back | ctrlgen, at the entry's line |
+| A share entry naming no physical node, a node's name, as `motor`, or a node that does not list it back | ctrlgen, at the entry's line |
 | A field a telemetry or share names that a node sending it lacks, or holds as another type | ctrlgen, at the file's line |
 | A period that is not a whole number of the sender's cycles | ctrlgen |
 | A service carrying more bits per second than its `limit` | `ctrlgen --budget`, which the vehicle's build runs once every node has built |

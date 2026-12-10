@@ -57,7 +57,7 @@ it, byte for byte:
 
 ```
 ctrlgen src_demo/nodes/fc/telem/FcTelemetry_telem.yaml -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
-ctrlgen src_demo/nodes/fc/Fc_node.yaml -o build/gen -n Demo                    # writes the header of each file Fc names
+ctrlgen src_demo/nodes/fc/fc_node.yaml -o build/gen -n Demo                    # writes the header of each file fc names
 ```
 
 - **It finds the configs** from where the file is: a node's file in `nodes/<node>/` or `node/`, a file in a kind's
@@ -65,7 +65,7 @@ ctrlgen src_demo/nodes/fc/Fc_node.yaml -o build/gen -n Demo                    #
   file anywhere else is an error saying where it goes.
 
 - **It reads the file and what it imports**, and theirs in turn: the services, constants, types, enums and structs
-  it names, and the node files whose enums it names, as `Fc.Flight_State`. A file naming only primitives and
+  it names, and the node files whose enums it names, as `fc.Flight_State`. A file naming only primitives and
   numbers imports nothing; one importing its services is checked against its service's `max`.
 - **Only the file is checked**, and the declarations it names; where a share goes is up to the nodes' entries.
   Every node naming it is checked against it when the whole vehicle builds.
@@ -154,7 +154,7 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Consoles:** a node has one at most, in its node file, on a service the model has, for whatever listens outside
   the model.
 - **Files that stand alone:** a calc, telemetry, share or commands block types everything it names, and names a
-  node's enum by its node, `Fc.Flight_State`, never by a physical node, which only the manifest knows.
+  node's enum by its node, `fc.Flight_State`, never by a physical node, which only the manifest knows.
 - **One writer per field:** a node's own fields are its calc instances' outputs, so two instances wired to one
   field, or one wired to a field a command or machine declares, are refused, naming both. Two of one sender's
   messages carrying the same field to a receiver fill its one copy, each with a receipt of its own; a receiver's

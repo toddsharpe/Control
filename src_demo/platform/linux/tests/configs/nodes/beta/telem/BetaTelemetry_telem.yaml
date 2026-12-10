@@ -1,15 +1,15 @@
 name: BetaTelemetry
 imports:
   - services_svc
-  - Alpha_node
-  - Beta_node
+  - alpha_node
+  - beta_node
 period: 100_000_000
 service: Telemetry
 devices:
   - include: Receipts
   - { name: Count, type: u32 }
-  - { name: Watch.CurrentState, type: Beta.Watch_State }
-  - { name: alpha1.Seq.CurrentState, type: Alpha.Seq_State }
+  - { name: Watch.CurrentState, type: beta.Watch_State }
+  - { name: alpha1.Seq.CurrentState, type: alpha.Seq_State }
   - { name: Rx.alpha1.Alpha_to_Beta.Count, type: u32 }
   - { name: Rx.alpha1.Alpha_to_Beta.Time, type: i64 }
   - { name: Rx.alpha1.Alpha_to_Beta.Stamp, type: i64 }

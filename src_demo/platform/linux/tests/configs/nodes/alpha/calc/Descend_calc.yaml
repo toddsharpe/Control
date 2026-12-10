@@ -4,7 +4,7 @@ imports:
   - Check_const
   - Pair_struct
   - Pose_struct
-  - Alpha_node
+  - alpha_node
 inputs:
   - { name: Cmd.Go, type: bool }
   - { name: Trim.Count, type: u32, prev: true }
@@ -21,9 +21,9 @@ outputs:
   - { name: All.F32, type: f32, default: 1.5 }
   - { name: All.F64, type: f64, default: -0.25 }
   # Named as its node and its type are, which C++ keeps apart.
-  - { name: Alpha.Mode, type: Alpha.Mode, default: Run }
+  - { name: Alpha.Mode, type: alpha.Mode, default: Run }
   - { name: Grid, type: "f32[Rows, Columns]", default: [[1, 2, 3], [4, 5, 6]] }
-  - { name: Modes, type: "Alpha.Mode[2]", default: [Halt, Idle] }
+  - { name: Modes, type: "alpha.Mode[2]", default: [Halt, Idle] }
   - { name: Ramp, type: "u16[4]", default: 9 }
   - { name: All.Pose, type: Pose }
   - { name: Pairs, type: "Pair[2]", default: [[2, 5], [3, -6]] }
