@@ -1,0 +1,51 @@
+# The flight computer: its flight machine runs the flight, armed and lit by the pad, and its calcs fly the simulated rocket, detect each event and roll up the motors' health, in this order, while its fc_gnc1 core navigates and guides and its fc_ctrl task controls each axis beside it.
+name: fc
+imports:
+  - rocket_const
+period: 10_000_000
+tasks:
+  - fc_ctrl
+telemetry:
+  - fc_telemetry
+  - fc_log
+share_tx:
+  - { node: motor1, share: fc_to_motor }
+  - { node: motor2, share: fc_to_motor }
+  - { node: pyro1, share: fc_to_pyro }
+  - { node: fc_ctrl, share: fc_to_fc_ctrl }
+  - { node: fc_gnc1, share: fc_to_fc_gnc }
+  - { node: pad1, share: fc_to_pad }
+  - { node: pad1, share: fc_radio }
+share_rx:
+  - { node: pyro1, share: pyro_to_fc }
+  - { node: motor1, share: motor_to_fc }
+  - { node: motor2, share: motor_to_fc }
+  - { node: fc_ctrl, share: fc_ctrl_to_fc }
+  - { node: fc_gnc1, share: fc_gnc_to_fc }
+  - { node: pad1, share: pad_to_fc }
+dispatch:
+  # The pad's link, heard within the last second or not, which gates the pad's arm and its word to light the engine.
+  - calc: Fresh
+    name: PadLink
+    bind:
+      Within: CommsTimeout
+      Count: rx.pad1.pad_to_fc.count
+      Time: rx.pad1.pad_to_fc.time
+      Fresh: comms.pad
+  - machine: flight
+  - calc: Vehicle
+  - calc: LiftoffDetect
+  - calc: BurnoutDetect
+  # The apogee and landing, from where fc_gnc1 says the rocket is.
+  - calc: ApogeeDetect
+    bind:
+      nav.velocity: fc_gnc1.nav.velocity
+  - calc: LandedDetect
+    bind:
+      nav.altitude: fc_gnc1.nav.altitude
+  # Every motor's health as one flag, which arming waits for; a motor the manifest adds is added here too.
+  - calc: All
+    name: MotorsHealthy
+    bind:
+      Flags: [motor1.axis.is_healthy, motor2.axis.is_healthy]
+      Result: health.motors_healthy

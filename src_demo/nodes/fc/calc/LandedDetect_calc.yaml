@@ -1,0 +1,8 @@
+# Landing: navigation's altitude reaches the ground.
+name: LandedDetect
+imports:
+  - units_type
+inputs:
+  - { name: nav.altitude, type: meters }
+outputs:
+  - { name: detect.landed, type: bool }

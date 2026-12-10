@@ -1,0 +1,6 @@
+# Burnout: the accelerometer feels less than half a g.
+name: BurnoutDetect
+inputs:
+  - { name: imu.accel, type: "f32[3]" }
+outputs:
+  - { name: detect.burnout, type: bool }

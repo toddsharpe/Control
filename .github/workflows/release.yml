@@ -1,0 +1,96 @@
+# Builds ctrlgen natively on each platform, checks each build generates the demo and the test model byte for byte, and publishes them as a release when a v* tag is pushed.
+# A pull request changing ctrlgen or how it is released, or a run by hand, builds and checks each platform without releasing.
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  pull_request:
+    paths: [ 'tools/ctrlgen/**', 'tools/scripts/publish.sh', 'tools/golden.py', '.github/workflows/release.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 22.04's glibc, so a Linux build runs there and on every newer distribution.
+          - { os: ubuntu-22.04, rid: linux-x64 }
+          - { os: ubuntu-22.04-arm, rid: linux-arm64 }
+          - { os: macos-latest, rid: osx-arm64 }
+          - { os: windows-latest, rid: win-x64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The files as committed, so a Windows build reads the bytes a Linux one does.
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      # The SDK carrying runtime 10.0.15, which ctrlgen names as its RuntimeFrameworkVersion.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.115
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      # NativeAOT links with clang on Linux, and its runtime needs zlib's headers.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      # A tag's version, v1.0.0 as 1.0.0, or 0.0.0 for a run by hand.
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; else echo "VERSION=0.0.0" >> "$GITHUB_ENV"; fi
+          echo "EXE=build/publish/${{ matrix.rid }}/ctrlgen$([ "$RUNNER_OS" = Windows ] && echo .exe)" >> "$GITHUB_ENV"
+
+      - name: Publish
+        run: tools/scripts/publish.sh ${{ matrix.rid }} "$VERSION"
+
+      - name: Check
+        run: |
+          "$EXE" --version
+          "$EXE" src_demo/rocket_manifest.yaml -o build/check -n demo
+          "$EXE" src_demo/platform/linux/tests/configs/check_manifest.yaml -o build/check -n check
+          python tools/golden.py build/check
+          ls -l "$EXE"
+
+      - name: Package
+        run: |
+          mkdir -p dist
+          name="ctrlgen-v$VERSION-${{ matrix.rid }}"
+          cd "build/publish/${{ matrix.rid }}"
+          if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip -mx=9 "$GITHUB_WORKSPACE/dist/$name.zip" ctrlgen.exe; else tar -cJf "$GITHUB_WORKSPACE/dist/$name.tar.xz" ctrlgen; fi
+          ls -l "$GITHUB_WORKSPACE/dist"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ctrlgen-${{ matrix.rid }}
+          path: dist/*
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" * --repo "$GITHUB_REPOSITORY" --title "ctrlgen $GITHUB_REF_NAME" --generate-notes

@@ -1,0 +1,18 @@
+# Beta's dispatch runs it after the calcs, so it sees what Notice wrote this cycle.
+name: watch
+triggers:
+  - name: seen
+    command: SEEN
+    when:
+      - seen == true
+      - alpha1.all.pose.height > 0
+  - name: lost
+    command: LOST
+    when:
+      - alpha1.seq.current_state == Safed
+states:
+  - name: Waiting
+    transitions: { SEEN: Watching }
+  - name: Watching
+    transitions: { LOST: Done }
+  - name: Done

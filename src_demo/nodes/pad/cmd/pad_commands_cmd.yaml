@@ -1,0 +1,5 @@
+# What the operator sets on the pad, on the group its manifest line names: the arm, and launch, which the countdown holds.
+name: pad_commands
+commands:
+  - { name: cmd.arm, type: bool }
+  - { name: cmd.launch, type: bool }

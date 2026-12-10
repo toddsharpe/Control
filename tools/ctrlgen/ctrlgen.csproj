@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
+		<!-- Run as dotnet <name>.dll, so no apphost is fetched for the pinned runtime, which a distribution's source-built SDK cannot. -->
+		<UseAppHost>false</UseAppHost>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>disable</Nullable>
+		<RootNamespace>Ctrlgen</RootNamespace>
+		<AssemblyName>ctrlgen</AssemblyName>
+		<InvariantGlobalization>true</InvariantGlobalization>
+		<Version>0.0.0</Version>
+	</PropertyGroup>
+
+	<!-- A release publishes ctrlgen natively, ahead of time and as small as it goes: no stack traces, framework messages by key, and none of the runtime's diagnostics. -->
+	<PropertyGroup Condition="'$(PublishAot)' == 'true'">
+		<UseAppHost>true</UseAppHost>
+		<OptimizationPreference>Size</OptimizationPreference>
+		<StackTraceSupport>false</StackTraceSupport>
+		<UseSystemResourceKeys>true</UseSystemResourceKeys>
+		<EventSourceSupport>false</EventSourceSupport>
+		<DebuggerSupport>false</DebuggerSupport>
+		<MetricsSupport>false</MetricsSupport>
+		<StripSymbols>true</StripSymbols>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="YamlDotNet" Version="16.3.0" />
+	</ItemGroup>
+
+	<!-- The tests check how the C++ is put together, not only what comes out. -->
+	<ItemGroup>
+		<InternalsVisibleTo Include="ctrlgen.tests" />
+	</ItemGroup>
+
+</Project>

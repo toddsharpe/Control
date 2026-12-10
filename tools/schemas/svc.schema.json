@@ -1,0 +1,63 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ctrlgen services file, <name>_svc.yaml",
+  "type": "object",
+  "description": "a services file",
+  "properties": {
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a service",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The service's name, which files name it by."
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+\\.\\d+$",
+            "description": "The IPv4 address its frames go to: a multicast group, or a unicast address one node binds; every service but a shared one has one."
+          },
+          "port": {
+            "type": "integer",
+            "description": "The port its frames go to, a port of its own; every service but a shared one has one."
+          },
+          "max": {
+            "type": "integer",
+            "description": "The most bytes a frame on it may have, its header included."
+          },
+          "shared": {
+            "type": "boolean",
+            "description": "Whether it is shared memory between two nodes of one machine, as a dual-core part's two cores, which keeps the newest frame of the one share it carries in a triple buffer, with no address or port."
+          },
+          "limit": {
+            "type": [
+              "string",
+              "integer"
+            ],
+            "pattern": "^show$",
+            "minimum": 1,
+            "description": "Its link budget, which ctrlgen --budget works out: show to report it, or the bits per second it carries at most, as 10000000 for 10 Mbit/s, which a budget past it fails."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "description": "Every service frames travel on."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "services"
+  ]
+}

@@ -1,0 +1,12 @@
+# A member of every kind: a typedef, an array, an enum and another struct.
+name: pose
+imports:
+  - check_const
+  - units_type
+  - band_enum
+  - pair_struct
+members:
+  - { name: height, type: meters, default: Altitude }
+  - { name: tilt, type: "f32[2]", default: [1, -1] }
+  - { name: level, type: band, default: High }
+  - { name: pair, type: pair }

@@ -1,0 +1,20 @@
+# What the flight computer radios the pad once it is armed: the flight's state and where it is, in a radio packet's 223 bytes, half a period after its telemetry; the pad checks it is heard on every cycle of the count.
+name: fc_radio
+imports:
+  - services_svc
+  - rocket_const
+  - units_type
+  - fc_node
+  - pyro_node
+period: TelemetryPeriod
+phase: TelemetryPeriod / 2
+service: radio
+gates:
+  - flight.radio.enabled
+devices:
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: fc_gnc1.nav.altitude, type: meters }
+  - { name: fc_gnc1.nav.velocity, type: f32 }
+  - { name: fc_gnc1.nav.angle.pitch, type: f32 }
+  - { name: fc_gnc1.nav.angle.yaw, type: f32 }
+  - { name: pyro1.seq.current_state, type: pyro.seq_State }

@@ -1,0 +1,6 @@
+# Doubles a count.
+name: Double
+inputs:
+  - { name: Total, type: u32 }
+outputs:
+  - { name: Doubled, type: u32 }

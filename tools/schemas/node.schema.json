@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ctrlgen node file, <name>_node.yaml",
+  "type": "object",
+  "description": "a node",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The node's name."
+    },
+    "period": {
+      "type": [
+        "number",
+        "string",
+        "boolean"
+      ],
+      "description": "How long each cycle is, in nanoseconds, as 10_000_000 for 100 a second."
+    },
+    "console": {
+      "type": [
+        "boolean",
+        "string"
+      ],
+      "description": "true to send its console on the Telemetry service, or the service it goes on, to whatever outside the model listens."
+    },
+    "commands": {
+      "type": "string",
+      "description": "The commands block it takes, by name."
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The tasks each of its physical nodes runs beside it, each on a clock of its own, sharing with it through triple buffers."
+    },
+    "telemetry": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The telemetry it sends."
+    },
+    "share_tx": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a share entry",
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+          },
+          "share": {
+            "type": "string",
+            "description": "The share, by name."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "node",
+          "share"
+        ]
+      },
+      "description": "The shares it sends, each with the node it goes to, a physical node or one of its tasks."
+    },
+    "share_rx": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a share entry",
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+          },
+          "share": {
+            "type": "string",
+            "description": "The share, by name."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "node",
+          "share"
+        ]
+      },
+      "description": "The shares it receives, each with the node it comes from, a physical node or one of its tasks."
+    },
+    "enums": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "an enum",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The enum's name."
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its members, in ordinal order."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "description": "Its own enums, which every physical node of it shares."
+    },
+    "dispatch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a dispatch's step",
+        "properties": {
+          "machine": {
+            "type": "string",
+            "description": "A machine the node runs, by name."
+          },
+          "calc": {
+            "type": "string",
+            "description": "A calc the step instances, by name."
+          },
+          "name": {
+            "type": "string",
+            "description": "The instance's name, needed to instance a calc twice."
+          },
+          "bind": {
+            "type": "object",
+            "additionalProperties": {},
+            "description": "Each port wired to a field, a list input to a list of them, and each param set to a value."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "The machines and calc instances it runs, in the order each cycle runs them."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "period"
+  ]
+}

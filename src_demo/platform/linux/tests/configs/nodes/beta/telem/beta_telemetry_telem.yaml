@@ -1,0 +1,15 @@
+name: beta_telemetry
+imports:
+  - services_svc
+  - alpha_node
+  - beta_node
+period: 100_000_000
+service: Telemetry
+devices:
+  - include: receipts
+  - { name: count, type: u32 }
+  - { name: watch.current_state, type: beta.watch_State }
+  - { name: alpha1.seq.current_state, type: alpha.seq_State }
+  - { name: rx.alpha1.alpha_to_beta.count, type: u32 }
+  - { name: rx.alpha1.alpha_to_beta.time, type: i64 }
+  - { name: rx.alpha1.alpha_to_beta.stamp, type: i64 }

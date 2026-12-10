@@ -1,0 +1,10 @@
+# The pad's word to fc1, every cycle of its own: armed, counting down, light the engine, or a countdown aborted.
+name: pad_to_fc
+imports:
+  - services_svc
+period: 100_000_000
+devices:
+  - { name: launch.armed, type: bool }
+  - { name: launch.counting, type: bool }
+  - { name: launch.ignite, type: bool }
+  - { name: launch.abort, type: bool }

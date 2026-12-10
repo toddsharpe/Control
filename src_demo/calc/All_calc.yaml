@@ -1,0 +1,6 @@
+# Whether every flag it reads is true, as many as each instance wires to it, such as each motor's health.
+name: All
+inputs:
+  - { name: Flags, type: "bool[]" }
+outputs:
+  - { name: Result, type: bool }

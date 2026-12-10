@@ -1,0 +1,25 @@
+# What each motor controller reports, ten times a second, to whatever listens outside the model.
+name: motor_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - fc_node
+  - motor_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: drive.current_state, type: motor.drive_State }
+  - { name: drive.current_phase, type: motor.drive_Phase }
+  - { name: axis.position, type: f32 }
+  - { name: axis.velocity, type: f32 }
+  - { name: axis.current, type: f32 }
+  - { name: axis.homed, type: bool }
+  - { name: axis.is_healthy, type: bool }
+  - { name: fc1.gnc.gimbal.pitch, type: f32 }
+  - { name: fc1.gnc.gimbal.yaw, type: f32 }
+  - { name: fc1.flight.current_state, type: fc.flight_State }
+  - { name: rx.fc1.fc_to_motor.count, type: u32 }
+  - { name: rx.rejected, type: u32 }
+  - { name: cycle.control_time, type: i64 }
+  - { name: cycle.skipped_cycles, type: u32 }
+  - { name: cycle.max_cycle_time, type: i64 }

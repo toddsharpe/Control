@@ -1,0 +1,4 @@
+# What every node's telemetry starts with: the frames it turned away.
+name: receipts
+devices:
+  - { name: rx.rejected, type: u32 }
