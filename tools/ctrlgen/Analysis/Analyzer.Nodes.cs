@@ -20,7 +20,7 @@ public sealed partial class Analyzer
 				_d.Error(d.Location, first.Task || d.Task ? $"'{d.Name}' names both a node and a task, the first at {first.Location}" : $"node '{d.Name}' is defined twice, first at {first.Location}");
 				continue;
 			}
-			if (d.Name is "Calc" or "Message" or "Command" or "Service" or "Program" or "Rx")
+			if (d.Name is "Calc" or "Message" or "Command" or "Service" or "Program" or "rx")
 			{
 				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own, {d.Name}");
 				continue;
@@ -119,7 +119,7 @@ public sealed partial class Analyzer
 			_model.Nodes[i].Index = i;
 	}
 
-	//Makes each task a node lists run beside every physical node of it, as if written out, named for both, as fc1.FcCtrl; a task runs beside one node.
+	//Makes each task a node lists run beside every physical node of it, as if written out, named for both, as fc1.fc_ctrl; a task runs beside one node.
 	private void Tasks()
 	{
 		foreach (NodeDefinition definition in _model.Definitions.Where(i => !i.Task))

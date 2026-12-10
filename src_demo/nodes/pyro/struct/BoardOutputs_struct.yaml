@@ -1,5 +1,0 @@
-# What the pyro board's hardware is driven to each cycle, which the board's own Write takes: the arming relay and the igniter's switch.
-name: BoardOutputs
-members:
-  - { name: Arm, type: bool }
-  - { name: Fire, type: bool }

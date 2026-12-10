@@ -16,7 +16,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Its name, dotted to nest it, as Nav.Altitude."
+            "description": "Its name, dotted to nest it, as nav.altitude."
           },
           "type": {
             "type": "string",

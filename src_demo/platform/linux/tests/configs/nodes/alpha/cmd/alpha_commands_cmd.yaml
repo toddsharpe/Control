@@ -1,0 +1,10 @@
+name: alpha_commands
+imports:
+  - services_svc
+  - band_enum
+service: Commands
+commands:
+  - { name: cmd.go, type: bool }
+  - { name: cmd.gain, type: f32, default: 1 }
+  - { name: cmd.offset, type: i16 }
+  - { name: cmd.band, type: band, default: Mid }

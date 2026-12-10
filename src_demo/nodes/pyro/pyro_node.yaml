@@ -4,21 +4,21 @@ imports:
   - services_svc
 period: 20_000_000
 console: telem_general
-commands: PyroCommands
+commands: pyro_commands
 telemetry:
-  - PyroTelemetry
+  - pyro_telemetry
 share_tx:
-  - { node: fc1, share: Pyro_to_Fc }
+  - { node: fc1, share: pyro_to_fc }
 share_rx:
-  - { node: fc1, share: Fc_to_Pyro }
+  - { node: fc1, share: fc_to_pyro }
 dispatch:
-  - machine: Seq
-  # The board's hardware: read first each cycle, latched, then driven with what the Seq machine decided.
+  - machine: seq
+  # The board's hardware: read first each cycle, latched, then driven with what the seq machine decided.
   - calc: BoardRead
   - calc: Latch
     bind:
-      Continuity: Board.In.Continuity
+      Continuity: board.in.continuity
   - calc: BoardWrite
     bind:
-      Arm: Seq.Igniter.Arm
-      Fire: Seq.Igniter.Fire
+      Arm: seq.igniter.arm
+      Fire: seq.igniter.fire

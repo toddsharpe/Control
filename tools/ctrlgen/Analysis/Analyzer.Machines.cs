@@ -83,7 +83,7 @@ public sealed partial class Analyzer
 				{
 					if (node.Machines.Any(i => i.Name == m.Name))
 						_d.Error(m.Location, $"{node.Name} has two machines named '{m.Name}'");
-					else if (_model.Find(m.Name) != null || m.Name == "Rx" || m.Name == Node.CycleGroup)
+					else if (_model.Find(m.Name) != null || m.Name == "rx" || m.Name == Node.CycleGroup)
 						_d.Error(m.Location, $"machine '{m.Name}' would put its fields under a name {node.Name} already uses for a node's");
 					else if (m.Trace && node.Host != null)
 						_d.Error(m.Location, $"machine '{m.Name}' traces, printing each cycle, but {node.Name} is a task, which may run in an interrupt where nothing prints; trace it on a node");
@@ -106,11 +106,11 @@ public sealed partial class Analyzer
 	{
 		foreach ((MachineDecl m, Machine machine) in _running)
 		{
-			machine.CurrentState = AddMachineField(machine, "CurrentState", new DataType(machine.States), m.Location);
-			machine.PreviousState = AddMachineField(machine, "PreviousState", new DataType(machine.States), m.Location);
-			machine.StateEntryTime = AddMachineField(machine, "StateEntryTime", DataType.I64, m.Location);
+			machine.CurrentState = AddMachineField(machine, "current_state", new DataType(machine.States), m.Location);
+			machine.PreviousState = AddMachineField(machine, "previous_state", new DataType(machine.States), m.Location);
+			machine.StateEntryTime = AddMachineField(machine, "state_entry_time", DataType.I64, m.Location);
 			if (machine.Phases != null)
-				machine.CurrentPhase = AddMachineField(machine, "CurrentPhase", new DataType(machine.Phases), m.Location);
+				machine.CurrentPhase = AddMachineField(machine, "current_phase", new DataType(machine.Phases), m.Location);
 
 			foreach (StateDecl s in m.States)
 			{
@@ -122,7 +122,7 @@ public sealed partial class Analyzer
 				{
 					if (machine.Blocks.Any(i => i.Block == block) || !CheckIdentifier(block, phase.Location, "block name"))
 						continue;
-					machine.Blocks.Add((block, AddMachineField(machine, $"Enabled.{block}", DataType.Bool, phase.Location)));
+					machine.Blocks.Add((block, AddMachineField(machine, $"enabled.{block}", DataType.Bool, phase.Location)));
 				}
 			}
 
@@ -145,8 +145,8 @@ public sealed partial class Analyzer
 					machine.Outputs.Add(AddMachineField(machine, f.Name, type, f.Location, value));
 			}
 
-			machine.Tick = AddMachineField(machine, "Tick", DataType.U32, m.Location);
-			machine.Pending = AddMachineField(machine, "Pending", new DataType(machine.Commands), m.Location);
+			machine.Tick = AddMachineField(machine, "tick", DataType.U32, m.Location);
+			machine.Pending = AddMachineField(machine, "pending", new DataType(machine.Commands), m.Location);
 		}
 	}
 

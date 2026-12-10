@@ -46,7 +46,7 @@ public class LoaderTest
 		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch: [{ calc: W }]\n");
 		Write("calc/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho 'outputs:'\nfor i in 0 1 2; do echo \"  - { name: Ch$i.Fired, type: bool }\"; done\necho \"  - { name: In.$(basename \"$PWD\"), type: bool }\"\n", true);
 		Diagnostics diagnostics = new();
-		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEqual(new[] { "Ch0.Fired", "Ch1.Fired", "Ch2.Fired", "In.calc" }, result.Model.Nodes[0].Own.Select(i => i.Name).ToArray());
 		Assert.IsTrue(File.Exists(Path.Combine(_dir, "out", "configs", "calc", "W_calc.yaml")));
@@ -67,13 +67,13 @@ public class LoaderTest
 		Diagnostics diagnostics = new();
 		CollectionAssert.AreEquivalent(new[] { "t_manifest.yaml", "a_node.yaml", "W_calc.yaml", "k_const.yaml" }, Read("t_manifest.yaml", diagnostics));
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
-		Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		StringAssert.Contains(diagnostics.Errors.Single().Message, "constant 'G' is declared in");
 		StringAssert.Contains(diagnostics.Errors.Single().Message, "k_const.yaml, which this file does not import; add k_const to its imports");
 
 		diagnostics = new();
 		Write("calc/W_calc.yaml", "name: W\nimports: [k_const]\noutputs: [{ name: X, type: f32, default: G }]\n");
-		Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 	}
 
@@ -155,7 +155,7 @@ public class LoaderTest
 		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\nshare_rx: [{ node: a1, share: a_to_b }]\n");
 		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: b }]\n");
 		Diagnostics diagnostics = new();
-		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEqual(new[] { "X", "Z" }, result.Model.Find("a1").Own.Select(i => i.Name).ToArray());
 		CollectionAssert.AreEqual(new[] { "a1.At", "a1.a_to_b" }, result.Model.Messages.Select(i => i.FullName).ToArray());
@@ -164,11 +164,11 @@ public class LoaderTest
 
 		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\ntelemetry: [At]\nshare_rx: [{ node: a1, share: a_to_b }]\n");
 		diagnostics = new();
-		Generator.Run(Files, "t_manifest.yaml", "T", Generator.DefaultMtu, diagnostics);
+		Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message == "telemetry 'At' would be nodes/b/telem/At_telem.yaml or telem/At_telem.yaml or imports/At_telem.yaml, and there is none of them"), string.Join("\n", diagnostics.Errors));
 
 		diagnostics = new();
-		result = Generator.Standalone(Files, "nodes/a/a_node.yaml", "T", Generator.DefaultMtu, diagnostics);
+		result = Generator.Standalone(Files, "nodes/a/a_node.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEquivalent(new[] { "t/message/At.h", "t/message/a_to_b.h", "t/calc/W.h" }, result.Files.Keys.ToArray());
 		StringAssert.Contains(result.Files["t/calc/W.h"], "float& X;");
@@ -183,7 +183,7 @@ public class LoaderTest
 		Write("share/b_to_a_share.yaml", "not: [yaml\n");
 		Write("share/a_to_a_share.yaml", "name: a_to_a\nimports: [services_svc, k_const, units_type]\nperiod: Every\nservice: S\ndevices: [{ name: Height, type: Meters }]\n");
 		Diagnostics diagnostics = new();
-		GeneratorResult result = Generator.Standalone(Files, "share/a_to_a_share.yaml", "T", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Standalone(Files, "share/a_to_a_share.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEqual(new[] { "t/message/a_to_a.h" }, result.Files.Keys.ToArray());
 		CollectionAssert.AreEquivalent(new[] { "a_to_a_share.yaml", "services_svc.yaml", "k_const.yaml", "units_type.yaml" }, Read("share/a_to_a_share.yaml", new Diagnostics()));
@@ -192,7 +192,7 @@ public class LoaderTest
 		Write("telem/At_telem.yaml", "name: At\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: X, type: f32 }]\n");
 		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32 }]\n");
 		diagnostics = new();
-		result = Generator.Standalone(Files, "node/a_node.yaml", "T", Generator.DefaultMtu, diagnostics);
+		result = Generator.Standalone(Files, "node/a_node.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEquivalent(new[] { "t/message/At.h", "t/calc/W.h" }, result.Files.Keys.ToArray());
 	}

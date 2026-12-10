@@ -1,7 +1,7 @@
 #include "demo/calc/Fresh.h"
 
-template <Demo::Calc::Fresh::Params param>
-void Demo::Calc::Fresh::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
+template <demo::Calc::Fresh::Params param>
+void demo::Calc::Fresh::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
 {
 	/*
 	 * Step 1: Heard once at least, and the last frame no older than the instance allows.

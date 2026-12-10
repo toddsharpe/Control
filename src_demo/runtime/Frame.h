@@ -168,8 +168,8 @@ namespace Control
 	template <typename T_receipt>
 	inline void Received(const uint8_t* const frame, T_receipt& receipt, const nano_t now)
 	{
-		receipt.Count++;
-		receipt.Time = now;
-		receipt.Stamp = GetStamp(frame);
+		receipt.count++;
+		receipt.time = now;
+		receipt.stamp = GetStamp(frame);
 	}
 }

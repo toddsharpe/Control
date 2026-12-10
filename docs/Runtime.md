@@ -9,7 +9,7 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 |---|---|
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
-| `Cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
+| `cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
 | `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
@@ -23,7 +23,7 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport, T_links>`, which runs a generated node on a link and, when it runs tasks, their links, starting its calc instances' `Init`s when it is made; and `NoLinks`, the links of a node running none |
 | `NodeList.h` | `NodeList`, a model's nodes as one type, which code generic over every node can walk |
 | `TripleBuffer.h` | the `TripleBuffer` concept, which each platform's triple buffer meets, `Copy`, which copies a field into or out of a slot, an array element by element, `stamped_t`, a share's slot, its devices and when they were published, and `Taken`, which counts a slot in |
-| `Task.h` | `Task<T_task, T_links>`, which runs a generated task a cycle at a time on its node's links, and `TaskList`, a node's tasks as one type, which a platform's `main` walks |
+| `Task.h` | `Task<t_task, T_links>`, which runs a generated task a cycle at a time on its node's links, and `TaskList`, a node's tasks as one type, which a platform's `main` walks |
 | `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, skipping the periods an overrun ran into, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
 
 ## Concepts, not base classes
@@ -58,23 +58,23 @@ simulated time, so a run repeats exactly. Nothing a node runs on a board include
 compiles, and cycles them in the order given.
 
 ```cpp
-bus_t::Port fc_port = bus.Attach(Demo::fc1::INDEX, Demo::fc1::LISTENS);   // subscribed to fc's services
-Demo::fc1::Links<Control::Linux::TripleBuffer> fc_links;                  // between fc1 and its task
-auto fc = Control::MakeNode<Demo::fc1::Node>(fc_port, fc_links);          // Control::Node<Demo::fc1::Node, bus_t::Port, ...>
-auto ctrl = Control::MakeTask<Demo::fc1::FcCtrl::Task>(fc_links);         // a runner of its own, at 1 kHz
-auto pyro = Control::MakeNode<Demo::pyro1::Node>(pyro_port);
+bus_t::Port fc_port = bus.Attach(demo::fc1::INDEX, demo::fc1::LISTENS);   // subscribed to fc's services
+demo::fc1::Links<Control::Linux::TripleBuffer> fc_links;                  // between fc1 and its task
+auto fc = Control::MakeNode<demo::fc1::Node>(fc_port, fc_links);          // Control::Node<demo::fc1::Node, bus_t::Port, ...>
+auto ctrl = Control::MakeTask<demo::fc1::fc_ctrl::Task>(fc_links);         // a runner of its own, at 1 kHz
+auto pyro = Control::MakeNode<demo::pyro1::Node>(pyro_port);
 Sim::Simulate(60 * Control::SECOND, operate, fc, ctrl, pyro);
 ```
 
 ## A node's cycle
 
-`Control::Node<Demo::fc1::Node, T_transport>` holds the node's `State`, its `Inputs`, its `Memory`, what each
+`Control::Node<demo::fc1::Node, T_transport>` holds the node's `State`, its `Inputs`, its `Memory`, what each
 calc instance keeps, and its `Views`, and counts its cycles. Its `State`, `Inputs` and `Views` are static and
 `constinit`, so its `Views` are bound as the program compiles, with no guard or startup code, and every node of one
 type shares them, so a program runs one node of a type at a time, and none is copied. Each cycle:
 
-1. stamps the cycle with its time in `Cycle.ControlTime`, and adds the periods between it and the last cycle's to
-   `Cycle.SkippedCycles`
+1. stamps the cycle with its time in `cycle.control_time`, and adds the periods between it and the last cycle's to
+   `cycle.skipped_cycles`
 2. takes in every waiting frame through the generated `Receive`, which hands it to the handler of the service it
    came in on, then, when it runs tasks, the newest of what each put in a triple buffer for it
 3. runs each machine and calc instance in the order the node's dispatch lists them, a gated instance only while
@@ -100,19 +100,19 @@ Every physical node holds three fields the runtime writes, which a telemetry car
 
 | Field | Type | |
 |---|---|---|
-| `Cycle.ControlTime` | `i64` | the time the cycle runs at: its wakeup quantized to the period, 100 ms, not the 103 ms it woke at |
-| `Cycle.SkippedCycles` | `u32` | the periods with no cycle since the first: at a 100 ms period, a cycle at 400 ms after one at 100 ms adds 2 |
-| `Cycle.MaxCycleTime` | `i64` | the longest a cycle has taken, from its wakeup until its sends and publishes were done |
+| `cycle.control_time` | `i64` | the time the cycle runs at: its wakeup quantized to the period, 100 ms, not the 103 ms it woke at |
+| `cycle.skipped_cycles` | `u32` | the periods with no cycle since the first: at a 100 ms period, a cycle at 400 ms after one at 100 ms adds 2 |
+| `cycle.max_cycle_time` | `i64` | the longest a cycle has taken, from its wakeup until its sends and publishes were done |
 
 `Pace` runs each cycle at its wakeup quantized to the period, so every runner on a host
 shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late. It times
 each cycle from its wakeup and hands the time to the node's `Took`, which keeps the longest. A simulation never
-waits, so it leaves `Cycle.MaxCycleTime` 0, and cycles every period, so it skips none. A task keeps no figures,
+waits, so it leaves `cycle.max_cycle_time` 0, and cycles every period, so it skips none. A task keeps no figures,
 since it sends no telemetry of its own.
 
 ## A task's cycle
 
-`Control::Task<Demo::fc1::FcCtrl::Task, T_links>` holds the task's `State`, `Inputs`, `Memory` and `Views` and counts its
+`Control::Task<demo::fc1::fc_ctrl::Task, T_links>` holds the task's `State`, `Inputs`, `Memory` and `Views` and counts its
 cycles, sharing with its node only through the links both are given: the node's generated `Links`, a triple buffer
 per share between them. Each cycle it takes the newest of what its node published, runs its dispatch, and publishes
 each share its node takes on that share's cycles, each through the share's view in its `Views`, as its node's frames
@@ -120,11 +120,11 @@ go. Nothing in the generated code waits, prints or allocates, so whatever the pl
 with can run it, a thread on Linux or a timer's interrupt on a board:
 
 ```cpp
-Demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;
-auto fc1 = Control::MakeNode<Demo::fc1::Node>(transport, links);
-auto ctrl = Control::MakeTask<Demo::fc1::FcCtrl::Task>(links);
+demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;
+auto fc1 = Control::MakeNode<demo::fc1::Node>(transport, links);
+auto ctrl = Control::MakeTask<demo::fc1::fc_ctrl::Task>(links);
 
-extern "C" void TIM2_IRQHandler()       // at 1 kHz, Demo::fc1::FcCtrl::Task::PERIOD
+extern "C" void TIM2_IRQHandler()       // at 1 kHz, demo::fc1::fc_ctrl::Task::PERIOD
 {
 	TIM2->SR = 0;
 	ctrl.Cycle(now);
@@ -138,7 +138,7 @@ cycles: the reader of a field may lag its writer by a cycle, as a share between 
 ## Commanding a node
 
 ```cpp
-Control::SendCommand<Demo::pad1::Command::Cmd_Arm>(transport, true, now);
+Control::SendCommand<demo::pad1::Command::cmd_arm>(transport, true, now);
 ```
 
 The tag carries the node's name, its commands service, the command's CRC-32 and its type, so a value of the wrong type

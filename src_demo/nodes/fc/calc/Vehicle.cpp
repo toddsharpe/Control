@@ -62,14 +62,14 @@ namespace
 	}
 }
 
-void Demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
+void demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 
 	/*
 	 * Step 1: Light the engine once the pyro board reports its igniter fired, the rocket leaving the pad with a little yaw.
 	 */
-	if (!self.Lit && in.pyro1.Igniter.Fired)
+	if (!self.Lit && in.pyro1.igniter.fired)
 	{
 		self.Lit = true;
 		self.Burn = BURN;
@@ -82,7 +82,7 @@ void Demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self,
 	const float before = self.Velocity;
 	const bool thrusting = self.Burn > 0.0f;
 	const bool flying = self.Altitude > 0.0f || thrusting;
-	const bool chute = in.Flight.CurrentState == fc::Flight_State::Descent || in.Flight.CurrentState == fc::Flight_State::Landed;
+	const bool chute = in.flight.current_state == fc::flight_State::Descent || in.flight.current_state == fc::flight_State::Landed;
 	if (thrusting)
 	{
 		self.Velocity += THRUST * dt;
@@ -106,7 +106,7 @@ void Demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self,
 	/*
 	 * Step 3: Turn each axis by where its motor actually holds the gimbal while the engine thrusts, and let the air damp it after.
 	 */
-	const float gimbal[2] = { in.motor1.Axis.Position, in.motor2.Axis.Position };
+	const float gimbal[2] = { in.motor1.axis.position, in.motor2.axis.position };
 	for (int axis = 0; axis < 2; axis++)
 	{
 		if (thrusting)
@@ -120,9 +120,9 @@ void Demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self,
 	 * Step 4: Read the sensors off the flight, the accelerometer feeling thrust and drag but not gravity's pull.
 	 */
 	const float accel = flying ? (self.Velocity - before) / dt : 0.0f;
-	out.Baro.Altitude = self.Altitude;
-	out.Baro.Pressure = pressure(self.Altitude);
-	out.Imu.Accel[2] = accel + G;
-	out.Imu.Gyro[0] = self.Rate[0];
-	out.Imu.Gyro[1] = self.Rate[1];
+	out.baro.altitude = self.Altitude;
+	out.baro.pressure = pressure(self.Altitude);
+	out.imu.accel[2] = accel + G;
+	out.imu.gyro[0] = self.Rate[0];
+	out.imu.gyro[1] = self.Rate[1];
 }

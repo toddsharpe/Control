@@ -13,7 +13,7 @@ public class StandaloneTest
 		("k_const.yaml", "constants:\n  Every: 20_000_000\n"),
 		("Seq_sm.yaml", "name: Seq\nstates: [{ name: Go }]\n"),
 		("P_calc.yaml", "name: P\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Height, type: Meters }\n"),
-		Harness.Telem("At", "Every * 5", "{ name: Mode, type: a.Mode }, { name: Height, type: Meters }, { name: Seq.CurrentState, type: a.Seq_State }, { name: Rx.Rejected, type: u32 }"),
+		Harness.Telem("At", "Every * 5", "{ name: Mode, type: a.Mode }, { name: Height, type: Meters }, { name: Seq.current_state, type: a.Seq_State }, { name: rx.rejected, type: u32 }"),
 		Harness.Share("a_to_b", "Every", "{ name: Height, type: Meters }"),
 		("a_cmd.yaml", "name: a\nservice: C\ncommands:\n  - { name: Cmd.Mode, type: a.Mode, default: Run }\n  - { name: Cmd.Floor, type: Meters, default: 2 }\n"));
 
@@ -27,14 +27,14 @@ public class StandaloneTest
 	[TestMethod]
 	public void EachDeviceIsTypedSoAFrameIsItsFilesWhicheverNodeSendsIt()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [Health]\n", "telemetry: [Health]\n", Harness.Telem("Health", "100_000_000", "{ name: Rx.Rejected, type: u32 }")));
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [Health]\n", "telemetry: [Health]\n", Harness.Telem("Health", "100_000_000", "{ name: rx.rejected, type: u32 }")));
 		MessageDefinition health = result.Model.MessageDefinitions.Single();
 		Assert.IsTrue(result.Model.Messages.All(i => i.Definition == health));
-		Assert.AreEqual("u32:Rx.Rejected", health.Schema);
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct Health : ::T::Message::Health");
-		StringAssert.Contains(result.Files["t/b1/Specs.h"], "struct Health : ::T::Message::Health");
-		StringAssert.Contains(result.Files["t/message/Health.h"], "uint32_t Rejected = 0u;");
-		StringAssert.Contains(result.Files["t/message/Health.h"], "function(self.Rx.Rejected);");
+		Assert.AreEqual("u32:rx.rejected", health.Schema);
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct Health : ::t::Message::Health");
+		StringAssert.Contains(result.Files["t/b1/Specs.h"], "struct Health : ::t::Message::Health");
+		StringAssert.Contains(result.Files["t/message/Health.h"], "uint32_t rejected = 0u;");
+		StringAssert.Contains(result.Files["t/message/Health.h"], "function(self.rx.rejected);");
 
 		Harness.Fails("device 'Count' has no type; a telemetry or share gives each device its type and name, so the file stands alone", Sharing("{ name: Count }"));
 		Harness.Fails("'default' is not one of a device's properties: name, type", Sharing("{ name: Count, type: u8, default: 3 }"));
@@ -64,7 +64,7 @@ public class StandaloneTest
 	{
 		Harness.Fails("device 'Each.Count' starts with Each, which its header names the function walking the devices", Sharing("{ name: Each.Count, type: u8 }"));
 		Harness.Fails("telemetry 'Payload' takes the name its header gives the struct of its devices", Harness.Model("telemetry: [Payload]\n", Harness.Telem("Payload", "20_000_000", "{ name: Count, type: u8 }")));
-		Harness.Fails("device 'Receipt.Count' starts with Receipt, which its header's Outputs names the receipt a receiver counts it in by", Sharing("{ name: Receipt.Count, type: u8 }"));
+		Harness.Fails("device 'Receipt.count' starts with Receipt, which its header's Outputs names the receipt a receiver counts it in by", Sharing("{ name: Receipt.count, type: u8 }"));
 		Harness.Fails("telemetry 'Inputs' takes the name its header gives a view of it", Harness.Model("telemetry: [Inputs]\n", Harness.Telem("Inputs", "20_000_000", "{ name: Count, type: u8 }")));
 		Harness.Fails("a_to_b carries 'Baro' and 'Baro.Altitude', so one is a field and also the group holding the other", Sharing("{ name: Baro.Altitude, type: f32 }, { name: Baro, type: f32 }"));
 		Harness.Fails("commands 'a' list 'Cmd.Go' twice", Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }, { name: Cmd.Go, type: bool }]\n")));
@@ -86,10 +86,10 @@ public class StandaloneTest
 		string at = whole.Files["t/message/At.h"];
 		StringAssert.Contains(at, "#include \"t/Types.h\"\n#include \"t/a/Types.h\"");
 		StringAssert.Contains(at, "static constexpr Control::nano_t PERIOD = 100000000;");
-		StringAssert.Contains(at, "::T::a::Seq_State CurrentState = ::T::a::Seq_State::Go;");
+		StringAssert.Contains(at, "::t::a::Seq_State current_state = ::t::a::Seq_State::Go;");
 		StringAssert.Contains(at, "static_assert(Control::WIRE_SIZE<At::Payload> == 16, \"ctrlgen and Control::Put disagree on At::Payload\");");
-		StringAssert.Contains(whole.Files["t/a1/Specs.h"], "struct Cmd_Floor : ::T::Command::a::Cmd_Floor");
-		StringAssert.Contains(whole.Files["t/command/a.h"], "using type = ::T::Meters;");
+		StringAssert.Contains(whole.Files["t/a1/Specs.h"], "struct Cmd_Floor : ::t::Command::a::Cmd_Floor");
+		StringAssert.Contains(whole.Files["t/command/a.h"], "using type = ::t::Meters;");
 	}
 
 	[TestMethod]

@@ -20,6 +20,6 @@ namespace Program
 	 */
 	inline void Simulate(const Control::nano_t duration)
 	{
-		Demo::Fly(duration);
+		demo::Fly(duration);
 	}
 }

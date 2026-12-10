@@ -27,14 +27,14 @@ public class EnumTest
 		Assert.AreSame(band, result.Model.Find("a1").Find("Cmd.Band").Type.Enum);
 		Assert.AreEqual(0, (int)result.Model.Find("x1").Find("Level").Default.Elements[0]);
 		Assert.AreEqual("e:[Low|Mid|High]:Band;Band:Level", result.Model.Messages.Single(i => i.FullName == "x1.At").Schema);
-		StringAssert.Contains(result.Files["t/Types.h"], "namespace T\n{");
+		StringAssert.Contains(result.Files["t/Types.h"], "namespace t\n{");
 		StringAssert.Contains(result.Files["t/Types.h"], "enum class Band : uint32_t");
 		StringAssert.Contains(result.Files["t/Types.h"], "constexpr const char* to_str(const Band value)\n\t{\n\t\tconstexpr const char* NAMES[] = { \"Low\", \"Mid\", \"High\" };\n\t\tconst uint32_t ordinal = static_cast<uint32_t>(value);\n\t\treturn ordinal < 3 ? NAMES[ordinal] : \"?\";\n\t}");
 		Assert.IsFalse(result.Files["t/Types.h"].Contains("Band_NAMES"));
-		StringAssert.Contains(result.Files["t/a1/State.h"], "offsetof(State, Level), Control::OrdinalName<::T::Band> }");
-		StringAssert.Contains(result.Files["t/calc/C.h"], "::T::Band& Level;");
-		StringAssert.Contains(result.Files["t/calc/C.h"], "::T::Band Start = ::T::Band::Mid;");
-		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::T::Calc::C::Run<::T::Calc::C::Params{ ::T::Band::Low }>(");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "offsetof(State, Level), Control::OrdinalName<::t::Band> }");
+		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band& Level;");
+		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band Start = ::t::Band::Mid;");
+		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::t::Calc::C::Run<::t::Calc::C::Params{ ::t::Band::Low }>(");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"enums\": \\[\\s*\\{\\s*\"name\": \"Band\",\\s*\"members\": \\[\\s*\"Low\""));
 	}
 
@@ -68,8 +68,8 @@ public class EnumTest
 		static (string, string)[] Sharing(string text) => Model("share_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\n", ("M_sm.yaml", text), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }"));
 		GeneratorResult result = Harness.Clean(Sharing(machine));
 		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = ::T::Band::High;");
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.Level != ::T::Band::Low");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = ::t::Band::High;");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.Level != ::t::Band::Low");
 
 		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Sharing(machine.Replace("Level != Low", "Level > Low")));
 		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Sharing(machine.Replace("b1.Seen == true", "b1.Seen <= true")));

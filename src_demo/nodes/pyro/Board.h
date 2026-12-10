@@ -5,7 +5,7 @@
 /**
  * The pyro board's hardware as its calcs reach it, which each platform's boards/pyro defines: a simulated board on Linux, the board's drivers on the STM32H7.
  */
-namespace Demo::Board
+namespace demo::Board
 {
 	/**
 	 * Reads the board's hardware.
@@ -14,7 +14,7 @@ namespace Demo::Board
 	 *
 	 * @return true when the reading is this cycle's.
 	 */
-	bool Read(BoardInputs& in);
+	bool Read(board_inputs& in);
 
 	/**
 	 * Drives the board's hardware.
@@ -23,5 +23,5 @@ namespace Demo::Board
 	 *
 	 * @return true when it was driven.
 	 */
-	bool Write(const BoardOutputs& out);
+	bool Write(const board_outputs& out);
 }

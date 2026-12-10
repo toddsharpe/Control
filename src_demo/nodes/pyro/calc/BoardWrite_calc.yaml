@@ -1,7 +1,7 @@
-# Drives the board's hardware through the board's own Write with what the node decided: a sink, writing no field, whose code hands Write a BoardOutputs; a node runs it last, and its Init drives the board safe before the first cycle.
+# Drives the board's hardware through the board's own Write with what the node decided: a sink, writing no field, whose code hands Write a board_outputs; a node runs it last, and its Init drives the board safe before the first cycle.
 name: BoardWrite
 imports:
-  - BoardOutputs_struct
+  - board_outputs_struct
 init: true
 inputs:
   - { name: Arm, type: bool }

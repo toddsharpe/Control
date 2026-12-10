@@ -25,7 +25,7 @@ public sealed partial class Analyzer
 	private static readonly HashSet<string> CalcReserved = new() { "Inputs", "Outputs", "State", "Params", "Init", "Run" };
 
 	//The fields every machine writes under its name, which no output may be called.
-	private static readonly HashSet<string> MachineReserved = new() { "CurrentState", "PreviousState", "StateEntryTime", "CurrentPhase", "Enabled", "Tick", "Pending" };
+	private static readonly HashSet<string> MachineReserved = new() { "current_state", "previous_state", "state_entry_time", "current_phase", "enabled", "tick", "pending" };
 
 	//The names the model's own generated code holds, which no enum, typedef or struct of the model's may take.
 	private static readonly HashSet<string> ModelReserved = new() { "to_str", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "Service", "Calc", "Message", "Command" };
@@ -233,16 +233,16 @@ public sealed partial class Analyzer
 	//The nearest field of a node to a name that is none, as an error's last words.
 	private static string Suggest(string name, Node node) => Spelling.Suggest(name, node.Fields.Select(i => i.Name));
 
-	//Checks a field or command name, whose first part may not be Rx, Cycle, a physical node's name or a machine's; a node's name may begin one, since the node's namespace and the field never meet.
+	//Checks a field or command name, whose first part may not be rx, cycle, a physical node's name or a machine's; a node's name may begin one, since the node's namespace and the field never meet.
 	private bool CheckTopLevel(Node node, string name, Location location, string what)
 	{
 		if (!CheckPath(name, location, $"{what} name"))
 			return false;
 
 		string first = name.Split('.')[0];
-		if (first == "Rx")
+		if (first == "rx")
 		{
-			_d.Error(location, $"'Rx' holds {node.Name}'s receive counts; name the {what} something else");
+			_d.Error(location, $"'rx' holds {node.Name}'s receive counts; name the {what} something else");
 			return false;
 		}
 		if (first == Node.CycleGroup)
@@ -292,7 +292,7 @@ public sealed partial class Analyzer
 		return (long)period;
 	}
 
-	//A type a file that stands alone names, a node's enum by its node, as Fc.Flight_State, since a physical node's name needs the manifest.
+	//A type a file that stands alone names, a node's enum by its node, as fc.flight_State, since a physical node's name needs the manifest.
 	private DataType ResolveDefined(TypeRef t, string what, bool list = false)
 	{
 		int dot = t.Name.IndexOf('.');

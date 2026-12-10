@@ -34,8 +34,8 @@ public class CalcTest
 		Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, prev: true }]\noutputs: [{ name: X, type: bool }]\n")));
 		Harness.Fails("calc 'C' reads 'Count' with prev, but on a1 it is written before C runs", After(("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, prev: true }]\noutputs: [{ name: X, type: bool }]\n")));
 		Harness.Fails("calc 'C' reads 'Cmd.Go' with prev, but on a1 it is written before C runs", Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Cmd.Go, type: bool, prev: true }]\noutputs: [{ name: X, type: bool }]\n"), ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
-		Harness.Fails("calc 'C' reads 'M.CurrentState', which machine M writes later in a1's cycle", Harness.Model("dispatch: [{ calc: C }, { machine: M }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
-		Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.CurrentState, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
+		Harness.Fails("calc 'C' reads 'M.current_state', which machine M writes later in a1's cycle", Harness.Model("dispatch: [{ calc: C }, { machine: M }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.current_state, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
+		Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.current_state, type: a.M_State }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S }]\n")));
 	}
 
 	[TestMethod]
@@ -70,22 +70,22 @@ public class CalcTest
 	[TestMethod]
 	public void ACalcTwoNodesInstanceIsEachOnesOwnWithOneHeader()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", "dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Rx.Rejected, type: u32 }]\noutputs: [{ name: Level, type: u32 }]\nstate: [{ name: Last, type: u32 }]\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", "dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: rx.rejected, type: u32 }]\noutputs: [{ name: Level, type: u32 }]\nstate: [{ name: Last, type: u32 }]\n")));
 		Calc calc = result.Model.Calcs.Single(i => i.Name == "C");
 		CollectionAssert.AreEqual(new[] { "a1", "b1" }, calc.Uses.Select(i => i.Node.Name).ToArray());
 		Assert.AreSame(calc.Uses[1], result.Model.Find("b1").Find("Level").Calc);
 		Assert.AreEqual(1, result.Files.Keys.Count(i => i.StartsWith("t/calc/C")));
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "::T::Calc::C::Run(views.C_in, views.C_out, memory.C, cycle);");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "::t::Calc::C::Run(views.C_in, views.C_out, memory.C, cycle);");
 	}
 
 	[TestMethod]
 	public void APhaseGatesTheCalcsItNamesAndAnyOtherNameIsAFlagSomethingReads()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.Enabled.slow, type: bool }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A, slow] }\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: M.enabled.slow, type: bool }]\noutputs: [{ name: X, type: bool }]\n"), ("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [A, slow] }\n")));
 		Node a = result.Model.Find("a1");
 		CalcUse gated = a.Calcs.Single(i => i.Calc.Name == "A");
 		Assert.AreEqual("M", gated.Gate.Name);
-		Assert.AreEqual("M.Enabled.A", gated.Flag.Name);
+		Assert.AreEqual("M.enabled.A", gated.Flag.Name);
 		Assert.IsNull(a.Calcs.Single(i => i.Calc.Name == "C").Gate);
 
 		Harness.Fails("phase enables 'Aa', which is no calc instance of a1 and which nothing reads (did you mean 'A'?)", Harness.With("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Aa] }\n"));
@@ -118,13 +118,13 @@ public class CalcTest
 		Assert.AreEqual(2.0, (double)yaw.Params[0].Elements[0]);
 
 		string calcs = result.Files["t/a1/Calcs.h"];
-		StringAssert.Contains(calcs, "::T::Calc::Pid::State Pitch = {};\n\t\t::T::Calc::Pid::State Yaw = {};");
-		StringAssert.Contains(calcs, "::T::Calc::Pid::Inputs Yaw_in;\n\t\t::T::Calc::Pid::Outputs Yaw_out;");
+		StringAssert.Contains(calcs, "::t::Calc::Pid::State Pitch = {};\n\t\t::t::Calc::Pid::State Yaw = {};");
+		StringAssert.Contains(calcs, "::t::Calc::Pid::Inputs Yaw_in;\n\t\t::t::Calc::Pid::Outputs Yaw_out;");
 		StringAssert.Contains(calcs, "Yaw_in{ state.Target[1], state.Angle[1] },\n\t\t\tYaw_out{ state.Out.Yaw },");
 		StringAssert.Contains(calcs, "inline void RunYaw(const Views& views, Memory& memory, const Control::cycle_t& cycle)");
-		StringAssert.Contains(calcs, "::T::Calc::Pid::Run<::T::Calc::Pid::Params{ 2.0f }>(views.Yaw_in, views.Yaw_out, memory.Yaw, cycle);");
+		StringAssert.Contains(calcs, "::t::Calc::Pid::Run<::t::Calc::Pid::Params{ 2.0f }>(views.Yaw_in, views.Yaw_out, memory.Yaw, cycle);");
 		StringAssert.Contains(result.Files["t/calc/Pid.h"], "const float& Setpoint;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::a1::RunPitch(views, memory, cycle);\n\t\t\t::T::a1::RunYaw(views, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunPitch(views, memory, cycle);\n\t\t\t::t::a1::RunYaw(views, memory, cycle);");
 	}
 
 	[TestMethod]
@@ -139,15 +139,15 @@ public class CalcTest
 
 		string instances = result.Files["t/calc/instances/Pid.h"];
 		StringAssert.Contains(instances, "#include \"t/calc/Pid.h\"");
-		StringAssert.Contains(instances, "template void ::T::Calc::Pid::Init<::T::Calc::Pid::Params{ 1.5f }>(const ::T::Calc::Pid::Inputs&, const ::T::Calc::Pid::Outputs&, ::T::Calc::Pid::State&);");
-		StringAssert.Contains(instances, "template void ::T::Calc::Pid::Run<::T::Calc::Pid::Params{ 2.0f }>(const ::T::Calc::Pid::Inputs&, const ::T::Calc::Pid::Outputs&, ::T::Calc::Pid::State&, const Control::cycle_t&);");
+		StringAssert.Contains(instances, "template void ::t::Calc::Pid::Init<::t::Calc::Pid::Params{ 1.5f }>(const ::t::Calc::Pid::Inputs&, const ::t::Calc::Pid::Outputs&, ::t::Calc::Pid::State&);");
+		StringAssert.Contains(instances, "template void ::t::Calc::Pid::Run<::t::Calc::Pid::Params{ 2.0f }>(const ::t::Calc::Pid::Inputs&, const ::t::Calc::Pid::Outputs&, ::t::Calc::Pid::State&, const Control::cycle_t&);");
 		Assert.AreEqual(2, instances.Split("::Run<").Length - 1);
 		Assert.AreEqual(2, instances.Split("::Init<").Length - 1);
 
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "inline void InitRoll(const Views& views, Memory& memory)");
-		StringAssert.Contains(calcs, "::T::Calc::Pid::Init<::T::Calc::Pid::Params{ 2.0f }>(views.Roll_in, views.Roll_out, memory.Roll);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::a1::InitPitch(views, memory);\n\t\t\t::T::a1::InitYaw(views, memory);\n\t\t\t::T::a1::InitRoll(views, memory);");
+		StringAssert.Contains(calcs, "::t::Calc::Pid::Init<::t::Calc::Pid::Params{ 2.0f }>(views.Roll_in, views.Roll_out, memory.Roll);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::InitPitch(views, memory);\n\t\t\t::t::a1::InitYaw(views, memory);\n\t\t\t::t::a1::InitRoll(views, memory);");
 
 		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
 		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");
@@ -176,7 +176,7 @@ public class CalcTest
 		//An enum member, and a list of values for an array.
 		const string reader = "inputs:\n  - { name: Level, type: Band }\n  - { name: Gains, type: \"f32[2]\" }\noutputs: [{ name: X, type: f32 }]\n";
 		string w = Harness.Clean(Harness.Lone(reader, bind: "Level: High\nGains: [1, 2.5]\nX: X\n").Append(("Band_enum.yaml", "name: Band\nmembers: [Low, High]\n")).ToArray()).Files["t/a1/Calcs.h"];
-		StringAssert.Contains(w, "static constexpr ::T::Band value_W_Level = ::T::Band::High;\n\t\tstatic constexpr float value_W_Gains[2] = { 1.0f, 2.5f };");
+		StringAssert.Contains(w, "static constexpr ::t::Band value_W_Level = ::t::Band::High;\n\t\tstatic constexpr float value_W_Gains[2] = { 1.0f, 2.5f };");
 		StringAssert.Contains(w, "W_in{ value_W_Level, value_W_Gains },");
 	}
 

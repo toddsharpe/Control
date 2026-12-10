@@ -1,0 +1,10 @@
+# Each motor controller's state, where its axis is, which the flight computer's vehicle moves by, and whether it is healthy, which the flight computer rolls up with the other motors', every cycle, each motor on the group its manifest line names.
+name: motor_to_fc
+imports:
+  - motor_node
+period: 10_000_000
+devices:
+  - { name: drive.current_state, type: motor.drive_State }
+  - { name: axis.position, type: f32 }
+  - { name: axis.current, type: f32 }
+  - { name: axis.is_healthy, type: bool }

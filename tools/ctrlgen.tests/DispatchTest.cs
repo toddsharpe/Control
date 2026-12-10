@@ -12,7 +12,7 @@ public class DispatchTest
 
 	//A calc reading M's state as given, input or prev, and writing a field named for it.
 	private static (string, string) Reader(string name, bool prev = false) =>
-		($"{name}_calc.yaml", $"name: {name}\ninputs: [{{ name: M.CurrentState, type: a.M_State{(prev ? ", prev: true" : "")} }}]\noutputs: [{{ name: {name}.Seen, type: bool }}]\n");
+		($"{name}_calc.yaml", $"name: {name}\ninputs: [{{ name: M.current_state, type: a.M_State{(prev ? ", prev: true" : "")} }}]\noutputs: [{{ name: {name}.Seen, type: bool }}]\n");
 
 	[TestMethod]
 	public void ANodeRunsItsStepsInItsDispatchsOrder()
@@ -20,15 +20,15 @@ public class DispatchTest
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: Early }, { machine: M }, { calc: Late }]\n", ("M_sm.yaml", Machine), Reader("Early", true), Reader("Late")));
 		Node a = result.Model.Find("a1");
 		CollectionAssert.AreEqual(new[] { "Early", "M", "Late", "A" }, a.Dispatch.Select(i => i.Name).ToArray());
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::T::a1::RunEarly(views, memory, cycle);\n\t\t\t::T::a1::M::Run(views.M_out, now);\n\t\t\t::T::a1::RunLate(views, memory, cycle);\n\t\t\t::T::a1::RunA(views, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunEarly(views, memory, cycle);\n\t\t\t::t::a1::M::Run(views.M_out, now);\n\t\t\t::t::a1::RunLate(views, memory, cycle);\n\t\t\t::t::a1::RunA(views, memory, cycle);");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"dispatch\": \\[\\s*\\{\\s*\"kind\": \"calc\",\\s*\"name\": \"Early\"\\s*\\},\\s*\\{\\s*\"kind\": \"machine\",\\s*\"name\": \"M\""));
 	}
 
 	[TestMethod]
 	public void AnInputReadsWithPrevWhatItsDispatchRunsLater()
 	{
-		Harness.Fails("calc 'Early' reads 'M.CurrentState', which machine M writes later in a1's cycle; read it with prev", Harness.Model("dispatch: [{ calc: Early }, { machine: M }]\n", ("M_sm.yaml", Machine), Reader("Early")));
-		Harness.Fails("calc 'Late' reads 'M.CurrentState' with prev, but on a1 it is written before Late runs", Harness.Model("dispatch: [{ machine: M }, { calc: Late }]\n", ("M_sm.yaml", Machine), Reader("Late", true)));
+		Harness.Fails("calc 'Early' reads 'M.current_state', which machine M writes later in a1's cycle; read it with prev", Harness.Model("dispatch: [{ calc: Early }, { machine: M }]\n", ("M_sm.yaml", Machine), Reader("Early")));
+		Harness.Fails("calc 'Late' reads 'M.current_state' with prev, but on a1 it is written before Late runs", Harness.Model("dispatch: [{ machine: M }, { calc: Late }]\n", ("M_sm.yaml", Machine), Reader("Late", true)));
 	}
 
 	[TestMethod]

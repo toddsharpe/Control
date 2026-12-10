@@ -1,59 +1,59 @@
 # A state machine
 
-This page shows pyro1's `Seq` machine, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [StateMachines.md](../StateMachines.md) has the rules.
+This page shows pyro1's `seq` machine, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [StateMachines.md](../StateMachines.md) has the rules.
 
 ## The model
 
 ```yaml
-# src_demo/nodes/pyro/sm/Seq_sm.yaml
-name: Seq
+# src_demo/nodes/pyro/sm/seq_sm.yaml
+name: seq
 outputs:
-  - { name: Igniter.Arm, type: bool }
-  - { name: Igniter.Fire, type: bool }
+  - { name: igniter.arm, type: bool }
+  - { name: igniter.fire, type: bool }
 triggers:
   - name: arm
     command: ARM
     when:
-      - Cmd.Arm == true
+      - cmd.arm == true
   - name: disarm
     command: DISARM
     when:
-      - Cmd.Arm == false
+      - cmd.arm == false
   - name: fire
     command: FIRE
     when:
-      - fc1.Flight.CurrentState == Ignition
+      - fc1.flight.current_state == Ignition
 states:
   - name: Safe
     transitions: { ARM: Armed }
     sequence:
-      - { time: 0, set: { Igniter.Arm: false } }
+      - { time: 0, set: { igniter.arm: false } }
   - name: Armed
     transitions: { FIRE: Firing, DISARM: Safe }
     sequence:
-      - { time: 0, set: { Igniter.Arm: true } }
+      - { time: 0, set: { igniter.arm: true } }
   - name: Firing
     transitions: { DONE: Spent }
     sequence:
-      - { time: 0, set: { Igniter.Fire: true } }
-      - { time: 500_000_000, set: { Igniter.Fire: false }, timeout: DONE }
+      - { time: 0, set: { igniter.fire: true } }
+      - { time: 500_000_000, set: { igniter.fire: false }, timeout: DONE }
   - name: Spent
     sequence:
-      - { time: 0, set: { Igniter.Arm: false } }
+      - { time: 0, set: { igniter.arm: false } }
 ```
 
 ```yaml
 # src_demo/nodes/pyro/pyro_node.yaml
 period: 20_000_000
 dispatch:
-  - machine: Seq
+  - machine: seq
   # …
 ```
 
 ## Its enums: `pyro/Types.h`
 
 ```cpp
-enum class Seq_State : uint32_t
+enum class seq_State : uint32_t
 {
 	Safe,
 	Armed,
@@ -61,7 +61,7 @@ enum class Seq_State : uint32_t
 	Spent
 };
 
-enum class Seq_Command : uint32_t
+enum class seq_Command : uint32_t
 {
 	NoCmd,
 	ARM,
@@ -76,147 +76,147 @@ enum class Seq_Command : uint32_t
 The machine keeps its state and outputs in the node's `Inputs`:
 
 ```cpp
-struct Seq_t
+struct seq_t
 {
-	::Demo::pyro::Seq_State CurrentState = ::Demo::pyro::Seq_State::Safe;
-	::Demo::pyro::Seq_State PreviousState = ::Demo::pyro::Seq_State::Safe;
-	int64_t StateEntryTime = 0LL;
-	struct Igniter_t
+	::demo::pyro::seq_State current_state = ::demo::pyro::seq_State::Safe;
+	::demo::pyro::seq_State previous_state = ::demo::pyro::seq_State::Safe;
+	int64_t state_entry_time = 0LL;
+	struct igniter_t
 	{
-		bool Arm = false;
-		bool Fire = false;
-	} Igniter;
-	uint32_t Tick = 0u;
-	::Demo::pyro::Seq_Command Pending = ::Demo::pyro::Seq_Command::NoCmd;
-} Seq;
+		bool arm = false;
+		bool fire = false;
+	} igniter;
+	uint32_t tick = 0u;
+	::demo::pyro::seq_Command pending = ::demo::pyro::seq_Command::NoCmd;
+} seq;
 ```
 
 ## The machine: `pyro1/Machines.h`
 
-At a 20 ms period, `time: 500_000_000` is tick 25. Seq has no phases, so the code has no step 3.
+At a 20 ms period, `time: 500_000_000` is tick 25. seq has no phases, so the code has no step 3.
 
 ```cpp
-struct Seq
+struct seq
 {
 	struct Inputs
 	{
-		struct Cmd_t
+		struct cmd_t
 		{
-			const bool& Arm;
-		} Cmd;
+			const bool& arm;
+		} cmd;
 		struct fc1_t
 		{
-			struct Flight_t
+			struct flight_t
 			{
-				const ::Demo::fc::Flight_State& CurrentState;
-			} Flight;
+				const ::demo::fc::flight_State& current_state;
+			} flight;
 		} fc1;
 	};
 
 	struct Outputs
 	{
-		::Demo::pyro::Seq_State& CurrentState;
-		::Demo::pyro::Seq_State& PreviousState;
-		::Demo::pyro::Seq_Command& Pending;
-		uint32_t& Tick;
-		int64_t& StateEntryTime;
-		struct Igniter_t
+		::demo::pyro::seq_State& current_state;
+		::demo::pyro::seq_State& previous_state;
+		::demo::pyro::seq_Command& pending;
+		uint32_t& tick;
+		int64_t& state_entry_time;
+		struct igniter_t
 		{
-			bool& Arm;
-			bool& Fire;
-		} Igniter;
+			bool& arm;
+			bool& fire;
+		} igniter;
 	};
 
 	static void Run(const Inputs& in, const Outputs& out, const Control::nano_t now)
 	{
 		// Step 1: Raise the first command whose trigger holds, among those the state acts on.
-		switch (out.CurrentState)
+		switch (out.current_state)
 		{
-			case ::Demo::pyro::Seq_State::Safe:
-				if (out.Pending == ::Demo::pyro::Seq_Command::NoCmd && in.Cmd.Arm == true)
-					out.Pending = ::Demo::pyro::Seq_Command::ARM;
+			case ::demo::pyro::seq_State::Safe:
+				if (out.pending == ::demo::pyro::seq_Command::NoCmd && in.cmd.arm == true)
+					out.pending = ::demo::pyro::seq_Command::ARM;
 				break;
-			case ::Demo::pyro::Seq_State::Armed:
-				if (out.Pending == ::Demo::pyro::Seq_Command::NoCmd && in.Cmd.Arm == false)
-					out.Pending = ::Demo::pyro::Seq_Command::DISARM;
-				if (out.Pending == ::Demo::pyro::Seq_Command::NoCmd && in.fc1.Flight.CurrentState == ::Demo::fc::Flight_State::Ignition)
-					out.Pending = ::Demo::pyro::Seq_Command::FIRE;
+			case ::demo::pyro::seq_State::Armed:
+				if (out.pending == ::demo::pyro::seq_Command::NoCmd && in.cmd.arm == false)
+					out.pending = ::demo::pyro::seq_Command::DISARM;
+				if (out.pending == ::demo::pyro::seq_Command::NoCmd && in.fc1.flight.current_state == ::demo::fc::flight_State::Ignition)
+					out.pending = ::demo::pyro::seq_Command::FIRE;
 				break;
 			default:
 				break;
 		}
 
 		// Step 2: Take the pending command's transition, then clear it.
-		switch (out.CurrentState)
+		switch (out.current_state)
 		{
-			case ::Demo::pyro::Seq_State::Safe:
-				if (out.Pending == ::Demo::pyro::Seq_Command::ARM)
+			case ::demo::pyro::seq_State::Safe:
+				if (out.pending == ::demo::pyro::seq_Command::ARM)
 				{
-					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::pyro::Seq_State::Armed;
-					out.Tick = 0u;
-					out.StateEntryTime = now;
+					out.previous_state = out.current_state;
+					out.current_state = ::demo::pyro::seq_State::Armed;
+					out.tick = 0u;
+					out.state_entry_time = now;
 				}
 				break;
-			case ::Demo::pyro::Seq_State::Armed:
-				if (out.Pending == ::Demo::pyro::Seq_Command::FIRE)
+			case ::demo::pyro::seq_State::Armed:
+				if (out.pending == ::demo::pyro::seq_Command::FIRE)
 				{
-					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::pyro::Seq_State::Firing;
-					out.Tick = 0u;
-					out.StateEntryTime = now;
+					out.previous_state = out.current_state;
+					out.current_state = ::demo::pyro::seq_State::Firing;
+					out.tick = 0u;
+					out.state_entry_time = now;
 				}
-				if (out.Pending == ::Demo::pyro::Seq_Command::DISARM)
+				if (out.pending == ::demo::pyro::seq_Command::DISARM)
 				{
-					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::pyro::Seq_State::Safe;
-					out.Tick = 0u;
-					out.StateEntryTime = now;
+					out.previous_state = out.current_state;
+					out.current_state = ::demo::pyro::seq_State::Safe;
+					out.tick = 0u;
+					out.state_entry_time = now;
 				}
 				break;
-			case ::Demo::pyro::Seq_State::Firing:
-				if (out.Pending == ::Demo::pyro::Seq_Command::DONE)
+			case ::demo::pyro::seq_State::Firing:
+				if (out.pending == ::demo::pyro::seq_Command::DONE)
 				{
-					out.PreviousState = out.CurrentState;
-					out.CurrentState = ::Demo::pyro::Seq_State::Spent;
-					out.Tick = 0u;
-					out.StateEntryTime = now;
+					out.previous_state = out.current_state;
+					out.current_state = ::demo::pyro::seq_State::Spent;
+					out.tick = 0u;
+					out.state_entry_time = now;
 				}
 				break;
 			default:
 				break;
 		}
-		out.Pending = ::Demo::pyro::Seq_Command::NoCmd;
+		out.pending = ::demo::pyro::seq_Command::NoCmd;
 
 		// Step 4: Apply the events due on this tick of the state, a timeout raising its command for the next cycle.
-		switch (out.CurrentState)
+		switch (out.current_state)
 		{
-			case ::Demo::pyro::Seq_State::Safe:
-				if (out.Tick == 0u)
-					out.Igniter.Arm = false;
+			case ::demo::pyro::seq_State::Safe:
+				if (out.tick == 0u)
+					out.igniter.arm = false;
 				break;
-			case ::Demo::pyro::Seq_State::Armed:
-				if (out.Tick == 0u)
-					out.Igniter.Arm = true;
+			case ::demo::pyro::seq_State::Armed:
+				if (out.tick == 0u)
+					out.igniter.arm = true;
 				break;
-			case ::Demo::pyro::Seq_State::Firing:
-				if (out.Tick == 0u)
-					out.Igniter.Fire = true;
-				if (out.Tick == 25u)
+			case ::demo::pyro::seq_State::Firing:
+				if (out.tick == 0u)
+					out.igniter.fire = true;
+				if (out.tick == 25u)
 				{
-					out.Igniter.Fire = false;
-					out.Pending = ::Demo::pyro::Seq_Command::DONE;
+					out.igniter.fire = false;
+					out.pending = ::demo::pyro::seq_Command::DONE;
 				}
 				break;
-			case ::Demo::pyro::Seq_State::Spent:
-				if (out.Tick == 0u)
-					out.Igniter.Arm = false;
+			case ::demo::pyro::seq_State::Spent:
+				if (out.tick == 0u)
+					out.igniter.arm = false;
 				break;
 			default:
 				break;
 		}
 
-		out.Tick++;
+		out.tick++;
 	}
 };
 ```
@@ -226,8 +226,8 @@ struct Seq
 The node's `Views` binds the machine's views to its fields once, at compile time:
 
 ```cpp
-Seq_in{ { in.Cmd.Arm }, { { in.fc1.Flight.CurrentState } } },
-Seq_out{ in.Seq.CurrentState, in.Seq.PreviousState, in.Seq.Pending, in.Seq.Tick, in.Seq.StateEntryTime, { in.Seq.Igniter.Arm, in.Seq.Igniter.Fire } },
+seq_in{ { in.cmd.arm }, { { in.fc1.flight.current_state } } },
+seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm, in.seq.igniter.fire } },
 ```
 
 ## Running: `pyro1/Node.h`
@@ -235,26 +235,26 @@ Seq_out{ in.Seq.CurrentState, in.Seq.PreviousState, in.Seq.Pending, in.Seq.Tick,
 The machine runs where the node's dispatch lists it:
 
 ```cpp
-static void Run(const ::Demo::pyro1::Views& views, ::Demo::pyro1::Memory& memory, const Control::nano_t now)
+static void Run(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const Control::nano_t now)
 {
 	Control::cycle_t cycle = { now, PERIOD };
-	::Demo::pyro1::Seq::Run(views.Seq_in, views.Seq_out, now);
+	::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
 	// …
 }
 ```
 
-## The drawing: `pyro1/Seq.dot`
+## The drawing: `pyro1/seq.dot`
 
 ```dot
-digraph Seq
+digraph seq
 {
 	rankdir=LR;
 	node [shape=box, style=rounded];
 	__entry [shape=point];
 	__entry -> Safe;
-	Safe -> Armed [label="ARM\nCmd.Arm == true"];
-	Armed -> Firing [label="FIRE\nfc1.Flight.CurrentState == Ignition"];
-	Armed -> Safe [label="DISARM\nCmd.Arm == false"];
+	Safe -> Armed [label="ARM\ncmd.arm == true"];
+	Armed -> Firing [label="FIRE\nfc1.flight.current_state == Ignition"];
+	Armed -> Safe [label="DISARM\ncmd.arm == false"];
 	Firing -> Spent [label="DONE", style=dashed];
 }
 ```

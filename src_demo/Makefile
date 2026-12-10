@@ -14,13 +14,13 @@ OBJ := $(OUT)/obj
 EXE := $(OUT)/exe/Linux
 SCRIPTS := $(ROOT)/tools/scripts
 
-# Each model and the root namespace its generated code goes in, which ctrlgen writes under build/gen/<namespace, lowercased>.
+# Each model and the root namespace its generated code goes in, which ctrlgen writes under build/gen/<namespace>.
 MANIFEST := rocket_manifest.yaml
-NAMESPACE := Demo
+NAMESPACE := demo
 VEHICLE := rocket
 CHECK := platform/linux/tests/configs/check_manifest.yaml
-CHECK_NAMESPACE := Check
-DEMO_GEN := $(GEN)/$(shell echo $(NAMESPACE) | tr '[:upper:]' '[:lower:]')
+CHECK_NAMESPACE := check
+DEMO_GEN := $(GEN)/$(NAMESPACE)
 
 CPPFLAGS := -I. -I$(GEN) -MMD -MP
 CXXFLAGS := -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
@@ -76,7 +76,7 @@ OBJS := $(DEMO_OBJS) $(TESTS_OBJS) $(NODE_OBJS) $(NODES:%=$(OBJ)/$(VEHICLE)/%/No
 # Each node's exe shares every calc and the pyro board, which the linker drops where the node runs none of it, and names its own program.
 $(OBJ)/Demo/%.o: DEFINES = -DCONTROL_PROGRAM=\"sim/Program.h\"
 $(OBJ)/$(VEHICLE)/%.o: CXXFLAGS += -ffunction-sections -fdata-sections
-$(OBJ)/$(VEHICLE)/%/NodeMain.o: DEFINES = -DCONTROL_PROGRAM=\"$(notdir $(DEMO_GEN))/$*/Program.h\"
+$(OBJ)/$(VEHICLE)/%/NodeMain.o: DEFINES = -DCONTROL_PROGRAM=\"$(NAMESPACE)/$*/Program.h\"
 
 all: $(NODE_EXES)
 

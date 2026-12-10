@@ -1,8 +1,8 @@
 #include "demo/calc/Pid.h"
 #include <algorithm>
 
-template <Demo::Calc::Pid::Params param>
-void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
+template <demo::Calc::Pid::Params param>
+void demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	/*
 	 * Step 1: Command nothing and forget the integral while inactive, so a loop starts afresh each time it is enabled.

@@ -48,9 +48,9 @@ public class AnalyzerTest
 	public void AFieldNameStaysClearOfWhatTheGeneratorNames()
 	{
 		Harness.Fails("starts with node 'b1'", Harness.Lone("outputs: [{ name: b1.X, type: f32 }]\n").Append(("b_node.yaml", "name: b\nperiod: 100_000_000\n")).ToArray());
-		Harness.Fails("'Rx' holds a1's receive counts", Harness.Lone("outputs: [{ name: Rx.Count, type: u32 }]\n"));
-		Harness.Fails("'Cycle' holds a node's cycle figures", Harness.Lone("outputs: [{ name: Cycle.Count, type: u32 }]\n"));
-		Harness.Fails("machine 'Cycle' would put its fields under a name a1 already uses", Harness.Model("dispatch: [{ machine: Cycle }]\n", ("Cycle_sm.yaml", "name: Cycle\nstates: [{ name: A }]\n")));
+		Harness.Fails("'rx' holds a1's receive counts", Harness.Lone("outputs: [{ name: rx.Count, type: u32 }]\n"));
+		Harness.Fails("'cycle' holds a node's cycle figures", Harness.Lone("outputs: [{ name: cycle.Count, type: u32 }]\n"));
+		Harness.Fails("machine 'cycle' would put its fields under a name a1 already uses", Harness.Model("dispatch: [{ machine: cycle }]\n", ("cycle_sm.yaml", "name: cycle\nstates: [{ name: A }]\n")));
 		Harness.Fails("is a C++ keyword", Harness.Lone("outputs: [{ name: Baro.int, type: f32 }]\n"));
 		Harness.Fails("ends in _t", Harness.Lone("outputs: [{ name: Baro_t, type: f32 }]\n"));
 		Harness.Fails("both flatten to x_y_z", Harness.Lone("outputs: [{ name: x_y.z, type: f32 }, { name: x.y_z, type: f32 }]\n"));
@@ -66,7 +66,7 @@ public class AnalyzerTest
 		Node a = result.Model.Find("a1");
 		Assert.IsNotNull(a.Find("b.Seen"));
 		Assert.IsNotNull(a.Find("a.Go"));
-		StringAssert.Contains(result.Files["t/a1/State.h"], "struct a_t\n\t\t{\n\t\t\t::T::a::Mode Mode = ::T::a::Mode::Halt;\n\t\t} a;");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "struct a_t\n\t\t{\n\t\t\t::t::a::Mode Mode = ::t::a::Mode::Halt;\n\t\t} a;");
 	}
 
 	[TestMethod]
@@ -91,8 +91,8 @@ public class AnalyzerTest
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"), Harness.Share("a_to_b_Two", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }")));
 		Node b1 = result.Model.Find("b1");
 		Assert.AreEqual(1, b1.Fields.Count(i => i.Name == "a1.Count"));
-		Assert.IsNotNull(b1.Find("Rx.a1.a_to_b.Count"));
-		Assert.IsNotNull(b1.Find("Rx.a1.a_to_b_Two.Count"));
+		Assert.IsNotNull(b1.Find("rx.a1.a_to_b.count"));
+		Assert.IsNotNull(b1.Find("rx.a1.a_to_b_Two.count"));
 		string messages = result.Files["t/b1/Messages.h"];
 		Assert.AreEqual(2, messages.Split("Control::Get(&frame[52], out.Count);").Length - 1);
 		StringAssert.Contains(messages, "Control::Get(&frame[52], out.Count);\n\t\tControl::Get(&frame[53], out.Baro.Altitude);");

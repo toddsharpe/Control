@@ -26,7 +26,7 @@ public static class Generator
 				files[path] = text;
 		}
 
-		string dir = ns.ToLowerInvariant();
+		string dir = ns;
 		foreach (Machine machine in model.Machines)
 			files[$"{dir}/{machine.Node.Path}/{machine.Name}.dot"] = Graph.Dot(machine);
 		files[$"{dir}/model.json"] = ModelJson.Write(model);

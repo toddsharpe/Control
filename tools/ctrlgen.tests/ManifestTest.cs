@@ -15,7 +15,7 @@ public class ManifestTest
 		Harness.Share("Fc_to_Motor", "10_000_000", "{ name: Gimbal, type: f32 }"),
 		("motor_node.yaml", "name: motor\nperiod: 10_000_000\ntelemetry: [Mt]\nshare_tx: [{ node: fc1, share: Motor_to_Fc }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }]\ndispatch:\n  - calc: Drive\n    bind: { Command: fc1.Gimbal }\n"),
 		("Drive_calc.yaml", "name: Drive\nparams: [{ name: Start, type: f32, default: 0 }]\ninputs: [{ name: Command, type: f32 }]\noutputs: [{ name: Position, type: f32, default: Start }]\n"),
-		Harness.Telem("Mt", "100_000_000", "{ name: Position, type: f32 }, { name: Rx.Rejected, type: u32 }"),
+		Harness.Telem("Mt", "100_000_000", "{ name: Position, type: f32 }, { name: rx.rejected, type: u32 }"),
 		Harness.Share("Motor_to_Fc", "10_000_000", "{ name: Position, type: f32 }"),
 		("ground_node.yaml", "name: ground\nperiod: 100_000_000\n"),
 		("Rocket_manifest.yaml", manifest)
@@ -43,7 +43,7 @@ public class ManifestTest
 		string program = Harness.Clean(Model(Rocket)).Files["t/motor3/Program.h"];
 		StringAssert.Contains(program, "#include \"t/motor3/Node.h\"");
 		StringAssert.Contains(program, "namespace Program\n{");
-		StringAssert.Contains(program, "using node_t = ::T::motor3::Node;");
+		StringAssert.Contains(program, "using node_t = ::t::motor3::Node;");
 	}
 
 	[TestMethod]
@@ -65,7 +65,7 @@ public class ManifestTest
 		EnumType states = result.Model.Find("motor1").Machines.Single().States;
 		Assert.AreSame(states, result.Model.Find("motor3").Machines.Single().States);
 		Assert.AreEqual("motor.Run_State", states.SchemaName);
-		StringAssert.Contains(result.Files["t/motor/Types.h"], "namespace T::motor\n{");
+		StringAssert.Contains(result.Files["t/motor/Types.h"], "namespace t::motor\n{");
 		StringAssert.Contains(result.Files["t/motor/Types.h"], "enum class Run_State : uint32_t");
 		Assert.IsFalse(result.Files.ContainsKey("t/motor1/Types.h"));
 		Assert.IsNotNull(result.Model.Find("motor2").Find("Cmd.Go"));

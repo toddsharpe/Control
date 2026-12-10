@@ -130,7 +130,7 @@ public sealed class NodeDefinition
 //A physical node, or with Host set a task beside one: what runs a dispatch on fields of its own.
 public sealed class Node
 {
-	//A physical node's name, as fc1, and a task's with its host's, as fc1.FcCtrl.
+	//A physical node's name, as fc1, and a task's with its host's, as fc1.fc_ctrl.
 	public string Name { get; init; }
 
 	//A cycle, in nanoseconds.
@@ -144,7 +144,7 @@ public sealed class Node
 	//The physical node a task runs beside, or null for a physical node.
 	public Node Host { get; init; }
 
-	//The folder the node's generated files go in: its name, and a task's its task's name in its host's, as fc1/FcCtrl.
+	//The folder the node's generated files go in: its name, and a task's its task's name in its host's, as fc1/fc_ctrl.
 	public string Path => Host == null ? Name : $"{Host.Name}/{Definition.Name}";
 
 	//A physical node's place in name order, which a transport addresses it by.
@@ -177,16 +177,16 @@ public sealed class Node
 	//The service the operator sends the node's commands on, or null when it takes none.
 	public Service CommandService { get; set; }
 
-	//Where the node counts the commands it takes in: Valid and Invalid.
-	public const string CommandReceipt = "Rx.Commands";
+	//Where the node counts the commands it takes in: valid and invalid.
+	public const string CommandReceipt = "rx.commands";
 
 	//Where a physical node counts the frames nothing in the model sends, and the view of its own its receiver counts them through.
-	public const string Rejected = "Rx.Rejected";
+	public const string Rejected = "rx.rejected";
 	public const string ReceiverView = "Receiver_out";
 
 	//Where a physical node keeps its cycle figures, which the runtime writes as each cycle runs: the time the cycle runs at, its wakeup quantized to the period, the periods skipped since the first, and the longest a cycle has taken from its wakeup; and the view of its own the runtime writes them through.
-	public const string CycleGroup = "Cycle";
-	public static readonly IReadOnlyList<Slot> CycleFigures = new[] { new Slot("Cycle.ControlTime", DataType.I64), new Slot("Cycle.SkippedCycles", DataType.U32), new Slot("Cycle.MaxCycleTime", DataType.I64) };
+	public const string CycleGroup = "cycle";
+	public static readonly IReadOnlyList<Slot> CycleFigures = new[] { new Slot("cycle.control_time", DataType.I64), new Slot("cycle.skipped_cycles", DataType.U32), new Slot("cycle.max_cycle_time", DataType.I64) };
 	public const string CycleView = "Cycle_out";
 
 	//The frames the node sends and the ones it receives.
@@ -418,7 +418,7 @@ public sealed class MessageDefinition
 	public const string Receipt = "Receipt";
 
 	//The receipt's members: one more received, when it arrived and when it was sent.
-	public static readonly IReadOnlyList<(string Name, DataType Type)> ReceiptMembers = new[] { ("Count", DataType.U32), ("Time", DataType.I64), ("Stamp", DataType.I64) };
+	public static readonly IReadOnlyList<(string Name, DataType Type)> ReceiptMembers = new[] { ("count", DataType.U32), ("time", DataType.I64), ("stamp", DataType.I64) };
 
 	public string Name { get; init; }
 
@@ -560,11 +560,11 @@ public sealed class Message
 
 	public string FullName => $"{Sender.Name}.{Name}";
 
-	//What a receiver calls the sender: a physical node by its own name, a task as the entries name it, as FcCtrl.
+	//What a receiver calls the sender: a physical node by its own name, a task as the entries name it, as fc_ctrl.
 	public string From => Sender.Host == null ? Sender.Name : Sender.Definition.Name;
 
 	//Where each receiver counts it in: one more received, when it arrived and when it was sent.
-	public string Receipt => $"Rx.{From}.{Name}";
+	public string Receipt => $"rx.{From}.{Name}";
 
 	//The views a node sends it from and takes it into, as they are named among the node's.
 	public string SendView => $"{Name}_in";
@@ -585,7 +585,7 @@ public sealed record Command(string Name, DataType Type, Value Default, uint Has
 public sealed class CommandBlock
 {
 	//The receipt's members: how many commands a node took, and how many it refused.
-	public static readonly IReadOnlyList<string> ReceiptMembers = new[] { "Valid", "Invalid" };
+	public static readonly IReadOnlyList<string> ReceiptMembers = new[] { "valid", "invalid" };
 
 	public string Name { get; init; }
 
@@ -694,10 +694,10 @@ public sealed class Machine : IStep
 	//What the machine writes, by its own names: its state, the one it left, its pending command, its tick and when its state began, its phase and each block's flag, then each output.
 	public List<(string Name, Field Field)> Writes()
 	{
-		List<(string, Field)> writes = new() { ("CurrentState", CurrentState), ("PreviousState", PreviousState), ("Pending", Pending), ("Tick", Tick), ("StateEntryTime", StateEntryTime) };
+		List<(string, Field)> writes = new() { ("current_state", CurrentState), ("previous_state", PreviousState), ("pending", Pending), ("tick", Tick), ("state_entry_time", StateEntryTime) };
 		if (Phases != null)
-			writes.Add(("CurrentPhase", CurrentPhase));
-		writes.AddRange(Blocks.Select(i => ($"Enabled.{i.Block}", i.Flag)));
+			writes.Add(("current_phase", CurrentPhase));
+		writes.AddRange(Blocks.Select(i => ($"enabled.{i.Block}", i.Flag)));
 		writes.AddRange(Outputs.Select(i => (OwnName(i), i)));
 		return writes;
 	}
@@ -721,7 +721,7 @@ public enum ViewRole
 //One view a node binds once to its fields: a calc instance's inputs or outputs, a machine's, a message's as it sends or takes it, its commands', or its own receiver's; each slot bound to a wire, a list input's to one per field it names.
 public sealed class View
 {
-	//The view's name among the node's, as PitchPid_in or fc1_Fc_to_Pyro_out.
+	//The view's name among the node's, as PitchPid_in or fc1_fc_to_pyro_out.
 	public string Name { get; init; }
 
 	public ViewRole Role { get; init; }

@@ -9,19 +9,19 @@ namespace
 	constexpr float CONTINUITY = 1.0f;
 }
 
-void Demo::Calc::Latch::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
+void demo::Calc::Latch::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*
 	 * Step 1: Read continuity off the volts across the igniter, which its bridge wire carries until it burns through.
 	 */
-	out.Igniter.Continuity = in.Continuity > CONTINUITY;
+	out.igniter.continuity = in.Continuity > CONTINUITY;
 
 	/*
 	 * Step 2: Latch the igniter fired once the machine pulses it with continuity there, saying so on the console.
 	 */
-	if (in.Seq.Igniter.Fire && out.Igniter.Continuity && !out.Igniter.Fired)
+	if (in.seq.igniter.fire && out.igniter.continuity && !out.igniter.fired)
 	{
-		out.Igniter.Fired = true;
+		out.igniter.fired = true;
 		Control::PrintText("igniter fired\n");
 	}
 }

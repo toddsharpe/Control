@@ -2,13 +2,13 @@
 name: Nav
 imports:
   - units_type
-  - Axes_struct
+  - axes_struct
 inputs:
-  - { name: Baro.Altitude, type: Meters }
-  - { name: Imu.Gyro, type: "f32[2]" }
+  - { name: baro.altitude, type: meters }
+  - { name: imu.gyro, type: "f32[2]" }
 outputs:
-  - { name: Nav.Altitude, type: Meters }
-  - { name: Nav.Velocity, type: f32 }
-  - { name: Nav.Angle, type: Axes }
-  - { name: Nav.Rate, type: Axes }
-  - { name: Stats.Apogee, type: Meters }
+  - { name: nav.altitude, type: meters }
+  - { name: nav.velocity, type: f32 }
+  - { name: nav.angle, type: axes }
+  - { name: nav.rate, type: axes }
+  - { name: stats.apogee, type: meters }

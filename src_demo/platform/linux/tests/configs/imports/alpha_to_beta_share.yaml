@@ -1,0 +1,29 @@
+name: alpha_to_beta
+imports:
+  - services_svc
+  - pair_struct
+  - pose_struct
+  - alpha_node
+period: 20_000_000
+service: Links
+devices:
+  - { name: all.b, type: bool }
+  - { name: all.u8, type: u8 }
+  - { name: all.u16, type: u16 }
+  - { name: all.u32, type: u32 }
+  - { name: all.u64, type: u64 }
+  - { name: all.i8, type: i8 }
+  - { name: all.i16, type: i16 }
+  - { name: all.i32, type: i32 }
+  - { name: all.i64, type: i64 }
+  - { name: all.f32, type: f32 }
+  - { name: all.f64, type: f64 }
+  - { name: alpha.mode, type: alpha.Mode }
+  - { name: grid, type: "f32[2, 3]" }
+  - { name: modes, type: "alpha.Mode[2]" }
+  - { name: ramp, type: "u16[4]" }
+  - { name: seq.current_state, type: alpha.seq_State }
+  - { name: seq.lamps, type: "u8[2]" }
+  - { name: all.pose, type: pose }
+  - { name: all.pose.tally, type: u32 }
+  - { name: pairs, type: "pair[2]" }

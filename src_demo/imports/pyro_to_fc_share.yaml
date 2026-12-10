@@ -1,0 +1,9 @@
+# The sequence's state and whether the igniter fired, which lights the flight computer's engine, fifty times a second, on the group the pyro board's manifest line names.
+name: pyro_to_fc
+imports:
+  - pyro_node
+period: 20_000_000
+devices:
+  - { name: seq.current_state, type: pyro.seq_State }
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.fired, type: bool }

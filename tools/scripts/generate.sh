@@ -2,7 +2,7 @@
 #
 # Generates one model's C++ into build/gen, through ctrlgen.sh, which builds ctrlgen first when its sources are newer than the last build.
 #
-# Usage: tools/scripts/generate.sh <manifest> <namespace>, the root namespace of the generated code, which writes build/gen/<namespace, lowercased>
+# Usage: tools/scripts/generate.sh <manifest> <namespace>, the root namespace of the generated code, which writes build/gen/<namespace>
 
 set -euo pipefail
 

@@ -8,7 +8,7 @@ namespace
 	constexpr float G = 9.81f;
 }
 
-void Demo::Calc::BurnoutDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
+void demo::Calc::BurnoutDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
-	out.Detect.Burnout = in.Imu.Accel[2] < 0.5f * G;
+	out.detect.burnout = in.imu.accel[2] < 0.5f * G;
 }

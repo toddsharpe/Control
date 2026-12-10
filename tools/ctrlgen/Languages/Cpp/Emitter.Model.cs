@@ -151,7 +151,7 @@ internal sealed partial class Emitter
 				body.Add(Fail($"!{h.Wire(compared, $"out.{sender.Name}.{field.Path}", Wired(field))}"));
 			}
 			string receipt = $"out.{message.Receipt}";
-			body.Add(Fail($"{receipt}.Count != 1 || {receipt}.Time != {RoundTrips.Arrived} || {receipt}.Stamp != {RoundTrips.Sent}"));
+			body.Add(Fail($"{receipt}.count != 1 || {receipt}.time != {RoundTrips.Arrived} || {receipt}.stamp != {RoundTrips.Sent}"));
 			body.AddRange(Report(h, $"RoundTrip: {message} to {receiver.Name}: "));
 			ns.Add(ns.Function("int", name, Array.Empty<Param>(), body, $"Packs {message} from values unlike every default and checks {receiver.Name} receives each one.", TripDoc));
 		}
@@ -174,7 +174,7 @@ internal sealed partial class Emitter
 				new Line($"{names.Of(node, "Views")} views = {{ state, in }};"),
 				new Line("int failures = 0;"),
 				Fail($"{names.Of(node, "Receive")}(frame, sizeof(frame), {names.Service(node.CommandService)}, views, {RoundTrips.Arrived}) != {h.Rx("Accepted")}"),
-				Fail($"{Access(command)} != value || in.{Node.CommandReceipt}.Valid != 1")
+				Fail($"{Access(command)} != value || in.{Node.CommandReceipt}.valid != 1")
 			};
 			body.AddRange(Report(h, $"RoundTrip: {node.Name}'s {command.Name}: "));
 			ns.Add(ns.Function("int", name, Array.Empty<Param>(), body, $"Packs {node.Name}'s {command.Name} command with a value unlike its default and checks {node.Name} takes it.", TripDoc));

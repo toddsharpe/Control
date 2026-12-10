@@ -1,9 +1,0 @@
-# Doubles what beta1 adds up, four times for each of beta1's cycles, beside it.
-name: Doubler
-period: 5_000_000
-share_rx:
-  - { node: beta, share: Beta_to_Doubler }
-share_tx:
-  - { node: beta, share: Doubler_to_Beta }
-dispatch:
-  - calc: Double

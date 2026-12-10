@@ -1,0 +1,12 @@
+# Members of a struct field to ground1, on alpha's odd cycles once the operator has set Go.
+name: alpha_to_ground
+imports:
+  - services_svc
+period: 20_000_000
+phase: 10_000_000
+service: Telemetry
+gates:
+  - cmd.go
+devices:
+  - { name: seq.signal.count, type: i32 }
+  - { name: seq.signal.low, type: u8 }

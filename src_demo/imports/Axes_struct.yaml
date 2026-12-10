@@ -1,5 +1,0 @@
-# A pitch and a yaw: navigation's angles and rates and guidance's targets are each one.
-name: Axes
-members:
-  - { name: Pitch, type: f32 }
-  - { name: Yaw, type: f32 }

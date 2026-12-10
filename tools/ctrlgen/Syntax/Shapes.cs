@@ -109,7 +109,7 @@ public static class Shapes
 		P("services", ListOf(Service), "Every service frames travel on.", true));
 
 	public static readonly Shape Field = new("a field",
-		P("name", Name, "Its name, dotted to nest it, as Nav.Altitude.", true),
+		P("name", Name, "Its name, dotted to nest it, as nav.altitude.", true),
 		P("type", Type, "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\".", true),
 		P("default", Any, "The value it starts at."));
 
@@ -130,7 +130,7 @@ public static class Shapes
 		P("bind", new MapForm(Any), "Each port wired to a field, a list input to a list of them, and each param set to a value."));
 
 	public static readonly Shape Share = new("a share entry",
-		P("node", Name, "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as FcCtrl.", true),
+		P("node", Name, "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
 		P("share", Name, "The share, by name.", true));
 
 	public static readonly Shape ManifestNode = new("a manifest's node",

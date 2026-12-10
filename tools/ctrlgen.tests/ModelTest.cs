@@ -15,7 +15,7 @@ public class ModelTest
 		Assert.AreEqual(FieldKind.Mirror, copy.Kind);
 		Assert.AreEqual("u8", copy.Type.Schema);
 		Assert.AreEqual(3, (int)(System.Numerics.BigInteger)copy.Default.Elements[0]);
-		CollectionAssert.IsSubsetOf(new[] { "Rx.Rejected", "Rx.a1.a_to_b.Count", "Rx.a1.a_to_b.Time", "Rx.a1.a_to_b.Stamp" }, b.Inputs.Select(i => i.Name).ToArray());
+		CollectionAssert.IsSubsetOf(new[] { "rx.rejected", "rx.a1.a_to_b.count", "rx.a1.a_to_b.time", "rx.a1.a_to_b.stamp" }, b.Inputs.Select(i => i.Name).ToArray());
 		Assert.AreEqual(10, result.Model.Messages[0].Divider);
 	}
 
@@ -23,26 +23,26 @@ public class ModelTest
 	public void ATelemetryCarriesTheFieldsItNamesInOrderOwnAndReceivedAlike()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\nshare_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\nshare_rx: [{ node: a1, share: a_to_b }]\n",
-			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: b1.Seen, type: bool }, { name: Rx.b1.b_to_a.Count, type: u32 }"),
+			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: b1.Seen, type: bool }, { name: rx.b1.b_to_a.count, type: u32 }"),
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		Message telemetry = result.Model.Messages.Single(i => i.Telemetry);
-		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b1.Seen", "Rx.b1.b_to_a.Count" }, telemetry.Fields.Select(i => i.Path).ToArray());
+		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b1.Seen", "rx.b1.b_to_a.count" }, telemetry.Fields.Select(i => i.Path).ToArray());
 	}
 
 	[TestMethod]
 	public void EachPhysicalNodeKeepsItsCycleFiguresWhichTheRuntimeWritesThroughAViewOfItsOwn()
 	{
-		string[] figures = { "Cycle.ControlTime", "Cycle.SkippedCycles", "Cycle.MaxCycleTime" };
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\n", Harness.Telem("At", "100_000_000", "{ name: Cycle.ControlTime, type: i64 }, { name: Cycle.SkippedCycles, type: u32 }, { name: Cycle.MaxCycleTime, type: i64 }")));
+		string[] figures = { "cycle.control_time", "cycle.skipped_cycles", "cycle.max_cycle_time" };
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\n", Harness.Telem("At", "100_000_000", "{ name: cycle.control_time, type: i64 }, { name: cycle.skipped_cycles, type: u32 }, { name: cycle.max_cycle_time, type: i64 }")));
 		Node a = result.Model.Find("a1");
 		CollectionAssert.AreEqual(figures, a.Inputs.Where(i => i.Kind == FieldKind.Cycle).Select(i => i.Name).ToArray());
 		CollectionAssert.AreEqual(new[] { "i64", "u32", "i64" }, figures.Select(i => a.Find(i).Type.Schema).ToArray());
 		CollectionAssert.AreEqual(figures, result.Model.Messages.Single().Fields.Select(i => i.Path).ToArray());
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "#include \"runtime/Cycle.h\"");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::cycle_view_t Cycle_out;");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Cycle_out{ { in.Cycle.ControlTime, in.Cycle.SkippedCycles, in.Cycle.MaxCycleTime } }");
-		StringAssert.Contains(result.Files["t/a1/State.h"], "struct Cycle_t\n\t\t{\n\t\t\tint64_t ControlTime = 0LL;\n\t\t\tuint32_t SkippedCycles = 0u;\n\t\t\tint64_t MaxCycleTime = 0LL;\n\t\t} Cycle;");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Cycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "struct cycle_t\n\t\t{\n\t\t\tint64_t control_time = 0LL;\n\t\t\tuint32_t skipped_cycles = 0u;\n\t\t\tint64_t max_cycle_time = 0LL;\n\t\t} cycle;");
 	}
 
 	[TestMethod]
@@ -69,7 +69,7 @@ public class ModelTest
 		Field command = result.Model.Find("a1").Find("Cmd.Arm");
 		Assert.AreEqual(FieldKind.Command, command.Kind);
 		Assert.AreEqual(0x2FE844F8u, command.Hash);
-		Assert.IsNotNull(result.Model.Find("a1").Find("Rx.Commands.Valid"));
+		Assert.IsNotNull(result.Model.Find("a1").Find("rx.commands.valid"));
 	}
 
 	[TestMethod]
@@ -77,14 +77,14 @@ public class ModelTest
 	{
 		const string block = "name: a\nservice: C\ncommands: [{ name: Cmd.Arm, type: bool }]\n";
 		GeneratorResult result = Harness.Clean(Harness.With("a_cmd.yaml", block));
-		StringAssert.Contains(result.Files["t/command/a.h"], "struct Outputs\n\t\t{\n\t\t\tstruct Cmd_t\n\t\t\t{\n\t\t\t\tbool& Arm;\n\t\t\t} Cmd;\n\t\t\tstruct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& Valid;\n\t\t\t\tuint32_t& Invalid;\n\t\t\t} Receipt;\n\t\t};");
+		StringAssert.Contains(result.Files["t/command/a.h"], "struct Outputs\n\t\t{\n\t\t\tstruct Cmd_t\n\t\t\t{\n\t\t\t\tbool& Arm;\n\t\t\t} Cmd;\n\t\t\tstruct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& valid;\n\t\t\t\tuint32_t& invalid;\n\t\t\t} Receipt;\n\t\t};");
 
 		string messages = result.Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "inline Control::rx_e ReceiveCommand(const uint8_t* const frame, const ::T::Command::a::Outputs& out)");
-		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, out.Cmd.Arm))\n\t\t\t\t{\n\t\t\t\t\tout.Receipt.Valid++;");
+		StringAssert.Contains(messages, "inline Control::rx_e ReceiveCommand(const uint8_t* const frame, const ::t::Command::a::Outputs& out)");
+		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, out.Cmd.Arm))\n\t\t\t\t{\n\t\t\t\t\tout.Receipt.valid++;");
 		StringAssert.Contains(messages, "return ReceiveCommand(frame, views.a_out);");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_out{ { in.Cmd.Arm }, { in.Rx.Commands.Valid, in.Rx.Commands.Invalid } }");
-		Harness.Fails("command 'Receipt.Count' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Receipt.Count, type: bool }]\n"));
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_out{ { in.Cmd.Arm }, { in.rx.commands.valid, in.rx.commands.invalid } }");
+		Harness.Fails("command 'Receipt.count' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Receipt.count, type: bool }]\n"));
 		Harness.Fails("command 'Outputs' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Outputs, type: bool }]\n"));
 	}
 }

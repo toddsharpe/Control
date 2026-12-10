@@ -2,7 +2,7 @@
 
 #include "runtime/Time.h"
 
-namespace Demo
+namespace demo
 {
 	/**
 	 * Flies the model in one process on simulated time: a bus carries every frame, and an operator arms the vehicle and launches it.

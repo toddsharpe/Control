@@ -31,9 +31,9 @@ public class ListTest
 		CollectionAssert.AreEqual(new[] { "m1.Ok", "m2.Ok", "m3.Ok" }, use.Inputs[0].Select(i => i.Field.Name).ToArray());
 
 		string calcs = result.Files["t/f1/Calcs.h"];
-		StringAssert.Contains(calcs, "const bool* list_All_Flags[3];\n\t\t::T::Calc::All::Inputs All_in;");
+		StringAssert.Contains(calcs, "const bool* list_All_Flags[3];\n\t\t::t::Calc::All::Inputs All_in;");
 		StringAssert.Contains(calcs, "list_All_Flags{ &in.m1.Ok, &in.m2.Ok, &in.m3.Ok },\n\t\t\tAll_in{ list_All_Flags },");
-		StringAssert.Contains(calcs, "::T::Calc::All::Run(views.All_in, views.All_out, cycle);");
+		StringAssert.Contains(calcs, "::t::Calc::All::Run(views.All_in, views.All_out, cycle);");
 		string header = result.Files["t/calc/All.h"];
 		StringAssert.Contains(header, "Control::List<bool> Flags;");
 		StringAssert.Contains(header, "#include \"runtime/Calc.h\"");

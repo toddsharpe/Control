@@ -5,7 +5,7 @@
 
 void WireTests()
 {
-	using Check::alpha::Mode;
+	using check::alpha::Mode;
 
 	/*
 	 * Step 1: Count each type as the generator does: an enum four bytes, a bool one, an array its elements, a struct its members without padding.
@@ -18,10 +18,10 @@ void WireTests()
 	static_assert(Control::WIRE_SIZE<Mode> == 4);
 	static_assert(Control::WIRE_SIZE<float[2][3]> == 24);
 	static_assert(Control::WIRE_SIZE<Mode[2]> == 8);
-	static_assert(Control::WIRE_SIZE<Check::Meters> == 4);
-	static_assert(Control::WIRE_SIZE<Check::Pair> == 5 && sizeof(Check::Pair) == 8);
-	static_assert(Control::WIRE_SIZE<Check::Pose> == 4 + 8 + 4 + 5);
-	static_assert(Control::WIRE_SIZE<Check::Pair[2]> == 10);
+	static_assert(Control::WIRE_SIZE<check::meters> == 4);
+	static_assert(Control::WIRE_SIZE<check::pair> == 5 && sizeof(check::pair) == 8);
+	static_assert(Control::WIRE_SIZE<check::pose> == 4 + 8 + 4 + 5);
+	static_assert(Control::WIRE_SIZE<check::pair[2]> == 10);
 
 	/*
 	 * Step 2: Write an enum as its u32 ordinal and a bool as one byte, and read both back.
@@ -79,8 +79,8 @@ void WireTests()
 	 * Step 5: Write a struct member by member, nested ones and arrays within it too, with no padding between, and read it back.
 	 */
 	{
-		const Check::Pose pose{ 7.5f, { 2, -2 }, Check::Band::Low, { 9, -1000 } };
-		uint8_t bytes[Control::WIRE_SIZE<Check::Pose>] = {};
+		const check::pose pose{ 7.5f, { 2, -2 }, check::band::Low, { 9, -1000 } };
+		uint8_t bytes[Control::WIRE_SIZE<check::pose>] = {};
 		AssertEqual(Control::Put(bytes, pose), sizeof(bytes));
 		AssertEqual(bytes[16], 9);
 
@@ -88,12 +88,12 @@ void WireTests()
 		memcpy(&count, &bytes[17], sizeof(count));
 		AssertEqual(count, -1000);
 
-		Check::Pose back{};
+		check::pose back{};
 		AssertEqual(Control::Get(bytes, back), sizeof(bytes));
-		AssertEqual(back.Height, 7.5f);
-		AssertEqual(back.Tilt[1], -2.0f);
-		Assert(back.Level == Check::Band::Low);
-		AssertEqual(back.Pair.Count, -1000);
+		AssertEqual(back.height, 7.5f);
+		AssertEqual(back.tilt[1], -2.0f);
+		Assert(back.level == check::band::Low);
+		AssertEqual(back.pair.count, -1000);
 		Assert(Control::Same(back, pose));
 	}
 
@@ -101,14 +101,14 @@ void WireTests()
 	 * Step 6: Compare structs as they pack, so padding holding different bytes does not make two equal values differ.
 	 */
 	{
-		Check::Pair a;
-		Check::Pair b;
+		check::pair a;
+		check::pair b;
 		memset(static_cast<void*>(&a), 0x00, sizeof(a));
 		memset(static_cast<void*>(&b), 0xff, sizeof(b));
-		a.Low = b.Low = 4;
-		a.Count = b.Count = 5;
+		a.low = b.low = 4;
+		a.count = b.count = 5;
 		Assert(Control::Same(a, b));
-		b.Count = 6;
+		b.count = 6;
 		Assert(!Control::Same(a, b));
 	}
 }

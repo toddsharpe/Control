@@ -1,0 +1,41 @@
+# Each motor controller's drive machine, which Motor lists, so every physical Motor runs it and shares its enums.
+name: drive
+triggers:
+  - { name: power, command: POWER }
+  - name: homed
+    command: HOMED
+    when:
+      - axis.homed == true
+  - name: engage
+    command: ENGAGE
+    when:
+      - fc1.flight.current_state == Ignition
+  - name: lifted
+    command: ENGAGE
+    when:
+      - fc1.flight.current_state == Boost
+  - name: release
+    command: RELEASE
+    when:
+      - fc1.flight.current_state == Coast
+states:
+  - name: Off
+    transitions: { POWER: Homing }
+  - name: Homing
+    phase: Homing
+    transitions: { HOMED: Ready }
+  - name: Ready
+    phase: Hold
+    transitions: { ENGAGE: Active }
+  - name: Active
+    phase: Track
+    transitions: { RELEASE: Safe }
+  - name: Safe
+    phase: Hold
+phases:
+  Homing:
+    - home
+  Hold:
+    - center
+  Track:
+    - track

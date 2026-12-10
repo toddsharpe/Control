@@ -90,10 +90,10 @@ namespace Control
 		 */
 		void Cycle(const nano_t now)
 		{
-			const cycle_view_t::Cycle_t& figures = views.Cycle_out.Cycle;
-			if (cycle > 0 && now - figures.ControlTime > PERIOD)
-				figures.SkippedCycles += static_cast<uint32_t>((now - figures.ControlTime) / PERIOD - 1);
-			figures.ControlTime = now;
+			const cycle_view_t::cycle_t& figures = views.Cycle_out.cycle;
+			if (cycle > 0 && now - figures.control_time > PERIOD)
+				figures.skipped_cycles += static_cast<uint32_t>((now - figures.control_time) / PERIOD - 1);
+			figures.control_time = now;
 
 			uint8_t frame[MAX_FRAME];
 			size_t length;
@@ -117,7 +117,7 @@ namespace Control
 		 */
 		void Took(const nano_t duration)
 		{
-			nano_t& longest = views.Cycle_out.Cycle.MaxCycleTime;
+			nano_t& longest = views.Cycle_out.cycle.max_cycle_time;
 			if (duration > longest)
 				longest = duration;
 		}

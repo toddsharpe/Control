@@ -25,7 +25,7 @@ namespace
 	/**
 	 * What the board was last driven to.
 	 */
-	Demo::BoardOutputs driven;
+	demo::board_outputs driven;
 
 	/**
 	 * How many cycles the igniter has carried current.
@@ -33,24 +33,24 @@ namespace
 	int fired = 0;
 }
 
-bool Demo::Board::Read(BoardInputs& in)
+bool demo::Board::Read(board_inputs& in)
 {
 	/*
 	 * Step 1: Read the bus, sagging while the igniter draws, and continuity across the bridge wire until it burns through.
 	 */
 	const bool whole = fired < BURN;
-	in.Bus = driven.Arm && driven.Fire && whole ? BUS - SAG : BUS;
-	in.Continuity = whole ? SENSE : 0.0f;
+	in.bus = driven.arm && driven.fire && whole ? BUS - SAG : BUS;
+	in.continuity = whole ? SENSE : 0.0f;
 	return true;
 }
 
-bool Demo::Board::Write(const BoardOutputs& out)
+bool demo::Board::Write(const board_outputs& out)
 {
 	/*
 	 * Step 1: Drive the relay and the switch, current flowing through the igniter only while both are closed.
 	 */
 	driven = out;
-	if (out.Arm && out.Fire)
+	if (out.arm && out.fire)
 		fired++;
 	return true;
 }
