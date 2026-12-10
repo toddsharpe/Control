@@ -6,7 +6,7 @@ using System.Numerics;
 
 namespace Ctrlgen.Cpp;
 
-//Spells the model's names, types and values as C++, for one scope. A generated name is in a namespace below the model's, its space: the model's own, the empty one, a node's, as fc1, or Calc, Message or Command. It is spelled bare where the scope is the namespace scope of that very space, its home, and in full, ::Demo::fc1::State, everywhere else.
+//Spells the model's names, types and values as C++, for one scope. A generated name is in a namespace below the model's, its space: the model's own, the empty one, a node's, as fc1, or Calc, Message or Command. It is spelled bare where the scope is the namespace scope of that very space, its home, and in full, ::demo::fc1::State, everywhere else.
 internal sealed class Speller
 {
 	//The spaces the definitions' headers declare in.
@@ -27,7 +27,7 @@ internal sealed class Speller
 	//The same names spelled in full, as inside a type.
 	public Speller Full => _home == null ? this : new Speller(_ns, null);
 
-	//The namespace a physical node's code is in, below the model's: its name as written, as fc1's is fc1, and a task's its task's name in its host's, as fc1::FcCtrl.
+	//The namespace a physical node's code is in, below the model's: its name as written, as fc1's is fc1, and a task's its task's name in its host's, as fc1::fc_ctrl.
 	public static string Space(Node node) => node.Host == null ? node.Name : $"{node.Host.Name}::{node.Definition.Name}";
 
 	//The namespace a node's or task's enums are in, below the model's, which its physical nodes share.

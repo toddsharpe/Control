@@ -58,16 +58,16 @@ void RunTests()
 	/*
 	 * Step 2: Keep a node's cycle figures from the loop: its time quantized, and the longest a cycle took, which only a loop on a clock measures.
 	 */
-	using bus_t = Sim::Bus<Check::NODE_COUNT>;
+	using bus_t = Sim::Bus<check::NODE_COUNT>;
 	static bus_t bus;
-	bus_t::Port port = bus.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
+	bus_t::Port port = bus.Attach(check::alpha1::INDEX, check::alpha1::LISTENS);
 	FILE* const shown = stdout;
 	stdout = fopen("/dev/null", "w");
-	auto alpha = Control::MakeNode<Check::alpha1::Node>(port);
-	const uint64_t ran = Control::Pace(alpha, Control::Platform::GetTime(), 3 * Check::alpha1::Node::PERIOD);
+	auto alpha = Control::MakeNode<check::alpha1::Node>(port);
+	const uint64_t ran = Control::Pace(alpha, Control::Platform::GetTime(), 3 * check::alpha1::Node::PERIOD);
 	fclose(stdout);
 	stdout = shown;
 	AssertEqual(ran, alpha.Cycles());
-	AssertEqual(alpha.Inputs().Cycle.ControlTime % Check::alpha1::Node::PERIOD, 0);
-	Assert(alpha.Inputs().Cycle.MaxCycleTime > 0);
+	AssertEqual(alpha.Inputs().cycle.control_time % check::alpha1::Node::PERIOD, 0);
+	Assert(alpha.Inputs().cycle.max_cycle_time > 0);
 }

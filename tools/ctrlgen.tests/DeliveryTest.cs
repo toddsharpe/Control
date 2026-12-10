@@ -34,7 +34,7 @@ public class DeliveryTest
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Signal.Count);");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_to_b_in{ { state.Signal.Count, state.Signal.Low } }");
 		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::Get(&frame[56], out.Signal.Low);");
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ { in.a1.Signal.Count, in.a1.Signal.Low }, { in.Rx.a1.a_to_b.Count, in.Rx.a1.a_to_b.Time, in.Rx.a1.a_to_b.Stamp } }");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ { in.a1.Signal.Count, in.a1.Signal.Low }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp } }");
 
 		Harness.Fails("'Signal.High' is not a field of a1, or a member of one, which sends a_to_b", Sharing("{ name: Signal.High, type: u8 }"));
 		Harness.Fails("a_to_b carries 'Signal.Low' as a i32, but a1's is a u8", Sharing("{ name: Signal.Low, type: i32 }"));
@@ -97,14 +97,14 @@ public class DeliveryTest
 		Node a1 = result.Model.Find("a1");
 		Assert.AreEqual("Telemetry", a1.ConsoleService.Name);
 		Assert.IsFalse(result.Model.Nodes.Any(i => i.Listens.Any(j => j.Name == "Telemetry")));
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct Console\n\t{\n\t\tstatic constexpr size_t SERVICE = ::T::Service::Telemetry;");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct Console\n\t{\n\t\tstatic constexpr size_t SERVICE = ::t::Service::Telemetry;");
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "to whatever outside the model listens on Telemetry.");
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::SendConsole<Console>(transport, now);");
 		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr bool CONSOLE = true;");
 		StringAssert.Contains(result.Files["t/b1/Node.h"], "static constexpr bool CONSOLE = false;");
 
 		GeneratorResult heard = Harness.Clean(Harness.Model("console: true\nshare_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", "Telemetry")));
-		StringAssert.Contains(heard.Files["t/b1/Messages.h"], "if (Control::IsFor(frame, ::T::a1::NODE_NAME))\n\t\t\t\treturn Control::rx_e::Ignored;");
+		StringAssert.Contains(heard.Files["t/b1/Messages.h"], "if (Control::IsFor(frame, ::t::a1::NODE_NAME))\n\t\t\t\treturn Control::rx_e::Ignored;");
 
 		Assert.AreEqual("Flash", Harness.Clean(Harness.Model("console: Flash\n", Flash)).Model.Find("a1").ConsoleService.Name);
 		Assert.IsNull(Harness.Clean(Harness.Model("console: false\n")).Model.Find("a1").ConsoleService);

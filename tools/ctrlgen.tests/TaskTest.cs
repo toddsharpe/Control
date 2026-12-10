@@ -39,10 +39,10 @@ public class TaskTest
 			Assert.IsFalse(task.Fields.Any(i => i.Kind == FieldKind.Cycle));
 			Assert.IsFalse(task.Views.Any(i => i.Name == Node.CycleView));
 			Assert.AreEqual(1_000_000, task.Period);
-			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"namespace T::{host}::Fast\n");
-			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"::T::{host}::Fast::RunTc(views, memory, cycle);");
-			StringAssert.Contains(result.Files[$"t/{host}/Links.h"], "T_buffer<Control::stamped_t<::T::Message::a_to_Fast::Payload>> a_to_Fast = {};");
-			StringAssert.Contains(result.Files[$"t/{host}/Program.h"], $"using tasks_t = Control::TaskList<::T::{host}::Fast::Task>;");
+			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"namespace t::{host}::Fast\n");
+			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"::t::{host}::Fast::RunTc(views, memory, cycle);");
+			StringAssert.Contains(result.Files[$"t/{host}/Links.h"], "T_buffer<Control::stamped_t<::t::Message::a_to_Fast::Payload>> a_to_Fast = {};");
+			StringAssert.Contains(result.Files[$"t/{host}/Program.h"], $"using tasks_t = Control::TaskList<::t::{host}::Fast::Task>;");
 		}
 		CollectionAssert.AreEqual(new[] { "a1", "a2", "b1" }, result.Model.Nodes.Select(i => i.Name).ToArray());
 		StringAssert.Contains(result.Files["t/b1/Program.h"], "using links_t = Control::NoLinks;");
@@ -61,17 +61,17 @@ public class TaskTest
 		Assert.AreEqual(FieldKind.Mirror, a.Find("Out").Kind);
 
 		//Each side counts what it takes in, as a frame's receiver does, calling a task as the entries name it.
-		CollectionAssert.AreEqual(new[] { "Rx.a1.a_to_Fast.Count", "Rx.a1.a_to_Fast.Time", "Rx.a1.a_to_Fast.Stamp" }, fast.Fields.Where(i => i.Name.StartsWith("Rx.")).Select(i => i.Name).ToArray());
-		Assert.AreEqual(FieldKind.Receipt, a.Find("Rx.Fast.Fast_to_a.Stamp").Kind);
+		CollectionAssert.AreEqual(new[] { "rx.a1.a_to_Fast.count", "rx.a1.a_to_Fast.time", "rx.a1.a_to_Fast.stamp" }, fast.Fields.Where(i => i.Name.StartsWith("rx.")).Select(i => i.Name).ToArray());
+		Assert.AreEqual(FieldKind.Receipt, a.Find("rx.Fast.Fast_to_a.stamp").Kind);
 
 		//Each side publishes from its share's inputs and takes into its outputs, as a calc reads and writes, never the fields themselves.
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "static void Take(T_links& links, const ::T::a1::Views& views, const Control::nano_t now)");
-		StringAssert.Contains(node, "if (links.Fast_to_a.Take())\n\t\t\t{\n\t\t\t\tconst Control::stamped_t<::T::Message::Fast_to_a::Payload>& slot = links.Fast_to_a.Front();\n\t\t\t\tControl::Copy(views.Fast_Fast_to_a_out.Out, slot.payload.Out);\n\t\t\t\tControl::Taken(slot, views.Fast_Fast_to_a_out.Receipt, now);\n\t\t\t}");
-		StringAssert.Contains(node, "static void Publish(T_links& links, const uint64_t cycle, const Control::nano_t now, const ::T::a1::Views& views)");
-		StringAssert.Contains(node, "Control::stamped_t<::T::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\t\tslot.stamp = now;\n\t\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\t\tlinks.a_to_Fast.Publish();");
+		StringAssert.Contains(node, "static void Take(T_links& links, const ::t::a1::Views& views, const Control::nano_t now)");
+		StringAssert.Contains(node, "if (links.Fast_to_a.Take())\n\t\t\t{\n\t\t\t\tconst Control::stamped_t<::t::Message::Fast_to_a::Payload>& slot = links.Fast_to_a.Front();\n\t\t\t\tControl::Copy(views.Fast_Fast_to_a_out.Out, slot.payload.Out);\n\t\t\t\tControl::Taken(slot, views.Fast_Fast_to_a_out.Receipt, now);\n\t\t\t}");
+		StringAssert.Contains(node, "static void Publish(T_links& links, const uint64_t cycle, const Control::nano_t now, const ::t::a1::Views& views)");
+		StringAssert.Contains(node, "Control::stamped_t<::t::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\t\tslot.stamp = now;\n\t\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\t\tlinks.a_to_Fast.Publish();");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Copy(slot.payload.Out, views.Fast_to_a_in.Out);");
-		StringAssert.Contains(result.Files["t/a1/Fast/Calcs.h"], "a1_a_to_Fast_out{ { in.Baro.Altitude }, { in.Rx.a1.a_to_Fast.Count, in.Rx.a1.a_to_Fast.Time, in.Rx.a1.a_to_Fast.Stamp } }");
+		StringAssert.Contains(result.Files["t/a1/Fast/Calcs.h"], "a1_a_to_Fast_out{ { in.Baro.Altitude }, { in.rx.a1.a_to_Fast.count, in.rx.a1.a_to_Fast.time, in.rx.a1.a_to_Fast.stamp } }");
 
 		const string echo = "name: Echo\ninputs: [{ name: Baro.Altitude, type: f32 }]\noutputs: [{ name: Copy, type: f32 }]\n";
 		Harness.Fails("message Fast_to_a needs the view Fast_to_a_in in a1.Fast's Views, which is calc instance Fast_to_a's", Files(Task("{ calc: Echo, name: Fast_to_a }, "), ("Echo_calc.yaml", echo)));
@@ -82,9 +82,9 @@ public class TaskTest
 	{
 		GeneratorResult result = Harness.Clean(Files());
 		Assert.IsTrue(result.Model.Find("a1").Publishes.Single().Link);
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct a_to_Fast : ::T::Message::a_to_Fast\n\t{\n\t\tstatic constexpr const char* NAME = \"a1.a_to_Fast\";\n\t\tstatic constexpr uint64_t DIVIDER = 1;");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct a_to_Fast : ::t::Message::a_to_Fast\n\t{\n\t\tstatic constexpr const char* NAME = \"a1.a_to_Fast\";\n\t\tstatic constexpr uint64_t DIVIDER = 1;");
 		StringAssert.Contains(result.Files["t/a1/Fast/Specs.h"], "static constexpr uint64_t DIVIDER = 2;");
-		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "if (cycle % ::T::a1::Fast::Fast_to_a::DIVIDER == ::T::a1::Fast::Fast_to_a::SLOT)");
+		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "if (cycle % ::t::a1::Fast::Fast_to_a::DIVIDER == ::t::a1::Fast::Fast_to_a::SLOT)");
 		StringAssert.Contains(result.Files["t/a1/Node.h"], "static void Publish(T_links& links, const uint64_t cycle,");
 
 		Harness.Fails("a1.Fast.Fast_to_a is sent every 1500000 ns, which is not a whole number of a1.Fast's 1000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "1_500_000")));

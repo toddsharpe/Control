@@ -1,6 +1,6 @@
 # Liftoff: the accelerometer feels more than one and a half g.
 name: LiftoffDetect
 inputs:
-  - { name: Imu.Accel, type: "f32[3]" }
+  - { name: imu.accel, type: "f32[3]" }
 outputs:
-  - { name: Detect.Liftoff, type: bool }
+  - { name: detect.liftoff, type: bool }

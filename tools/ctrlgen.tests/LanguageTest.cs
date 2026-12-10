@@ -17,11 +17,11 @@ public class LanguageTest
 		//The words it keeps, as a test gives them.
 		public IReadOnlySet<string> Keywords { get; init; } = new HashSet<string>();
 
-		public IEnumerable<(string Path, string Text)> Vehicle(Model model) => model.Nodes.Select(node => ($"{model.Namespace.ToLowerInvariant()}/{node.Name}.sketch", string.Concat(
+		public IEnumerable<(string Path, string Text)> Vehicle(Model model) => model.Nodes.Select(node => ($"{model.Namespace}/{node.Name}.sketch", string.Concat(
 			node.Views.Select(view => $"view {view.Name}: {string.Join(", ", view.Slots.Zip(view.Wires, (slot, wires) => $"{slot.Name}={string.Join("+", wires.Select(w => w.Path))}"))}\n").Concat(
 			node.Sends.Select(message => $"frame {message.Name}: {message.FrameSize} B, {string.Join(", ", message.Definition.Parts(true).Select(part => $"{part.Name}@{part.Offset}"))}\n")))));
 
-		public IEnumerable<(string Path, string Text)> Standalone(Model model) => model.MessageDefinitions.Select(i => ($"{model.Namespace.ToLowerInvariant()}/{i.Name}.sketch", $"{i.Schema}\n"));
+		public IEnumerable<(string Path, string Text)> Standalone(Model model) => model.MessageDefinitions.Select(i => ($"{model.Namespace}/{i.Name}.sketch", $"{i.Schema}\n"));
 	}
 
 	//a sends b its Count on S, and b keeps a copy of it.
@@ -35,7 +35,7 @@ public class LanguageTest
 		Dictionary<string, string> files = Model.Append(("Test_manifest.yaml", "vehicle: Test\nimports: [net_svc]\nnodes:\n  - node: a\n  - node: b\n"))
 			.Append(("a_to_b_share.yaml", Model.Single(i => i.Item1 == "a_to_b_share.yaml").Item2 + "imports: [net_svc]\n"))
 			.GroupBy(i => Harness.PathOf(i.Item1)).ToDictionary(i => i.Key, i => i.Last().Item2);
-		return (Generator.Run(new MemoryFiles(files), "Test_manifest.yaml", "T", Generator.DefaultMtu, diagnostics, languages), diagnostics);
+		return (Generator.Run(new MemoryFiles(files), "Test_manifest.yaml", "t", Generator.DefaultMtu, diagnostics, languages), diagnostics);
 	}
 
 	[TestMethod]
@@ -47,7 +47,7 @@ public class LanguageTest
 		//The model has already bound each view and laid out each frame, so the language only spells them.
 		StringAssert.Contains(result.Files["t/a1.sketch"], "view a_to_b_in: Baro.Altitude=Baro.Altitude, Count=Count\n");
 		StringAssert.Contains(result.Files["t/a1.sketch"], "frame a_to_b: 57 B, Baro.Altitude@52, Count@56\n");
-		StringAssert.Contains(result.Files["t/b1.sketch"], "view a1_a_to_b_out: Baro.Altitude=a1.Baro.Altitude, Count=a1.Count, Receipt.Count=Rx.a1.a_to_b.Count, Receipt.Time=Rx.a1.a_to_b.Time, Receipt.Stamp=Rx.a1.a_to_b.Stamp\n");
+		StringAssert.Contains(result.Files["t/b1.sketch"], "view a1_a_to_b_out: Baro.Altitude=a1.Baro.Altitude, Count=a1.Count, Receipt.count=rx.a1.a_to_b.count, Receipt.time=rx.a1.a_to_b.time, Receipt.stamp=rx.a1.a_to_b.stamp\n");
 
 		//The C++ is what it is with no second language, and what every language shares is written once.
 		Assert.AreEqual(Generate(Languages.Find("cpp")).Result.Files["t/a1/Messages.h"], result.Files["t/a1/Messages.h"]);

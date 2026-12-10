@@ -1,6 +1,6 @@
 #include "Asserts.h"
 #include "check/Model.h"
-#include "check/beta1/Doubler/Task.h"
+#include "check/beta1/doubler/Task.h"
 #include "check/beta1/Links.h"
 #include "runtime/Node.h"
 #include "runtime/Task.h"
@@ -25,8 +25,8 @@ namespace
 
 void TaskTests()
 {
-	using bus_t = Sim::Bus<Check::NODE_COUNT>;
-	using links_t = Check::beta1::Links<Control::Linux::TripleBuffer>;
+	using bus_t = Sim::Bus<check::NODE_COUNT>;
+	using links_t = check::beta1::Links<Control::Linux::TripleBuffer>;
 
 	/*
 	 * Step 1: Take the newest slot published and none before the first, a reader keeping what it took until a newer one comes.
@@ -85,19 +85,19 @@ void TaskTests()
 	/*
 	 * Step 3: Run a node with a task beside it on their links, the task a runner of its own, and a node with none on no links.
 	 */
-	static_assert(Control::TripleBuffer<Control::Linux::TripleBuffer<Control::stamped_t<Check::Message::Beta_to_Doubler::Payload>>>);
-	static_assert(Control::Runner<Control::Task<Check::beta1::Doubler::Task, links_t>>);
-	static_assert(Control::Node<Check::beta1::Node, bus_t::Port, links_t>::HOSTS && !Control::Node<Check::alpha1::Node, bus_t::Port>::HOSTS);
-	static_assert(Check::beta1::Doubler::Task::PERIOD == 5 * Control::MILLISECOND);
-	static_assert(Check::beta1::Beta_to_Doubler::DIVIDER == 1 && Check::beta1::Doubler::Doubler_to_Beta::DIVIDER == 2);
+	static_assert(Control::TripleBuffer<Control::Linux::TripleBuffer<Control::stamped_t<check::Message::beta_to_doubler::Payload>>>);
+	static_assert(Control::Runner<Control::Task<check::beta1::doubler::Task, links_t>>);
+	static_assert(Control::Node<check::beta1::Node, bus_t::Port, links_t>::HOSTS && !Control::Node<check::alpha1::Node, bus_t::Port>::HOSTS);
+	static_assert(check::beta1::doubler::Task::PERIOD == 5 * Control::MILLISECOND);
+	static_assert(check::beta1::beta_to_doubler::DIVIDER == 1 && check::beta1::doubler::doubler_to_beta::DIVIDER == 2);
 
 	static bus_t bus;
-	bus_t::Port alpha_port = bus.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
-	bus_t::Port beta_port = bus.Attach(Check::beta1::INDEX, Check::beta1::LISTENS);
+	bus_t::Port alpha_port = bus.Attach(check::alpha1::INDEX, check::alpha1::LISTENS);
+	bus_t::Port beta_port = bus.Attach(check::beta1::INDEX, check::beta1::LISTENS);
 	links_t links;
-	auto alpha = Control::MakeNode<Check::alpha1::Node>(alpha_port);
-	auto beta = Control::MakeNode<Check::beta1::Node>(beta_port, links);
-	auto doubler = Control::MakeTask<Check::beta1::Doubler::Task>(links);
+	auto alpha = Control::MakeNode<check::alpha1::Node>(alpha_port);
+	auto beta = Control::MakeNode<check::beta1::Node>(beta_port, links);
+	auto doubler = Control::MakeTask<check::beta1::doubler::Task>(links);
 
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");
@@ -111,29 +111,29 @@ void TaskTests()
 	 * Step 4: Take what the node last published on the task's next cycle, and what the task published on the node's, each field keeping its name on either side, each side counting in each take, when it took it and when it was published.
 	 */
 	doubler.Cycle(Control::SECOND);
-	Assert(beta.State().Total > 0);
-	AssertEqual(doubler.Inputs().Total, beta.State().Total);
-	AssertEqual(doubler.State().Doubled, 2 * beta.State().Total);
-	AssertEqual(doubler.Inputs().Rx.beta1.Beta_to_Doubler.Count, 50u);
-	AssertEqual(doubler.Inputs().Rx.beta1.Beta_to_Doubler.Stamp, 980 * Control::MILLISECOND);
+	Assert(beta.State().total > 0);
+	AssertEqual(doubler.Inputs().total, beta.State().total);
+	AssertEqual(doubler.State().doubled, 2 * beta.State().total);
+	AssertEqual(doubler.Inputs().rx.beta1.beta_to_doubler.count, 50u);
+	AssertEqual(doubler.Inputs().rx.beta1.beta_to_doubler.stamp, 980 * Control::MILLISECOND);
 	beta.Cycle(Control::SECOND);
-	AssertEqual(beta.Inputs().Doubled, doubler.State().Doubled);
-	AssertEqual(beta.Inputs().Rx.Doubler.Doubler_to_Beta.Time, Control::SECOND);
-	AssertEqual(beta.Inputs().Rx.Doubler.Doubler_to_Beta.Stamp, Control::SECOND);
+	AssertEqual(beta.Inputs().doubled, doubler.State().doubled);
+	AssertEqual(beta.Inputs().rx.doubler.doubler_to_beta.time, Control::SECOND);
+	AssertEqual(beta.Inputs().rx.doubler.doubler_to_beta.stamp, Control::SECOND);
 
 	/*
-	 * Step 5: Copy an array through a triple buffer element by element, keep each copy as it was when nothing newer came, and publish only on a share's cycles: Doubler_to_Beta on every second of Doubler's.
+	 * Step 5: Copy an array through a triple buffer element by element, keep each copy as it was when nothing newer came, and publish only on a share's cycles: doubler_to_beta on every second of doubler's.
 	 */
-	Control::stamped_t<Check::Message::Beta_to_Doubler::Payload>& slot = links.Beta_to_Doubler.Back();
+	Control::stamped_t<check::Message::beta_to_doubler::Payload>& slot = links.beta_to_doubler.Back();
 	slot = {};
-	slot.payload.alpha1.Ramp[2] = 77;
-	links.Beta_to_Doubler.Publish();
+	slot.payload.alpha1.ramp[2] = 77;
+	links.beta_to_doubler.Publish();
 	doubler.Cycle(Control::SECOND + 5 * Control::MILLISECOND);
-	AssertEqual(doubler.Inputs().alpha1.Ramp[2], 77);
-	AssertEqual(doubler.Inputs().Total, 0u);
-	Assert(!links.Doubler_to_Beta.Take());
+	AssertEqual(doubler.Inputs().alpha1.ramp[2], 77);
+	AssertEqual(doubler.Inputs().total, 0u);
+	Assert(!links.doubler_to_beta.Take());
 	doubler.Cycle(Control::SECOND + 10 * Control::MILLISECOND);
-	AssertEqual(doubler.Inputs().alpha1.Ramp[2], 77);
-	Assert(links.Doubler_to_Beta.Take());
-	AssertEqual(links.Doubler_to_Beta.Front().payload.Doubled, 0u);
+	AssertEqual(doubler.Inputs().alpha1.ramp[2], 77);
+	Assert(links.doubler_to_beta.Take());
+	AssertEqual(links.doubler_to_beta.Front().payload.doubled, 0u);
 }

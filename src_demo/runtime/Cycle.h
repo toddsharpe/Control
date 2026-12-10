@@ -10,11 +10,11 @@ namespace Control
 	 */
 	struct cycle_view_t
 	{
-		struct Cycle_t
+		struct cycle_t
 		{
-			nano_t& ControlTime;
-			uint32_t& SkippedCycles;
-			nano_t& MaxCycleTime;
-		} Cycle;
+			nano_t& control_time;
+			uint32_t& skipped_cycles;
+			nano_t& max_cycle_time;
+		} cycle;
 	};
 }

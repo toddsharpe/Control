@@ -15,42 +15,42 @@
 
 void NodeTests()
 {
-	using bus_t = Sim::Bus<Check::NODE_COUNT + 1>;
-	using links_t = Check::beta1::Links<Control::Linux::TripleBuffer>;
+	using bus_t = Sim::Bus<check::NODE_COUNT + 1>;
+	using links_t = check::beta1::Links<Control::Linux::TripleBuffer>;
 
 	/*
 	 * Step 1: Take a link or a runner by what it offers, with no base class: a bus port and a socket are links, a node a runner.
 	 */
 	static_assert(Control::Transport<bus_t::Port>);
 	static_assert(Control::Transport<Control::Udp>);
-	static_assert(!Control::Transport<Check::alpha1::State>);
-	static_assert(Control::Runner<Control::Node<Check::alpha1::Node, bus_t::Port>>);
+	static_assert(!Control::Transport<check::alpha1::State>);
+	static_assert(Control::Runner<Control::Node<check::alpha1::Node, bus_t::Port>>);
 	static_assert(!Control::Runner<bus_t::Port>);
 	static_assert(Sim::Gcd<10 * Control::MILLISECOND, 20 * Control::MILLISECOND, 100 * Control::MILLISECOND>() == 10 * Control::MILLISECOND);
 
 	/*
-	 * Step 2: Listen on each service carrying a frame for the node: alpha on Links for Beta_to_Alpha and Commands for its commands, beta on Links, the ground on Telemetry for the shares it takes there.
+	 * Step 2: Listen on each service carrying a frame for the node: alpha on Links for beta_to_alpha and Commands for its commands, beta on Links, the ground on Telemetry for the shares it takes there.
 	 */
-	static_assert(Check::alpha1::LISTENS.size() == 2 && Check::alpha1::LISTENS[0] == Check::Service::Links && Check::alpha1::LISTENS[1] == Check::Service::Commands);
-	static_assert(Check::beta1::LISTENS.size() == 1 && Check::beta1::LISTENS[0] == Check::Service::Links);
-	static_assert(Check::ground1::LISTENS.size() == 1 && Check::ground1::LISTENS[0] == Check::Service::Telemetry);
-	static_assert(Check::SERVICES[Check::Service::Links].IsMulticast() && !Check::SERVICES[Check::Service::Commands].IsMulticast());
-	static_assert(Check::alpha1::Alpha_to_Beta::SERVICE == Check::Service::Links && Check::alpha1::Command::Cmd_Go::SERVICE == Check::Service::Commands);
+	static_assert(check::alpha1::LISTENS.size() == 2 && check::alpha1::LISTENS[0] == check::Service::Links && check::alpha1::LISTENS[1] == check::Service::Commands);
+	static_assert(check::beta1::LISTENS.size() == 1 && check::beta1::LISTENS[0] == check::Service::Links);
+	static_assert(check::ground1::LISTENS.size() == 1 && check::ground1::LISTENS[0] == check::Service::Telemetry);
+	static_assert(check::SERVICES[check::Service::Links].IsMulticast() && !check::SERVICES[check::Service::Commands].IsMulticast());
+	static_assert(check::alpha1::alpha_to_beta::SERVICE == check::Service::Links && check::alpha1::Command::cmd_go::SERVICE == check::Service::Commands);
 
 	/*
-	 * Step 3: Run the three nodes on one bus for a second, beta on the links its Doubler would share, which this test leaves out, and an operator setting alpha's Go a fifth of the way in, who hears the telemetry on Telemetry as a tool outside the model would.
+	 * Step 3: Run the three nodes on one bus for a second, beta on the links its doubler would share, which this test leaves out, and an operator setting alpha's Go a fifth of the way in, who hears the telemetry on Telemetry as a tool outside the model would.
 	 */
-	static constexpr std::array<size_t, 1> TELEMETRY = { Check::Service::Telemetry };
+	static constexpr std::array<size_t, 1> TELEMETRY = { check::Service::Telemetry };
 	static bus_t bus;
-	bus_t::Port alpha_port = bus.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
-	bus_t::Port beta_port = bus.Attach(Check::beta1::INDEX, Check::beta1::LISTENS);
-	bus_t::Port ground_port = bus.Attach(Check::ground1::INDEX, Check::ground1::LISTENS);
-	bus_t::Port operator_port = bus.Attach(Check::NODE_COUNT, TELEMETRY);
+	bus_t::Port alpha_port = bus.Attach(check::alpha1::INDEX, check::alpha1::LISTENS);
+	bus_t::Port beta_port = bus.Attach(check::beta1::INDEX, check::beta1::LISTENS);
+	bus_t::Port ground_port = bus.Attach(check::ground1::INDEX, check::ground1::LISTENS);
+	bus_t::Port operator_port = bus.Attach(check::NODE_COUNT, TELEMETRY);
 
 	static links_t links;
-	auto alpha = Control::MakeNode<Check::alpha1::Node>(alpha_port);
-	auto beta = Control::MakeNode<Check::beta1::Node>(beta_port, links);
-	auto ground = Control::MakeNode<Check::ground1::Node>(ground_port);
+	auto alpha = Control::MakeNode<check::alpha1::Node>(alpha_port);
+	auto beta = Control::MakeNode<check::beta1::Node>(beta_port, links);
+	auto ground = Control::MakeNode<check::ground1::Node>(ground_port);
 
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");
@@ -64,17 +64,17 @@ void NodeTests()
 	const auto operate = [&](const Control::nano_t now)
 	{
 		if (now == 200 * Control::MILLISECOND)
-			Control::SendCommand<Check::alpha1::Command::Cmd_Go>(operator_port, true, now);
+			Control::SendCommand<check::alpha1::Command::cmd_go>(operator_port, true, now);
 
 		uint8_t frame[Control::MAX_FRAME];
 		size_t length;
 		size_t service;
 		while ((length = operator_port.Receive(frame, sizeof(frame), service)) != 0)
 		{
-			heard.alpha += Control::Matches(frame, length, Check::alpha1::AlphaTelemetry::SPEC);
-			heard.beta += Control::Matches(frame, length, Check::beta1::BetaTelemetry::SPEC);
-			heard.alpha_health += Control::Matches(frame, length, Check::alpha1::Health::SPEC);
-			heard.beta_health += Control::Matches(frame, length, Check::beta1::Health::SPEC);
+			heard.alpha += Control::Matches(frame, length, check::alpha1::alpha_telemetry::SPEC);
+			heard.beta += Control::Matches(frame, length, check::beta1::beta_telemetry::SPEC);
+			heard.alpha_health += Control::Matches(frame, length, check::alpha1::health::SPEC);
+			heard.beta_health += Control::Matches(frame, length, check::beta1::health::SPEC);
 		}
 	};
 	Sim::Simulate(Control::SECOND, operate, alpha, beta, ground);
@@ -85,104 +85,104 @@ void NodeTests()
 	AssertEqual(beta.Cycles(), 50u);
 	AssertEqual(ground.Cycles(), 10u);
 	AssertEqual(bus.Dropped(), 0u);
-	AssertEqual(alpha.Inputs().Cycle.ControlTime, 990 * Control::MILLISECOND);
-	AssertEqual(alpha.Inputs().Cycle.SkippedCycles, 0u);
-	AssertEqual(alpha.Inputs().Cycle.MaxCycleTime, 0);
+	AssertEqual(alpha.Inputs().cycle.control_time, 990 * Control::MILLISECOND);
+	AssertEqual(alpha.Inputs().cycle.skipped_cycles, 0u);
+	AssertEqual(alpha.Inputs().cycle.max_cycle_time, 0);
 
 	/*
-	 * Step 4: Deliver every frame on its schedule: Alpha_to_Beta on alpha's even cycles, Beta_to_Alpha every fifth of beta's, telemetry ten a second to whatever listens.
+	 * Step 4: Deliver every frame on its schedule: alpha_to_beta on alpha's even cycles, beta_to_alpha every fifth of beta's, telemetry ten a second to whatever listens.
 	 */
-	AssertEqual(beta.Inputs().Rx.alpha1.Alpha_to_Beta.Count, 50u);
-	AssertEqual(beta.Inputs().Rx.alpha1.Alpha_to_Beta.Stamp, 980 * Control::MILLISECOND);
-	AssertEqual(alpha.Inputs().Rx.beta1.Beta_to_Alpha.Count, 10u);
+	AssertEqual(beta.Inputs().rx.alpha1.alpha_to_beta.count, 50u);
+	AssertEqual(beta.Inputs().rx.alpha1.alpha_to_beta.stamp, 980 * Control::MILLISECOND);
+	AssertEqual(alpha.Inputs().rx.beta1.beta_to_alpha.count, 10u);
 	AssertEqual(heard.alpha, 10u);
 	AssertEqual(heard.beta, 10u);
 
 	/*
-	 * Step 5: Send one definition from each node listing it, each from its own fields: alpha's Health and beta's are heard apart.
+	 * Step 5: Send one definition from each node listing it, each from its own fields: alpha's health and beta's are heard apart.
 	 */
 	AssertEqual(heard.alpha_health, 10u);
 	AssertEqual(heard.beta_health, 10u);
-	Assert(!Control::Same(Check::alpha1::Health::SPEC.node, Check::beta1::Health::SPEC.node));
-	static_assert(Check::alpha1::Health::DIVIDER == 10 && Check::beta1::Health::DIVIDER == 5);
-	AssertEqual(beta.Inputs().Rx.Rejected, 0u);
-	AssertEqual(alpha.Inputs().Rx.Rejected, 0u);
-	AssertEqual(ground.Inputs().Rx.Rejected, 0u);
+	Assert(!Control::Same(check::alpha1::health::SPEC.node, check::beta1::health::SPEC.node));
+	static_assert(check::alpha1::health::DIVIDER == 10 && check::beta1::health::DIVIDER == 5);
+	AssertEqual(beta.Inputs().rx.rejected, 0u);
+	AssertEqual(alpha.Inputs().rx.rejected, 0u);
+	AssertEqual(ground.Inputs().rx.rejected, 0u);
 
 	/*
 	 * Step 6: Copy what the sender held when it packed the frame: alpha's Descend had counted to 7 + 99 on its 99th cycle.
 	 */
-	AssertEqual(beta.Inputs().alpha1.All.U32, 106u);
-	AssertEqual(beta.Inputs().alpha1.All.Pose.Tally, 198u);
-	Assert(beta.Inputs().alpha1.Alpha.Mode == Check::alpha::Mode::Run);
-	AssertEqual(beta.Inputs().alpha1.Grid[1][2], 6.0f);
-	AssertEqual(alpha.Inputs().beta1.Count, 46u);
-	Assert(alpha.Inputs().Cmd.Go);
-	AssertEqual(alpha.Inputs().Rx.Commands.Valid, 1u);
+	AssertEqual(beta.Inputs().alpha1.all.u32, 106u);
+	AssertEqual(beta.Inputs().alpha1.all.pose.tally, 198u);
+	Assert(beta.Inputs().alpha1.alpha.mode == check::alpha::Mode::Run);
+	AssertEqual(beta.Inputs().alpha1.grid[1][2], 6.0f);
+	AssertEqual(alpha.Inputs().beta1.count, 46u);
+	Assert(alpha.Inputs().cmd.go);
+	AssertEqual(alpha.Inputs().rx.commands.valid, 1u);
 
 	/*
-	 * Step 7: Forward what a node received: beta's Beta_to_Ground carries alpha's state on to the ground.
+	 * Step 7: Forward what a node received: beta's beta_to_ground carries alpha's state on to the ground.
 	 */
-	Assert(ground.Inputs().beta1.alpha1.Seq.CurrentState == beta.Inputs().alpha1.Seq.CurrentState);
-	Assert(ground.Inputs().beta1.alpha1.Seq.CurrentState != Check::alpha::Seq_State::Start);
+	Assert(ground.Inputs().beta1.alpha1.seq.current_state == beta.Inputs().alpha1.seq.current_state);
+	Assert(ground.Inputs().beta1.alpha1.seq.current_state != check::alpha::seq_State::Start);
 
 	/*
 	 * Step 8: Refuse a frame from a model whose fields differ, by its hash, leaving the copies as they were.
 	 */
-	Check::alpha1::State state{};
-	Check::alpha1::Inputs in{};
-	const Check::alpha1::Views views{ state, in };
-	state.All.U32 = 999;
-	uint8_t frame[Check::alpha1::Alpha_to_Beta::SIZE];
-	Check::alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0, 0);
+	check::alpha1::State state{};
+	check::alpha1::Inputs in{};
+	const check::alpha1::Views views{ state, in };
+	state.all.u32 = 999;
+	uint8_t frame[check::alpha1::alpha_to_beta::SIZE];
+	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0, 0);
 	frame[Control::HASH_OFFSET] ^= 0xff;
-	operator_port.Send(Check::Service::Links, frame, sizeof(frame));
+	operator_port.Send(check::Service::Links, frame, sizeof(frame));
 	beta.Cycle(Control::SECOND);
-	AssertEqual(beta.Inputs().Rx.Rejected, 1u);
-	AssertEqual(beta.Inputs().alpha1.All.U32, 106u);
+	AssertEqual(beta.Inputs().rx.rejected, 1u);
+	AssertEqual(beta.Inputs().alpha1.all.u32, 106u);
 
 	/*
 	 * Step 9: Leave a frame the model sends to someone else on a shared service, a node's own echo among them, without counting it, and count one on a service the node does not listen on.
 	 */
 	frame[Control::HASH_OFFSET] ^= 0xff;
-	Check::alpha1::State echo_state{};
-	Check::alpha1::Inputs echo{};
-	const Check::alpha1::Views echo_views{ echo_state, echo };
-	Assert(Check::alpha1::Receive(frame, sizeof(frame), Check::Service::Links, echo_views, 0) == Control::rx_e::Ignored);
-	AssertEqual(echo.Rx.Rejected, 0u);
-	Check::ground1::State elsewhere_state{};
-	Check::ground1::Inputs elsewhere{};
-	const Check::ground1::Views elsewhere_views{ elsewhere_state, elsewhere };
-	Assert(Check::ground1::Receive(frame, sizeof(frame), Check::Service::Links, elsewhere_views, 0) == Control::rx_e::Rejected);
-	AssertEqual(elsewhere.Rx.Rejected, 1u);
+	check::alpha1::State echo_state{};
+	check::alpha1::Inputs echo{};
+	const check::alpha1::Views echo_views{ echo_state, echo };
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, echo_views, 0) == Control::rx_e::Ignored);
+	AssertEqual(echo.rx.rejected, 0u);
+	check::ground1::State elsewhere_state{};
+	check::ground1::Inputs elsewhere{};
+	const check::ground1::Views elsewhere_views{ elsewhere_state, elsewhere };
+	Assert(check::ground1::Receive(frame, sizeof(frame), check::Service::Links, elsewhere_views, 0) == Control::rx_e::Rejected);
+	AssertEqual(elsewhere.rx.rejected, 1u);
 
 	/*
-	 * Step 10: Send a frame only in its slot and while its gate holds: Alpha_to_Ground on alpha's odd cycles once Go was set at 200 ms, the ground's last cycle at 900 ms taking them to the one sent at 890 ms.
+	 * Step 10: Send a frame only in its slot and while its gate holds: alpha_to_ground on alpha's odd cycles once Go was set at 200 ms, the ground's last cycle at 900 ms taking them to the one sent at 890 ms.
 	 */
-	static_assert(Check::alpha1::Alpha_to_Ground::DIVIDER == 2 && Check::alpha1::Alpha_to_Ground::SLOT == 1 && Check::Message::Alpha_to_Ground::PHASE == 10 * Control::MILLISECOND);
-	AssertEqual(ground.Inputs().Rx.alpha1.Alpha_to_Ground.Count, 35u);
-	AssertEqual(ground.Inputs().Rx.alpha1.Alpha_to_Ground.Stamp, 890 * Control::MILLISECOND);
-	AssertEqual(ground.Inputs().alpha1.Seq.Signal.Count, alpha.Inputs().Seq.Signal.Count);
-	AssertEqual(ground.Inputs().alpha1.Seq.Signal.Low, alpha.Inputs().Seq.Signal.Low);
+	static_assert(check::alpha1::alpha_to_ground::DIVIDER == 2 && check::alpha1::alpha_to_ground::SLOT == 1 && check::Message::alpha_to_ground::PHASE == 10 * Control::MILLISECOND);
+	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.count, 35u);
+	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.stamp, 890 * Control::MILLISECOND);
+	AssertEqual(ground.Inputs().alpha1.seq.signal.count, alpha.Inputs().seq.signal.count);
+	AssertEqual(ground.Inputs().alpha1.seq.signal.low, alpha.Inputs().seq.signal.low);
 
 	/*
-	 * Step 11: Run an after machine on what the calcs wrote this cycle: beta's Notice saw Alpha_to_Beta at 0 ms and Watch left Waiting then, on a second alpha and beta, which share the first's static fields, so once the first's are checked.
+	 * Step 11: Run an after machine on what the calcs wrote this cycle: beta's Notice saw alpha_to_beta at 0 ms and watch left Waiting then, on a second alpha and beta, which share the first's static fields, so once the first's are checked.
 	 */
-	Assert(beta.Inputs().Watch.CurrentState == Check::beta::Watch_State::Done);
+	Assert(beta.Inputs().watch.current_state == check::beta::watch_State::Done);
 	{
 		static bus_t first;
-		bus_t::Port a = first.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
-		bus_t::Port b = first.Attach(Check::beta1::INDEX, Check::beta1::LISTENS);
+		bus_t::Port a = first.Attach(check::alpha1::INDEX, check::alpha1::LISTENS);
+		bus_t::Port b = first.Attach(check::beta1::INDEX, check::beta1::LISTENS);
 		static links_t unread;
-		auto sender = Control::MakeNode<Check::alpha1::Node>(a);
-		auto watcher = Control::MakeNode<Check::beta1::Node>(b, unread);
+		auto sender = Control::MakeNode<check::alpha1::Node>(a);
+		auto watcher = Control::MakeNode<check::beta1::Node>(b, unread);
 		FILE* const shown = stdout;
 		stdout = fopen("/dev/null", "w");
 		Sim::Simulate(10 * Control::MILLISECOND, [](const Control::nano_t) {}, sender, watcher);
 		fclose(stdout);
 		stdout = shown;
-		Assert(watcher.Inputs().Watch.CurrentState == Check::beta::Watch_State::Watching);
-		AssertEqual(watcher.Inputs().Watch.StateEntryTime, 0);
+		Assert(watcher.Inputs().watch.current_state == check::beta::watch_State::Watching);
+		AssertEqual(watcher.Inputs().watch.state_entry_time, 0);
 	}
 
 	/*
@@ -190,9 +190,9 @@ void NodeTests()
 	 */
 	{
 		static bus_t heard;
-		bus_t::Port a = heard.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
-		bus_t::Port listener = heard.Attach(Check::ground1::INDEX, Check::ground1::LISTENS);
-		auto talker = Control::MakeNode<Check::alpha1::Node>(a);
+		bus_t::Port a = heard.Attach(check::alpha1::INDEX, check::alpha1::LISTENS);
+		bus_t::Port listener = heard.Attach(check::ground1::INDEX, check::ground1::LISTENS);
+		auto talker = Control::MakeNode<check::alpha1::Node>(a);
 		FILE* const shown = stdout;
 		stdout = fopen("/dev/null", "w");
 		Control::Platform::KeepConsole(true);
@@ -214,19 +214,19 @@ void NodeTests()
 			AssertEqual(memcmp(&taken[Control::NODE_OFFSET], "alpha1\0", 7), 0);
 			AssertEqual(taken[Control::CONSOLE_SEQUENCE_OFFSET] | taken[Control::CONSOLE_SEQUENCE_OFFSET + 1] << 8, 0);
 			AssertEqual(memcmp(&taken[Control::CONSOLE_FILE_OFFSET], "console\0\0\0\0\0\0\0\0\0", 16), 0);
-			AssertEqual(strncmp(reinterpret_cast<const char*>(&taken[Control::CONSOLE_TEXT_OFFSET]), "Seq state=", 10), 0);
+			AssertEqual(strncmp(reinterpret_cast<const char*>(&taken[Control::CONSOLE_TEXT_OFFSET]), "seq state=", 10), 0);
 			AssertEqual(taken[Control::CONSOLE_SIZE - 1], 0);
 
-			Check::ground1::State ground_state{};
-			Check::ground1::Inputs ground_in{};
-			const Check::ground1::Views ground_views{ ground_state, ground_in };
-			AssertEqual(service, Check::Service::Telemetry);
-			Assert(Check::ground1::Receive(taken, length, service, ground_views, 0) == Control::rx_e::Ignored);
-			AssertEqual(ground_in.Rx.Rejected, 0u);
-			Check::beta1::State beta_state{};
-			Check::beta1::Inputs beta_in{};
-			const Check::beta1::Views beta_views{ beta_state, beta_in };
-			Assert(Check::beta1::Receive(taken, length, service, beta_views, 0) == Control::rx_e::Rejected);
+			check::ground1::State ground_state{};
+			check::ground1::Inputs ground_in{};
+			const check::ground1::Views ground_views{ ground_state, ground_in };
+			AssertEqual(service, check::Service::Telemetry);
+			Assert(check::ground1::Receive(taken, length, service, ground_views, 0) == Control::rx_e::Ignored);
+			AssertEqual(ground_in.rx.rejected, 0u);
+			check::beta1::State beta_state{};
+			check::beta1::Inputs beta_in{};
+			const check::beta1::Views beta_views{ beta_state, beta_in };
+			Assert(check::beta1::Receive(taken, length, service, beta_views, 0) == Control::rx_e::Rejected);
 		}
 		AssertEqual(consoles, 1);
 	}
@@ -236,25 +236,25 @@ void NodeTests()
 	 */
 	{
 		static bus_t paced;
-		bus_t::Port g = paced.Attach(Check::ground1::INDEX, Check::ground1::LISTENS);
-		auto late = Control::MakeNode<Check::ground1::Node>(g);
+		bus_t::Port g = paced.Attach(check::ground1::INDEX, check::ground1::LISTENS);
+		auto late = Control::MakeNode<check::ground1::Node>(g);
 		late.Cycle(Control::SECOND);
-		AssertEqual(late.Inputs().Cycle.SkippedCycles, 0u);
+		AssertEqual(late.Inputs().cycle.skipped_cycles, 0u);
 		late.Cycle(Control::SECOND + 100 * Control::MILLISECOND);
-		AssertEqual(late.Inputs().Cycle.SkippedCycles, 0u);
+		AssertEqual(late.Inputs().cycle.skipped_cycles, 0u);
 		late.Cycle(Control::SECOND + 400 * Control::MILLISECOND);
-		AssertEqual(late.Inputs().Cycle.ControlTime, Control::SECOND + 400 * Control::MILLISECOND);
-		AssertEqual(late.Inputs().Cycle.SkippedCycles, 2u);
+		AssertEqual(late.Inputs().cycle.control_time, Control::SECOND + 400 * Control::MILLISECOND);
+		AssertEqual(late.Inputs().cycle.skipped_cycles, 2u);
 		late.Cycle(Control::SECOND + 700 * Control::MILLISECOND);
-		AssertEqual(late.Inputs().Cycle.SkippedCycles, 4u);
+		AssertEqual(late.Inputs().cycle.skipped_cycles, 4u);
 		late.Took(3 * Control::MILLISECOND);
 		late.Took(Control::MILLISECOND);
-		AssertEqual(late.Inputs().Cycle.MaxCycleTime, 3 * Control::MILLISECOND);
+		AssertEqual(late.Inputs().cycle.max_cycle_time, 3 * Control::MILLISECOND);
 
-		auto anew = Control::MakeNode<Check::ground1::Node>(g);
+		auto anew = Control::MakeNode<check::ground1::Node>(g);
 		anew.Cycle(5 * Control::SECOND);
-		AssertEqual(anew.Inputs().Cycle.ControlTime, 5 * Control::SECOND);
-		AssertEqual(anew.Inputs().Cycle.SkippedCycles, 0u);
-		AssertEqual(anew.Inputs().Cycle.MaxCycleTime, 0);
+		AssertEqual(anew.Inputs().cycle.control_time, 5 * Control::SECOND);
+		AssertEqual(anew.Inputs().cycle.skipped_cycles, 0u);
+		AssertEqual(anew.Inputs().cycle.max_cycle_time, 0);
 	}
 }

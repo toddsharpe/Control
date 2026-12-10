@@ -47,10 +47,10 @@ public class StructTest
 
 		string types = result.Files["t/Types.h"];
 		StringAssert.Contains(types, "using Meters = float;");
-		StringAssert.Contains(types, "struct Pose\n\t{\n\t\t::T::Vec At = { 1.0f, 0.0f };\n\t\t::T::Meters Height = 2.5f;\n\t\t::T::Band Level = ::T::Band::High;\n\t\tuint8_t Lamps[2] = { 3, 4 };");
+		StringAssert.Contains(types, "struct Pose\n\t{\n\t\t::t::Vec At = { 1.0f, 0.0f };\n\t\t::t::Meters Height = 2.5f;\n\t\t::t::Band Level = ::t::Band::High;\n\t\tuint8_t Lamps[2] = { 3, 4 };");
 		StringAssert.Contains(types, "static constexpr void Each(T_self& self, T_function&& function)\n\t\t{\n\t\t\tfunction(self.At);\n\t\t\tfunction(self.Height);");
 		Assert.IsTrue(types.IndexOf("struct Vec") < types.IndexOf("struct Pose") && types.IndexOf("using Meters") < types.IndexOf("struct Pose"));
-		StringAssert.Contains(result.Files["t/a1/State.h"], "::T::Vec Path[2] = { { 5.0f, 6.0f }, { 7.0f, 8.0f } };");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "::t::Vec Path[2] = { { 5.0f, 6.0f }, { 7.0f, 8.0f } };");
 		StringAssert.Contains(result.Files["t/a1/State.h"], "{ \"Path[1].Y\", Control::type_code_t::F32, 1, offsetof(State, Path[1].Y), nullptr }");
 		StringAssert.Contains(result.Files["t/a1/State.h"], "#include \"t/Types.h\"");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"structs\": \\[\\s*\\{\\s*\"name\": \"Vec\",\\s*\"members\": \\[\\s*\\{\\s*\"name\": \"X\",\\s*\"type\": \"f32\""));
@@ -63,8 +63,8 @@ public class StructTest
 		GeneratorResult result = Harness.Clean(With("outputs:\n  - { name: P, type: Pose, default: [[1, 2], 3, Low, [5, 6]] }\n  - { name: Grid, type: \"Vec[2,2]\", default: [[[1, 2], [3, 4]], [[5, 6], [7, 8]]] }\nstate: [{ name: S, type: Vec, default: [9, 10] }]\n"));
 		CollectionAssert.AreEqual(new object[] { 1.0, 2.0, 3.0, 0, new BigInteger(5), new BigInteger(6) }, result.Model.Find("a1").Find("P").Default.Elements.ToArray());
 		Assert.AreEqual(8.0, (double)result.Model.Find("a1").Find("Grid").Default.Elements[7]);
-		StringAssert.Contains(result.Files["t/a1/State.h"], "::T::Vec Grid[2][2] = { { { 1.0f, 2.0f }, { 3.0f, 4.0f } }, { { 5.0f, 6.0f }, { 7.0f, 8.0f } } };");
-		StringAssert.Contains(result.Files["t/calc/W.h"], "::T::Vec S = { 9.0f, 10.0f };");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "::t::Vec Grid[2][2] = { { { 1.0f, 2.0f }, { 3.0f, 4.0f } }, { { 5.0f, 6.0f }, { 7.0f, 8.0f } } };");
+		StringAssert.Contains(result.Files["t/calc/W.h"], "::t::Vec S = { 9.0f, 10.0f };");
 
 		Harness.Fails("'P' is a Vec, so it takes a list of its 2 members, [X, Y]", With("outputs: [{ name: P, type: Vec, default: [1, 2, 3] }]\n"));
 		Harness.Fails("'P' is a Vec, so it takes a list of its 2 members, [X, Y]", With("outputs: [{ name: P, type: Vec, default: 1 }]\n"));
@@ -75,7 +75,7 @@ public class StructTest
 	public void AStructsParamIsSetFromAListAndAnArrayParamFromOne()
 	{
 		GeneratorResult result = Harness.Clean(With("params:\n  - { name: Gains, type: Vec, default: [1, 2] }\n  - { name: Lanes, type: \"u8[3]\" }\noutputs: [{ name: X, type: f32 }]\n", "", "Gains: [3, 4]\nLanes: [1, 2, 3]"));
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "::T::Calc::W::Run<::T::Calc::W::Params{ { 3.0f, 4.0f }, { 1, 2, 3 } }>(");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "::t::Calc::W::Run<::t::Calc::W::Params{ { 3.0f, 4.0f }, { 1, 2, 3 } }>(");
 	}
 
 	[TestMethod]
@@ -89,7 +89,7 @@ public class StructTest
 		CalcUse use = result.Model.Find("a1").Calcs.Single(i => i.Name == "W");
 		Assert.AreEqual("At.X", use.Inputs[0][0].Member);
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "W_in{ state.Pose.At.X, state.Pose.Lamps[1] },");
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.Pose.At.X > 0.5f && in.Pose.Level == ::T::Band::High");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.Pose.At.X > 0.5f && in.Pose.Level == ::t::Band::High");
 		StringAssert.Contains(result.Files["t/a1/M.dot"], "Pose.At.X > 0.5");
 
 		Harness.Fails("calc 'W' reads 'Pose.At.Z', which is not a field of a1", Reading(writer, reader, wiring.Replace("At.X", "At.Z")));
@@ -111,14 +111,14 @@ public class StructTest
 		Assert.IsNotNull(result.Model.Find("b1").Find("a1.Pose.Copy"));
 
 		//The field is the base of a struct holding the fields beside it, so it binds, assigns and packs as the struct it is.
-		const string derived = "struct Pose_t : ::T::Pose\n\t\t{\n\t\t\tusing ::T::Pose::operator=;\n\t\t\tfloat Copy = 0.0f;\n\t\t} Pose = { { { 1.0f, 0.0f }, 2.5f, ::T::Band::High, { 3, 4 } } };";
+		const string derived = "struct Pose_t : ::t::Pose\n\t\t{\n\t\t\tusing ::t::Pose::operator=;\n\t\t\tfloat Copy = 0.0f;\n\t\t} Pose = { { { 1.0f, 0.0f }, 2.5f, ::t::Band::High, { 3, 4 } } };";
 		string state = result.Files["t/a1/State.h"];
 		StringAssert.Contains(state, derived);
 		StringAssert.Contains(result.Files["t/message/a_to_b.h"], derived.Replace("\n\t\t", "\n\t\t\t").Replace("struct Pose_t", "\tstruct Pose_t"));
 		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "function(self.Pose);\n\t\t\t\tfunction(self.Pose.Copy);");
 
 		//No reference holds the struct and the fields beside it as one, so its views and frames reach it a member at a time.
-		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "struct Pose_t\n\t\t\t{\n\t\t\t\tconst ::T::Vec& At;\n\t\t\t\tconst ::T::Meters& Height;");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "struct Pose_t\n\t\t\t{\n\t\t\t\tconst ::t::Vec& At;\n\t\t\t\tconst ::t::Meters& Height;");
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Pose.At);\n\t\tControl::Put(&frame[60], in.Pose.Height);");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_to_b_in{ { state.Pose.At, state.Pose.Height, ");
 		StringAssert.Contains(state, "#pragma GCC diagnostic push\n\t#pragma GCC diagnostic ignored \"-Winvalid-offsetof\"");
@@ -142,7 +142,7 @@ public class StructTest
 
 		Harness.Fails("command 'Cmd.Aim' is a Vec; a command is one value, a primitive or an enum", Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Aim, type: Vec }]\n")).Concat(Types).ToArray());
 		GeneratorResult meters = Harness.Clean(Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Floor, type: Meters, default: 3 }]\n")).Concat(Types).ToArray());
-		StringAssert.Contains(meters.Files["t/command/a.h"], "using type = ::T::Meters;");
+		StringAssert.Contains(meters.Files["t/command/a.h"], "using type = ::t::Meters;");
 	}
 
 	[TestMethod]

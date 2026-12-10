@@ -6,7 +6,7 @@ namespace Ctrlgen.Tests;
 [TestClass]
 public class MachineTest
 {
-	private const string Good = "name: M\noutputs: [{ name: Gear, type: i32 }]\ntriggers:\n  - { name: go, command: GO }\n  - { name: low, command: LOW, when: [Count <= 1, M.Enabled.nav == true] }\nstates:\n  - { name: Start, phase: Fly, transitions: { GO: Down } }\n  - { name: Down, phase: Fly, transitions: { LOW: Safe }, sequence: [{ time: 0, set: { Gear: 1 } }] }\n  - { name: Safe, sequence: [{ time: 20_000_000, set: { Gear: 0 } }] }\nphases: { Fly: [A, nav] }\n";
+	private const string Good = "name: M\noutputs: [{ name: Gear, type: i32 }]\ntriggers:\n  - { name: go, command: GO }\n  - { name: low, command: LOW, when: [Count <= 1, M.enabled.nav == true] }\nstates:\n  - { name: Start, phase: Fly, transitions: { GO: Down } }\n  - { name: Down, phase: Fly, transitions: { LOW: Safe }, sequence: [{ time: 0, set: { Gear: 1 } }] }\n  - { name: Safe, sequence: [{ time: 20_000_000, set: { Gear: 0 } }] }\nphases: { Fly: [A, nav] }\n";
 
 	//The base model with a running the machine given.
 	private static (string, string)[] Running(string machine) => Harness.With("M_sm.yaml", "name: M\n" + machine);
@@ -22,13 +22,13 @@ public class MachineTest
 		CollectionAssert.AreEqual(new[] { "A", "nav" }, machine.Blocks.Select(i => i.Block).ToArray());
 
 		string[] names = result.Model.Find("a1").Inputs.Select(i => i.Name).ToArray();
-		CollectionAssert.IsSubsetOf(new[] { "M.CurrentState", "M.PreviousState", "M.StateEntryTime", "M.CurrentPhase", "M.Enabled.A", "M.Enabled.nav", "M.Gear", "M.Tick", "M.Pending" }, names);
+		CollectionAssert.IsSubsetOf(new[] { "M.current_state", "M.previous_state", "M.state_entry_time", "M.current_phase", "M.enabled.A", "M.enabled.nav", "M.Gear", "M.tick", "M.pending" }, names);
 
 		//A transition keeps the state it leaves; until one is taken it holds the initial state.
-		Field previous = result.Model.Find("a1").Find("M.PreviousState");
+		Field previous = result.Model.Find("a1").Find("M.previous_state");
 		Assert.AreEqual(machine.States, previous.Type.Enum);
 		Assert.AreEqual(0, System.Convert.ToInt32(previous.Default.Elements[0]));
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.PreviousState = out.CurrentState;\n\t\t\t\t\t\tout.CurrentState = ::T::a::M_State::Down;");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.previous_state = out.current_state;\n\t\t\t\t\t\tout.current_state = ::t::a::M_State::Down;");
 	}
 
 	[TestMethod]
@@ -39,7 +39,7 @@ public class MachineTest
 		Node a = result.Model.Find("a1");
 		Assert.AreSame(a.Find("M.Gear"), a.Calcs.Single(i => i.Name == "W").Inputs.Single().Single().Field);
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = 1;");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "M_out{ in.M.CurrentState, in.M.PreviousState, in.M.Pending, in.M.Tick, in.M.StateEntryTime, in.M.Gear }");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "M_out{ in.M.current_state, in.M.previous_state, in.M.pending, in.M.tick, in.M.state_entry_time, in.M.Gear }");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "W_in{ in.M.Gear }");
 
 		Harness.Fails("machine M's outputs are its own fields, M.<output>, so its step binds nothing; a calc reads one by binding an input to it", Harness.Model("dispatch:\n  - machine: M\n    bind: { Gear: Lander.Gear }\n", ("M_sm.yaml", machine)));
@@ -88,8 +88,8 @@ public class MachineTest
 	public void ASequenceSetsAnOutputOfTheMachine()
 	{
 		Harness.Fails("writes 'Gaer', which is not an output of machine 'M'", Running("outputs: [{ name: Gear, type: i32 }]\nstates: [{ name: A, sequence: [{ time: 0, set: { Gaer: 1 } }] }]\n"));
-		Harness.Fails("output 'Tick' takes a name the machine uses for its own fields", Running("outputs: [{ name: Tick, type: u32 }]\nstates: [{ name: A }]\n"));
-		Harness.Fails("output 'PreviousState' takes a name the machine uses for its own fields", Running("outputs: [{ name: PreviousState, type: u32 }]\nstates: [{ name: A }]\n"));
+		Harness.Fails("output 'tick' takes a name the machine uses for its own fields", Running("outputs: [{ name: tick, type: u32 }]\nstates: [{ name: A }]\n"));
+		Harness.Fails("output 'previous_state' takes a name the machine uses for its own fields", Running("outputs: [{ name: previous_state, type: u32 }]\nstates: [{ name: A }]\n"));
 	}
 
 	[TestMethod]

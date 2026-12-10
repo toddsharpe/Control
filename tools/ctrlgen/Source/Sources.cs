@@ -9,7 +9,7 @@ namespace Ctrlgen;
 //One model file's text and the name an error calls it by.
 public sealed record SourceFile(string Name, string Text);
 
-//Where a load reads a model's files, each by its path under the configs directory, as share/Fc_to_Pyro_share.yaml.
+//Where a load reads a model's files, each by its path under the configs directory, as share/fc_to_pyro_share.yaml.
 public abstract class ModelFiles
 {
 	//Whether the configs hold the file at a path, or a *.gen that makes it.

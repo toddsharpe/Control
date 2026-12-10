@@ -1,6 +1,6 @@
 # Reads the board's hardware into the node's fields through the board's own Read; a node runs it first, so each calc after it sees this cycle's reading.
 name: BoardRead
 imports:
-  - BoardInputs_struct
+  - board_inputs_struct
 outputs:
-  - { name: Board.In, type: BoardInputs }
+  - { name: board.in, type: board_inputs }

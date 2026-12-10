@@ -12,7 +12,7 @@ public class DefinitionTest
 	public void ANodeSendsWhatItsFileLists()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("share_rx: [{ node: b1, share: b_to_a }]\n", "telemetry: [Bt]\nshare_tx: [{ node: a1, share: b_to_a }]\n",
-			Harness.Telem("Bt", "100_000_000", "{ name: Seen, type: bool }, { name: Rx.Rejected, type: u32 }"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
+			Harness.Telem("Bt", "100_000_000", "{ name: Seen, type: bool }, { name: rx.rejected, type: u32 }"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		CollectionAssert.AreEqual(new[] { "b1.Bt", "b1.b_to_a" }, result.Model.Find("b1").Sends.Select(i => i.FullName).ToArray());
 		Assert.AreEqual(5L, result.Model.Find("b1").Sends[0].Divider);
 	}
@@ -20,11 +20,11 @@ public class DefinitionTest
 	[TestMethod]
 	public void ADefinitionTwoNodesListIsEachOnesOwnMessage()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [Health]\n", "telemetry: [Health]\n", Harness.Telem("Health", "100_000_000", "{ name: Rx.Rejected, type: u32 }")));
+		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [Health]\n", "telemetry: [Health]\n", Harness.Telem("Health", "100_000_000", "{ name: rx.rejected, type: u32 }")));
 		CollectionAssert.AreEqual(new[] { "a1.Health", "b1.Health" }, result.Model.Messages.Select(i => i.FullName).ToArray());
 		CollectionAssert.AreEqual(new[] { 10L, 5L }, result.Model.Messages.Select(i => i.Divider).ToArray());
-		Assert.AreSame(result.Model.Find("a1").Find("Rx.Rejected"), result.Model.Messages[0].Fields.Single().Field);
-		Assert.AreSame(result.Model.Find("b1").Find("Rx.Rejected"), result.Model.Messages[1].Fields.Single().Field);
+		Assert.AreSame(result.Model.Find("a1").Find("rx.rejected"), result.Model.Messages[0].Fields.Single().Field);
+		Assert.AreSame(result.Model.Find("b1").Find("rx.rejected"), result.Model.Messages[1].Fields.Single().Field);
 	}
 
 	[TestMethod]
@@ -86,6 +86,6 @@ public class DefinitionTest
 		Harness.Fails("a_to_b's period is '2.5', which is not a whole number of nanoseconds", Every("2.5"));
 		Harness.Fails("a_to_b's period is 0 ns; a period is positive", Every("0"));
 		Assert.AreEqual(20_000_000L, Harness.Clean(Every("20_000_000")).Model.Messages[0].Period);
-		Assert.AreEqual(30_000_000L, Harness.Clean(Every("3 * Tick", ("rates_const.yaml", "constants:\n  Tick: 10_000_000\n"))).Model.Messages[0].Period);
+		Assert.AreEqual(30_000_000L, Harness.Clean(Every("3 * tick", ("rates_const.yaml", "constants:\n  tick: 10_000_000\n"))).Model.Messages[0].Period);
 	}
 }

@@ -45,7 +45,7 @@ internal sealed record Param(string Text, string Name, string Doc, string Mode =
 //A template parameter: how a template's head declares it, its name, and its line of Doxygen.
 internal sealed record TypeParam(string Head, string Name, string Doc);
 
-//Where code is being written: a header, and in it a namespace or a type. The scope decides how every generated name is spelled there and what a function or constant declared there is, so no header chooses either line by line: a name is bare only at the namespace scope of the namespace it is in, and in full, as ::Demo::fc1::Receive, inside every type, where a member could hide it.
+//Where code is being written: a header, and in it a namespace or a type. The scope decides how every generated name is spelled there and what a function or constant declared there is, so no header chooses either line by line: a name is bare only at the namespace scope of the namespace it is in, and in full, as ::demo::fc1::Receive, inside every type, where a member could hide it.
 internal sealed class Scope
 {
 	private readonly List<Decl> _decls;

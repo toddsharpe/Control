@@ -1,11 +1,11 @@
 #include "nodes/pyro/Board.h"
 
-bool Demo::Board::Read(BoardInputs&)
+bool demo::Board::Read(board_inputs&)
 {
 	return false;
 }
 
-bool Demo::Board::Write(const BoardOutputs&)
+bool demo::Board::Write(const board_outputs&)
 {
 	return false;
 }

@@ -38,34 +38,34 @@ void FieldTests()
 	/*
 	 * Step 1: Format every shape of field from the generated table, by name, a struct as a row per member and an array of structs as each slot's.
 	 */
-	const Check::alpha1::State state{};
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.B"), "true");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.U64"), "18446744073709551615");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.I64"), "-9223372036854775808");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.I32"), "-2147483648");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.F64"), "-0.25");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "Alpha.Mode"), "Run");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "Grid"), "[1, 2, 3, 4, 5, 6]");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "Modes"), "[Halt, Idle]");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "Ramp"), "[9, 9, 9, 9]");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.Pose.Height"), "2.5");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.Pose.Tilt"), "[1, -1]");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.Pose.Level"), "High");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.Pose.Pair.Count"), "-3");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.Pose.Tally"), "0");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "Pairs[1].Count"), "-6");
-	AssertEqual(format(Check::alpha1::STATE_FIELDS, &state, "All.Pose"), "missing");
+	const check::alpha1::State state{};
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.b"), "true");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.u64"), "18446744073709551615");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.i64"), "-9223372036854775808");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.i32"), "-2147483648");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.f64"), "-0.25");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "alpha.mode"), "Run");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "grid"), "[1, 2, 3, 4, 5, 6]");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "modes"), "[Halt, Idle]");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "ramp"), "[9, 9, 9, 9]");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.pose.height"), "2.5");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.pose.tilt"), "[1, -1]");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.pose.level"), "High");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.pose.pair.count"), "-3");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.pose.tally"), "0");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "pairs[1].count"), "-6");
+	AssertEqual(format(check::alpha1::STATE_FIELDS, &state, "all.pose"), "missing");
 
-	const Check::alpha1::Inputs in{};
-	AssertEqual(format(Check::alpha1::INPUT_FIELDS, &in, "Seq.CurrentState"), "Start");
-	AssertEqual(format(Check::alpha1::INPUT_FIELDS, &in, "Cmd.Gain"), "1");
-	AssertEqual(Check::alpha1::STATE_FIELDS.size(), 29u);
+	const check::alpha1::Inputs in{};
+	AssertEqual(format(check::alpha1::INPUT_FIELDS, &in, "seq.current_state"), "Start");
+	AssertEqual(format(check::alpha1::INPUT_FIELDS, &in, "cmd.gain"), "1");
+	AssertEqual(check::alpha1::STATE_FIELDS.size(), 29u);
 
 	/*
 	 * Step 2: Reach fields through their tags, typed, in State and in Inputs alike.
 	 */
-	AssertEqual(std::string(Check::alpha1::Field::Grid::NAME), "Grid");
-	AssertEqual(read<Check::alpha1::Field::Grid>(state)[1][2], 6.0f);
-	Assert(read<Check::alpha1::Field::Alpha_Mode>(state) == Check::alpha::Mode::Run);
-	AssertEqual(read<Check::alpha1::Field::Cmd_Gain>(in), 1.0f);
+	AssertEqual(std::string(check::alpha1::Field::grid::NAME), "grid");
+	AssertEqual(read<check::alpha1::Field::grid>(state)[1][2], 6.0f);
+	Assert(read<check::alpha1::Field::alpha_mode>(state) == check::alpha::Mode::Run);
+	AssertEqual(read<check::alpha1::Field::cmd_gain>(in), 1.0f);
 }

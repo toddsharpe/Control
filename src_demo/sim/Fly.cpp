@@ -4,7 +4,7 @@
 #include "runtime/Node.h"
 #include "runtime/Task.h"
 #include "demo/Model.h"
-#include "demo/fc1/FcCtrl/Task.h"
+#include "demo/fc1/fc_ctrl/Task.h"
 #include "demo/fc1/Links.h"
 #include "platform/linux/TripleBuffer.h"
 #include "sim/Bus.h"
@@ -13,7 +13,7 @@
 
 namespace
 {
-	using bus_t = Sim::Bus<Demo::NODE_COUNT>;
+	using bus_t = Sim::Bus<demo::NODE_COUNT>;
 
 	/**
 	 * How often the run prints a line through the boost, in the pad's cycles.
@@ -27,11 +27,11 @@ namespace
 	{
 		uint32_t lines;
 		uint32_t cycles;
-		Demo::pad::Launch_State pad;
-		Demo::fc::Flight_State fc;
-		Demo::motor::Drive_State motor1;
-		Demo::motor::Drive_State motor2;
-		Demo::pyro::Seq_State pyro;
+		demo::pad::launch_State pad;
+		demo::fc::flight_State fc;
+		demo::motor::drive_State motor1;
+		demo::motor::drive_State motor2;
+		demo::pyro::seq_State pyro;
 	};
 
 	/**
@@ -54,7 +54,7 @@ namespace
 	}
 }
 
-void Demo::Fly(const Control::nano_t duration)
+void demo::Fly(const Control::nano_t duration)
 {
 	/*
 	 * Step 1: Put each node on the bus, subscribed to the services it listens on, fc1 also on the triple buffers it shares with its task, and the operator on a port past them that only sends.
@@ -79,7 +79,7 @@ void Demo::Fly(const Control::nano_t duration)
 	/*
 	 * Step 2: Run fc1's control loop beside it on the same simulated clock, a runner of its own as an STM32H7's timer interrupt would run it, after fc1 on a cycle they share.
 	 */
-	auto fc1_ctrl = Control::MakeTask<fc1::FcCtrl::Task>(fc1_links);
+	auto fc1_ctrl = Control::MakeTask<fc1::fc_ctrl::Task>(fc1_links);
 
 	/*
 	 * Step 3: Have the operator arm the pyro board half a second in and the pad at one second, then hold launch at two.
@@ -91,17 +91,17 @@ void Demo::Fly(const Control::nano_t duration)
 	const auto operate = [&](const Control::nano_t now)
 	{
 		if (now == 500 * Control::MILLISECOND)
-			Control::SendCommand<pyro1::Command::Cmd_Arm>(operator_port, true, now);
+			Control::SendCommand<pyro1::Command::cmd_arm>(operator_port, true, now);
 		if (now == Control::SECOND)
-			Control::SendCommand<pad1::Command::Cmd_Arm>(operator_port, true, now);
+			Control::SendCommand<pad1::Command::cmd_arm>(operator_port, true, now);
 		if (now == 2 * Control::SECOND)
-			Control::SendCommand<pad1::Command::Cmd_Launch>(operator_port, true, now);
+			Control::SendCommand<pad1::Command::cmd_launch>(operator_port, true, now);
 		if (now == 4 * Control::SECOND)
-			Control::SendCommand<pad1::Command::Cmd_Launch>(operator_port, false, now);
+			Control::SendCommand<pad1::Command::cmd_launch>(operator_port, false, now);
 		if (now == 6 * Control::SECOND)
-			Control::SendCommand<pad1::Command::Cmd_Launch>(operator_port, true, now);
+			Control::SendCommand<pad1::Command::cmd_launch>(operator_port, true, now);
 		if (now == 13 * Control::SECOND)
-			Control::SendCommand<pad1::Command::Cmd_Launch>(operator_port, false, now);
+			Control::SendCommand<pad1::Command::cmd_launch>(operator_port, false, now);
 	};
 
 	/*
@@ -114,17 +114,17 @@ void Demo::Fly(const Control::nano_t duration)
 			return;
 		shown.cycles++;
 
-		const pad::Launch_State pad = pad1.Inputs().Launch.CurrentState;
-		const fc::Flight_State flight = fc1.Inputs().Flight.CurrentState;
-		const motor::Drive_State drive1 = motor1.Inputs().Drive.CurrentState;
-		const motor::Drive_State drive2 = motor2.Inputs().Drive.CurrentState;
-		const pyro::Seq_State seq = pyro1.Inputs().Seq.CurrentState;
+		const pad::launch_State pad = pad1.Inputs().launch.current_state;
+		const fc::flight_State flight = fc1.Inputs().flight.current_state;
+		const motor::drive_State drive1 = motor1.Inputs().drive.current_state;
+		const motor::drive_State drive2 = motor2.Inputs().drive.current_state;
+		const pyro::seq_State seq = pyro1.Inputs().seq.current_state;
 		const bool changed = shown.lines == 0 || pad != shown.pad || flight != shown.fc || drive1 != shown.motor1 || drive2 != shown.motor2 || seq != shown.pyro;
-		const bool boosting = flight == fc::Flight_State::Boost && shown.cycles % BOOST_LINES == 0;
+		const bool boosting = flight == fc::flight_State::Boost && shown.cycles % BOOST_LINES == 0;
 		if (!changed && !boosting)
 			return;
 
-		const auto& nav = fc_gnc1.State().Nav;
+		const auto& nav = fc_gnc1.State().nav;
 		printf("%6.1f s  pad %-9s fc %-8s m1 %-6s m2 %-6s pyro %-6s  alt %6.1f m  pitch %5.2f/%4.1f  yaw %5.2f  gimbal %5.2f %5.2f\n",
 			static_cast<double>(now) / Control::SECOND,
 			pad::to_str(pad),
@@ -132,12 +132,12 @@ void Demo::Fly(const Control::nano_t duration)
 			motor::to_str(drive1),
 			motor::to_str(drive2),
 			pyro::to_str(seq),
-			static_cast<double>(nav.Altitude),
-			static_cast<double>(nav.Angle.Pitch),
-			static_cast<double>(fc_gnc1.State().Gnc.Target.Pitch),
-			static_cast<double>(nav.Angle.Yaw),
-			static_cast<double>(motor1.State().Axis.Position),
-			static_cast<double>(motor2.State().Axis.Position));
+			static_cast<double>(nav.altitude),
+			static_cast<double>(nav.angle.pitch),
+			static_cast<double>(fc_gnc1.State().gnc.target.pitch),
+			static_cast<double>(nav.angle.yaw),
+			static_cast<double>(motor1.State().axis.position),
+			static_cast<double>(motor2.State().axis.position));
 
 		shown.pad = pad;
 		shown.fc = flight;

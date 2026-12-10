@@ -3,6 +3,6 @@ name: LandedDetect
 imports:
   - units_type
 inputs:
-  - { name: Nav.Altitude, type: Meters }
+  - { name: nav.altitude, type: meters }
 outputs:
-  - { name: Detect.Landed, type: bool }
+  - { name: detect.landed, type: bool }

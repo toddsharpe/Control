@@ -33,7 +33,7 @@ public sealed class Reader
 	private readonly Diagnostics _diagnostics;
 	private string _file;
 
-	//The name the file defines, its own less its kind, Fc for Fc_node.yaml.
+	//The name the file defines, its own less its kind, fc for fc_node.yaml.
 	private string _stem;
 
 	//The file's own mapping, which takes imports beside its kind's properties.
@@ -101,7 +101,7 @@ public sealed class Reader
 
 	//--- Each kind of file ---
 
-	//imports: the files declaring what this one names, each by its name and kind, as Rocket_const, which every kind of file may list.
+	//imports: the files declaring what this one names, each by its name and kind, as rocket_const, which every kind of file may list.
 	private void Imports(YamlNode root)
 	{
 		YamlNode list = Keyed(root, "imports");
@@ -118,7 +118,7 @@ public sealed class Reader
 				if (kind == null || !kind.Importable)
 				{
 					IReadOnlyList<FileKind> kinds = Kinds.Importable;
-					Fail(item, $"'{import}' is no file to import: an import is a {string.Join(", ", kinds.SkipLast(1).Select(i => i.Called))} or {kinds[^1].Called} file, named by its name and kind, as Rocket_const or Fc_node");
+					Fail(item, $"'{import}' is no file to import: an import is a {string.Join(", ", kinds.SkipLast(1).Select(i => i.Called))} or {kinds[^1].Called} file, named by its name and kind, as rocket_const or fc_node");
 				}
 				_names.Add(new FileRef(kind, import[..at], At(item), true, true));
 			});
@@ -456,7 +456,7 @@ public sealed class Reader
 		string name = Text(Need(p, "name", item, "a trigger"), "the trigger's name");
 		string command = Text(Need(p, "command", item, "a trigger"), "the command it raises");
 		List<ConditionDecl> conditions = p.TryGetValue("when", out YamlNode when)
-			? Items(when, $"trigger {name}'s conditions").Select(i => Tokens(i, "a condition such as Cmd.Arm == true").Condition()).ToList()
+			? Items(when, $"trigger {name}'s conditions").Select(i => Tokens(i, "a condition such as cmd.arm == true").Condition()).ToList()
 			: new List<ConditionDecl>();
 		return new TriggerDecl(name, command, conditions, At(item));
 	}

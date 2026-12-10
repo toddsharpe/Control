@@ -1,0 +1,11 @@
+# The flight's phase and each axis's gimbal command, which the motor controllers drive to, every cycle.
+name: fc_to_motor
+imports:
+  - services_svc
+  - fc_node
+period: 10_000_000
+service: share_fc_to_motor
+devices:
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: gnc.gimbal.pitch, type: f32 }
+  - { name: gnc.gimbal.yaw, type: f32 }

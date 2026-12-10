@@ -14,8 +14,8 @@ public class GoldenTest
 	//Each model the build generates, by its manifest under the repository and its namespace.
 	private static readonly (string Manifest, string Namespace)[] Models =
 	{
-		("src_demo/rocket_manifest.yaml", "Demo"),
-		("src_demo/platform/linux/tests/configs/check_manifest.yaml", "Check")
+		("src_demo/rocket_manifest.yaml", "demo"),
+		("src_demo/platform/linux/tests/configs/check_manifest.yaml", "check")
 	};
 
 	//The list of each generated file's SHA-256, beside this file.

@@ -97,8 +97,8 @@ public static class Program
 		if (ns.Length == 0 || !char.IsAsciiLetter(ns[0]) || !ns.All(i => char.IsAsciiLetterOrDigit(i) || i == '_'))
 			return Usage($"namespace '{ns}' is not a name: a letter, then letters, digits and underscores");
 
-		//The namespace is as written and its folder lowercase, so -n Demo writes build/gen/demo.
-		string root = Path.Combine(options.OutDir, ns.ToLowerInvariant());
+		//The namespace's folder is the namespace as written, so -n demo writes build/gen/demo.
+		string root = Path.Combine(options.OutDir, ns);
 		DiskFiles files = new(configs, Path.Combine(root, "configs"));
 		if (kind != Kinds.Manifest)
 			return Render(files, path, options, ns, languages);

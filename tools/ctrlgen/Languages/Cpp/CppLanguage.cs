@@ -40,7 +40,7 @@ internal sealed partial class Emitter
 	{
 		_model = model;
 		_ns = model.Namespace;
-		_dir = _ns.ToLowerInvariant();
+		_dir = _ns;
 	}
 
 	//Every header a whole vehicle generates: each physical node's and its tasks', each definition's enums, the model's own, and each calc's, message's and commands block's.

@@ -49,25 +49,25 @@ namespace
 
 void FrameTests()
 {
-	using Data = Check::alpha1::Alpha_to_Beta;
+	using Data = check::alpha1::alpha_to_beta;
 
 	/*
 	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field.
 	 */
 	const std::string text = Data::SCHEMA_TEXT;
-	Assert(text.starts_with("e:[Idle|Run|Halt]:alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:alpha.Seq_State;t:f32:Meters;e:[Low|Mid|High]:Band;s:[u8:Low,i32:Count]:Pair;s:[Meters:Height,f32[2]:Tilt,Band:Level,Pair:Pair]:Pose;bool:All.B;u8:All.U8;"));
-	Assert(text.find(";f32[2,3]:Grid;alpha.Mode[2]:Modes;u16[4]:Ramp;alpha.Seq_State:Seq.CurrentState;u8[2]:Seq.Lamps;Pose:All.Pose;u32:All.Pose.Tally;Pair[2]:Pairs") != std::string::npos);
+	Assert(text.starts_with("e:[Idle|Run|Halt]:alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:alpha.seq_State;t:f32:meters;e:[Low|Mid|High]:band;s:[u8:low,i32:count]:pair;s:[meters:height,f32[2]:tilt,band:level,pair:pair]:pose;bool:all.b;u8:all.u8;"));
+	Assert(text.find(";f32[2,3]:grid;alpha.Mode[2]:modes;u16[4]:ramp;alpha.seq_State:seq.current_state;u8[2]:seq.lamps;pose:all.pose;u32:all.pose.tally;pair[2]:pairs") != std::string::npos);
 	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2 + 21 + 4 + 10);
 
 	/*
 	 * Step 2: Lay the header out with a fragment of the schema per frame in turn.
 	 */
-	Check::alpha1::State state{};
-	Check::alpha1::Inputs in{};
-	const Check::alpha1::Views views{ state, in };
+	check::alpha1::State state{};
+	check::alpha1::Inputs in{};
+	const check::alpha1::Views views{ state, in };
 	uint8_t frame[Data::SIZE];
 	const uint64_t sequence = Data::SPEC.fragments + 1;
-	Check::alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0x0102030405060708LL, sequence);
+	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0x0102030405060708LL, sequence);
 
 	const uint16_t index = sequence % Data::SPEC.fragments;
 	AssertEqual(frame[0], 0);
@@ -98,50 +98,50 @@ void FrameTests()
 	/*
 	 * Step 4: Take a frame's payload into the struct the share's own header declares, and pack the same bytes back from it, as code built without the model can.
 	 */
-	state.All.U16 = 0x1234;
-	state.All.Pose.Height = 7.5f;
-	state.All.Pose.Tally = 42u;
-	state.Pairs[1].Count = -6;
-	in.Seq.Lamps[1] = 9;
-	Check::alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0, 0);
+	state.all.u16 = 0x1234;
+	state.all.pose.height = 7.5f;
+	state.all.pose.tally = 42u;
+	state.pairs[1].count = -6;
+	in.seq.lamps[1] = 9;
+	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0, 0);
 
-	Check::Message::Alpha_to_Beta::Payload payload{};
+	check::Message::alpha_to_beta::Payload payload{};
 	AssertEqual(Control::Get(&frame[Control::HEADER_SIZE], payload), Data::SIZE - Control::HEADER_SIZE);
-	AssertEqual(payload.All.U16, 0x1234);
-	AssertEqual(payload.All.Pose.Height, 7.5f);
-	AssertEqual(payload.All.Pose.Tally, 42u);
-	AssertEqual(payload.Pairs[1].Count, -6);
-	AssertEqual(payload.Seq.Lamps[1], 9);
+	AssertEqual(payload.all.u16, 0x1234);
+	AssertEqual(payload.all.pose.height, 7.5f);
+	AssertEqual(payload.all.pose.tally, 42u);
+	AssertEqual(payload.pairs[1].count, -6);
+	AssertEqual(payload.seq.lamps[1], 9);
 	uint8_t packed[Data::SIZE - Control::HEADER_SIZE];
 	Control::Put(packed, payload);
 	AssertEqual(memcmp(packed, &frame[Control::HEADER_SIZE], sizeof(packed)), 0);
 
 	/*
-	 * Step 5: Send one frame per telemetry whatever node sends it, so alpha1's and beta1's Health share a schema and only their names tell them apart.
+	 * Step 5: Send one frame per telemetry whatever node sends it, so alpha1's and beta1's health share a schema and only their names tell them apart.
 	 */
-	static_assert(std::is_base_of_v<Check::Message::Health, Check::alpha1::Health> && std::is_base_of_v<Check::Message::Health, Check::beta1::Health>);
-	Assert(Check::alpha1::Health::SPEC.hash == Check::beta1::Health::SPEC.hash);
-	Assert(Check::alpha1::Health::SPEC.node != Check::beta1::Health::SPEC.node);
+	static_assert(std::is_base_of_v<check::Message::health, check::alpha1::health> && std::is_base_of_v<check::Message::health, check::beta1::health>);
+	Assert(check::alpha1::health::SPEC.hash == check::beta1::health::SPEC.hash);
+	Assert(check::alpha1::health::SPEC.node != check::beta1::health::SPEC.node);
 
 	/*
 	 * Step 6: Inflate every message's schema stream back to its text, as decode.py will.
 	 */
-	schema_inflates<Check::alpha1::Alpha_to_Beta>();
-	schema_inflates<Check::alpha1::AlphaTelemetry>();
-	schema_inflates<Check::alpha1::Health>();
-	schema_inflates<Check::beta1::Beta_to_Alpha>();
-	schema_inflates<Check::beta1::BetaTelemetry>();
-	schema_inflates<Check::beta1::Health>();
-	schema_inflates<Demo::fc1::Fc_to_Pyro>();
-	schema_inflates<Demo::fc1::FcTelemetry>();
-	schema_inflates<Demo::pyro1::Pyro_to_Fc>();
-	schema_inflates<Demo::pyro1::PyroTelemetry>();
+	schema_inflates<check::alpha1::alpha_to_beta>();
+	schema_inflates<check::alpha1::alpha_telemetry>();
+	schema_inflates<check::alpha1::health>();
+	schema_inflates<check::beta1::beta_to_alpha>();
+	schema_inflates<check::beta1::beta_telemetry>();
+	schema_inflates<check::beta1::health>();
+	schema_inflates<demo::fc1::fc_to_pyro>();
+	schema_inflates<demo::fc1::fc_telemetry>();
+	schema_inflates<demo::pyro1::pyro_to_fc>();
+	schema_inflates<demo::pyro1::pyro_telemetry>();
 
 	/*
-	 * Step 7: Carry a device list's devices where a frame includes it: alpha's and beta's telemetry each start with Receipts'.
+	 * Step 7: Carry a device list's devices where a frame includes it: alpha's and beta's telemetry each start with receipts'.
 	 */
-	const std::string alpha = Check::alpha1::AlphaTelemetry::SCHEMA_TEXT;
-	const std::string beta = Check::beta1::BetaTelemetry::SCHEMA_TEXT;
-	Assert(alpha.find(";u32:Rx.Rejected;bool:All.B;") != std::string::npos);
-	Assert(beta.find(";u32:Rx.Rejected;u32:Count;") != std::string::npos);
+	const std::string alpha = check::alpha1::alpha_telemetry::SCHEMA_TEXT;
+	const std::string beta = check::beta1::beta_telemetry::SCHEMA_TEXT;
+	Assert(alpha.find(";u32:rx.rejected;bool:all.b;") != std::string::npos);
+	Assert(beta.find(";u32:rx.rejected;u32:count;") != std::string::npos);
 }

@@ -33,14 +33,14 @@ about 2 MB to download, that needs no .NET.
 ctrlgen reads the file it is given and only what that file names, each at the path its kind and name fix.
 
 ```
-ctrlgen src_demo/nodes/fc/telem/FcTelemetry_telem.yaml -o out -n Demo   # one file
-ctrlgen src_demo/nodes/fc/fc_node.yaml -o out -n Demo                   # a node
-ctrlgen src_demo/rocket_manifest.yaml -o out -n Demo                    # the whole vehicle
+ctrlgen src_demo/nodes/fc/telem/fc_telemetry_telem.yaml -o out -n demo   # one file
+ctrlgen src_demo/nodes/fc/fc_node.yaml -o out -n demo                   # a node
+ctrlgen src_demo/rocket_manifest.yaml -o out -n demo                    # the whole vehicle
 ```
 
 | Given | Writes |
 |---|---|
-| a telemetry, share, commands block or calc | its header alone, `out/demo/message/FcTelemetry.h`, the same one the whole vehicle writes |
+| a telemetry, share, commands block or calc | its header alone, `out/demo/message/fc_telemetry.h`, the same one the whole vehicle writes |
 | a node file | the header of each telemetry, share, commands block and calc the node and its tasks name |
 | the manifest | every physical node's code, every header, `model.json` and a diagram per machine |
 
@@ -84,29 +84,29 @@ state:
 name: fc
 period: 10_000_000
 tasks:
-  - FcCtrl
+  - fc_ctrl
 telemetry:
-  - FcTelemetry
+  - fc_telemetry
 share_tx:
-  - { node: pyro1, share: Fc_to_Pyro }
-  - { node: FcCtrl, share: Fc_to_FcCtrl }
+  - { node: pyro1, share: fc_to_pyro }
+  - { node: fc_ctrl, share: fc_to_fc_ctrl }
 share_rx:
-  - { node: pyro1, share: Pyro_to_Fc }
-  - { node: FcCtrl, share: FcCtrl_to_Fc }
-  - { node: fc_gnc1, share: FcGnc_to_Fc }
+  - { node: pyro1, share: pyro_to_fc }
+  - { node: fc_ctrl, share: fc_ctrl_to_fc }
+  - { node: fc_gnc1, share: fc_gnc_to_fc }
 dispatch:
-  - machine: Flight
+  - machine: flight
   - calc: Vehicle
 
-# nodes/fc/task/FcCtrl_task.yaml: a task fc1 runs beside it, a cycle at a time, as from a timer's interrupt
-name: FcCtrl
+# nodes/fc/task/fc_ctrl_task.yaml: a task fc1 runs beside it, a cycle at a time, as from a timer's interrupt
+name: fc_ctrl
 imports:
-  - Rocket_const
+  - rocket_const
 period: 1_000_000
 share_rx:
-  - { node: fc, share: Fc_to_FcCtrl }
+  - { node: fc, share: fc_to_fc_ctrl }
 share_tx:
-  - { node: fc, share: FcCtrl_to_Fc }
+  - { node: fc, share: fc_ctrl_to_fc }
 dispatch:
   - calc: Pid
     name: PitchPid
@@ -114,70 +114,70 @@ dispatch:
       Kp: PidKp
       Kd: PidKd
       Limit: GimbalLimit
-      Active: Flight.Enabled.Guide
-      Setpoint: fc_gnc1.Gnc.Target.Pitch
-      Measurement: fc_gnc1.Nav.Angle.Pitch
-      Rate: fc_gnc1.Nav.Rate.Pitch
-      Command: Gnc.Gimbal.Pitch
+      Active: flight.enabled.Guide
+      Setpoint: fc_gnc1.gnc.target.pitch
+      Measurement: fc_gnc1.nav.angle.pitch
+      Rate: fc_gnc1.nav.rate.pitch
+      Command: gnc.gimbal.pitch
   - calc: Pid
     name: YawPid
-    bind: { Kp: PidKp, Kd: PidKd, Limit: GimbalLimit, Active: Flight.Enabled.Guide, Setpoint: fc_gnc1.Gnc.Target.Yaw, Measurement: fc_gnc1.Nav.Angle.Yaw, Rate: fc_gnc1.Nav.Rate.Yaw, Command: Gnc.Gimbal.Yaw }
+    bind: { Kp: PidKp, Kd: PidKd, Limit: GimbalLimit, Active: flight.enabled.Guide, Setpoint: fc_gnc1.gnc.target.yaw, Measurement: fc_gnc1.nav.angle.yaw, Rate: fc_gnc1.nav.rate.yaw, Command: gnc.gimbal.yaw }
 
-# imports/Rocket_const.yaml and imports/Axes_struct.yaml: a value named once, and a type of the model's
+# imports/rocket_const.yaml and imports/axes_struct.yaml: a value named once, and a type of the model's
 constants:
   PidKp: 1.0
 
-name: Axes
+name: axes
 members:
-  - { name: Pitch, type: f32 }
-  - { name: Yaw, type: f32 }
+  - { name: pitch, type: f32 }
+  - { name: yaw, type: f32 }
 
-# nodes/fc/telem/FcTelemetry_telem.yaml: every 100 ms, each field by its name and type
-name: FcTelemetry
+# nodes/fc/telem/fc_telemetry_telem.yaml: every 100 ms, each field by its name and type
+name: fc_telemetry
 imports:
   - services_svc
   - pyro_node
 period: 100_000_000
 service: telem_general
 devices:
-  - { name: Gnc.Gimbal.Pitch, type: f32 }
-  - { name: pyro1.Seq.CurrentState, type: pyro.Seq_State }
+  - { name: gnc.gimbal.pitch, type: f32 }
+  - { name: pyro1.seq.current_state, type: pyro.seq_State }
 
-# nodes/fc/share/Fc_to_FcCtrl_share.yaml: from fc to its task FcCtrl, so through a triple buffer, every 10 ms
-name: Fc_to_FcCtrl
+# nodes/fc/share/fc_to_fc_ctrl_share.yaml: from fc to its task fc_ctrl, so through a triple buffer, every 10 ms
+name: fc_to_fc_ctrl
 imports:
-  - Axes_struct
+  - axes_struct
 period: 10_000_000
 devices:
-  - { name: Flight.Enabled.Guide, type: bool }
-  - { name: fc_gnc1.Nav.Angle, type: Axes }
+  - { name: flight.enabled.Guide, type: bool }
+  - { name: fc_gnc1.nav.angle, type: axes }
 
-# imports/FcGnc_to_Fc_share.yaml: from fc_gnc to fc, two cores of one machine, through shared memory
-name: FcGnc_to_Fc
+# imports/fc_gnc_to_fc_share.yaml: from fc_gnc to fc, two cores of one machine, through shared memory
+name: fc_gnc_to_fc
 imports:
   - services_svc
-  - Axes_struct
+  - axes_struct
 period: 10_000_000
 service: shm_gnc_to_fc
 devices:
-  - { name: Nav.Angle, type: Axes }
-  - { name: Gnc.Target, type: Axes }
+  - { name: nav.angle, type: axes }
+  - { name: gnc.target, type: axes }
 
-# imports/Fc_to_Pyro_share.yaml: every 20 ms, from fc to pyro as its name says
-name: Fc_to_Pyro
+# imports/fc_to_pyro_share.yaml: every 20 ms, from fc to pyro as its name says
+name: fc_to_pyro
 imports:
   - services_svc
   - fc_node
 period: 20_000_000
 service: share_fc_to_pyro
 devices:
-  - { name: Flight.CurrentState, type: fc.Flight_State }
+  - { name: flight.current_state, type: fc.flight_State }
 
-# nodes/pad/cmd/PadCommands_cmd.yaml: what the operator sets on the pad, which counts down and tells fc1 to light the engine
-name: PadCommands
+# nodes/pad/cmd/pad_commands_cmd.yaml: what the operator sets on the pad, which counts down and tells fc1 to light the engine
+name: pad_commands
 commands:
-  - { name: Cmd.Arm, type: bool }
-  - { name: Cmd.Launch, type: bool }
+  - { name: cmd.arm, type: bool }
+  - { name: cmd.launch, type: bool }
 
 # rocket_manifest.yaml: the physical nodes, and the group each one's commands go on
 imports:
@@ -187,7 +187,7 @@ nodes:
   - node: fc
   - node: pad
     services:
-      PadCommands: cmd_pad1
+      pad_commands: cmd_pad1
 ```
 
 ### A calc
@@ -198,8 +198,8 @@ a template argument, constant where it compiles:
 
 ```cpp
 // calc/Pid.cpp
-template <Demo::Calc::Pid::Params param>
-void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
+template <demo::Calc::Pid::Params param>
+void demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	if (!in.Active)
 	{
@@ -223,16 +223,16 @@ Each instance's ports are wired to the node's or task's fields once, before its 
 generated function runs it on them with its params:
 
 ```cpp
-// build/gen/demo/fc1/FcCtrl/Calcs.h
-constexpr Views(::Demo::fc1::FcCtrl::State& state, ::Demo::fc1::FcCtrl::Inputs& in) :
+// build/gen/demo/fc1/fc_ctrl/Calcs.h
+constexpr Views(::demo::fc1::fc_ctrl::State& state, ::demo::fc1::fc_ctrl::Inputs& in) :
 	...
-	PitchPid_in{ in.Flight.Enabled.Guide, in.fc_gnc1.Gnc.Target.Pitch, in.fc_gnc1.Nav.Angle.Pitch, in.fc_gnc1.Nav.Rate.Pitch },
-	PitchPid_out{ state.Gnc.Gimbal.Pitch },
+	PitchPid_in{ in.flight.enabled.Guide, in.fc_gnc1.gnc.target.pitch, in.fc_gnc1.nav.angle.pitch, in.fc_gnc1.nav.rate.pitch },
+	PitchPid_out{ state.gnc.gimbal.pitch },
 	...
 
 inline void RunPitchPid(const Views& views, Memory& memory, const Control::cycle_t& cycle)
 {
-	::Demo::Calc::Pid::Run<::Demo::Calc::Pid::Params{ 1.0f, 0.0f, 0.6f, 5.0f }>(views.PitchPid_in, views.PitchPid_out, memory.PitchPid, cycle);
+	::demo::Calc::Pid::Run<::demo::Calc::Pid::Params{ 1.0f, 0.0f, 0.6f, 5.0f }>(views.PitchPid_in, views.PitchPid_out, memory.PitchPid, cycle);
 }
 ```
 
@@ -244,16 +244,16 @@ everything generated, it reaches the node's fields only through `Views`: a machi
 
 ```cpp
 // build/gen/demo/fc1/Node.h
-static void Run(const ::Demo::fc1::Views& views, ::Demo::fc1::Memory& memory, const Control::nano_t now)
+static void Run(const ::demo::fc1::Views& views, ::demo::fc1::Memory& memory, const Control::nano_t now)
 {
 	Control::cycle_t cycle = { now, PERIOD };
-	::Demo::fc1::RunPadLink(views, memory, cycle);
-	::Demo::fc1::Flight::Run(views.Flight_in, views.Flight_out, now);
-	::Demo::fc1::RunVehicle(views, memory, cycle);
-	if (views.Flight_out.Enabled.LiftoffDetect)
-		::Demo::fc1::RunLiftoffDetect(views, memory, cycle);
+	::demo::fc1::RunPadLink(views, memory, cycle);
+	::demo::fc1::flight::Run(views.flight_in, views.flight_out, now);
+	::demo::fc1::RunVehicle(views, memory, cycle);
+	if (views.flight_out.enabled.LiftoffDetect)
+		::demo::fc1::RunLiftoffDetect(views, memory, cycle);
 	...
-	::Demo::fc1::RunMotorsHealthy(views, memory, cycle);
+	::demo::fc1::RunMotorsHealthy(views, memory, cycle);
 }
 ```
 
@@ -265,11 +265,11 @@ it with can run it. Each side publishes a share from its `Inputs` and takes it i
 and writes, the slot stamped when it was published and counted in by a receipt as a frame is:
 
 ```cpp
-Demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;            // a triple buffer per share between them
-auto fc1 = Control::MakeNode<Demo::fc1::Node>(transport, links);
-auto ctrl = Control::MakeTask<Demo::fc1::FcCtrl::Task>(links);
+demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;            // a triple buffer per share between them
+auto fc1 = Control::MakeNode<demo::fc1::Node>(transport, links);
+auto ctrl = Control::MakeTask<demo::fc1::fc_ctrl::Task>(links);
 
-extern "C" void TIM2_IRQHandler()                                  // at 1 kHz, FcCtrl::Task::PERIOD
+extern "C" void TIM2_IRQHandler()                                  // at 1 kHz, fc_ctrl::Task::PERIOD
 {
 	TIM2->SR = 0;
 	ctrl.Cycle(now);
@@ -277,17 +277,17 @@ extern "C" void TIM2_IRQHandler()                                  // at 1 kHz, 
 ```
 
 ```cpp
-// build/gen/demo/fc1/FcCtrl/Task.h
+// build/gen/demo/fc1/fc_ctrl/Task.h
 template <typename T_links>
-static void Take(T_links& links, const ::Demo::fc1::FcCtrl::Views& views, const Control::nano_t now)
+static void Take(T_links& links, const ::demo::fc1::fc_ctrl::Views& views, const Control::nano_t now)
 {
-	if (links.Fc_to_FcCtrl.Take())
+	if (links.fc_to_fc_ctrl.Take())
 	{
-		const Control::stamped_t<::Demo::Message::Fc_to_FcCtrl::Payload>& slot = links.Fc_to_FcCtrl.Front();
-		Control::Copy(views.fc1_Fc_to_FcCtrl_out.Flight.Enabled.Guide, slot.payload.Flight.Enabled.Guide);
-		Control::Copy(views.fc1_Fc_to_FcCtrl_out.fc_gnc1.Nav.Angle, slot.payload.fc_gnc1.Nav.Angle);
+		const Control::stamped_t<::demo::Message::fc_to_fc_ctrl::Payload>& slot = links.fc_to_fc_ctrl.Front();
+		Control::Copy(views.fc1_fc_to_fc_ctrl_out.flight.enabled.Guide, slot.payload.flight.enabled.Guide);
+		Control::Copy(views.fc1_fc_to_fc_ctrl_out.fc_gnc1.nav.angle, slot.payload.fc_gnc1.nav.angle);
 		...
-		Control::Taken(slot, views.fc1_Fc_to_FcCtrl_out.Receipt, now);
+		Control::Taken(slot, views.fc1_fc_to_fc_ctrl_out.Receipt, now);
 	}
 }
 ```
@@ -298,11 +298,11 @@ A telemetry's header comes from its file alone: the frame's schema, its MD5 and 
 sends it.
 
 ```cpp
-// build/gen/demo/message/FcTelemetry.h
-struct FcTelemetry
+// build/gen/demo/message/fc_telemetry.h
+struct fc_telemetry
 {
-	static constexpr const char* NAME = "FcTelemetry";
-	static constexpr const char* SCHEMA_TEXT = "...;fc.Flight_State:Flight.CurrentState;Meters:Nav.Altitude;Axes:Nav.Angle;...";
+	static constexpr const char* NAME = "fc_telemetry";
+	static constexpr const char* SCHEMA_TEXT = "...;fc.flight_State:flight.current_state;meters:nav.altitude;axes:nav.angle;...";
 	static constexpr Control::hash_t HASH = { 0xed, 0xaa, 0x31, 0xb3, ... };
 	static constexpr size_t SIZE = 154;
 	static constexpr Control::nano_t PERIOD = 100000000;
@@ -317,24 +317,24 @@ sender packs it from its `Inputs` at the offsets ctrlgen worked out, and sends i
 
 ```cpp
 // build/gen/demo/fc1/Messages.h
-inline void PackFcTelemetry(uint8_t (&frame)[FcTelemetry::SIZE], const ::Demo::Message::FcTelemetry::Inputs& in, const Control::nano_t now, const uint64_t sequence)
+inline void Packfc_telemetry(uint8_t (&frame)[fc_telemetry::SIZE], const ::demo::Message::fc_telemetry::Inputs& in, const Control::nano_t now, const uint64_t sequence)
 {
-	Control::WriteHeader(frame, FcTelemetry::SPEC, now, sequence);
-	Control::Put(&frame[52], in.Flight.CurrentState);
-	Control::Put(&frame[56], in.Flight.CurrentPhase);
-	Control::Put(&frame[60], in.Flight.Recovery.Beacon);
-	Control::Put(&frame[61], in.fc_gnc1.Nav.Altitude);
+	Control::WriteHeader(frame, fc_telemetry::SPEC, now, sequence);
+	Control::Put(&frame[52], in.flight.current_state);
+	Control::Put(&frame[56], in.flight.current_phase);
+	Control::Put(&frame[60], in.flight.recovery.beacon);
+	Control::Put(&frame[61], in.fc_gnc1.nav.altitude);
 	...
 }
 
 template <Control::Transport T_transport>
 void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)
 {
-	if (cycle % FcTelemetry::DIVIDER == FcTelemetry::SLOT)
+	if (cycle % fc_telemetry::DIVIDER == fc_telemetry::SLOT)
 	{
-		uint8_t frame[FcTelemetry::SIZE];
-		PackFcTelemetry(frame, views.FcTelemetry_in, now, cycle / FcTelemetry::DIVIDER);
-		transport.Send(FcTelemetry::SERVICE, frame, sizeof(frame));
+		uint8_t frame[fc_telemetry::SIZE];
+		Packfc_telemetry(frame, views.fc_telemetry_in, now, cycle / fc_telemetry::DIVIDER);
+		transport.Send(fc_telemetry::SERVICE, frame, sizeof(frame));
 	}
 	...
 }
@@ -344,12 +344,12 @@ Each receiver unpacks it into its `Outputs`, the receipt counting it in among th
 
 ```cpp
 // build/gen/demo/fc1/Messages.h
-inline void UnpackMotor_to_Fc(const uint8_t* const frame, const ::Demo::Message::Motor_to_Fc::Outputs& out, const Control::nano_t now)
+inline void Unpackmotor_to_fc(const uint8_t* const frame, const ::demo::Message::motor_to_fc::Outputs& out, const Control::nano_t now)
 {
-	Control::Get(&frame[52], out.Drive.CurrentState);
-	Control::Get(&frame[56], out.Axis.Position);
-	Control::Get(&frame[60], out.Axis.Current);
-	Control::Get(&frame[64], out.Axis.IsHealthy);
+	Control::Get(&frame[52], out.drive.current_state);
+	Control::Get(&frame[56], out.axis.position);
+	Control::Get(&frame[60], out.axis.current);
+	Control::Get(&frame[64], out.axis.is_healthy);
 	Control::Received(frame, out.Receipt, now);
 }
 ```

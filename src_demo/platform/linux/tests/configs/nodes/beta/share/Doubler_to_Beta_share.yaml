@@ -1,5 +1,0 @@
-# Twice what beta1 added up, as Doubler last took it, on every second of Doubler's cycles.
-name: Doubler_to_Beta
-period: 10_000_000
-devices:
-  - { name: Doubled, type: u32 }

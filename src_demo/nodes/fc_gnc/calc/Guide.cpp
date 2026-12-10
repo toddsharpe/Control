@@ -13,11 +13,11 @@ namespace
 	constexpr float PITCH_OVER = 3.0f;
 }
 
-void Demo::Calc::Guide::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
+void demo::Calc::Guide::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	if (!in.Active)
 		return;
 
 	self.BoostTime += cycle.Dt();
-	out.Gnc.Target = { self.BoostTime < VERTICAL ? 0.0f : PITCH_OVER, 0.0f };
+	out.gnc.target = { self.BoostTime < VERTICAL ? 0.0f : PITCH_OVER, 0.0f };
 }

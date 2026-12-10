@@ -1,6 +1,6 @@
 #include "demo/calc/LandedDetect.h"
 
-void Demo::Calc::LandedDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
+void demo::Calc::LandedDetect::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
-	out.Detect.Landed = in.Nav.Altitude <= 0.0f;
+	out.detect.landed = in.nav.altitude <= 0.0f;
 }

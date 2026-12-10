@@ -20,7 +20,7 @@ Shares between nodes and telemetry are the same frame, so one decoder reads them
 - **The schema** declares each type the fields name, each after any it names, then each field as `type:name`:
 
   ```
-  e:[Init|Pad|Armed]:fc.Flight_State;t:f32:Meters;s:[f32:Pitch,f32:Yaw]:Axes;fc.Flight_State:Flight.CurrentState;Meters:Nav.Altitude;Axes:Nav.Angle;f32[3]:Imu.Accel
+  e:[Init|Pad|Armed]:fc.flight_State;t:f32:meters;s:[f32:Pitch,f32:Yaw]:axes;fc.flight_State:flight.current_state;meters:nav.altitude;axes:nav.angle;f32[3]:imu.accel
   ```
 
   An enum (`e:`) is named alone when the model declares it, and by its node otherwise, and travels as its
@@ -33,7 +33,7 @@ Shares between nodes and telemetry are the same frame, so one decoder reads them
   every node that sends it. A node computes nothing at run time.
 - **The hash is the message's identity.** A receiver takes a frame when its length, type, sender and hash are
   a message it expects; a frame from a node built from a different model carries a different hash, and is
-  refused and counted in `Rx.Rejected`.
+  refused and counted in `rx.rejected`.
 
 [tools/decode.py](../tools/decode.py) decodes them. It joins a service's multicast group, or binds a
 unicast one, and by default listens on the demo's `telem_general` service.
@@ -85,5 +85,5 @@ as one frame and a receiver trims the padding. [tools/decode.py](../tools/decode
 | 24 | 8 | the value at its own width, zero-extended |
 
 A node takes a command addressed to it whose name it knows, whose type agrees and which, as a float, is a
-number. Anything else counts in `Rx.Commands.Invalid` and changes nothing.
+number. Anything else counts in `rx.commands.invalid` and changes nothing.
 [tools/command.py](../tools/command.py) sends one, typed by the model's `model.json`.

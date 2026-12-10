@@ -1,19 +1,19 @@
-# Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two into All.Pose.Tally beside Descend's Pose.
+# Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two into all.pose.tally beside Descend's all.pose.
 name: alpha
 imports:
   - services_svc
 period: 10_000_000
 console: true
-commands: AlphaCommands
+commands: alpha_commands
 telemetry:
-  - AlphaTelemetry
-  - Health
-  - AlphaLog
+  - alpha_telemetry
+  - health
+  - alpha_log
 share_tx:
-  - { node: beta1, share: Alpha_to_Beta }
-  - { node: ground1, share: Alpha_to_Ground }
+  - { node: beta1, share: alpha_to_beta }
+  - { node: ground1, share: alpha_to_ground }
 share_rx:
-  - { node: beta1, share: Beta_to_Alpha }
+  - { node: beta1, share: beta_to_alpha }
 enums:
   - name: Mode
     members:
@@ -21,14 +21,22 @@ enums:
       - Run
       - Halt
 dispatch:
-  - machine: Seq
+  - machine: seq
   - calc: Descend
+    bind:
+      Grid: grid
+      Modes: modes
+      Ramp: ramp
+      Pairs: pairs
+      Level: level
+      Go: go
+      Lag: lag
   - calc: Counter
     name: Trim
     bind:
-      Count: Trim.Count
+      Count: trim.count
   - calc: Counter
     name: Tally
     bind:
       Step: 2
-      Count: All.Pose.Tally
+      Count: all.pose.tally

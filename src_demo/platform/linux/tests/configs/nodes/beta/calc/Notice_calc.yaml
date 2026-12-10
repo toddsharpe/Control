@@ -1,11 +1,11 @@
-# Copies how many Alpha_to_Beta frames beta1 has taken, and notes once any has.
+# Copies how many alpha_to_beta frames beta1 has taken, and notes once any has.
 name: Notice
 imports:
   - units_type
 inputs:
-  - { name: Rx.alpha1.Alpha_to_Beta.Count, type: u32 }
-  - { name: Height, type: Meters }
+  - { name: rx.alpha1.alpha_to_beta.count, type: u32 }
+  - { name: Height, type: meters }
 outputs:
   - { name: Count, type: u32 }
   - { name: Seen, type: bool }
-  - { name: Top, type: Meters }
+  - { name: Top, type: meters }

@@ -40,8 +40,8 @@ namespace
 	constexpr float MAX_CURRENT = 2.0f;
 }
 
-template <Demo::Calc::Actuator::Params>
-void Demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
+template <demo::Calc::Actuator::Params>
+void demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
 

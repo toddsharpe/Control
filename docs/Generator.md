@@ -14,7 +14,7 @@ path its kind and name fix ([Model.md](Model.md#how-ctrlgen-finds-the-files)). I
 - **A node file** renders each telemetry, share, commands block and calc the node names, as each would render alone.
 - **A telemetry, share, commands block or calc** renders alone. `--telem`, `--share`, `--cmd` or `--calc` before it
   says which kind it must be.
-- **`-n`** names the root namespace every generated name goes in, as the build's `-n Demo`. Every run needs it;
+- **`-n`** names the root namespace every generated name goes in, as the build's `-n demo`. Every run needs it;
   ctrlgen assumes none.
 - **`--lang`** names the languages to write, a comma between them; `cpp` is the only one yet, and the one written
   when none is named.
@@ -30,7 +30,7 @@ carries, its 28 bytes of IPv4 and UDP headers with it, and a link's own framing,
 
 ```
 radio, 239.255.47.4:47203, limit 9600 bit/s
-  fc1.FcRadio            every 100 ms      76 B     10/s    8.3 kbit/s  while Flight.Radio.Enabled
+  fc1.fc_radio            every 100 ms      76 B     10/s    8.3 kbit/s  while flight.radio.enabled
   total                                             10/s    8.3 kbit/s  87% of its limit
 ```
 
@@ -56,8 +56,8 @@ declares those types, so its header needs no manifest. ctrlgen renders it to the
 it, byte for byte:
 
 ```
-ctrlgen src_demo/nodes/fc/telem/FcTelemetry_telem.yaml -o build/gen -n Demo   # writes build/gen/demo/message/FcTelemetry.h
-ctrlgen src_demo/nodes/fc/fc_node.yaml -o build/gen -n Demo                    # writes the header of each file fc names
+ctrlgen src_demo/nodes/fc/telem/fc_telemetry_telem.yaml -o build/gen -n demo   # writes build/gen/demo/message/fc_telemetry.h
+ctrlgen src_demo/nodes/fc/fc_node.yaml -o build/gen -n demo                    # writes the header of each file fc names
 ```
 
 - **It finds the configs** from where the file is: a node's file in `nodes/<node>/` or `node/`, a file in a kind's
@@ -65,7 +65,7 @@ ctrlgen src_demo/nodes/fc/fc_node.yaml -o build/gen -n Demo                    #
   file anywhere else is an error saying where it goes.
 
 - **It reads the file and what it imports**, and theirs in turn: the services, constants, types, enums and structs
-  it names, and the node files whose enums it names, as `fc.Flight_State`. A file naming only primitives and
+  it names, and the node files whose enums it names, as `fc.flight_State`. A file naming only primitives and
   numbers imports nothing; one importing its services is checked against its service's `max`.
 - **Only the file is checked**, and the declarations it names; where a share goes is up to the nodes' entries.
   Every node naming it is checked against it when the whole vehicle builds.
@@ -77,13 +77,13 @@ Every namespace below `-n`'s is a name as the model writes it, never recased:
 
 | Namespace | Holds |
 |---|---|
-| `Demo` | the model's own: `-n Demo`, its enums, services and node list |
-| `Demo::fc1` | a physical node's code: its name, `fc1`, with `Field` and `Command` tags inside |
-| `Demo::motor` | a node's enums, its machines' among them, which its physical nodes share |
-| `Demo::Calc` | every calc |
-| `Demo::Message` | every telemetry and share, as its file alone defines it |
-| `Demo::Command` | every commands block, as its file alone defines it |
-| `Demo::Service` | an index per service |
+| `Demo` | the model's own: `-n demo`, its enums, services and node list |
+| `demo::fc1` | a physical node's code: its name, `fc1`, with `Field` and `Command` tags inside |
+| `demo::motor` | a node's enums, its machines' among them, which its physical nodes share |
+| `demo::Calc` | every calc |
+| `demo::Message` | every telemetry and share, as its file alone defines it |
+| `demo::Command` | every commands block, as its file alone defines it |
+| `demo::Service` | an index per service |
 | `Program` | a node's program, which its exe's `main` runs |
 | `Control`, `Sim` | the runtime, and what only a simulation uses |
 [tools/scripts/publish.sh](../tools/scripts/publish.sh) publishes it natively with NativeAOT, built for size: one
@@ -154,7 +154,7 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Consoles:** a node has one at most, in its node file, on a service the model has, for whatever listens outside
   the model.
 - **Files that stand alone:** a calc, telemetry, share or commands block types everything it names, and names a
-  node's enum by its node, `fc.Flight_State`, never by a physical node, which only the manifest knows.
+  node's enum by its node, `fc.flight_State`, never by a physical node, which only the manifest knows.
 - **One writer per field:** a node's own fields are its calc instances' outputs, so two instances wired to one
   field, or one wired to a field a command or machine declares, are refused, naming both. Two of one sender's
   messages carrying the same field to a receiver fill its one copy, each with a receipt of its own; a receiver's
@@ -206,13 +206,13 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | `Specs.h` | the node's index, header name, `LISTENS` and `SENDS`, the services it puts a frame on, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its phase in cycles), service and `SPEC`, a spec per share it publishes for its tasks, adding its name, `DIVIDER` and `SLOT`, a tag per command, deriving from its commands block's and adding its service and the node's name, and with a console a `Console` tag naming its service |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message it sends, from the message's `Inputs`; `Send`, which sends each message in its slot while its gates hold, reading both through the message's view in `Views`, then a console frame; `Unpack<Message>` per message it takes, into the message's `Outputs`, counting it in; `Receive_<Service>` per service the node listens on, which takes the messages, each into its sender's view in `Views`, and commands, and shows the consoles that come to it there; `Receive`, which hands a frame to the handler of the service it came in on, counting what nothing in the model sends through `Receiver_out`; and `ReceiveCommand`, which takes a command through the block's `Outputs` and counts it in, valid or not |
 | `Machines.h` | a struct per machine, as a calc's header is: its `Inputs`, what its triggers compare, its `Outputs`, its state, pending command, tick, entry time, phase, block flags and outputs by its own names, and `Run` on them |
-| `Calcs.h` | `Memory`, what each of its calc instances keeps; `Receiver`, whose `Outputs` hold `Rx.Rejected`; `Views`, through which everything generated reaches the node's fields: each instance's and machine's `Inputs` and `Outputs`, the `Inputs` of each message it sends or publishes and the `Outputs` of each it takes from each sender, frame or triple buffer, named `<Name>_in` and `<sender>_<Name>_out` as an instance's are, its commands' `Outputs`, `<Commands>_out`, `Receiver_out`, and `Cycle_out`, a `Control::cycle_view_t` the runtime writes the node's cycle figures through, which its `constexpr` constructor binds once to the fields the instance is wired to, as the program compiles for a node, whose fields are static, and as a task starts, a list input's to a table of their addresses; and `Run<Instance>` per instance, which calls the calc's `Run` with its views, its memory and its params as the template argument, and `Init<Instance>` likewise for a calc with `init` |
+| `Calcs.h` | `Memory`, what each of its calc instances keeps; `Receiver`, whose `Outputs` hold `rx.rejected`; `Views`, through which everything generated reaches the node's fields: each instance's and machine's `Inputs` and `Outputs`, the `Inputs` of each message it sends or publishes and the `Outputs` of each it takes from each sender, frame or triple buffer, named `<Name>_in` and `<sender>_<Name>_out` as an instance's are, its commands' `Outputs`, `<Commands>_out`, `Receiver_out`, and `Cycle_out`, a `Control::cycle_view_t` the runtime writes the node's cycle figures through, which its `constexpr` constructor binds once to the fields the instance is wired to, as the program compiles for a node, whose fields are static, and as a task starts, a list input's to a table of their addresses; and `Run<Instance>` per instance, which calls the calc's `Run` with its views, its memory and its params as the template argument, and `Init<Instance>` likewise for a calc with `init` |
 | `Node.h` | `Node`, which `Control::Node` runs: its types, period, `CONSOLE`, `Init`, which starts each instance with an `Init` in the node's order, `Receive`, `Run`, which runs each machine and calc instance in the order the node's dispatch lists them, and `Send`; and when it runs tasks, `Take`, which copies the newest of what each put in a triple buffer for it through the share's `Outputs` and counts it in, and `Publish`, which fills each buffer its tasks take through the share's `Inputs`, stamps it and publishes it |
 | `Program.h` | `Program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds; `links_t`, its `Links` on the platform's triple buffer or `Control::NoLinks`; and `tasks_t`, a `Control::TaskList` of its tasks |
 | `Links.h` | when it runs tasks, `Links`, a template over the platform's triple buffer holding one per share between it and its tasks, each a `Control::stamped_t` of the share's `Payload` and when it was published |
 
 And per task beside a physical node, in `<node>/<Task>/` and the namespace `<Namespace>::<Node>::<Task>`, as
-`demo/fc1/FcCtrl/`: its own `State.h`, `Machines.h` and `Calcs.h`, as a node's, `Specs.h`, a spec per share it
+`demo/fc1/fc_ctrl/`: its own `State.h`, `Machines.h` and `Calcs.h`, as a node's, `Specs.h`, a spec per share it
 publishes for its node, with its `DIVIDER` and `SLOT`, and `Task.h`, `Task`, which
 `Control::Task` runs: its types, period and rate, `Init`, `Take`, `Run` and `Publish`.
 

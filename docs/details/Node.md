@@ -11,24 +11,24 @@ imports:
   - services_svc
 period: 20_000_000
 console: telem_general
-commands: PyroCommands
+commands: pyro_commands
 telemetry:
-  - PyroTelemetry
+  - pyro_telemetry
 share_tx:
-  - { node: fc1, share: Pyro_to_Fc }
+  - { node: fc1, share: pyro_to_fc }
 share_rx:
-  - { node: fc1, share: Fc_to_Pyro }
+  - { node: fc1, share: fc_to_pyro }
 dispatch:
-  - machine: Seq
-  # The board's hardware: read first each cycle, latched, then driven with what the Seq machine decided.
+  - machine: seq
+  # The board's hardware: read first each cycle, latched, then driven with what the seq machine decided.
   - calc: BoardRead
   - calc: Latch
     bind:
-      Continuity: Board.In.Continuity
+      Continuity: board.in.continuity
   - calc: BoardWrite
     bind:
-      Arm: Seq.Igniter.Arm
-      Fire: Seq.Igniter.Fire
+      Arm: seq.igniter.arm
+      Fire: seq.igniter.fire
 ```
 
 ```yaml
@@ -37,35 +37,35 @@ nodes:
   # …
   - node: pyro
     services:
-      Pyro_to_Fc: share_pyro1_to_fc
-      PyroCommands: cmd_pyro1
+      pyro_to_fc: share_pyro1_to_fc
+      pyro_commands: cmd_pyro1
 ```
 
 ```yaml
 # src_demo/nodes/pyro/calc/BoardRead_calc.yaml
 name: BoardRead
 imports:
-  - BoardInputs_struct
+  - board_inputs_struct
 outputs:
-  - { name: Board.In, type: BoardInputs }
+  - { name: board.in, type: board_inputs }
 ```
 
 ```yaml
 # src_demo/nodes/pyro/calc/Latch_calc.yaml
 name: Latch
 inputs:
-  - { name: Seq.Igniter.Fire, type: bool }
+  - { name: seq.igniter.fire, type: bool }
   - { name: Continuity, type: f32 }
 outputs:
-  - { name: Igniter.Continuity, type: bool }
-  - { name: Igniter.Fired, type: bool }
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.fired, type: bool }
 ```
 
 ```yaml
 # src_demo/nodes/pyro/calc/BoardWrite_calc.yaml
 name: BoardWrite
 imports:
-  - BoardOutputs_struct
+  - board_outputs_struct
 init: true
 inputs:
   - { name: Arm, type: bool }
@@ -79,96 +79,96 @@ inputs:
 ```cpp
 struct State
 {
-	struct Board_t
+	struct board_t
 	{
-		::Demo::BoardInputs In = { 7.4f, 0.0f };
-	} Board;
-	struct Igniter_t
+		::demo::board_inputs in = { 7.4f, 0.0f };
+	} board;
+	struct igniter_t
 	{
-		bool Continuity = false;
-		bool Fired = false;
-	} Igniter;
+		bool continuity = false;
+		bool fired = false;
+	} igniter;
 };
 
 struct Inputs
 {
-	struct Cmd_t
+	struct cmd_t
 	{
-		bool Arm = false;
-	} Cmd;
-	struct Seq_t
+		bool arm = false;
+	} cmd;
+	struct seq_t
 	{
-		::Demo::pyro::Seq_State CurrentState = ::Demo::pyro::Seq_State::Safe;
-		::Demo::pyro::Seq_State PreviousState = ::Demo::pyro::Seq_State::Safe;
-		int64_t StateEntryTime = 0LL;
-		struct Igniter_t
+		::demo::pyro::seq_State current_state = ::demo::pyro::seq_State::Safe;
+		::demo::pyro::seq_State previous_state = ::demo::pyro::seq_State::Safe;
+		int64_t state_entry_time = 0LL;
+		struct igniter_t
 		{
-			bool Arm = false;
-			bool Fire = false;
-		} Igniter;
-		uint32_t Tick = 0u;
-		::Demo::pyro::Seq_Command Pending = ::Demo::pyro::Seq_Command::NoCmd;
-	} Seq;
-	struct Cycle_t
+			bool arm = false;
+			bool fire = false;
+		} igniter;
+		uint32_t tick = 0u;
+		::demo::pyro::seq_Command pending = ::demo::pyro::seq_Command::NoCmd;
+	} seq;
+	struct cycle_t
 	{
-		int64_t ControlTime = 0LL;
-		uint32_t SkippedCycles = 0u;
-		int64_t MaxCycleTime = 0LL;
-	} Cycle;
+		int64_t control_time = 0LL;
+		uint32_t skipped_cycles = 0u;
+		int64_t max_cycle_time = 0LL;
+	} cycle;
 	struct fc1_t
 	{
-		struct Flight_t
+		struct flight_t
 		{
-			::Demo::fc::Flight_State CurrentState = ::Demo::fc::Flight_State::Init;
-		} Flight;
+			::demo::fc::flight_State current_state = ::demo::fc::flight_State::Init;
+		} flight;
 	} fc1;
-	struct Rx_t
+	struct rx_t
 	{
-		uint32_t Rejected = 0u;
-		struct Commands_t
+		uint32_t rejected = 0u;
+		struct commands_t
 		{
-			uint32_t Valid = 0u;
-			uint32_t Invalid = 0u;
-		} Commands;
+			uint32_t valid = 0u;
+			uint32_t invalid = 0u;
+		} commands;
 		struct fc1_t
 		{
-			struct Fc_to_Pyro_t
+			struct fc_to_pyro_t
 			{
-				uint32_t Count = 0u;
-				int64_t Time = 0LL;
-				int64_t Stamp = 0LL;
-			} Fc_to_Pyro;
+				uint32_t count = 0u;
+				int64_t time = 0LL;
+				int64_t stamp = 0LL;
+			} fc_to_pyro;
 		} fc1;
-	} Rx;
+	} rx;
 };
 ```
 
 ## The calcs: `calc/Latch.h`, `calc/BoardWrite.h`
 
-A calc's views use the calc's own names, so one `Run` serves every instance:
+A calc's ports keep the calc's own names, so one `Run` serves every instance:
 
 ```cpp
 struct Latch
 {
 	struct Inputs
 	{
-		struct Seq_t
+		struct seq_t
 		{
-			struct Igniter_t
+			struct igniter_t
 			{
-				const bool& Fire;
-			} Igniter;
-		} Seq;
+				const bool& fire;
+			} igniter;
+		} seq;
 		const float& Continuity;
 	};
 
 	struct Outputs
 	{
-		struct Igniter_t
+		struct igniter_t
 		{
-			bool& Continuity;
-			bool& Fired;
-		} Igniter;
+			bool& continuity;
+			bool& fired;
+		} igniter;
 	};
 
 	static void Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle);
@@ -192,7 +192,7 @@ struct BoardWrite
 
 ## Binding: `pyro1/Calcs.h`
 
-`Views` wires each port to a field of pyro1. A port with no `bind` takes the field of its own name, as `Latch_in`'s `Seq.Igniter.Fire` does:
+`Views` wires each port to a field of pyro1. A port with no `bind` takes the field of its own name, as `Latch_in`'s `seq.igniter.fire` does:
 
 ```cpp
 struct Memory
@@ -201,52 +201,52 @@ struct Memory
 
 struct Views
 {
-	::Demo::Calc::BoardRead::Outputs BoardRead_out;
-	::Demo::Calc::Latch::Inputs Latch_in;
-	::Demo::Calc::Latch::Outputs Latch_out;
-	::Demo::Calc::BoardWrite::Inputs BoardWrite_in;
-	::Demo::Message::PyroTelemetry::Inputs PyroTelemetry_in;
-	::Demo::Message::Pyro_to_Fc::Inputs Pyro_to_Fc_in;
-	::Demo::Message::Fc_to_Pyro::Outputs fc1_Fc_to_Pyro_out;
-	::Demo::pyro1::Seq::Inputs Seq_in;
-	::Demo::pyro1::Seq::Outputs Seq_out;
-	::Demo::Command::PyroCommands::Outputs PyroCommands_out;
-	::Demo::pyro1::Receiver::Outputs Receiver_out;
+	::demo::Calc::BoardRead::Outputs BoardRead_out;
+	::demo::Calc::Latch::Inputs Latch_in;
+	::demo::Calc::Latch::Outputs Latch_out;
+	::demo::Calc::BoardWrite::Inputs BoardWrite_in;
+	::demo::Message::pyro_telemetry::Inputs pyro_telemetry_in;
+	::demo::Message::pyro_to_fc::Inputs pyro_to_fc_in;
+	::demo::Message::fc_to_pyro::Outputs fc1_fc_to_pyro_out;
+	::demo::pyro1::seq::Inputs seq_in;
+	::demo::pyro1::seq::Outputs seq_out;
+	::demo::Command::pyro_commands::Outputs pyro_commands_out;
+	::demo::pyro1::Receiver::Outputs Receiver_out;
 	Control::cycle_view_t Cycle_out;
 
-	constexpr Views(::Demo::pyro1::State& state, ::Demo::pyro1::Inputs& in) :
-		BoardRead_out{ { state.Board.In } },
-		Latch_in{ { { in.Seq.Igniter.Fire } }, state.Board.In.Continuity },
-		Latch_out{ { state.Igniter.Continuity, state.Igniter.Fired } },
-		BoardWrite_in{ in.Seq.Igniter.Arm, in.Seq.Igniter.Fire },
+	constexpr Views(::demo::pyro1::State& state, ::demo::pyro1::Inputs& in) :
+		BoardRead_out{ { state.board.in } },
+		Latch_in{ { { in.seq.igniter.fire } }, state.board.in.continuity },
+		Latch_out{ { state.igniter.continuity, state.igniter.fired } },
+		BoardWrite_in{ in.seq.igniter.arm, in.seq.igniter.fire },
 		// … the messages' views
-		Seq_in{ { in.Cmd.Arm }, { { in.fc1.Flight.CurrentState } } },
-		Seq_out{ in.Seq.CurrentState, in.Seq.PreviousState, in.Seq.Pending, in.Seq.Tick, in.Seq.StateEntryTime, { in.Seq.Igniter.Arm, in.Seq.Igniter.Fire } },
-		PyroCommands_out{ { in.Cmd.Arm }, { in.Rx.Commands.Valid, in.Rx.Commands.Invalid } },
-		Receiver_out{ { in.Rx.Rejected } },
-		Cycle_out{ { in.Cycle.ControlTime, in.Cycle.SkippedCycles, in.Cycle.MaxCycleTime } }
+		seq_in{ { in.cmd.arm }, { { in.fc1.flight.current_state } } },
+		seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm, in.seq.igniter.fire } },
+		pyro_commands_out{ { in.cmd.arm }, { in.rx.commands.valid, in.rx.commands.invalid } },
+		Receiver_out{ { in.rx.rejected } },
+		Cycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }
 	{
 	}
 };
 
 inline void RunBoardRead(const Views& views, [[maybe_unused]] Memory& memory, const Control::cycle_t& cycle)
 {
-	::Demo::Calc::BoardRead::Run(views.BoardRead_out, cycle);
+	::demo::Calc::BoardRead::Run(views.BoardRead_out, cycle);
 }
 
 inline void RunLatch(const Views& views, [[maybe_unused]] Memory& memory, const Control::cycle_t& cycle)
 {
-	::Demo::Calc::Latch::Run(views.Latch_in, views.Latch_out, cycle);
+	::demo::Calc::Latch::Run(views.Latch_in, views.Latch_out, cycle);
 }
 
 inline void InitBoardWrite(const Views& views, [[maybe_unused]] Memory& memory)
 {
-	::Demo::Calc::BoardWrite::Init(views.BoardWrite_in);
+	::demo::Calc::BoardWrite::Init(views.BoardWrite_in);
 }
 
 inline void RunBoardWrite(const Views& views, [[maybe_unused]] Memory& memory, const Control::cycle_t& cycle)
 {
-	::Demo::Calc::BoardWrite::Run(views.BoardWrite_in, cycle);
+	::demo::Calc::BoardWrite::Run(views.BoardWrite_in, cycle);
 }
 ```
 
@@ -257,33 +257,32 @@ inline void RunBoardWrite(const Views& views, [[maybe_unused]] Memory& memory, c
 ```cpp
 struct Node
 {
-	using state_t = ::Demo::pyro1::State;
-	using inputs_t = ::Demo::pyro1::Inputs;
-	using memory_t = ::Demo::pyro1::Memory;
-	using views_t = ::Demo::pyro1::Views;
+	using state_t = ::demo::pyro1::State;
+	using inputs_t = ::demo::pyro1::Inputs;
+	using memory_t = ::demo::pyro1::Memory;
+	using views_t = ::demo::pyro1::Views;
 	static constexpr const char* NAME = "pyro1";
-	static constexpr size_t INDEX = ::Demo::pyro1::INDEX;
+	static constexpr size_t INDEX = ::demo::pyro1::INDEX;
 	static constexpr Control::nano_t PERIOD = 20000000;
 	static constexpr double RATE = static_cast<double>(Control::SECOND) / PERIOD;
 	static constexpr bool CONSOLE = true;
-	static constexpr std::span<const Control::service_t> SERVICES = ::Demo::SERVICES;
-	static constexpr std::span<const size_t> LISTENS = ::Demo::pyro1::LISTENS;
-	static constexpr std::span<const size_t> SENDS = ::Demo::pyro1::SENDS;
+	static constexpr std::span<const Control::service_t> SERVICES = ::demo::SERVICES;
+	static constexpr std::span<const size_t> LISTENS = ::demo::pyro1::LISTENS;
+	static constexpr std::span<const size_t> SENDS = ::demo::pyro1::SENDS;
 
-	static void Init(const ::Demo::pyro1::Views& views, ::Demo::pyro1::Memory& memory)
+	static void Init(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory)
 	{
-		::Demo::pyro1::InitBoardWrite(views, memory);
+		::demo::pyro1::InitBoardWrite(views, memory);
 	}
 
 	// … Receive
-
-	static void Run(const ::Demo::pyro1::Views& views, ::Demo::pyro1::Memory& memory, const Control::nano_t now)
+	static void Run(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const Control::nano_t now)
 	{
 		Control::cycle_t cycle = { now, PERIOD };
-		::Demo::pyro1::Seq::Run(views.Seq_in, views.Seq_out, now);
-		::Demo::pyro1::RunBoardRead(views, memory, cycle);
-		::Demo::pyro1::RunLatch(views, memory, cycle);
-		::Demo::pyro1::RunBoardWrite(views, memory, cycle);
+		::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
+		::demo::pyro1::RunBoardRead(views, memory, cycle);
+		::demo::pyro1::RunLatch(views, memory, cycle);
+		::demo::pyro1::RunBoardWrite(views, memory, cycle);
 	}
 
 	// … Send
@@ -292,7 +291,7 @@ struct Node
 
 ## Where they run: `src_demo/runtime/Node.h`
 
-This part is hand-written, not generated. `Control::Node<Demo::pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:
+This part is hand-written, not generated. `Control::Node<demo::pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:
 
 ```cpp
 explicit Node(T_transport& transport, T_links& links = NO_LINKS) :

@@ -32,9 +32,9 @@ for node in $nodes; do
 done
 
 sleep 1
-python3 "$root/tools/command.py" pyro1 Cmd.Arm=1
-python3 "$root/tools/command.py" pad1 Cmd.Arm=1
+python3 "$root/tools/command.py" pyro1 cmd.arm=1
+python3 "$root/tools/command.py" pad1 cmd.arm=1
 sleep 1
-python3 "$root/tools/command.py" pad1 Cmd.Launch=1
+python3 "$root/tools/command.py" pad1 cmd.launch=1
 
 wait "${pids[@]}"

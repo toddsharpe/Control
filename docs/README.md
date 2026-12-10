@@ -11,8 +11,8 @@ Each is a short read.
 | [Runtime.md](Runtime.md) | `src_demo/runtime`: the portable runtime, its concepts, the node's cycle and a task's; and `src_demo/sim`, simulation |
 | [Platforms.md](Platforms.md) | `src_demo/platform`: what a platform defines, its `main`, its boards, and the program header it runs |
 | [Demo.md](Demo.md) | the demo flight, in one process and over UDP |
-| [details/StateMachine.md](details/StateMachine.md) | pyro1's `Seq` machine: its YAML and the C++ generated from it |
-| [details/Telemetry.md](details/Telemetry.md) | pyro1 sending `PyroTelemetry`: its YAML and the C++ generated from it |
+| [details/StateMachine.md](details/StateMachine.md) | pyro1's `seq` machine: its YAML and the C++ generated from it |
+| [details/Telemetry.md](details/Telemetry.md) | pyro1 sending `pyro_telemetry`: its YAML and the C++ generated from it |
 | [details/Node.md](details/Node.md) | pyro1's init and dispatch: its YAML and the C++ generated from it |
 
 Where each mistake is caught:

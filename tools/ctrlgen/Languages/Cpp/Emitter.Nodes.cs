@@ -265,12 +265,12 @@ internal sealed partial class Emitter
 		foreach (Field command in node.Commands)
 		{
 			string[] args = command.Type.Enum == null ? new string[] { frame, $"{view}.{command.Name}" } : new string[] { frame, $"{view}.{command.Name}", command.Type.Enum.Members.Count.ToString() };
-			cases.Add(new Case(s.Names.Of(node, $"Command::{command.Flat}::HASH"), new If(h.Command("TakeCommand", args), new Line($"{view}.{MessageDefinition.Receipt}.Valid++;"), new Return(h.Rx("Accepted")))));
+			cases.Add(new Case(s.Names.Of(node, $"Command::{command.Flat}::HASH"), new If(h.Command("TakeCommand", args), new Line($"{view}.{MessageDefinition.Receipt}.valid++;"), new Return(h.Rx("Accepted")))));
 		}
 		Stmt[] body =
 		{
 			new Switch(h.Command("GetCommandHash", frame), cases, true),
-			new Line($"{view}.{MessageDefinition.Receipt}.Invalid++;"),
+			new Line($"{view}.{MessageDefinition.Receipt}.invalid++;"),
 			new Return(h.Rx("Rejected"))
 		};
 		return s.Function(h.RxResult, "ReceiveCommand", new[] { frame, view }, body,
@@ -353,9 +353,9 @@ internal sealed partial class Emitter
 		Param now = NowParam(h, "The cycle's time, which stamps a state's entry.");
 		string State(string name) => $"{names.Enum(m.States)}::{name}";
 		string Command(string name) => $"{names.Enum(m.Commands)}::{name}";
-		string pending = $"{writes}.Pending";
-		string current = $"{writes}.CurrentState";
-		string tick = $"{writes}.Tick";
+		string pending = $"{writes}.pending";
+		string current = $"{writes}.current_state";
+		string tick = $"{writes}.tick";
 
 		List<Stmt> body = new();
 		List<Case> raise = new();
@@ -379,10 +379,10 @@ internal sealed partial class Emitter
 
 		body.Add(new Note("Step 2: Take the pending command's transition, then clear it."));
 		List<Case> leave = m.StateList.Where(i => i.Transitions.Count > 0).Select(s => new Case(State(s.Name), s.Transitions.Select(t => (Stmt)new If($"{pending} == {Command(t.Command)}",
-			new Line($"{writes}.PreviousState = {current};"),
+			new Line($"{writes}.previous_state = {current};"),
 			new Line($"{current} = {State(t.Target)};"),
 			new Line($"{tick} = {names.Literal(DataType.U32, System.Numerics.BigInteger.Zero)};"),
-			new Line($"{writes}.StateEntryTime = {now};"))).ToList())).ToList();
+			new Line($"{writes}.state_entry_time = {now};"))).ToList())).ToList();
 		if (leave.Count > 0)
 			body.Add(new Switch(current, leave, true));
 		body.Add(new Line($"{pending} = {Command("NoCmd")};"));
@@ -395,8 +395,8 @@ internal sealed partial class Emitter
 			foreach (MachineState s in m.StateList)
 			{
 				IReadOnlyList<string> running = m.Running(s);
-				List<Stmt> arm = m.Blocks.Select(b => (Stmt)new Line($"{writes}.Enabled.{b.Block} = {(running.Contains(b.Block) ? "true" : "false")};")).ToList();
-				arm.Add(new Line($"{writes}.CurrentPhase = {names.Enum(m.Phases)}::{s.Phase ?? "None"};"));
+				List<Stmt> arm = m.Blocks.Select(b => (Stmt)new Line($"{writes}.enabled.{b.Block} = {(running.Contains(b.Block) ? "true" : "false")};")).ToList();
+				arm.Add(new Line($"{writes}.current_phase = {names.Enum(m.Phases)}::{s.Phase ?? "None"};"));
 				phases.Add(new Case(State(s.Name), arm));
 			}
 			body.Add(new Switch(current, phases, false));
@@ -701,7 +701,7 @@ internal sealed partial class Emitter
 			}
 			CalcUse use = (CalcUse)step;
 			Line call = new($"{s.Names.Of(node, $"Run{use.Name}")}({views}, {memory}, cycle);");
-			body.Add(use.Flag == null ? call : new If($"{views}.{use.Gate.WriteView}.Enabled.{use.Gate.Blocks.First(i => i.Flag == use.Flag).Block}", call));
+			body.Add(use.Flag == null ? call : new If($"{views}.{use.Gate.WriteView}.enabled.{use.Gate.Blocks.First(i => i.Flag == use.Flag).Block}", call));
 		}
 		return s.Function("void", "Run", new[] { views, memory, now }, body,
 			$"Runs each machine and calc instance in the order the {Kind(node)}'s dispatch lists them, an instance only while its gate's phase enables it, reading the gate through its machine's outputs.");

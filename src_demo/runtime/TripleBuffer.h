@@ -67,8 +67,8 @@ namespace Control
 	template <typename T, typename T_receipt>
 	inline void Taken(const stamped_t<T>& slot, T_receipt& receipt, const nano_t now)
 	{
-		receipt.Count++;
-		receipt.Time = now;
-		receipt.Stamp = slot.stamp;
+		receipt.count++;
+		receipt.time = now;
+		receipt.stamp = slot.stamp;
 	}
 }

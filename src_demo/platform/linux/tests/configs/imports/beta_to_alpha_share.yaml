@@ -1,0 +1,7 @@
+name: beta_to_alpha
+imports:
+  - services_svc
+period: 100_000_000
+service: Links
+devices:
+  - { name: count, type: u32 }

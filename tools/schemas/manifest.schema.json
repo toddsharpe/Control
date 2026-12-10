@@ -80,7 +80,7 @@
               "properties": {
                 "node": {
                   "type": "string",
-                  "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as FcCtrl."
+                  "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
                 },
                 "share": {
                   "type": "string",
@@ -103,7 +103,7 @@
               "properties": {
                 "node": {
                   "type": "string",
-                  "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as FcCtrl."
+                  "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
                 },
                 "share": {
                   "type": "string",

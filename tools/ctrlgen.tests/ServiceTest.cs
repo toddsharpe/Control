@@ -52,10 +52,10 @@ public class ServiceTest
 		string services = result.Files["t/Services.h"];
 		StringAssert.Contains(services, "inline constexpr std::array<Control::service_t, 3> SERVICES = { { { \"S\", { 239, 255, 1, 1 }, 40000, false, 53 }, { \"Telemetry\", { 239, 255, 1, 2 }, 40001, false, 56 }, { \"C\", { 239, 255, 1, 3 }, 40002, false, 32 } } };");
 		StringAssert.Contains(services, "inline constexpr size_t Telemetry = 1;");
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 1> LISTENS = { { ::T::Service::C } };");
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 2> SENDS = { { ::T::Service::S, ::T::Service::Telemetry } };");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 1> LISTENS = { { ::t::Service::C } };");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 2> SENDS = { { ::t::Service::S, ::t::Service::Telemetry } };");
 		StringAssert.Contains(result.Files["t/b1/Specs.h"], "inline constexpr std::array<size_t, 0> SENDS = {};");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr std::span<const size_t> SENDS = ::T::a1::SENDS;");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr std::span<const size_t> SENDS = ::t::a1::SENDS;");
 	}
 
 	[TestMethod]
@@ -66,7 +66,7 @@ public class ServiceTest
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		string messages = result.Files["t/b1/Messages.h"];
 		StringAssert.Contains(messages, "if (Control::Matches(frame, length, b_to_a::SPEC))\n\t\t\treturn Control::rx_e::Ignored;");
-		StringAssert.Contains(messages, "views.Receiver_out.Rx.Rejected++;\n\t\treturn Control::rx_e::Rejected;");
+		StringAssert.Contains(messages, "views.Receiver_out.rx.rejected++;\n\t\treturn Control::rx_e::Rejected;");
 		Assert.IsFalse(messages.Contains("IsCommand"), "no commands travel on S, so b1's handler for it takes none");
 	}
 
@@ -100,8 +100,8 @@ public class ServiceTest
 	public void EachServiceANodeListensOnHasAHandlerOfItsOwn()
 	{
 		string messages = Harness.Clean(Chosen()).Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::T::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, views, now);\n\t\t\tcase ::T::Service::S2:\n\t\t\t\treturn Receive_S2(frame, length, views, now);\n\t\t\tcase ::T::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, views, now);");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, const Views& views, const Control::nano_t now)\n\t{\n\t\t// Step 1: Take each message this node receives on it.\n\t\tif (Control::Matches(frame, length, ::T::b1::b_to_a::SPEC))");
+		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::t::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, views, now);\n\t\t\tcase ::t::Service::S2:\n\t\t\t\treturn Receive_S2(frame, length, views, now);\n\t\t\tcase ::t::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, views, now);");
+		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, const Views& views, const Control::nano_t now)\n\t{\n\t\t// Step 1: Take each message this node receives on it.\n\t\tif (Control::Matches(frame, length, ::t::b1::b_to_a::SPEC))");
 		Assert.IsFalse(messages[messages.IndexOf("Receive_S2(const")..messages.IndexOf("Receive_C1(const")].Contains("B1::b_to_a"), "S2's handler takes only b2's frames");
 		StringAssert.Contains(messages, "inline Control::rx_e Receive_C1(const uint8_t* const frame, const size_t length, const Views& views, [[maybe_unused]] const Control::nano_t now)\n\t{\n\t\t// Step 1: Take a command addressed to this node, and leave one addressed to another.");
 	}

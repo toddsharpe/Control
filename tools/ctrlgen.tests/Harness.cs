@@ -146,7 +146,7 @@ internal static class Harness
 		Diagnostics diagnostics = new();
 		files = Imported(Listed(files).Concat(Manifest(files)).ToArray());
 		string manifest = files.First(i => i.Name.EndsWith("_manifest.yaml")).Name;
-		GeneratorResult result = Generator.Run(Tree(files), PathOf(manifest), "T", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Run(Tree(files), PathOf(manifest), "t", Generator.DefaultMtu, diagnostics);
 		return (result, diagnostics);
 	}
 
@@ -154,7 +154,7 @@ internal static class Harness
 	internal static (GeneratorResult Result, Diagnostics Diagnostics) Render(string file, params (string Name, string Text)[] files)
 	{
 		Diagnostics diagnostics = new();
-		GeneratorResult result = Generator.Standalone(Tree(Imported(files)), PathOf(file), "T", Generator.DefaultMtu, diagnostics);
+		GeneratorResult result = Generator.Standalone(Tree(Imported(files)), PathOf(file), "t", Generator.DefaultMtu, diagnostics);
 		return (result, diagnostics);
 	}
 

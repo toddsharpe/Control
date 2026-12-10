@@ -7,6 +7,6 @@ void RoundTripTests()
 	/*
 	 * Step 1: Pack every message and command of both models from values unlike their defaults, and receive each one intact.
 	 */
-	AssertEqual(Check::RoundTrip(), 0);
-	AssertEqual(Demo::RoundTrip(), 0);
+	AssertEqual(check::RoundTrip(), 0);
+	AssertEqual(demo::RoundTrip(), 0);
 }

@@ -4,11 +4,11 @@ A model is a directory of YAML files, its configs, which the demo keeps in `src_
 holds, and is one YAML document: a mapping of named properties. A property its kind does not take is an error, and
 so is one it needs and lacks. A `#` starts a comment.
 - **A scalar** holds an expression, a type or a field's name, as `period: TelemetryPeriod / 2`.
-- **A list of entries**, such as a node's `telemetry` or a file's `imports`, goes one entry per line, `- FcTelemetry`.
+- **A list of entries**, such as a node's `telemetry` or a file's `imports`, goes one entry per line, `- fc_telemetry`.
   A value that is a list, a struct's members or an array's elements, stays on its field's line, as
   `default: [0, 0, G]`. ctrlgen reads either form either way.
 - **A type with extents** is quoted inside braces, where YAML would read its brackets as a list:
-  `{ name: Imu.Accel, type: "f32[3]" }`.
+  `{ name: imu.accel, type: "f32[3]" }`.
 - **An error** names the file and the line of the property or item it is about.
 
 ## Editors
@@ -45,8 +45,8 @@ those files name in turn:
   or share the device lists it includes, and each of those names the files it imports.
 - **A name fixes where to look.** The manifest sits at the top of the configs, the demo's `src_demo/`. A file no one
   node owns is in its kind's folder there, `<kind>/<name>_<kind>.yaml`, as `calc/Pid_calc.yaml` is, or else in
-  `imports/`, as the demo keeps its constants, types, structs and shares: `{ node: pyro1, share: Fc_to_Pyro }` is
-  `share/Fc_to_Pyro_share.yaml`, or else `imports/Fc_to_Pyro_share.yaml`.
+  `imports/`, as the demo keeps its constants, types, structs and shares: `{ node: pyro1, share: fc_to_pyro }` is
+  `share/fc_to_pyro_share.yaml`, or else `imports/fc_to_pyro_share.yaml`.
 - **A node's folder comes first.** A node's file is at `nodes/<node>/<node>_node.yaml`, as fc's is
   `nodes/fc/fc_node.yaml`, or else `node/<node>_node.yaml`. The node's folder holds a folder per kind. A name in a
   node's file, or in a file in that node's folder, is looked for in its kind's folder in the node's folder first,
@@ -61,12 +61,12 @@ those files name in turn:
   `Pid`, however many run it now. A file only one node will use goes in its folder, where no other node looks.
 - **A calc's code sits beside it:** each calc's `<Name>.cpp`, its `Run` and any `Init`, is next to its
   `<Name>_calc.yaml`, as `nodes/fc_gnc/calc/Nav.cpp` beside `Nav_calc.yaml`. ctrlgen never reads it; the build does.
-- **A file's `name` is its file's**, `name: Fc_to_Pyro` in `Fc_to_Pyro_share.yaml`, since the name is how it is
+- **A file's `name` is its file's**, `name: fc_to_pyro` in `fc_to_pyro_share.yaml`, since the name is how it is
   found.
-- **A file sees what it declares and what it imports.** `imports: [services_svc, Rocket_const, fc_node]` names the
+- **A file sees what it declares and what it imports.** `imports: [services_svc, rocket_const, fc_node]` names the
   services, constants, types, enum, struct and node files whose declarations the file names, each by its name and
   kind, and their imports in turn. Naming a service, constant, typedef, struct or enum another file declares without
-  importing it is an error naming the import, and so is naming a node's enum, `fc.Flight_State`, without importing
+  importing it is an error naming the import, and so is naming a node's enum, `fc.flight_State`, without importing
   the node. So every file that stands alone renders from its imports alone.
 - **A file nothing names is never read**, whatever it holds.
 
@@ -74,32 +74,32 @@ those files name in turn:
 src_demo/
   rocket_manifest.yaml
   svc/        services_svc.yaml
-  imports/    Rocket_const.yaml  units_type.yaml  Axes_struct.yaml
-              Fc_to_Motor_share.yaml  Fc_to_Pyro_share.yaml  Motor_to_Fc_share.yaml  Pyro_to_Fc_share.yaml
-              Fc_to_FcGnc_share.yaml  FcGnc_to_Fc_share.yaml  Fc_to_Pad_share.yaml  FcRadio_share.yaml
+  imports/    rocket_const.yaml  units_type.yaml  axes_struct.yaml
+              fc_to_motor_share.yaml  fc_to_pyro_share.yaml  motor_to_fc_share.yaml  pyro_to_fc_share.yaml
+              fc_to_fc_gnc_share.yaml  fc_gnc_to_fc_share.yaml  fc_to_pad_share.yaml  fc_radio_share.yaml
   calc/       Pid_calc.yaml  Pid.cpp  All_calc.yaml  All.cpp
   nodes/
     fc/       fc_node.yaml
-      sm/     Flight_sm.yaml
-      task/   FcCtrl_task.yaml
-      share/  Fc_to_FcCtrl_share.yaml  FcCtrl_to_Fc_share.yaml
-      telem/  FcTelemetry_telem.yaml  FcLog_telem.yaml
+      sm/     flight_sm.yaml
+      task/   fc_ctrl_task.yaml
+      share/  fc_to_fc_ctrl_share.yaml  fc_ctrl_to_fc_share.yaml
+      telem/  fc_telemetry_telem.yaml  fc_log_telem.yaml
       calc/   Vehicle_calc.yaml  Vehicle.cpp  *Detect_calc.yaml  *Detect.cpp
     fc_gnc/   fc_gnc_node.yaml
       calc/   Nav_calc.yaml  Nav.cpp  Guide_calc.yaml  Guide.cpp
     motor/    motor_node.yaml
-      sm/     Drive_sm.yaml
-      telem/  MotorTelemetry_telem.yaml
+      sm/     drive_sm.yaml
+      telem/  motor_telemetry_telem.yaml
       calc/   Actuator_calc.yaml  Actuator.cpp
     pyro/     pyro_node.yaml  Board.h
-      cmd/    PyroCommands_cmd.yaml
-      sm/     Seq_sm.yaml
-      telem/  PyroTelemetry_telem.yaml
+      cmd/    pyro_commands_cmd.yaml
+      sm/     seq_sm.yaml
+      telem/  pyro_telemetry_telem.yaml
       calc/   BoardRead_calc.yaml  BoardRead.cpp  Latch_calc.yaml  Latch.cpp  BoardWrite_calc.yaml  BoardWrite.cpp
-      struct/ BoardInputs_struct.yaml  BoardOutputs_struct.yaml
+      struct/ board_inputs_struct.yaml  board_outputs_struct.yaml
     pad/      pad_node.yaml
-      cmd/    PadCommands_cmd.yaml
-      sm/     Launch_sm.yaml
+      cmd/    pad_commands_cmd.yaml
+      sm/     launch_sm.yaml
   runtime/  platform/  sim/    the C++ beside the model, which ctrlgen never reads
 ```
 
@@ -175,7 +175,7 @@ consoles it shows, and of its commands, each on a socket of its own. A frame is 
 on: that service's handler takes the commands addressed to the node when it is the node's commands service, the
 console frames it shows there and the messages it receives there. A frame on it meant for another node, its own
 echo among them, is ignored and not counted; anything else, a command on another service among them, is counted
-in `Rx.Rejected`.
+in `rx.rejected`.
 
 ## Calcs and nodes
 
@@ -201,10 +201,10 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# src_demo/nodes/fc/task/FcCtrl_task.yaml, the flight computer's control loop
-name: FcCtrl
+# src_demo/nodes/fc/task/fc_ctrl_task.yaml, the flight computer's control loop
+name: fc_ctrl
 imports:
-  - Rocket_const
+  - rocket_const
 period: 1_000_000
 dispatch:
   - calc: Pid
@@ -213,16 +213,16 @@ dispatch:
       Kp: PidKp
       Kd: PidKd
       Limit: GimbalLimit
-      Active: Flight.Enabled.Guide
-      Setpoint: Gnc.Target.Pitch
-      Measurement: Nav.Angle.Pitch
-      Rate: Nav.Rate.Pitch
-      Command: Gnc.Gimbal.Pitch
+      Active: flight.enabled.Guide
+      Setpoint: gnc.target.pitch
+      Measurement: nav.angle.pitch
+      Rate: nav.rate.pitch
+      Command: gnc.gimbal.pitch
   - calc: Pid
     name: YawPid
     bind:
       ...
-      Command: Gnc.Gimbal.Yaw
+      Command: gnc.gimbal.yaw
 ```
 
 - **A calc** is defined in a `_calc.yaml` file of its own: its `name` and its ports, each a `name`, a `type` and an
@@ -246,8 +246,8 @@ dispatch:
   it compiles, so `if constexpr (param.Ki != 0.0f)` leaves out what an instance never does:
 
   ```cpp
-  template <Demo::Calc::Pid::Params param>
-  void Demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
+  template <demo::Calc::Pid::Params param>
+  void demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
   {
   	...
   }
@@ -261,7 +261,7 @@ dispatch:
 - **An instance**, a step of a node's `dispatch`, names its `calc`, and may give it a `name` and a `bind` mapping,
   `<local>: <global>`:
   - **A port** is wired to the node's field by name. An input may read one element of an array field, as
-    `Imu.Gyro[0]`, or one member of a struct field, as `Nav.Angle.Pitch`. An output writes a whole field, so it
+    `imu.gyro[0]`, or one member of a struct field, as `nav.angle.pitch`. An output writes a whole field, so it
     takes no index or member. A port left out is wired to the field of its own name, which suits a calc written
     for one node, such as `Nav`.
   - **An input may take a constant** in place of a field, so one calc serves nodes that wire different parts of
@@ -280,7 +280,7 @@ dispatch:
   most seven characters, which every frame's header carries. Its `dispatch` lists its calc instances and machines
   in the order it runs them. It declares no fields: its fields are its instances' outputs. A task's `period` and
   `dispatch` are a node's ([Tasks](#tasks)).
-- **Each cycle** a node runs its dispatch in order: each machine, `- machine: Flight`, and each calc instance, one
+- **Each cycle** a node runs its dispatch in order: each machine, `- machine: flight`, and each calc instance, one
   a machine's phase names only while that phase is current ([Machines](#machines)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
   `state.Baro.Altitude`.
@@ -318,31 +318,31 @@ dispatch:
   - calc: All
     name: MotorsHealthy
     bind:
-      Flags: [motor1.Axis.IsHealthy, motor2.Axis.IsHealthy]
-      Result: Health.MotorsHealthy
+      Flags: [motor1.axis.is_healthy, motor2.axis.is_healthy]
+      Result: health.motors_healthy
 ```
 
 - **A list** is a calc input's type with empty brackets, `bool[]`, of a primitive, enum, typedef or struct. No other
   port, field, device or command is one.
-- **Its wire** is a field, or a sequence of them, `[motor1.Axis.IsHealthy, Detect.Liftoff]`, each read as a lone
+- **Its wire** is a field, or a sequence of them, `[motor1.axis.is_healthy, detect.liftoff]`, each read as a lone
   input reads one: of the list's element type, perhaps one element or member of a field, with `prev` exactly when its
-  writer runs later in the cycle, or a constant, `[motor1.Axis.IsHealthy, true]`.
+  writer runs later in the cycle, or a constant, `[motor1.axis.is_healthy, true]`.
 - **Each field is named**, a physical node's by its name, so a third motor in the manifest is a third flag only once
-  the instance names `motor3.Axis.IsHealthy` too. A node's name, `motor`, names no field.
+  the instance names `motor3.axis.is_healthy` too. A node's name, `motor`, names no field.
 - **Its code** reads a `Control::List`, which fc1's `Views` binds once, as the program compiles, to a table of the
   fields' addresses, so nothing is copied each cycle and `Run` loops over however many there are, each as it stands:
 
   ```cpp
-  void Demo::Calc::All::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
+  void demo::Calc::All::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
   {
-  	out.Result = std::ranges::all_of(in.Flags, [](const bool flag) { return flag; });
+  	out.result = std::ranges::all_of(in.flags, [](const bool flag) { return flag; });
   }
   ```
 
 ## Constants and expressions
 
 ```yaml
-# src_demo/imports/Rocket_const.yaml
+# src_demo/imports/rocket_const.yaml
 constants:
   TelemetryPeriod: 100_000_000
   PidKp: 1.0
@@ -350,9 +350,9 @@ constants:
 
 # src_demo/nodes/fc/calc/Vehicle_calc.yaml
 imports:
-  - Rocket_const
+  - rocket_const
 outputs:
-  - { name: Imu.Accel, type: "f32[3]", default: [0, 0, G] }
+  - { name: imu.accel, type: "f32[3]", default: [0, 0, G] }
 ```
 
 A constant names an exact value once, so every config that uses it says so. A `_const.yaml` file's `constants`
@@ -376,7 +376,7 @@ mapping holds any number of them, and an expression names any constant its file 
 ## Enums
 
 ```yaml
-# imports/Band_enum.yaml, as the test model keeps it
+# imports/band_enum.yaml, as the test model keeps it
 name: Band
 members:
   - Low
@@ -394,7 +394,7 @@ enums:
 
 An enum is a type like any other: a field, a calc's port or param, a machine's output or a command can be one, and
 each frame names it in its schema.
-- **The model's own**, in an `_enum.yaml` file of its own, is named alone by any file that imports it: `Band`. A
+- **The model's own**, in an `_enum.yaml` file of its own, is named alone by any file that imports it: `band`. A
   node's enum may not take its name, since it would hide it.
 - **A node's**, in its file's `enums`, its machines' among them, is named alone in its node's machines and as
   `<Node>.<Enum>` elsewhere, a calc, telemetry, share or commands block among them, which imports the node: `fc.Mode`.
@@ -409,25 +409,25 @@ each frame names it in its schema.
 ## Structs and typedefs
 
 ```yaml
-# src_demo/imports/Axes_struct.yaml
-name: Axes
+# src_demo/imports/axes_struct.yaml
+name: axes
 members:
-  - { name: Pitch, type: f32 }
-  - { name: Yaw, type: f32 }
+  - { name: pitch, type: f32 }
+  - { name: yaw, type: f32 }
 
 # src_demo/imports/units_type.yaml
 types:
-  Meters: f32
+  meters: f32
 
 # src_demo/nodes/fc_gnc/calc/Nav_calc.yaml
 imports:
   - units_type
-  - Axes_struct
+  - axes_struct
 inputs:
-  - { name: Baro.Altitude, type: Meters }
+  - { name: baro.altitude, type: meters }
 outputs:
-  - { name: Nav.Altitude, type: Meters }
-  - { name: Nav.Angle, type: Axes }
+  - { name: nav.altitude, type: meters }
+  - { name: nav.angle, type: axes }
 ```
 
 A struct is a type of the model's: its `members`, each a name, a type and an optional default.
@@ -435,7 +435,7 @@ A struct is a type of the model's: its `members`, each a name, a type and an opt
   primitive, or an enum, typedef or struct of the model's its file imports, perhaps with extents. No struct holds itself, through any number of
   others.
 - **A whole field:** a struct is a field's type, a port's, a param's or a machine output's, and a calc writes it
-  whole. An input or a trigger may read one member, `Nav.Angle.Pitch`. A command is never a struct, since its
+  whole. An input or a trigger may read one member, `nav.angle.pitch`. A command is never a struct, since its
   frame carries one value.
 - **Fields beside its members:** a struct field is the one field that may also be a group, holding fields other
   writers own beside its members, as `BoardRead` writes `Sensors.Baro1`, a `Baro`, and `BaroBias` writes
@@ -445,20 +445,20 @@ A struct is a type of the model's: its `members`, each a name, a type and an opt
   `Baro&` binds to it, it assigns and packs as a `Baro`, and `state.Sensors.Baro1.Calibrated` reads as the model
   names it. Its holder is then not standard-layout, so the field table that walks it with `offsetof` turns off
   GCC's `-Winvalid-offsetof` around itself; GCC and Clang support it for a base that is not virtual.
-- **On the wire** its members run end to end in order, with no padding, so `Axes` is 8 bytes. A frame's schema
-  declares it as `s:[f32:Pitch,f32:Yaw]:Axes` before its fields, and decode.py shows each member.
+- **On the wire** its members run end to end in order, with no padding, so `axes` is 8 bytes. A frame's schema
+  declares it as `s:[f32:Pitch,f32:Yaw]:axes` before its fields, and decode.py shows each member.
 - **In C++** it is a struct in the model's namespace, each member at its default, with a generated `Each` that
   hands every member to a function in the order a frame packs them. `Control::Put`, `Get`, `Same` and `Print`
-  walk a struct through it, and a field table gives each member a row of its own, `fc1.Nav.Angle.Pitch`.
+  walk a struct through it, and a field table gives each member a row of its own, `fc1.nav.angle.pitch`.
 
 A typedef, `<Name>: <type>` in a `_type.yaml` file's `types`, is another name for one primitive, enum or struct of
 the model's.
 - **Declared once,** in a `_type.yaml` file, which holds any number. It names one value; the field it types gives
   any extents.
-- **A port reads it by name:** a `Meters` input reads a `Meters` field, never a bare `f32`, so a wire between
-  quantities of different kinds fails at the wire. Its value is its target's, and a `Meters` command travels as
+- **A port reads it by name:** a `meters` input reads a `meters` field, never a bare `f32`, so a wire between
+  quantities of different kinds fails at the wire. Its value is its target's, and a `meters` command travels as
   an `f32`.
-- **On the wire** it travels as its target, and the schema declares it, as `t:f32:Meters`. In C++ it is a
+- **On the wire** it travels as its target, and the schema declares it, as `t:f32:meters`. In C++ it is a
   `using` in the model's namespace.
 
 ## Nodes and the vehicle
@@ -468,17 +468,17 @@ the model's.
 name: motor
 period: 10_000_000
 telemetry:
-  - MotorTelemetry
+  - motor_telemetry
 share_tx:
-  - { node: fc1, share: Motor_to_Fc }
+  - { node: fc1, share: motor_to_fc }
 share_rx:
-  - { node: fc1, share: Fc_to_Motor }
+  - { node: fc1, share: fc_to_motor }
 dispatch:
-  - machine: Drive
+  - machine: drive
   - calc: Actuator
     bind:
-      Home: Drive.Enabled.home
-      Position: Axis.Position
+      Home: drive.enabled.home
+      Position: axis.position
 
 # src_demo/rocket_manifest.yaml, the vehicle's root
 imports:
@@ -488,32 +488,32 @@ nodes:
   - node: fc
   - node: pyro
     services:
-      Pyro_to_Fc: share_pyro1_to_fc
-      PyroCommands: cmd_pyro1
+      pyro_to_fc: share_pyro1_to_fc
+      pyro_commands: cmd_pyro1
   - node: motor
     services:
-      Motor_to_Fc: share_motor1_to_fc
+      motor_to_fc: share_motor1_to_fc
     overrides:
       Actuator:
         Start: 2.0
-        Command: fc1.Gnc.Gimbal.Pitch
+        Command: fc1.gnc.gimbal.pitch
   - node: motor
     services:
-      Motor_to_Fc: share_motor2_to_fc
+      motor_to_fc: share_motor2_to_fc
     overrides:
       Actuator:
         Start: -1.5
-        Command: fc1.Gnc.Gimbal.Yaw
+        Command: fc1.gnc.gimbal.yaw
   - node: pad
     services:
-      Pad_to_Fc: share_pad1_to_fc
-      PadCommands: cmd_pad1
+      pad_to_fc: share_pad1_to_fc
+      pad_commands: cmd_pad1
 ```
 
 A node is a definition, never an instance: its file says what a node of it is, and the vehicle's manifest says how
 many of it the vehicle has.
 - **A node,** a `_node.yaml` file's `name` and `period`, points at every config the node has: the commands block it
-  takes (`commands: PadCommands`), the telemetry it sends, the shares it sends and receives (`share_tx` and
+  takes (`commands: pad_commands`), the telemetry it sends, the shares it sends and receives (`share_tx` and
   `share_rx`, each entry naming the node on the other end), and its `dispatch`, the machines and calc instances it runs in the order it runs them, with its
   enums. Each physical node of it gets all of them.
 - **The manifest,** a `_manifest.yaml` file at the top of the configs and the root ctrlgen starts from, names the
@@ -524,15 +524,15 @@ many of it the vehicle has.
   its `dispatch` lists run after its node's dispatch. An entry's dispatch lists no machine, since a node's machines
   share its enums.
 - **An entry's `services`**, `<Name>: <service>`, name the service a telemetry or share its physical nodes send, or
-  the commands block they take, goes on for them, in place of the file's, as each motor sends `Motor_to_Fc` on a
+  the commands block they take, goes on for them, in place of the file's, as each motor sends `motor_to_fc` on a
   group of its own. A file with no `service` needs every sender's or taker's entry to name one. A name the node
   neither sends nor takes is an error, and so is a service the manifest does not import.
 - **A physical node's name** is its node's, as written, and its place among that node's in the manifest's order:
-  `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2`, `pad1`. The rest of the model names it so, as `fc1.Gnc.Gimbal.Pitch`, and
+  `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2`, `pad1`. The rest of the model names it so, as `fc1.gnc.gimbal.pitch`, and
   every frame's header carries it.
 - **Shared enums:** a node's enums, its machines' among them, are declared once, in the node's own namespace, so
-  `motor.Drive_State` is every motor's state. A calc reads any motor's with one input type, and frames carry the
-  enum as `motor.Drive_State`. In a machine a physical node's name finds them too, as `motor1.Drive_State`, but a
+  `motor.drive_State` is every motor's state. A calc reads any motor's with one input type, and frames carry the
+  enum as `motor.drive_State`. In a machine a physical node's name finds them too, as `motor1.drive_State`, but a
   calc, telemetry, share or commands block stands alone, so it names them by their node.
 - **Names:** a node's name is a namespace of its own, and so is each physical node's.
 - **Checks:** each physical node is checked as if written out in full. An error on a line of its node's file is
@@ -549,106 +549,106 @@ faster than the node: calcs and machines of its own and the fields they write, a
 and takes no command; it shares with its node only through shares, each through a triple buffer on its period.
 
 ```yaml
-# src_demo/nodes/fc/task/FcCtrl_task.yaml
-name: FcCtrl
+# src_demo/nodes/fc/task/fc_ctrl_task.yaml
+name: fc_ctrl
 imports:
-  - Rocket_const
+  - rocket_const
 period: 1_000_000
 share_rx:
-  - { node: fc, share: Fc_to_FcCtrl }
+  - { node: fc, share: fc_to_fc_ctrl }
 share_tx:
-  - { node: fc, share: FcCtrl_to_Fc }
+  - { node: fc, share: fc_ctrl_to_fc }
 dispatch:
   - calc: Pid
     name: PitchPid
     bind: ...
 
-# src_demo/nodes/fc/share/Fc_to_FcCtrl_share.yaml, every cycle of fc's
-name: Fc_to_FcCtrl
+# src_demo/nodes/fc/share/fc_to_fc_ctrl_share.yaml, every cycle of fc's
+name: fc_to_fc_ctrl
 imports:
-  - Axes_struct
+  - axes_struct
 period: 10_000_000
 devices:
-  - { name: Flight.Enabled.Guide, type: bool }
-  - { name: Gnc.Target, type: Axes }
-  - { name: Nav.Angle, type: Axes }
-  - { name: Nav.Rate, type: Axes }
+  - { name: flight.enabled.Guide, type: bool }
+  - { name: gnc.target, type: axes }
+  - { name: nav.angle, type: axes }
+  - { name: nav.rate, type: axes }
 
-# src_demo/nodes/fc/share/FcCtrl_to_Fc_share.yaml, every fifth cycle of FcCtrl's
-name: FcCtrl_to_Fc
+# src_demo/nodes/fc/share/fc_ctrl_to_fc_share.yaml, every fifth cycle of fc_ctrl's
+name: fc_ctrl_to_fc
 period: 5_000_000
 devices:
-  - { name: Gnc.Gimbal.Pitch, type: f32 }
-  - { name: Gnc.Gimbal.Yaw, type: f32 }
+  - { name: gnc.gimbal.pitch, type: f32 }
+  - { name: gnc.gimbal.yaw, type: f32 }
 
 # src_demo/nodes/fc/fc_node.yaml
 tasks:
-  - FcCtrl
+  - fc_ctrl
 share_tx:
-  - { node: FcCtrl, share: Fc_to_FcCtrl }
+  - { node: fc_ctrl, share: fc_to_fc_ctrl }
 share_rx:
-  - { node: FcCtrl, share: FcCtrl_to_Fc }
+  - { node: fc_ctrl, share: fc_ctrl_to_fc }
 ```
 
 - **A task** is a `_task.yaml` file: its `name`, a `period`, its own `enums`, its `dispatch`, and the shares it takes
   and gives, `share_rx` and `share_tx`. It takes no telemetry, commands or console, and a machine it runs may not
   trace, since a task may run in an interrupt where nothing prints.
-- **A node lists it** in `tasks`, and each of the node's physical nodes runs one beside it, as `fc1.FcCtrl`. No
+- **A node lists it** in `tasks`, and each of the node's physical nodes runs one beside it, as `fc1.fc_ctrl`. No
   manifest lists a task and no exe is built for one: the platform drives it a cycle at a time
   ([Platforms.md](Platforms.md)). A task runs beside one node.
-- **A share between them** is one whose entries name each other by their files' names, `{ node: FcCtrl, ... }` in
-  fc's file and `{ node: fc, ... }` in FcCtrl's, since each physical node runs its own task beside it. It has a
+- **A share between them** is one whose entries name each other by their files' names, `{ node: fc_ctrl, ... }` in
+  fc's file and `{ node: fc, ... }` in fc_ctrl's, since each physical node runs its own task beside it. It has a
   `period`, and any `phase` and `gates`, of its own, but no service. On each of its sender's cycles it is
   due, every whole number of them as a frame is, it fills its triple buffer's back slot and publishes it whole, so
   it need not go at the sender's full rate; each cycle its reader runs, it takes the newest slot published, never
   one half written, and keeps its copies as they were when nothing newer came. The reader counts each take in a
   receipt, as a frame's receiver does, calling a task by its file's name and a node by its physical node's:
-  fc1's `Rx.FcCtrl.FcCtrl_to_Fc` and FcCtrl's `Rx.fc1.Fc_to_FcCtrl`, each `.Count`, `.Time`, when it was taken, and
-  `.Stamp`, when it was published. A task naming any node but its own,
+  fc1's `rx.fc_ctrl.fc_ctrl_to_fc` and fc_ctrl's `rx.fc1.fc_to_fc_ctrl`, each `.count`, `.time`, when it was taken, and
+  `.stamp`, when it was published. A task naming any node but its own,
   a node naming another's task, and a share between a node and its task that also goes elsewhere are each an error,
   and so is one that names a service or that a manifest line gives one.
-- **A field keeps its name** through one: FcCtrl's copy of fc1's `Nav.Angle` is `Nav.Angle`, and fc1's copy of
-  FcCtrl's `Gnc.Gimbal.Pitch` is `Gnc.Gimbal.Pitch`. So a calc moves between a node and its task with its bindings
+- **A field keeps its name** through one: fc_ctrl's copy of fc1's `nav.angle` is `nav.angle`, and fc1's copy of
+  fc_ctrl's `gnc.gimbal.pitch` is `gnc.gimbal.pitch`. So a calc moves between a node and its task with its bindings
   as they were, and fc1's telemetry and its share to the motors send fc1's copy of each gimbal command as they sent
   its own. A copy the reader also writes is an error naming both writers.
 - **Its files** sit in its node's folder, `nodes/fc/task/` and the shares only the two name in `nodes/fc/share/`. A
-  name in a task's file is looked for in its node's folder first, so FcCtrl finds `Pid` at the top, and a calc of
+  name in a task's file is looked for in its node's folder first, so fc_ctrl finds `Pid` at the top, and a calc of
   fc's own beside fc's.
 
 ## Telemetry and shares
 
 ```yaml
-# src_demo/nodes/fc/telem/FcTelemetry_telem.yaml
-name: FcTelemetry
+# src_demo/nodes/fc/telem/fc_telemetry_telem.yaml
+name: fc_telemetry
 imports:
   - services_svc
-  - Rocket_const
+  - rocket_const
   - units_type
   - fc_node
   - pyro_node
 period: TelemetryPeriod
 service: telem_general
 devices:
-  - { name: Flight.CurrentState, type: fc.Flight_State }
-  - { name: Nav.Altitude, type: Meters }
-  - { name: pyro1.Seq.CurrentState, type: pyro.Seq_State }
-  - { name: Rx.pyro1.Pyro_to_Fc.Count, type: u32 }
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: nav.altitude, type: meters }
+  - { name: pyro1.seq.current_state, type: pyro.seq_State }
+  - { name: rx.pyro1.pyro_to_fc.count, type: u32 }
 
-# src_demo/imports/Fc_to_Pyro_share.yaml
-name: Fc_to_Pyro
+# src_demo/imports/fc_to_pyro_share.yaml
+name: fc_to_pyro
 imports:
   - services_svc
   - fc_node
 period: 20_000_000
 service: share_fc_to_pyro
 devices:
-  - { name: Flight.CurrentState, type: fc.Flight_State }
+  - { name: flight.current_state, type: fc.flight_State }
 
-# src_demo/imports/FcRadio_share.yaml
-name: FcRadio
+# src_demo/imports/fc_radio_share.yaml
+name: fc_radio
 imports:
   - services_svc
-  - Rocket_const
+  - rocket_const
   - units_type
   - fc_node
   - pyro_node
@@ -656,13 +656,13 @@ period: TelemetryPeriod
 phase: TelemetryPeriod / 2
 service: radio
 gates:
-  - Flight.Radio.Enabled
+  - flight.radio.enabled
 devices:
-  - { name: Flight.CurrentState, type: fc.Flight_State }
-  - { name: fc_gnc1.Nav.Altitude, type: Meters }
-  - { name: fc_gnc1.Nav.Angle.Pitch, type: f32 }
-  - { name: fc_gnc1.Nav.Angle.Yaw, type: f32 }
-  - { name: pyro1.Seq.CurrentState, type: pyro.Seq_State }
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: fc_gnc1.nav.altitude, type: meters }
+  - { name: fc_gnc1.nav.angle.pitch, type: f32 }
+  - { name: fc_gnc1.nav.angle.yaw, type: f32 }
+  - { name: pyro1.seq.current_state, type: pyro.seq_State }
 ```
 
 Each telemetry and each share is defined once, in a `_telem.yaml` or `_share.yaml` file of its own, and the two
@@ -670,10 +670,10 @@ take the same properties: its `name`, `period`, an optional `phase`, the `servic
 manifest line may name in its place, optional `gates` and its `devices`.
 - **A telemetry** goes to no node of the model: it goes out on its service for whatever listens outside it, a ground
   station or a log, which reads it by the schema its frame carries, as `tools/decode.py` does. A node that is to
-  hear another takes a share, as the pad takes fc1's `FcRadio` over the radio.
+  hear another takes a share, as the pad takes fc1's `fc_radio` over the radio.
 - **A share** goes from each physical node whose file lists it in `share_tx` to exactly the nodes those entries
   name, each `{ node: <physical node>, share: <name> }`, and each of them must list it back in its `share_rx`,
-  naming the sender. Nothing is inferred: the name is only a name, though the demo's say their route, `Fc_to_Pyro`,
+  naming the sender. Nothing is inferred: the name is only a name, though the demo's say their route, `fc_to_pyro`,
   and a node's name, `motor`, names no physical node, so a third motor is a third entry. An entry naming no physical
   node or the node itself, the same entry twice, and an entry the other side does not list back are each an
   error.
@@ -682,10 +682,10 @@ manifest line may name in its place, optional `gates` and its `devices`.
 - **The phase**, `phase: 50_000_000`, is how far into each period it goes, so frames sharing a period can take turns: a
   time less than the period, a whole number of the sender's cycles. It is 0 when left out, and its header names it
   `PHASE`.
-- **The gates**, `gates: [Flight.Radio.Enabled]`, are bool fields of the sender, members of one or copies of a
+- **The gates**, `gates: [flight.radio.enabled]`, are bool fields of the sender, members of one or copies of a
   peer's: the frame goes only on cycles they are all true, as a radio goes once armed or a log once recording.
 - **Each device is written out**, by its name and type, once: no wildcards, so the file says exactly what
-  travels. Frame order is list order. A device may be one member of a struct field, `Nav.Angle.Pitch`, and its
+  travels. Frame order is list order. A device may be one member of a struct field, `nav.angle.pitch`, and its
   receivers keep a copy of that member alone, or fill that member of the whole field's copy when another of the
   sender's frames brings it; a frame cannot carry both a field and a member of it.
 - **A device list** holds devices several frames carry, in a `<Name>_devices.yaml` of its own, its `name` and
@@ -696,20 +696,20 @@ manifest line may name in its place, optional `gates` and its `devices`.
   error. Each device is typed by its own file's imports, so a frame including a list need not import what the list
   names. A list is found as a telemetry is, in its kind's folder, `devices/`, or `imports/`:
   ```yaml
-  # src_demo/platform/linux/tests/configs/imports/Receipts_devices.yaml
+  # src_demo/platform/linux/tests/configs/imports/receipts_devices.yaml
   name: Receipts
   devices:
-    - { name: Rx.Rejected, type: u32 }
+    - { name: rx.rejected, type: u32 }
 
-  # src_demo/platform/linux/tests/configs/nodes/beta/telem/BetaTelemetry_telem.yaml
+  # src_demo/platform/linux/tests/configs/nodes/beta/telem/beta_telemetry_telem.yaml
   devices:
     - include: Receipts
-    - { name: Count, type: u32 }
+    - { name: count, type: u32 }
   ```
 - **The file stands alone.** It names types as a calc does, the model's alone and a node's enum by its node,
-  `fc.Flight_State`, so its frame's schema, hash and size come from the file and the declarations it names,
+  `fc.flight_State`, so its frame's schema, hash and size come from the file and the declarations it names,
   whichever node sends it. `ctrlgen --telem` and `--share` render it alone ([Generator.md](Generator.md#one-file-alone)),
-  to `message/FcTelemetry.h`, with a `Payload` struct of its devices that `Control::Put` and `Get` pack and read.
+  to `message/fc_telemetry.h`, with a `Payload` struct of its devices that `Control::Put` and `Get` pack and read.
 - **No two of a sender's frames may carry the same devices**, since a frame names only its sender and its schema's
   hash.
 
@@ -720,38 +720,38 @@ every share it receives:
 name: fc
 period: 10_000_000
 telemetry:
-  - FcTelemetry
-  - FcLog
+  - fc_telemetry
+  - fc_log
 share_tx:
-  - { node: motor1, share: Fc_to_Motor }
-  - { node: motor2, share: Fc_to_Motor }
-  - { node: pyro1, share: Fc_to_Pyro }
-  - { node: pad1, share: FcRadio }
+  - { node: motor1, share: fc_to_motor }
+  - { node: motor2, share: fc_to_motor }
+  - { node: pyro1, share: fc_to_pyro }
+  - { node: pad1, share: fc_radio }
 share_rx:
-  - { node: pyro1, share: Pyro_to_Fc }
-  - { node: motor1, share: Motor_to_Fc }
-  - { node: motor2, share: Motor_to_Fc }
+  - { node: pyro1, share: pyro_to_fc }
+  - { node: motor1, share: motor_to_fc }
+  - { node: motor2, share: motor_to_fc }
 ```
 
 - **Every definition is sent by some node.** A telemetry listed by several, such as a health telemetry, is each
   one's own message, the frame its file defines, sent from that node's fields.
 - **Each node sending it is checked against it:** the node must hold every device the file names, with the type the
   file gives, a typedef's name included, so a rename or retype on the node fails at the file's line.
-- **The message takes the definition's name** under its sender: `fc1.Fc_to_Pyro`.
-- **A receiver keeps a copy** of each device under the sender's name, `in.fc1.Flight.CurrentState`, with the
+- **The message takes the definition's name** under its sender: `fc1.fc_to_pyro`.
+- **A receiver keeps a copy** of each device under the sender's name, `in.fc1.Flight.current_state`, with the
   sender's type and default. Two of one sender's frames carrying the same field fill the one copy, the newer frame's
   value standing. It also gets a receipt
-  per message, which tells the frames apart, as the pad's countdown checks `Rx.fc1.FcRadio` alone:
-  - `in.Rx.fc1.Fc_to_Pyro.Count`
-  - `.Time`, when it came
-  - `.Stamp`, when it was sent
+  per message, which tells the frames apart, as the pad's countdown checks `rx.fc1.fc_radio` alone:
+  - `in.rx.fc1.fc_to_pyro.count`
+  - `.time`, when it came
+  - `.stamp`, when it was sent
 
-  `in.Rx.Rejected` counts frames nothing in the model sent.
-- **A node's cycle figures** go out as any field does: `Cycle.ControlTime` and `Cycle.MaxCycleTime`, each an `i64`,
-  and `Cycle.SkippedCycles`, a `u32`, which every physical node holds and the runtime writes
+  `in.rx.rejected` counts frames nothing in the model sent.
+- **A node's cycle figures** go out as any field does: `cycle.control_time` and `cycle.max_cycle_time`, each an `i64`,
+  and `cycle.skipped_cycles`, a `u32`, which every physical node holds and the runtime writes
   ([Runtime.md](Runtime.md#cycle-figures)). The demo's telemetries end with them.
-- **A received field can be sent on**: `pyro1.Seq.CurrentState` in `FcRadio` forwards what pyro1 told fc1, and the
-  pad gets it as `fc1.pyro1.Seq.CurrentState`.
+- **A received field can be sent on**: `pyro1.seq.current_state` in `fc_radio` forwards what pyro1 told fc1, and the
+  pad gets it as `fc1.pyro1.seq.current_state`.
 
 ## Consoles
 
@@ -779,24 +779,24 @@ A node whose file says `console: true` sends what its console is written, a mach
 ## Commands
 
 ```yaml
-# src_demo/nodes/pad/cmd/PadCommands_cmd.yaml
-name: PadCommands
+# src_demo/nodes/pad/cmd/pad_commands_cmd.yaml
+name: pad_commands
 commands:
-  - { name: Cmd.Arm, type: bool }
-  - { name: Cmd.Launch, type: bool }
+  - { name: cmd.arm, type: bool }
+  - { name: cmd.launch, type: bool }
 
 # src_demo/nodes/pad/pad_node.yaml
-commands: PadCommands
+commands: pad_commands
 ```
 
 Each command is a channel the operator sets by name: one primitive or one enum, or a typedef of one, no array or
 struct, held in `in.Cmd.Arm` until the next. A commands block stands alone, as a telemetry does, so it names a
-node's enum by its node, and `ctrlgen --cmd` renders its tags alone, to `command/PadCommands.h`. An enum command
+node's enum by its node, and `ctrlgen --cmd` renders its tags alone, to `command/pad_commands.h`. An enum command
 travels as its ordinal, and `tools/command.py` takes a member's name for it. A commands block is defined once, in a
 `_cmd.yaml` file of its own: its `name`, the `service` the operator sends them on, which each node's manifest line
 may name in its place as the demo's does, giving each commanded node a group of its own, and its `commands`, each a
 name, a type and an optional default. A node names the one block it takes as its `commands`. Every command comes
-from the operator, outside the model, and each physical node taking them counts them in `in.Rx.Commands.Valid` and
+from the operator, outside the model, and each physical node taking them counts them in `in.rx.Commands.valid` and
 `.Invalid`.
 It takes them through the block's `Outputs`, a view of its commands and those counts, and gets a tag per command
 that `Control::SendCommand` packs a frame from; ctrlgen generates nothing that sends one.
@@ -804,26 +804,26 @@ that `Control::SendCommand` packs a frame from; ctrlgen generates nothing that s
 ## Machines
 
 ```yaml
-# src_demo/nodes/fc/sm/Flight_sm.yaml
-name: Flight
+# src_demo/nodes/fc/sm/flight_sm.yaml
+name: flight
 outputs:
-  - { name: Recovery.Beacon, type: bool }
+  - { name: recovery.beacon, type: bool }
 triggers:
   - name: arm
     command: ARM
     when:
-      - Cmd.Arm == true
-      - pyro1.Seq.CurrentState == Armed
+      - cmd.arm == true
+      - pyro1.seq.current_state == Armed
   - name: apogee
     command: APOGEE
     when:
-      - Detect.Apogee == true
+      - detect.apogee == true
 states:
   - { name: Pad, phase: Pad, transitions: { ARM: Armed } }
   - name: Landed
     transitions: { SAFE: Safed }
     sequence:
-      - { time: 0, set: { Recovery.Beacon: true } }
+      - { time: 0, set: { recovery.beacon: true } }
       - { time: 3_000_000_000, timeout: SAFE }
 phases:
   Pad: []
@@ -832,7 +832,7 @@ phases:
 ```
 
 See [StateMachines.md](StateMachines.md). A machine is defined once, in a `_sm.yaml` file of its own, and a node
-lists each machine it runs in its `dispatch`, `- machine: Flight` in `fc_node.yaml`, so every physical node of it
+lists each machine it runs in its `dispatch`, `- machine: flight` in `fc_node.yaml`, so every physical node of it
 runs one where the dispatch puts it. One in a node's own folder is that node's alone, so two nodes may each keep a
 machine of one name; one at the top is the one machine every node listing it runs
 ([How ctrlgen finds the files](#how-ctrlgen-finds-the-files)). Each output the machine declares is its own field,
@@ -840,14 +840,14 @@ machine of one name; one at the top is the one machine every node listing it run
 
 ```yaml
 dispatch:
-  - machine: Seq
+  - machine: seq
   - calc: PyroWrite
     bind:
-      Fire0: Seq.Drogue.Fire
+      Fire0: seq.drogue.fire
 ```
 
 A phase lists calc instances of the node, each of which then runs only while a state in that phase is
-current; any other name is a flag, `in.Flight.Enabled.<name>`, that a calc reads. A flag nothing reads is an error,
+current; any other name is a flag, `in.flight.enabled.<name>`, that a calc reads. A flag nothing reads is an error,
 since it is most likely an instance's name misspelled.
 
 ## Generating the text
