@@ -1,0 +1,6 @@
+# What beta1 adds up, and the ramp it has from alpha1, an array a triple buffer copies element by element.
+name: Beta_to_Doubler
+period: 20_000_000
+devices:
+  - { name: Total, type: u32 }
+  - { name: alpha1.Ramp, type: "u16[4]" }

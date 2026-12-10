@@ -1,0 +1,6 @@
+# An enum of the model's own, which any node or calc names alone and alpha takes as a command.
+name: Band
+members:
+  - Low
+  - Mid
+  - High

@@ -1,0 +1,24 @@
+# The pyro board: it lights the engine's igniter when the flight computer calls for ignition, reading and driving the igniter through its board, and its console goes out on telem_general.
+name: Pyro
+imports:
+  - services_svc
+period: 20_000_000
+console: telem_general
+commands: PyroCommands
+telemetry:
+  - PyroTelemetry
+share_tx:
+  - { node: fc1, share: Pyro_to_Fc }
+share_rx:
+  - { node: fc1, share: Fc_to_Pyro }
+dispatch:
+  - machine: Seq
+  # The board's hardware: read first each cycle, latched, then driven with what the Seq machine decided.
+  - calc: BoardRead
+  - calc: Latch
+    bind:
+      Continuity: Board.In.Continuity
+  - calc: BoardWrite
+    bind:
+      Arm: Seq.Igniter.Arm
+      Fire: Seq.Igniter.Fire

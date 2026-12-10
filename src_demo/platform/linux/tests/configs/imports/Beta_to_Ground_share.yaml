@@ -1,0 +1,9 @@
+# What beta heard from alpha, forwarded on to ground1: alpha's machine state as beta holds it.
+name: Beta_to_Ground
+imports:
+  - services_svc
+  - Alpha_node
+period: 100_000_000
+service: Telemetry
+devices:
+  - { name: alpha1.Seq.CurrentState, type: Alpha.Seq_State }

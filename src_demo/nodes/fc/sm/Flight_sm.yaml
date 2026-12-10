@@ -1,0 +1,120 @@
+# The flight's phases, each running the calcs it names: guidance and each detector only in its own.
+# The pad arms it once it says it is ready, and lights the engine at the end of its countdown; the pad's link, heard within the last second, gates both.
+name: Flight
+outputs:
+  - { name: ReadyForLaunch, type: bool }
+  - { name: Armed, type: bool }
+  - { name: Recovery.Beacon, type: bool }
+  - { name: Radio.Enabled, type: bool }
+  - { name: Log.Record, type: bool }
+triggers:
+  - { name: go, command: GO }
+  # Ready for launch: the pyro board armed and every motor healthy.
+  - name: ready
+    command: READY
+    when:
+      - pyro1.Seq.CurrentState == Armed
+      - Health.MotorsHealthy == true
+  # Ready no longer: the pyro board disarmed.
+  - name: pyro_safe
+    command: NOTREADY
+    when:
+      - pyro1.Seq.CurrentState != Armed
+  # Ready no longer: a motor unhealthy.
+  - name: motors_unhealthy
+    command: NOTREADY
+    when:
+      - Health.MotorsHealthy == false
+  # The pad's arm, while its link is heard.
+  - name: arm
+    command: ARM
+    when:
+      - pad1.Launch.Armed == true
+      - Comms.Pad == true
+  # The pad's word to light the engine, at the end of its countdown, while its link is heard; listed before disarm, so it wins on a shared cycle.
+  - name: ignite
+    command: IGNITE
+    when:
+      - pad1.Launch.Ignite == true
+      - Comms.Pad == true
+  # The pad's arm dropped: disarmed, or its countdown aborted.
+  - name: disarm
+    command: DISARM
+    when:
+      - pad1.Launch.Armed == false
+  # The pad's link quiet for a second, which stands an armed rocket down as a disarm does.
+  - name: pad_lost
+    command: DISARM
+    when:
+      - Comms.Pad == false
+  - name: liftoff
+    command: LIFTOFF
+    when:
+      - Detect.Liftoff == true
+  - name: burnout
+    command: BURNOUT
+    when:
+      - Detect.Burnout == true
+  - name: apogee
+    command: APOGEE
+    when:
+      - Detect.Apogee == true
+  - name: landed
+    command: LANDED
+    when:
+      - Detect.Landed == true
+states:
+  - name: Init
+    phase: Pad
+    transitions: { GO: Pad }
+  # On the pad and not ready, waiting on the pyro board's arm and every motor's health; the radio stays off.
+  - name: Pad
+    phase: Pad
+    transitions: { READY: Ready }
+    sequence:
+      - { time: 0, set: { ReadyForLaunch: false, Armed: false, Radio.Enabled: false } }
+  # Ready for launch, which the pad hears and arms on.
+  - name: Ready
+    phase: Pad
+    transitions: { ARM: Armed, NOTREADY: Pad }
+    sequence:
+      - { time: 0, set: { ReadyForLaunch: true, Armed: false, Radio.Enabled: false } }
+  # Armed by the pad: the radio keys up, so the pad hears it before it counts down, and a disarm, an abort or a quiet pad goes back to Pad to prove readiness again.
+  - name: Armed
+    phase: Pad
+    transitions: { IGNITE: Ignition, DISARM: Pad }
+    sequence:
+      - { time: 0, set: { ReadyForLaunch: false, Armed: true, Radio.Enabled: true } }
+  # The engine has three seconds to light, or the flight is called off.
+  - name: Ignition
+    phase: Ignition
+    transitions: { LIFTOFF: Boost, NOLIGHT: Abort }
+    sequence:
+      - { time: 0, set: { Log.Record: true } }
+      - { time: 3_000_000_000, timeout: NOLIGHT }
+  - name: Boost
+    phase: Boost
+    transitions: { BURNOUT: Coast }
+    sequence:
+      - { time: 0, set: { Armed: false } }
+  - name: Coast
+    phase: Coast
+    transitions: { APOGEE: Descent }
+  - name: Descent
+    phase: Descent
+    transitions: { LANDED: Landed }
+  - name: Landed
+    sequence:
+      - { time: 0, set: { Recovery.Beacon: true } }
+  - name: Abort
+phases:
+  Pad: []
+  Ignition:
+    - LiftoffDetect
+  Boost:
+    - Guide
+    - BurnoutDetect
+  Coast:
+    - ApogeeDetect
+  Descent:
+    - LandedDetect

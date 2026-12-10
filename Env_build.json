@@ -1,0 +1,41 @@
+{
+	"Output": "build",
+	"Sources": "src_demo",
+	"Exes": "exes",
+
+	# What ctrlgen writes, so a source includes a node's headers as "demo/fc1/Node.h"; UBuild adds src_demo itself, so "runtime/Node.h", "sim/Fly.h" and "nodes/pyro/Board.h" are found there.
+	"IncludeDirs": [ "build/gen" ],
+
+	"Projects": [
+		{
+			"Name": "Linux",
+			"Exes": [
+				{ "Name": "Linux/Demo", "Toolchain": "Host" },
+				{ "Name": "Linux/Tests", "Toolchain": "Host" }
+			]
+		},
+		{
+			# An exe per node of the vehicle, which tools/manifest.py writes from src_demo/Rocket_manifest.yaml; change the manifest, not this list.
+			"Name": "Rocket",
+			"Exes": [
+				{ "Name": "Linux/Rocket/fc1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/fcgnc1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/pyro1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/motor1", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/motor2", "Toolchain": "Host" },
+				{ "Name": "Linux/Rocket/pad1", "Toolchain": "Host" }
+			],
+			# Once every node has built, the vehicle's link budget: what each service whose entry names a limit carries, failing past a limit.
+			"PostBuild": [ "$Bash: tools/scripts/budget.sh src_demo/Rocket_manifest.yaml" ]
+		}
+	],
+
+	"Toolchains": [
+		{
+			"Name": "Host",
+			"Bin": "/usr/bin",
+			"CXX": "${HOST_CXX:-g++}",
+			"Ext": ""
+		}
+	]
+}

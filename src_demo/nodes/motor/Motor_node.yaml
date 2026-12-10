@@ -1,0 +1,22 @@
+# A motor controller for one gimbal axis: its Drive machine homes the axis, holds it centred and tracks the flight computer's command for it through the boost.
+name: Motor
+period: 10_000_000
+telemetry:
+  - MotorTelemetry
+share_tx:
+  - { node: fc1, share: Motor_to_Fc }
+share_rx:
+  - { node: fc1, share: Fc_to_Motor }
+dispatch:
+  - machine: Drive
+  # Each motor's manifest line wires Command to the gimbal command it tracks and sets Start to where its gimbal rests.
+  - calc: Actuator
+    bind:
+      Home: Drive.Enabled.home
+      Center: Drive.Enabled.center
+      Track: Drive.Enabled.track
+      Position: Axis.Position
+      Velocity: Axis.Velocity
+      Current: Axis.Current
+      Homed: Axis.Homed
+      Healthy: Axis.IsHealthy

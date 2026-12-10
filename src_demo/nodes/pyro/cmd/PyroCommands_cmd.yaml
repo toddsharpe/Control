@@ -1,0 +1,4 @@
+# What the operator can set on the pyro board, on the group its manifest line names.
+name: PyroCommands
+commands:
+  - { name: Cmd.Arm, type: bool }

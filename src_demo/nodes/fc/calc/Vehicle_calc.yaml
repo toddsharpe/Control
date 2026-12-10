@@ -1,0 +1,24 @@
+# The simulated rocket and the sensors read off it: the engine lights when the pyro board's igniter fires, and each axis turns by where its motor holds the gimbal.
+name: Vehicle
+imports:
+  - Rocket_const
+  - units_type
+  - Fc_node
+inputs:
+  - { name: pyro1.Igniter.Fired, type: bool }
+  - { name: Flight.CurrentState, type: Fc.Flight_State }
+  - { name: motor1.Axis.Position, type: f32 }
+  - { name: motor2.Axis.Position, type: f32 }
+outputs:
+  - { name: Baro.Altitude, type: Meters }
+  - { name: Baro.Pressure, type: f32, default: 101325 }
+  - { name: Imu.Accel, type: "f32[3]", default: [0, 0, G] }
+  - { name: Imu.Gyro, type: "f32[2]" }
+state:
+  # The truth, which only the sensors read.
+  - { name: Lit, type: bool }
+  - { name: Burn, type: f32 }
+  - { name: Altitude, type: f32 }
+  - { name: Velocity, type: f32 }
+  - { name: Angle, type: "f32[2]" }
+  - { name: Rate, type: "f32[2]" }

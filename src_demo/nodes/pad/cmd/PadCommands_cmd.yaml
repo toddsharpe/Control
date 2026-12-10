@@ -1,0 +1,5 @@
+# What the operator sets on the pad, on the group its manifest line names: the arm, and launch, which the countdown holds.
+name: PadCommands
+commands:
+  - { name: Cmd.Arm, type: bool }
+  - { name: Cmd.Launch, type: bool }

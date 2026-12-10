@@ -1,0 +1,33 @@
+# The flight computer's control loop, a thousand times a second beside it: a PID loop per axis on what Fc shares with it, each gimbal command shared back.
+name: FcCtrl
+imports:
+  - Rocket_const
+period: 1_000_000
+share_rx:
+  - { node: Fc, share: Fc_to_FcCtrl }
+share_tx:
+  - { node: Fc, share: FcCtrl_to_Fc }
+dispatch:
+  # A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
+  - calc: Pid
+    name: PitchPid
+    bind:
+      Kp: PidKp
+      Kd: PidKd
+      Limit: GimbalLimit
+      Active: Flight.Enabled.Guide
+      Setpoint: fcgnc1.Gnc.Target.Pitch
+      Measurement: fcgnc1.Nav.Angle.Pitch
+      Rate: fcgnc1.Nav.Rate.Pitch
+      Command: Gnc.Gimbal.Pitch
+  - calc: Pid
+    name: YawPid
+    bind:
+      Kp: PidKp
+      Kd: PidKd
+      Limit: GimbalLimit
+      Active: Flight.Enabled.Guide
+      Setpoint: fcgnc1.Gnc.Target.Yaw
+      Measurement: fcgnc1.Nav.Angle.Yaw
+      Rate: fcgnc1.Nav.Rate.Yaw
+      Command: Gnc.Gimbal.Yaw

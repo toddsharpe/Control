@@ -1,0 +1,10 @@
+# What the control loop flies on, as Fc last had it, every cycle of Fc's: whether guidance runs, and each axis's target, angle and rate.
+name: Fc_to_FcCtrl
+imports:
+  - Axes_struct
+period: 10_000_000
+devices:
+  - { name: Flight.Enabled.Guide, type: bool }
+  - { name: fcgnc1.Gnc.Target, type: Axes }
+  - { name: fcgnc1.Nav.Angle, type: Axes }
+  - { name: fcgnc1.Nav.Rate, type: Axes }

@@ -1,0 +1,9 @@
+# Whether a frame came within the last Within nanoseconds, from its receipt's count and time: a link's or a radio's check that it is still heard.
+name: Fresh
+params:
+  - { name: Within, type: i64 }
+inputs:
+  - { name: Count, type: u32 }
+  - { name: Time, type: i64 }
+outputs:
+  - { name: Fresh, type: bool }

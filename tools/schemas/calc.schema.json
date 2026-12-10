@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ctrlgen calc file, <name>_calc.yaml",
+  "type": "object",
+  "description": "a calc",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The calc's name."
+    },
+    "init": {
+      "type": "boolean",
+      "description": "Whether it has an Init, run once before the first cycle."
+    },
+    "params": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a field",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it, as Nav.Altitude."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\"."
+          },
+          "default": {
+            "description": "The value it starts at."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The values each instance sets."
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "an input",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type, or a list of one, as \"bool[]\"."
+          },
+          "prev": {
+            "type": "boolean",
+            "description": "Whether it reads a field written later in the cycle, which holds last cycle's value."
+          },
+          "default": {
+            "description": "Refused: an input reads the field another writer owns."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The fields it reads."
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a field",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it, as Nav.Altitude."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\"."
+          },
+          "default": {
+            "description": "The value it starts at."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The fields it writes, which only it writes."
+    },
+    "state": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a field",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it, as Nav.Altitude."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\"."
+          },
+          "default": {
+            "description": "The value it starts at."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "What each instance keeps between cycles."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

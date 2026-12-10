@@ -1,0 +1,5 @@
+# Two members of unlike sizes, so the C++ struct has padding its frame does not.
+name: Pair
+members:
+  - { name: Low, type: u8, default: 1 }
+  - { name: Count, type: i32, default: -3 }

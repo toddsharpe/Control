@@ -1,0 +1,6 @@
+# Each axis's gimbal command, every fifth of the control loop's cycles, twice for each of Fc's, which sends it on to the motor controllers and in its telemetry.
+name: FcCtrl_to_Fc
+period: 5_000_000
+devices:
+  - { name: Gnc.Gimbal.Pitch, type: f32 }
+  - { name: Gnc.Gimbal.Yaw, type: f32 }

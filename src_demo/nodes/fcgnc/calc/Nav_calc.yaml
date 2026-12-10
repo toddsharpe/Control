@@ -1,0 +1,14 @@
+# Navigation: altitude and climb from the barometer, pitch and yaw from the gyros, and the highest altitude so far.
+name: Nav
+imports:
+  - units_type
+  - Axes_struct
+inputs:
+  - { name: Baro.Altitude, type: Meters }
+  - { name: Imu.Gyro, type: "f32[2]" }
+outputs:
+  - { name: Nav.Altitude, type: Meters }
+  - { name: Nav.Velocity, type: f32 }
+  - { name: Nav.Angle, type: Axes }
+  - { name: Nav.Rate, type: Axes }
+  - { name: Stats.Apogee, type: Meters }

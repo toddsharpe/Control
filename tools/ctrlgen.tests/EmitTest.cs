@@ -1,0 +1,163 @@
+using System.Linq;
+using Ctrlgen.Cpp;
+
+namespace Ctrlgen.Tests;
+
+//What the C++ language writes from a checked model: which headers there are, and how each spells what the model already decided.
+[TestClass]
+public class EmitTest
+{
+	private static (string, string)[] Model => new[]
+	{
+		("a_node.yaml", "name: a\nperiod: 10_000_000\ntelemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\nenums: [{ name: Mode, members: [Idle, Run] }]\ndispatch:\n  - calc: Sense\n  - calc: Fuse\n    bind: { Gain: 0.5 }\n"),
+		("b_node.yaml", "name: b\nperiod: 20_000_000\nshare_rx: [{ node: a1, share: a_to_b }]\ndispatch: [{ calc: B }]\n"),
+		("net_svc.yaml", Harness.Services),
+		("Sense_calc.yaml", "name: Sense\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"),
+		("Fuse_calc.yaml", "name: Fuse\nparams: [{ name: Gain, type: f32, default: 1 }]\ninputs:\n  - { name: Imu.Accel, type: \"f32[3]\" }\n  - { name: Mode, type: a.Mode }\noutputs: [{ name: Fused, type: f32 }]\nstate: [{ name: Sum, type: f32 }]\n"),
+		("B_calc.yaml", "name: B\noutputs: [{ name: Seen, type: bool }]\n"),
+		("M_sm.yaml", "name: M\nstates: [{ name: S, phase: P }]\nphases: { P: [Fuse] }\n"),
+		Harness.Telem("At", "100_000_000", "{ name: Imu.Accel, type: \"f32[3]\" }"),
+		Harness.Share("a_to_b", "20_000_000", "{ name: Mode, type: a.Mode }, { name: Imu.Accel, type: \"f32[3]\" }"),
+		("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Gain, type: f32, default: 1 }]\n")
+	};
+
+	[TestMethod]
+	public void EachPhysicalNodeWritesSevenHeadersEachNodeOneTheModelFourEachDefinitionOneAndEachCalcWithParamsItsInstances()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		(string Path, string Text)[] headers = new CppLanguage().Vehicle(result.Model).ToArray();
+		Assert.AreEqual(2 * 7 + 2 + 4 + 3 + 2 + 1 + 1, headers.Length);
+		CollectionAssert.AreEqual(headers.Select(i => i.Path).ToArray(), headers.Select(i => i.Path).Distinct().ToArray());
+
+		string specs = headers.Single(i => i.Path == "t/a1/Specs.h").Text;
+		string[] declared = { "inline constexpr size_t INDEX", "inline constexpr Control::node_name_t NODE_NAME", "> LISTENS", "struct At :", "struct a_to_b :", "namespace Command" };
+		int[] at = declared.Select(i => specs.IndexOf(i, System.StringComparison.Ordinal)).ToArray();
+		Assert.IsTrue(at.All(i => i >= 0), specs);
+		CollectionAssert.AreEqual(at.OrderBy(i => i).ToArray(), at);
+	}
+
+	[TestMethod]
+	public void TheFilesAreEveryNodesHeadersThenTheModelsIndexRoundTripsAndJson()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/message/At.h", "t/message/a_to_b.h", "t/command/a.h", "t/model.json" }, result.Files.Keys.ToArray());
+	}
+
+	[TestMethod]
+	public void ARecordSpellsEnumsInFullSoAMemberCannotHideItsType()
+	{
+		string state = Harness.Clean(Model).Files["t/a1/State.h"];
+		StringAssert.Contains(state, "::T::A::Mode Mode = ::T::A::Mode::Run;");
+		StringAssert.Contains(state, "float Accel[3] = { 0.0f, 0.0f, 0.0f };");
+		StringAssert.Contains(state, "{ \"Imu.Accel\", Control::type_code_t::F32, 3, offsetof(State, Imu.Accel), nullptr },");
+	}
+
+	[TestMethod]
+	public void MessagesPackAtTheGeneratorsOffsetsWhichTheRuntimeChecks()
+	{
+		string messages = Harness.Clean(Model).Files["t/a1/Messages.h"];
+		StringAssert.Contains(messages, "static_assert(Control::WIRE_SIZE<float[3]> == 12, \"ctrlgen and Control::Put disagree on float[3]\");");
+		StringAssert.Contains(messages, "Control::Put(&frame[52], in.Mode);");
+		StringAssert.Contains(messages, "Control::Put(&frame[56], in.Imu.Accel);");
+		StringAssert.Contains(messages, "transport.Send(a_to_b::SERVICE, frame, sizeof(frame));");
+		StringAssert.Contains(messages, "case Command::Cmd_Gain::HASH:");
+	}
+
+	[TestMethod]
+	public void InsideATypeANameIsSpelledInFullSoAMemberCannotShadowIt()
+	{
+		string node = Harness.Clean(Model).Files["t/a1/Node.h"];
+		StringAssert.Contains(node, "static constexpr size_t INDEX = ::T::A1::INDEX;");
+		StringAssert.Contains(node, "return ::T::A1::Receive(frame, length, service, views, now);");
+		StringAssert.Contains(node, "using memory_t = ::T::A1::Memory;");
+	}
+
+	[TestMethod]
+	public void ACalcsHeaderGivesItReferencesToWhatItReadsAndWritesAndRunsTakeOnlyWhatItHas()
+	{
+		string fuse = Harness.Clean(Model).Files["t/calc/Fuse.h"];
+		StringAssert.Contains(fuse, "namespace T::Calc\n{");
+		StringAssert.Contains(fuse, "\t\t\t\tconst float (&Accel)[3];\n");
+		StringAssert.Contains(fuse, "\t\t\tconst ::T::A::Mode& Mode;\n");
+		StringAssert.Contains(fuse, "\t\t\tfloat& Fused;\n");
+		StringAssert.Contains(fuse, "\t\t\tfloat Sum = 0.0f;\n");
+		StringAssert.Contains(fuse, "\t\t\tfloat Gain = 1.0f;\n");
+		StringAssert.Contains(fuse, "template <Params param>\n\t\tstatic void Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle);");
+		StringAssert.Contains(fuse, "#include \"t/a/Types.h\"");
+		StringAssert.Contains(Harness.Clean(Model).Files["t/calc/Sense.h"], "static void Run(const Outputs& out, const Control::cycle_t& cycle);");
+	}
+
+	[TestMethod]
+	public void ANodeBindsEachCalcToItsFieldsAndRunsAGatedOneOnlyWhileItsPhaseEnablesIt()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		string calcs = result.Files["t/a1/Calcs.h"];
+		StringAssert.Contains(calcs, "::T::Calc::Fuse::State Fuse = {};");
+		StringAssert.Contains(calcs, "constexpr Views(::T::A1::State& state, ::T::A1::Inputs& in) :\n\t\t\tSense_out{ state.Mode, { state.Imu.Accel } },\n\t\t\tFuse_in{ { state.Imu.Accel }, state.Mode },\n\t\t\tFuse_out{ state.Fused },\n\t\t\tAt_in{ { state.Imu.Accel } },\n\t\t\ta_to_b_in{ state.Mode, { state.Imu.Accel } },\n\t\t\tM_out{ in.M.CurrentState, in.M.PreviousState, in.M.Pending, in.M.Tick, in.M.StateEntryTime, in.M.CurrentPhase, { in.M.Enabled.Fuse } },\n\t\t\ta_out{ { in.Cmd.Gain }, { in.Rx.Commands.Valid, in.Rx.Commands.Invalid } },\n\t\t\tReceiver_out{ { in.Rx.Rejected } },\n\t\t\tCycle_out{ { in.Cycle.ControlTime, in.Cycle.SkippedCycles, in.Cycle.MaxCycleTime } }\n\t\t{\n\t\t}");
+		StringAssert.Contains(calcs, "inline void RunFuse(const Views& views, Memory& memory, const Control::cycle_t& cycle)\n\t{\n\t\t::T::Calc::Fuse::Run<::T::Calc::Fuse::Params{ 0.5f }>(views.Fuse_in, views.Fuse_out, memory.Fuse, cycle);\n\t}");
+
+		string node = result.Files["t/a1/Node.h"];
+		StringAssert.Contains(node, "Control::cycle_t cycle = { now, PERIOD };\n\t\t\t::T::A1::M::Run(views.M_out, now);\n\t\t\t::T::A1::RunSense(views, memory, cycle);\n\t\t\tif (views.M_out.Enabled.Fuse)\n\t\t\t\t::T::A1::RunFuse(views, memory, cycle);\n");
+	}
+
+	[TestMethod]
+	public void AMessageIsSentFromAViewOfItsSendersFieldsAndTakenIntoAViewOfItsReceiversWhichEachNodeBindsOnce()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		string header = result.Files["t/message/a_to_b.h"];
+		StringAssert.Contains(header, "struct Inputs\n\t\t{\n\t\t\tconst ::T::A::Mode& Mode;\n\t\t\tstruct Imu_t\n\t\t\t{\n\t\t\t\tconst float (&Accel)[3];\n\t\t\t} Imu;\n\t\t};");
+		StringAssert.Contains(header, "struct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& Count;\n\t\t\t\tint64_t& Time;\n\t\t\t\tint64_t& Stamp;\n\t\t\t} Receipt;");
+
+		string sender = result.Files["t/a1/Messages.h"];
+		StringAssert.Contains(sender, "inline void Packa_to_b(uint8_t (&frame)[a_to_b::SIZE], const ::T::Message::a_to_b::Inputs& in, const Control::nano_t now, const uint64_t sequence)");
+		StringAssert.Contains(sender, "void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)");
+		StringAssert.Contains(sender, "Packa_to_b(frame, views.a_to_b_in, now, cycle / a_to_b::DIVIDER);");
+
+		string receiver = result.Files["t/b1/Messages.h"];
+		StringAssert.Contains(receiver, "inline void Unpacka_to_b(const uint8_t* const frame, const ::T::Message::a_to_b::Outputs& out, const Control::nano_t now)\n\t{\n\t\tControl::Get(&frame[52], out.Mode);\n\t\tControl::Get(&frame[56], out.Imu.Accel);\n\t\tControl::Received(frame, out.Receipt, now);\n\t}");
+		StringAssert.Contains(receiver, "Unpacka_to_b(frame, views.a1_a_to_b_out, now);\n\t\t\treturn Control::rx_e::Accepted;");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "constexpr Views(::T::B1::State& state, ::T::B1::Inputs& in) :");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ in.a1.Mode, { in.a1.Imu.Accel }, { in.Rx.a1.a_to_b.Count, in.Rx.a1.a_to_b.Time, in.Rx.a1.a_to_b.Stamp } }");
+	}
+
+	[TestMethod]
+	public void TheModelListsItsNodesForAPlatformsMainToPickFrom()
+	{
+		string model = Harness.Clean(Model).Files["t/Model.h"];
+		StringAssert.Contains(model, "using Nodes = Control::NodeList<::T::A1::Node, ::T::B1::Node>;");
+		StringAssert.Contains(model, "#include \"runtime/NodeList.h\"");
+	}
+
+	[TestMethod]
+	public void AnUnusedParameterIsMarkedSo()
+	{
+		string messages = Harness.Clean(Model).Files["t/b1/Messages.h"];
+		StringAssert.Contains(messages, "void Send([[maybe_unused]] T_transport& transport");
+	}
+
+	[TestMethod]
+	public void ALinkIsATypeParameterTheTransportConceptConstrains()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		string messages = result.Files["t/a1/Messages.h"];
+		StringAssert.Contains(messages, " * @tparam T_transport The link's type.\n");
+		StringAssert.Contains(messages, "\ttemplate <Control::Transport T_transport>\n\tvoid Send(T_transport& transport, const uint64_t cycle,");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "\t\ttemplate <Control::Transport T_transport>\n\t\tstatic void Send(T_transport& transport,");
+		Assert.IsFalse(result.Files.Values.Any(i => i.Contains("virtual")));
+	}
+
+	[TestMethod]
+	public void EveryHeaderIncludesWhatItsSpellingNeeds()
+	{
+		GeneratorResult result = Harness.Clean(Model);
+		string[] includes = Includes(result.Files["t/a1/Messages.h"]);
+		CollectionAssert.IsSubsetOf(new[] { "\"runtime/Command.h\"", "\"runtime/Frame.h\"", "\"runtime/Transport.h\"", "\"runtime/Wire.h\"", "\"t/a1/Specs.h\"", "\"t/a1/State.h\"" }, includes);
+		CollectionAssert.Contains(Includes(result.Files["t/b1/Messages.h"]), "\"t/a1/Specs.h\"");
+
+		//A header that names nothing of a runtime header's leaves it out: no console frame comes to b1, and it sends none.
+		CollectionAssert.DoesNotContain(Includes(result.Files["t/b1/Messages.h"]), "\"runtime/Console.h\"");
+	}
+
+	//What a header includes, as its #include lines name them.
+	private static string[] Includes(string header) => header.Split('\n').Where(i => i.StartsWith("#include ")).Select(i => i["#include ".Length..]).ToArray();
+}

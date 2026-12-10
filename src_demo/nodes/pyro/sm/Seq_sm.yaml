@@ -1,0 +1,35 @@
+# The ignition sequence: arm on the operator's word, closing the arming relay, then pulse the igniter for half a second when the flight computer calls for it.
+name: Seq
+outputs:
+  - { name: Igniter.Arm, type: bool }
+  - { name: Igniter.Fire, type: bool }
+triggers:
+  - name: arm
+    command: ARM
+    when:
+      - Cmd.Arm == true
+  - name: disarm
+    command: DISARM
+    when:
+      - Cmd.Arm == false
+  - name: fire
+    command: FIRE
+    when:
+      - fc1.Flight.CurrentState == Ignition
+states:
+  - name: Safe
+    transitions: { ARM: Armed }
+    sequence:
+      - { time: 0, set: { Igniter.Arm: false } }
+  - name: Armed
+    transitions: { FIRE: Firing, DISARM: Safe }
+    sequence:
+      - { time: 0, set: { Igniter.Arm: true } }
+  - name: Firing
+    transitions: { DONE: Spent }
+    sequence:
+      - { time: 0, set: { Igniter.Fire: true } }
+      - { time: 500_000_000, set: { Igniter.Fire: false }, timeout: DONE }
+  - name: Spent
+    sequence:
+      - { time: 0, set: { Igniter.Arm: false } }

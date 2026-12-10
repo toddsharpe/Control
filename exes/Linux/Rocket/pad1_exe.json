@@ -1,0 +1,6 @@
+{
+	# Written by tools/manifest.py from the Rocket manifest; change the manifest, not this file.
+	"Name": "pad1",
+	"Extends": "Linux/Rocket",
+	"Defines": [ "CONTROL_PROGRAM=\"demo/pad1/Program.h\"" ]
+}

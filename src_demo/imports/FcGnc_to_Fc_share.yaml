@@ -1,0 +1,15 @@
+# Where fcgnc1 says the rocket is and where guidance wants it, every cycle of its own, through shared memory.
+name: FcGnc_to_Fc
+imports:
+  - services_svc
+  - units_type
+  - Axes_struct
+period: 10_000_000
+service: shm_gnc_to_fc
+devices:
+  - { name: Nav.Altitude, type: Meters }
+  - { name: Nav.Velocity, type: f32 }
+  - { name: Nav.Angle, type: Axes }
+  - { name: Nav.Rate, type: Axes }
+  - { name: Stats.Apogee, type: Meters }
+  - { name: Gnc.Target, type: Axes }

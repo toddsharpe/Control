@@ -1,0 +1,8 @@
+# The igniter's latch: continuity while the board reads volts across the igniter, and fired once the Seq machine pulses it with continuity there.
+name: Latch
+inputs:
+  - { name: Seq.Igniter.Fire, type: bool }
+  - { name: Continuity, type: f32 }
+outputs:
+  - { name: Igniter.Continuity, type: bool }
+  - { name: Igniter.Fired, type: bool }

@@ -1,0 +1,21 @@
+# Every service frames travel on: its name, then the address and port they go to, or that it is shared memory, and for those whose link budget ctrlgen --budget works out a limit: show, or the bits per second the link carries at most.
+# Organization-local multicast groups, which several nodes join at once; the demo's interface and TTL keep them on the host.
+services:
+  # The telemetry every node sends, which no node of the model hears, for whatever listens outside it; the flight computer's radio to the pad, whose packet holds 223 bytes and whose link carries 9600 bit/s; and the flight computer's log.
+  - { name: telem_general, address: 239.255.47.2, port: 47201, limit: show }
+  - { name: radio, address: 239.255.47.4, port: 47203, max: 223, limit: 9600 }
+  - { name: telem_log, address: 239.255.47.5, port: 47204, limit: show }
+  # A group per share and sender: the flight computer's to both motors, the pyro board and the pad, and each node's back to the flight computer, which listens on each.
+  - { name: share_fc_to_motor, address: 239.255.48.1, port: 47300 }
+  - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
+  - { name: share_motor1_to_fc, address: 239.255.48.3, port: 47302 }
+  - { name: share_motor2_to_fc, address: 239.255.48.4, port: 47303 }
+  - { name: share_pyro1_to_fc, address: 239.255.48.5, port: 47304 }
+  - { name: share_fc_to_pad, address: 239.255.48.6, port: 47305 }
+  - { name: share_pad1_to_fc, address: 239.255.48.7, port: 47306 }
+  # Shared memory between the flight computer's two cores, each a triple buffer one of them writes and the other reads.
+  - { name: shm_fc_to_gnc, shared: true }
+  - { name: shm_gnc_to_fc, shared: true }
+  # Each commanded node's own group, which the operator sends its commands on.
+  - { name: cmd_pad1, address: 239.255.49.1, port: 47400 }
+  - { name: cmd_pyro1, address: 239.255.49.2, port: 47401 }

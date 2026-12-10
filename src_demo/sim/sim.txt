@@ -1,0 +1,58 @@
+   0.1 s  pad Idle      fc Pad      m1 Homing m2 Homing pyro Safe    alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  1.00 -0.50
+   0.2 s  pad Idle      fc Pad      m1 Homing m2 Ready  pyro Safe    alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   0.3 s  pad Idle      fc Pad      m1 Ready  m2 Ready  pyro Safe    alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   0.6 s  pad Idle      fc Ready    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   1.1 s  pad Armed     fc Armed    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   2.1 s  pad Countdown fc Armed    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   4.1 s  pad Aborted   fc Ready    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   4.2 s  pad Idle      fc Ready    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   4.3 s  pad Armed     fc Armed    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+   6.1 s  pad Countdown fc Armed    m1 Ready  m2 Ready  pyro Armed   alt    0.0 m  pitch  0.00/ 0.0  yaw  0.00  gimbal  0.00  0.00
+igniter fired
+  11.2 s  pad Ignition  fc Boost    m1 Active m2 Active pyro Firing  alt    0.1 m  pitch  0.00/ 0.0  yaw  0.28  gimbal -0.02 -1.50
+  11.5 s  pad Ignition  fc Boost    m1 Active m2 Active pyro Firing  alt    2.1 m  pitch  0.04/ 0.0  yaw  0.85  gimbal -0.12 -1.20
+  11.7 s  pad Ignition  fc Boost    m1 Active m2 Active pyro Spent   alt    5.0 m  pitch  0.07/ 3.0  yaw  0.82  gimbal  1.05 -0.53
+  12.0 s  pad Ignition  fc Boost    m1 Active m2 Active pyro Spent   alt   11.5 m  pitch  0.68/ 3.0  yaw  0.56  gimbal  0.50  0.01
+  12.3 s  pad Cooldown  fc Boost    m1 Active m2 Active pyro Spent   alt   20.7 m  pitch  1.70/ 3.0  yaw  0.29  gimbal -0.60  0.18
+  12.5 s  pad Cooldown  fc Boost    m1 Active m2 Active pyro Spent   alt   28.4 m  pitch  2.27/ 3.0  yaw  0.16  gimbal -0.79  0.18
+  13.0 s  pad Cooldown  fc Boost    m1 Active m2 Active pyro Spent   alt   52.7 m  pitch  3.06/ 3.0  yaw -0.00  gimbal -0.55  0.09
+  13.1 s  pad Idle      fc Boost    m1 Active m2 Active pyro Spent   alt   58.5 m  pitch  3.13/ 3.0  yaw -0.02  gimbal -0.48  0.07
+  13.5 s  pad Idle      fc Boost    m1 Active m2 Active pyro Spent   alt   84.6 m  pitch  3.23/ 3.0  yaw -0.03  gimbal -0.25  0.02
+  13.7 s  pad Idle      fc Coast    m1 Safe   m2 Safe   pyro Spent   alt   99.4 m  pitch  3.22/ 3.0  yaw -0.02  gimbal  0.00  0.00
+  21.4 s  pad Idle      fc Descent  m1 Safe   m2 Safe   pyro Spent   alt  383.4 m  pitch  3.07/ 3.0  yaw  0.05  gimbal  0.00  0.00
+  53.8 s  pad Idle      fc Landed   m1 Safe   m2 Safe   pyro Spent   alt    0.0 m  pitch  3.05/ 3.0  yaw  0.06  gimbal  0.00  0.00
+
+pad1's inputs at the end, by the generated field table:
+  Cmd.Arm                        true
+  Cmd.Launch                     false
+  Launch.CurrentState            Idle
+  Launch.PreviousState           Cooldown
+  Launch.StateEntryTime          13000000000
+  Launch.Armed                   false
+  Launch.Counting                false
+  Launch.Ignite                  false
+  Launch.Abort                   false
+  Launch.Tick                    470
+  Launch.Pending                 NoCmd
+  Cycle.ControlTime              59900000000
+  Cycle.SkippedCycles            0
+  Cycle.MaxCycleTime             0
+  fc1.Flight.ReadyForLaunch      false
+  fc1.Flight.Armed               false
+  fc1.Flight.CurrentState        Landed
+  fc1.fcgnc1.Nav.Altitude        0
+  fc1.fcgnc1.Nav.Velocity        0
+  fc1.fcgnc1.Nav.Angle.Pitch     3.05216
+  fc1.fcgnc1.Nav.Angle.Yaw       0.0625751
+  fc1.pyro1.Seq.CurrentState     Spent
+  Rx.Rejected                    0
+  Rx.Commands.Valid              5
+  Rx.Commands.Invalid            0
+  Rx.fc1.Fc_to_Pad.Count         600
+  Rx.fc1.Fc_to_Pad.Time          59900000000
+  Rx.fc1.Fc_to_Pad.Stamp         59900000000
+  Rx.fc1.FcRadio.Count           587
+  Rx.fc1.FcRadio.Time            59900000000
+  Rx.fc1.FcRadio.Stamp           59850000000
+
+frames dropped: 0

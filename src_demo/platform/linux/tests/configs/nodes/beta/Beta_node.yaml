@@ -1,0 +1,27 @@
+name: Beta
+period: 20_000_000
+tasks:
+  - Doubler
+telemetry:
+  - BetaTelemetry
+  - Health
+share_tx:
+  - { node: alpha1, share: Beta_to_Alpha }
+  - { node: Doubler, share: Beta_to_Doubler }
+  - { node: ground1, share: Beta_to_Ground }
+share_rx:
+  - { node: alpha1, share: Alpha_to_Beta }
+  - { node: Doubler, share: Doubler_to_Beta }
+dispatch:
+  - calc: Notice
+    bind:
+      Height: alpha1.All.Pose.Height
+  # A list input, wired to a receipt, a field of beta's own, alpha1's All.U32 and a constant.
+  - calc: Sum
+    bind:
+      Counts:
+        - Rx.alpha1.Alpha_to_Beta.Count
+        - Count
+        - alpha1.All.U32
+        - 100
+  - machine: Watch

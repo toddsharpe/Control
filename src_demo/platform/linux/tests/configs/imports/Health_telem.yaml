@@ -1,0 +1,8 @@
+# Listed by both Alpha and Beta, so each sends its own Health from its own fields.
+name: Health
+imports:
+  - services_svc
+period: 100_000_000
+service: Telemetry
+devices:
+  - { name: Rx.Rejected, type: u32 }

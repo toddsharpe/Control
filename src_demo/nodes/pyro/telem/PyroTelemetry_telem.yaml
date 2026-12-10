@@ -1,0 +1,25 @@
+# What the pyro board reports, ten times a second, to whatever listens outside the model.
+name: PyroTelemetry
+imports:
+  - services_svc
+  - Rocket_const
+  - Fc_node
+  - Pyro_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: Seq.CurrentState, type: Pyro.Seq_State }
+  - { name: Seq.Igniter.Arm, type: bool }
+  - { name: Seq.Igniter.Fire, type: bool }
+  - { name: Igniter.Continuity, type: bool }
+  - { name: Igniter.Fired, type: bool }
+  - { name: Board.In.Bus, type: f32 }
+  - { name: Board.In.Continuity, type: f32 }
+  - { name: fc1.Flight.CurrentState, type: Fc.Flight_State }
+  - { name: Rx.Commands.Valid, type: u32 }
+  - { name: Rx.Commands.Invalid, type: u32 }
+  - { name: Rx.fc1.Fc_to_Pyro.Count, type: u32 }
+  - { name: Rx.Rejected, type: u32 }
+  - { name: Cycle.ControlTime, type: i64 }
+  - { name: Cycle.SkippedCycles, type: u32 }
+  - { name: Cycle.MaxCycleTime, type: i64 }
