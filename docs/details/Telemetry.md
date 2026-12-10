@@ -1,6 +1,6 @@
 # A telemetry sender
 
-This page shows pyro1 sending `PyroTelemetry`, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `make`, with its dox comments left out. [Frames.md](../Frames.md) has the frame's layout.
+This page shows pyro1 sending `PyroTelemetry`, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [Frames.md](../Frames.md) has the frame's layout.
 
 ## The model
 

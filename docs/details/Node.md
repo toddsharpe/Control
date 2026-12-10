@@ -1,6 +1,6 @@
 # A node's init and dispatch
 
-This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `make`, with its dox comments left out. [Runtime.md](../Runtime.md) has the cycle.
+This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [Runtime.md](../Runtime.md) has the cycle.
 
 ## The model
 

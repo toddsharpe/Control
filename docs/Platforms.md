@@ -69,7 +69,7 @@ build/exe/Linux/Demo/Demo [seconds]              every node in one process, on s
 - **TTL:** `CONTROL_MULTICAST_TTL` (0 when unset). So by default every frame stays on the host, and nodes on
   several hosts need both set.
 
-The [Makefile](../Makefile) follows the same split: `BASE` is the portable runtime and the platform, and each program
+The demo's [Makefile](../src_demo/Makefile) follows the same split: `BASE` is the portable runtime and the platform, and each program
 adds its own sources and names its program header with `CONTROL_PROGRAM`. A vehicle's nodes share every calc body,
 which the linker trims to the calcs each node runs, and each compiles `NodeMain.cpp` naming its own program. The
 nodes come from the `model.json` ctrlgen writes, so the build makes an exe for each node the manifest lists. Whenever

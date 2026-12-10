@@ -177,14 +177,14 @@ internal static class Harness
 	//A model of the base nodes and services and one more file.
 	internal static (string, string)[] With(string name, string text) => Nodes().Append(("net_svc.yaml", Services)).Concat(Calcs).Append((name, text)).ToArray();
 
-	//The repository's root, the first folder above the tests' that holds the Makefile.
+	//The repository's root, the first folder above the tests' that holds test.sh.
 	internal static string Root()
 	{
 		for (DirectoryInfo at = new(System.AppContext.BaseDirectory); at != null; at = at.Parent)
 		{
-			if (File.Exists(Path.Combine(at.FullName, "Makefile")))
+			if (File.Exists(Path.Combine(at.FullName, "test.sh")))
 				return at.FullName;
 		}
-		throw new System.InvalidOperationException("no Makefile above the tests");
+		throw new System.InvalidOperationException("no test.sh above the tests");
 	}
 }
