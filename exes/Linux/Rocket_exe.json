@@ -1,9 +1,0 @@
-{
-	"Name": "Rocket",
-	"Extends": "Linux/Base",
-	# What each node of the Rocket builds from: every calc's body and Linux's pyro board, which the linker drops where the node uses none of it, and the platform's main for one node; each node's own recipe, which tools/manifest.py writes, names its program.
-	"Sources": [ "calc/*.cpp", "nodes/fc/calc/*.cpp", "nodes/fcgnc/calc/*.cpp", "nodes/motor/calc/*.cpp", "nodes/pyro/calc/*.cpp", "platform/linux/boards/pyro/*.cpp", "platform/linux/NodeMain.cpp" ],
-	"Flags": [ "-ffunction-sections", "-fdata-sections" ],
-	"LinkFlags": [ "-Wl,--gc-sections" ],
-	"PreBuild": [ "$Bash: tools/scripts/generate.sh src_demo/Rocket_manifest.yaml Demo" ]
-}

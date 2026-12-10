@@ -4,7 +4,7 @@
 #
 # Usage: tools/scripts/budget.sh <manifest, node, telemetry or share file, relative to the root or absolute>
 #
-# A vehicle's project runs it as its PostBuild, once every node of the vehicle has built.
+# The Makefile runs it on the vehicle's manifest whenever the model changes.
 
 set -euo pipefail
 

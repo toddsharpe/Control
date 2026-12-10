@@ -4,9 +4,9 @@
 #
 # Usage: tools/scripts/ctrlgen.sh <ctrlgen's arguments>, a file among them relative to the root or absolute
 #
-# Exes build at once, so the build and the run hold a lock: one exe builds ctrlgen while the others wait for it.
+# make -j generates the demo and the test model at once, so the build and the run hold a lock: one builds ctrlgen while the other waits for it.
 #
-# UBuild exports OutDir and the toolchain's properties to its steps, which MSBuild would take as its own, so dotnet builds in a clean environment.
+# make exports MAKEFLAGS and whatever its caller set to its steps, which MSBuild would take as properties of its own, so dotnet builds in a clean environment.
 #
 # A compiler server dotnet leaves running would inherit the lock and hold it forever, so dotnet runs with no build servers and the lock's descriptor closed.
 

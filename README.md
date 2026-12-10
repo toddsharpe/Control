@@ -18,12 +18,13 @@ flowchart LR
 ```
 
 ```
+make -j                                # generate the models, then build the demo, the tests and an exe per node
 ./test.sh                              # ctrlgen's tests, the build, the C++ tests and the demo's flight
 build/exe/Linux/Demo/Demo              # fly the demo in one process, on simulated time
 tools/scripts/demo_udp.sh 8 --decode   # fly it as an exe per node over UDP, decode.py listening
 ```
 
-The build needs g++ with C++20, the .NET 10 SDK (10.0.115 or later) and zlib's headers; the tools need Python 3.
+The build needs GNU make, g++ with C++20, Python 3, the .NET 10 SDK (10.0.115 or later) and zlib's headers.
 [Releases](https://github.com/toddsharpe/Control/releases) carry ctrlgen as one native executable per platform,
 about 2 MB to download, that needs no .NET.
 
@@ -369,5 +370,5 @@ See [docs/](docs/README.md) for the full model format, the generator, frames, st
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests and the golden list of everything it generates |
 | [tools/schemas/](tools/schemas) | a JSON Schema per kind of file, for an editor |
-| [tools/](tools) | `decode.py`, `command.py`, `manifest.py`, which writes an exe's recipe per node of the vehicle, `golden.py`, and the scripts the build, demo and releases run |
-| `Env_build.json`, [exes/](exes) | the UBuild recipes, each node's written from the manifest |
+| [tools/](tools) | `decode.py`, `command.py`, `golden.py`, and the scripts the build, demo and releases run |
+| [Makefile](Makefile) | the build: ctrlgen first, then the demo, the tests and an exe per node the manifest lists |

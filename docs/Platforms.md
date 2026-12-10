@@ -69,10 +69,9 @@ build/exe/Linux/Demo/Demo [seconds]              every node in one process, on s
 - **TTL:** `CONTROL_MULTICAST_TTL` (0 when unset). So by default every frame stays on the host, and nodes on
   several hosts need both set.
 
-The recipes follow the same split: [exes/Base_exe.json](../exes/Base_exe.json) is the portable runtime,
-[exes/Linux/Base_exe.json](../exes/Linux/Base_exe.json) adds the platform, and each program under
-[exes/Linux](../exes/Linux) adds its own sources and names its program header. A vehicle's nodes share
-[exes/Linux/Rocket_exe.json](../exes/Linux/Rocket_exe.json), every calc body and `NodeMain.cpp`, which the linker trims
-to the calcs each node runs; `tools/manifest.py` writes each node's own recipe, naming its program, from the manifest. Once every node has
-built, the vehicle's project runs [tools/scripts/budget.sh](../tools/scripts/budget.sh) as its `PostBuild`, which
-fails the build when a service is past its `limit` ([Generator.md](Generator.md#link-budgets)).
+The [Makefile](../Makefile) follows the same split: `BASE` is the portable runtime and the platform, and each program
+adds its own sources and names its program header with `CONTROL_PROGRAM`. A vehicle's nodes share every calc body,
+which the linker trims to the calcs each node runs, and each compiles `NodeMain.cpp` naming its own program. The
+nodes come from the `model.json` ctrlgen writes, so the build makes an exe for each node the manifest lists. Whenever
+the model changes, it runs [tools/scripts/budget.sh](../tools/scripts/budget.sh), which fails the build when a service
+is past its `limit` ([Generator.md](Generator.md#link-budgets)).
