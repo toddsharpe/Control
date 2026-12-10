@@ -4,7 +4,7 @@
 #
 # Usage: tools/scripts/ctrlgen.sh <ctrlgen's arguments>, a file among them relative to the root or absolute
 #
-# make -j generates the demo and the test model at once, so the build and the run hold a lock: one builds ctrlgen while the other waits for it.
+# Building the tests under make -j generates the demo and the test model at once, so the build and the run hold a lock: one builds ctrlgen while the other waits for it.
 #
 # make exports MAKEFLAGS and whatever its caller set to its steps, which MSBuild would take as properties of its own, so dotnet builds in a clean environment.
 #

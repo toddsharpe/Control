@@ -91,7 +91,7 @@ executable of about 5 MB that needs no .NET. Pushing a `v*` tag runs [release.ym
 which builds it for Linux x64 and arm64, macOS arm64 and Windows x64, checks each build generates the demo and the
 test model byte for byte, and publishes the archives, with their SHA-256 sums, as the tag's release; a pull request
 changing ctrlgen builds and checks them without releasing. [tools/scripts/generate.sh](../tools/scripts/generate.sh) builds it when its sources change and runs it as
-the first step of the demo's Makefile, before anything compiles. `make -j` generates two models at once, so the script holds a lock. A model with errors prints every one as
+the first step of the demo's Makefile, before anything compiles. Building the tests under `make -j` generates the test model beside the vehicle's, so the script holds a lock. A model with errors prints every one as
 `file:line: error: ...` and writes nothing.
 
 ## The stages

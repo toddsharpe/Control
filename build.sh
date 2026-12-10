@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# Builds the demo with its Makefile, src_demo/Makefile: ctrlgen first, then the demo, the tests and an exe per node, in parallel.
+# Builds the vehicle with the demo's Makefile, src_demo/Makefile: ctrlgen first, then the demo and an exe per node, in parallel.
 #
-# Usage: ./build.sh [whatever make takes], as ./build.sh clean or ./build.sh CXX=clang++
+# Usage: ./build.sh [whatever make takes], as ./build.sh tests for the C++ tests, ./build.sh clean or ./build.sh CXX=clang++
 
 set -euo pipefail
 

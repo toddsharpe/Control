@@ -1,6 +1,6 @@
-# Builds the demo: ctrlgen generates each model's C++ into build/gen as the first step, then the demo, the tests and an exe per node the vehicle's manifest lists compile, and the vehicle's link budget is checked.
+# Builds the vehicle: ctrlgen generates its model's C++ into build/gen as the first step, then the in-process demo and an exe per node the manifest lists compile, and the vehicle's link budget is checked; tests also generates the test model and builds the C++ tests.
 #
-# Usage: ./build.sh at the top, which runs make -C src_demo -j; or make -C src_demo [-j], CXX=clang++ or clean
+# Usage: ./build.sh at the top, which runs make -C src_demo -j, and ./build.sh tests; or make -C src_demo [-j] [tests], CXX=clang++ or clean
 
 # Paths are relative to this folder, and what the build writes goes to the repository's build folder.
 ifneq ($(abspath $(dir $(lastword $(MAKEFILE_LIST)))),$(CURDIR))
@@ -27,9 +27,11 @@ CXXFLAGS := -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
 
 .DELETE_ON_ERROR:
 .SECONDEXPANSION:
-.PHONY: all clean
+.PHONY: all tests clean
 
-all: $(EXE)/Demo/Demo $(EXE)/Tests/Tests $(OUT)/budget/$(MANIFEST:.yaml=.txt) $(ROOT)/compile_commands.json
+all: $(EXE)/Demo/Demo $(OUT)/budget/$(MANIFEST:.yaml=.txt) $(ROOT)/compile_commands.json
+
+tests: $(EXE)/Tests/Tests $(ROOT)/compile_commands.json
 
 clean:
 	rm -rf $(GEN) $(OBJ) $(OUT)/exe $(OUT)/budget $(ROOT)/compile_commands.json
@@ -47,12 +49,20 @@ $(GEN)/check.stamp: $(CHECK_MODELS) $(CTRLGEN)
 	$(SCRIPTS)/generate.sh $(abspath $(CHECK)) $(CHECK_NAMESPACE)
 	@touch $@
 
-# The vehicle's nodes, from the model.json ctrlgen writes; make generates both models to remake this file, then reads it, so nothing compiles before generation is done.
-$(GEN)/nodes.mk: $(GEN)/demo.stamp $(GEN)/check.stamp
+# The vehicle's nodes, from the model.json ctrlgen writes; make generates the model to remake this file, then reads it, so nothing compiles before generation is done.
+$(GEN)/nodes.mk: $(GEN)/demo.stamp
 	@python3 -c 'import json, sys; print("NODES :=", " ".join(json.load(open(sys.argv[1]))["vehicle"]["nodes"]))' $(DEMO_GEN)/model.json > $@
 
 ifneq ($(MAKECMDGOALS),clean)
 include $(GEN)/nodes.mk
+endif
+
+# The test model, which only the tests use, generated the same way when they are a goal.
+$(GEN)/check.mk: $(GEN)/check.stamp
+	@touch $@
+
+ifneq ($(filter tests,$(MAKECMDGOALS)),)
+include $(GEN)/check.mk
 endif
 
 # The link budget of each service whose entry names a limit, which fails the build past it.
@@ -71,7 +81,8 @@ DEMO_OBJS := $(call objects,Demo,$(DEMO))
 TESTS_OBJS := $(call objects,Tests,$(TESTS))
 NODE_OBJS := $(call objects,$(VEHICLE),$(NODE))
 NODE_EXES := $(foreach node,$(NODES),$(EXE)/$(VEHICLE)/$(node)/$(node))
-OBJS := $(DEMO_OBJS) $(TESTS_OBJS) $(NODE_OBJS) $(NODES:%=$(OBJ)/$(VEHICLE)/%/NodeMain.o)
+VEHICLE_OBJS := $(DEMO_OBJS) $(NODE_OBJS) $(NODES:%=$(OBJ)/$(VEHICLE)/%/NodeMain.o)
+OBJS := $(VEHICLE_OBJS) $(TESTS_OBJS)
 
 # Each node's exe shares every calc and the pyro board, which the linker drops where the node runs none of it, and names its own program.
 $(OBJ)/Demo/%.o: DEFINES = -DCONTROL_PROGRAM=\"sim/Program.h\"
@@ -113,7 +124,8 @@ $(OBJ)/$(VEHICLE)/%.o: %.cpp
 $(OBJ)/$(VEHICLE)/%/NodeMain.o: platform/linux/NodeMain.cpp
 	$(build)
 
-$(ROOT)/compile_commands.json: $(OBJS)
-	@{ echo '['; sed '$$!s/$$/,/' $(OBJS:.o=.json); echo ']'; } > $@
+# Every source a goal compiles, and any the tests compiled before, for an editor.
+$(ROOT)/compile_commands.json: $(if $(filter-out tests,$(or $(MAKECMDGOALS),all)),$(VEHICLE_OBJS)) $(if $(filter tests,$(MAKECMDGOALS)),$(TESTS_OBJS))
+	@{ echo '['; sed '$$!s/$$/,/' $(wildcard $(OBJS:.o=.json)); echo ']'; } > $@
 
 -include $(OBJS:.o=.d)

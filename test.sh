@@ -8,7 +8,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$root"
 
 dotnet test tools/ctrlgen.tests/ctrlgen.tests.csproj -c Release --nologo
-./build.sh
+./build.sh all tests
 build/exe/Linux/Tests/Tests
 
 build/exe/Linux/Demo/Demo > build/sim.txt
