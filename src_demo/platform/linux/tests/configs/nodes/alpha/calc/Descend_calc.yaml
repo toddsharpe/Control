@@ -1,0 +1,32 @@
+# Counts alpha1's cycles and descends its Level, through outputs of every type with defaults written every way a literal can be.
+name: Descend
+imports:
+  - check_const
+  - pair_struct
+  - pose_struct
+  - alpha_node
+inputs:
+  - { name: cmd.go, type: bool }
+  - { name: trim.count, type: u32, prev: true }
+outputs:
+  - { name: all.b, type: bool, default: true }
+  - { name: all.u8, type: u8, default: 0xff }
+  - { name: all.u16, type: u16, default: 65535 }
+  - { name: all.u32, type: u32, default: 7 }
+  - { name: all.u64, type: u64, default: 18446744073709551615 }
+  - { name: all.i8, type: i8, default: -128 }
+  - { name: all.i16, type: i16, default: -2 }
+  - { name: all.i32, type: i32, default: -2147483648 }
+  - { name: all.i64, type: i64, default: -9223372036854775808 }
+  - { name: all.f32, type: f32, default: 1.5 }
+  - { name: all.f64, type: f64, default: -0.25 }
+  # Named as its node and its type are, which C++ keeps apart.
+  - { name: alpha.mode, type: alpha.Mode, default: Run }
+  - { name: Grid, type: "f32[Rows, Columns]", default: [[1, 2, 3], [4, 5, 6]] }
+  - { name: Modes, type: "alpha.Mode[2]", default: [Halt, Idle] }
+  - { name: Ramp, type: "u16[4]", default: 9 }
+  - { name: all.pose, type: pose }
+  - { name: Pairs, type: "pair[2]", default: [[2, 5], [3, -6]] }
+  - { name: Level, type: i32, default: 100 }
+  - { name: Go, type: bool }
+  - { name: Lag, type: u32 }

@@ -1,0 +1,11 @@
+# What fc_gnc1 navigates and guides on, every cycle of fc's, through shared memory: whether guidance runs, and the sensors.
+name: fc_to_fc_gnc
+imports:
+  - services_svc
+  - units_type
+period: 10_000_000
+service: shm_fc_to_gnc
+devices:
+  - { name: flight.enabled.Guide, type: bool }
+  - { name: baro.altitude, type: meters }
+  - { name: imu.gyro, type: "f32[2]" }

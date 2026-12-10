@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ctrlgen struct file, <name>_struct.yaml",
+  "type": "object",
+  "description": "a struct",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The struct's name."
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a field",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it, as nav.altitude."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\"."
+          },
+          "default": {
+            "description": "The value it starts at."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "Its members, in the order a frame packs them."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

@@ -1,0 +1,9 @@
+# fc1's word to the pad, every cycle of the pad's: whether it is ready for launch, which the pad arms on, and whether it is armed, which the countdown checks.
+name: fc_to_pad
+imports:
+  - services_svc
+period: 100_000_000
+service: share_fc_to_pad
+devices:
+  - { name: flight.ready_for_launch, type: bool }
+  - { name: flight.armed, type: bool }

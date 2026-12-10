@@ -1,0 +1,15 @@
+# Counts the cycles it runs, Step at a time, each instance keeping its own count, and notes what its Init was started with, a struct and an array among its params.
+name: Counter
+imports:
+  - pair_struct
+init: true
+params:
+  - { name: Step, type: u32, default: 1 }
+  - { name: Mark, type: pair, default: [1, -3] }
+  - { name: Lanes, type: "u8[2]", default: [3, 4] }
+outputs:
+  - { name: Count, type: u32 }
+state:
+  - { name: Runs, type: u32 }
+  - { name: Started, type: u32 }
+  - { name: Marked, type: i32 }

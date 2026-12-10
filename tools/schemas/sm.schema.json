@@ -1,0 +1,157 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ctrlgen machine file, <name>_sm.yaml",
+  "type": "object",
+  "description": "a machine",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The machine's name."
+    },
+    "trace": {
+      "type": "boolean",
+      "description": "Whether it prints its state and outputs each cycle."
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a field",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it, as nav.altitude."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\"."
+          },
+          "default": {
+            "description": "The value it starts at."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The fields it writes."
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a trigger",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The trigger's name."
+          },
+          "command": {
+            "type": "string",
+            "description": "The command it raises."
+          },
+          "when": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "string",
+                "boolean"
+              ]
+            },
+            "description": "The conditions that must all hold, each <field> <op> <value>."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "command"
+        ]
+      },
+      "description": "Each trigger raising a command when its conditions hold."
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a state",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The state's name."
+          },
+          "phase": {
+            "type": "string",
+            "description": "The phase it is in."
+          },
+          "transitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The state each command it acts on moves to."
+          },
+          "sequence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "a sequence's entry",
+              "properties": {
+                "time": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ],
+                  "description": "How long after the state's entry, in nanoseconds, a whole number of the node's cycles."
+                },
+                "set": {
+                  "type": "object",
+                  "additionalProperties": {},
+                  "description": "The outputs it sets then, each with its value."
+                },
+                "timeout": {
+                  "type": "string",
+                  "description": "The command it raises then, ending the state."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "time"
+              ]
+            },
+            "description": "What it does at each time after its entry."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "description": "Its states, the first the initial one."
+    },
+    "phases": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "The calc instances and flags each phase enables."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

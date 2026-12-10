@@ -1,0 +1,24 @@
+# What the flight computer records onto its log from ignition on, fifty times a second, half a period after its gimbal command goes.
+name: fc_log
+imports:
+  - services_svc
+  - units_type
+  - axes_struct
+  - fc_node
+period: 20_000_000
+phase: 10_000_000
+service: telem_log
+gates:
+  - flight.log.record
+devices:
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: fc_gnc1.nav.altitude, type: meters }
+  - { name: fc_gnc1.nav.velocity, type: f32 }
+  - { name: fc_gnc1.nav.angle, type: axes }
+  - { name: fc_gnc1.nav.rate, type: axes }
+  - { name: fc_gnc1.gnc.target, type: axes }
+  - { name: gnc.gimbal.pitch, type: f32 }
+  - { name: gnc.gimbal.yaw, type: f32 }
+  - { name: imu.accel, type: "f32[3]" }
+  - { name: imu.gyro, type: "f32[2]" }
+  - { name: baro.pressure, type: f32 }

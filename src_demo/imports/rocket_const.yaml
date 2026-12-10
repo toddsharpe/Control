@@ -1,0 +1,12 @@
+# The values more than one config shares, each named once here.
+constants:
+  # How often every node reports how it is.
+  TelemetryPeriod: 100_000_000
+  # The gains and travel each axis's PID loop flies with.
+  PidKp: 1.0
+  PidKd: 0.6
+  GimbalLimit: 5
+  # How long a link or a radio may go unheard before it counts as lost, a second in nanoseconds.
+  CommsTimeout: 1_000_000_000
+  # Standard gravity, in m/s^2.
+  G: 9.81

@@ -1,0 +1,15 @@
+# Members of struct fields, on Flash, a service of its own, a third of the way into each period, while the beacon is on.
+name: alpha_log
+imports:
+  - services_svc
+  - units_type
+period: 30_000_000
+phase: 10_000_000
+service: Flash
+gates:
+  - seq.beacon
+devices:
+  - { name: all.pose.height, type: meters }
+  - { name: all.pose.pair.low, type: u8 }
+  - { name: seq.signal.count, type: i32 }
+  - { name: seq.beacon, type: bool }

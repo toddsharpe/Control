@@ -1,0 +1,53 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ctrlgen commands file, <name>_cmd.yaml",
+  "type": "object",
+  "description": "a commands block",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The block's name."
+    },
+    "service": {
+      "type": "string",
+      "description": "The service the operator sends them on, unless each node's manifest line names it."
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "a field",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name, dotted to nest it, as nav.altitude."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: a primitive, enum, typedef or struct, with any extents, as \"f32[3]\"."
+          },
+          "default": {
+            "description": "The value it starts at."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "Each command: a name, one primitive or enum type, and a default."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}
