@@ -76,7 +76,7 @@ struct PyroTelemetry
 	{
 		struct Seq_t
 		{
-			const ::Demo::Pyro::Seq_State& CurrentState;
+			const ::Demo::pyro::Seq_State& CurrentState;
 			struct Igniter_t
 			{
 				const bool& Arm;
@@ -100,7 +100,7 @@ struct PyroTelemetry
 		{
 			struct Flight_t
 			{
-				const ::Demo::Fc::Flight_State& CurrentState;
+				const ::Demo::fc::Flight_State& CurrentState;
 			} Flight;
 		} fc1;
 		struct Rx_t
@@ -146,7 +146,7 @@ struct PyroTelemetry : ::Demo::Message::PyroTelemetry
 	static constexpr uint64_t DIVIDER = 5;
 	static constexpr uint64_t SLOT = 0;
 	static constexpr size_t SERVICE = ::Demo::Service::telem_general;
-	static constexpr Control::frame_spec_t SPEC = { ::Demo::Pyro1::NODE_NAME, HASH, SCHEMA, FRAGMENTS, SIZE };
+	static constexpr Control::frame_spec_t SPEC = { ::Demo::pyro1::NODE_NAME, HASH, SCHEMA, FRAGMENTS, SIZE };
 };
 ```
 
@@ -165,9 +165,9 @@ The payload starts after the 52-byte header:
 ```cpp
 static_assert(Control::WIRE_SIZE<bool> == 1, "ctrlgen and Control::Put disagree on bool");
 static_assert(Control::WIRE_SIZE<float> == 4, "ctrlgen and Control::Put disagree on float");
-static_assert(Control::WIRE_SIZE<::Demo::Fc::Flight_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::Fc::Flight_State");
+static_assert(Control::WIRE_SIZE<::Demo::fc::Flight_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::fc::Flight_State");
 static_assert(Control::WIRE_SIZE<int64_t> == 8, "ctrlgen and Control::Put disagree on int64_t");
-static_assert(Control::WIRE_SIZE<::Demo::Pyro::Seq_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::Pyro::Seq_State");
+static_assert(Control::WIRE_SIZE<::Demo::pyro::Seq_State> == 4, "ctrlgen and Control::Put disagree on ::Demo::pyro::Seq_State");
 static_assert(Control::WIRE_SIZE<uint32_t> == 4, "ctrlgen and Control::Put disagree on uint32_t");
 
 inline void PackPyroTelemetry(uint8_t (&frame)[PyroTelemetry::SIZE], const ::Demo::Message::PyroTelemetry::Inputs& in, const Control::nano_t now, const uint64_t sequence)
@@ -210,8 +210,8 @@ void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t no
 
 ```cpp
 template <Control::Transport T_transport>
-static void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const ::Demo::Pyro1::Views& views)
+static void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const ::Demo::pyro1::Views& views)
 {
-	::Demo::Pyro1::Send(transport, cycle, now, views);
+	::Demo::pyro1::Send(transport, cycle, now, views);
 }
 ```

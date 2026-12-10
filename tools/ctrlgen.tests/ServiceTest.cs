@@ -55,7 +55,7 @@ public class ServiceTest
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 1> LISTENS = { { ::T::Service::C } };");
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 2> SENDS = { { ::T::Service::S, ::T::Service::Telemetry } };");
 		StringAssert.Contains(result.Files["t/b1/Specs.h"], "inline constexpr std::array<size_t, 0> SENDS = {};");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr std::span<const size_t> SENDS = ::T::A1::SENDS;");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr std::span<const size_t> SENDS = ::T::a1::SENDS;");
 	}
 
 	[TestMethod]
@@ -101,7 +101,7 @@ public class ServiceTest
 	{
 		string messages = Harness.Clean(Chosen()).Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::T::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, views, now);\n\t\t\tcase ::T::Service::S2:\n\t\t\t\treturn Receive_S2(frame, length, views, now);\n\t\t\tcase ::T::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, views, now);");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, const Views& views, const Control::nano_t now)\n\t{\n\t\t// Step 1: Take each message this node receives on it.\n\t\tif (Control::Matches(frame, length, ::T::B1::b_to_a::SPEC))");
+		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, const Views& views, const Control::nano_t now)\n\t{\n\t\t// Step 1: Take each message this node receives on it.\n\t\tif (Control::Matches(frame, length, ::T::b1::b_to_a::SPEC))");
 		Assert.IsFalse(messages[messages.IndexOf("Receive_S2(const")..messages.IndexOf("Receive_C1(const")].Contains("B1::b_to_a"), "S2's handler takes only b2's frames");
 		StringAssert.Contains(messages, "inline Control::rx_e Receive_C1(const uint8_t* const frame, const size_t length, const Views& views, [[maybe_unused]] const Control::nano_t now)\n\t{\n\t\t// Step 1: Take a command addressed to this node, and leave one addressed to another.");
 	}

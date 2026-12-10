@@ -19,7 +19,6 @@ public class AnalyzerTest
 	public void ANodeIsNamedByItsFileAndApartFromEveryOther()
 	{
 		Harness.Fails("'a' is not its file's name; x_node.yaml defines x, since a file is found by the name it defines", ("x_node.yaml", "name: a\nperiod: 100_000_000\n"));
-		Harness.Fails("nodes 'a' and 'A' would share the namespace A", ("a_node.yaml", "name: a\nperiod: 100_000_000\n"), ("A_node.yaml", "name: A\nperiod: 100_000_000\n"));
 	}
 
 	[TestMethod]
@@ -67,7 +66,7 @@ public class AnalyzerTest
 		Node a = result.Model.Find("a1");
 		Assert.IsNotNull(a.Find("b.Seen"));
 		Assert.IsNotNull(a.Find("a.Go"));
-		StringAssert.Contains(result.Files["t/a1/State.h"], "struct a_t\n\t\t{\n\t\t\t::T::A::Mode Mode = ::T::A::Mode::Halt;\n\t\t} a;");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "struct a_t\n\t\t{\n\t\t\t::T::a::Mode Mode = ::T::a::Mode::Halt;\n\t\t} a;");
 	}
 
 	[TestMethod]

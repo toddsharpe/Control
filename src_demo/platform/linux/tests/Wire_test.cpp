@@ -5,7 +5,7 @@
 
 void WireTests()
 {
-	using Check::Alpha::Mode;
+	using Check::alpha::Mode;
 
 	/*
 	 * Step 1: Count each type as the generator does: an enum four bytes, a bool one, an array its elements, a struct its members without padding.

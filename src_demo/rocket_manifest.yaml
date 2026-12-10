@@ -3,7 +3,7 @@
 # Each line's services name the group its share back to the flight computer and its commands go on, one per physical node.
 imports:
   - services_svc
-vehicle: Rocket
+vehicle: rocket
 nodes:
   - node: fc
   - node: fc_gnc

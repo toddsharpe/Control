@@ -28,7 +28,7 @@ public class MachineTest
 		Field previous = result.Model.Find("a1").Find("M.PreviousState");
 		Assert.AreEqual(machine.States, previous.Type.Enum);
 		Assert.AreEqual(0, System.Convert.ToInt32(previous.Default.Elements[0]));
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.PreviousState = out.CurrentState;\n\t\t\t\t\t\tout.CurrentState = ::T::A::M_State::Down;");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.PreviousState = out.CurrentState;\n\t\t\t\t\t\tout.CurrentState = ::T::a::M_State::Down;");
 	}
 
 	[TestMethod]

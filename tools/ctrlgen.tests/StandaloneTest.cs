@@ -86,7 +86,7 @@ public class StandaloneTest
 		string at = whole.Files["t/message/At.h"];
 		StringAssert.Contains(at, "#include \"t/Types.h\"\n#include \"t/a/Types.h\"");
 		StringAssert.Contains(at, "static constexpr Control::nano_t PERIOD = 100000000;");
-		StringAssert.Contains(at, "::T::A::Seq_State CurrentState = ::T::A::Seq_State::Go;");
+		StringAssert.Contains(at, "::T::a::Seq_State CurrentState = ::T::a::Seq_State::Go;");
 		StringAssert.Contains(at, "static_assert(Control::WIRE_SIZE<At::Payload> == 16, \"ctrlgen and Control::Put disagree on At::Payload\");");
 		StringAssert.Contains(whole.Files["t/a1/Specs.h"], "struct Cmd_Floor : ::T::Command::a::Cmd_Floor");
 		StringAssert.Contains(whole.Files["t/command/a.h"], "using type = ::T::Meters;");

@@ -10,19 +10,19 @@ public class ManifestTest
 	private static (string, string)[] Model(string manifest, params (string, string)[] more) => new[]
 	{
 		("net_svc.yaml", Harness.Services),
-		("Fc_node.yaml", "name: Fc\nperiod: 10_000_000\nshare_tx: [{ node: motor1, share: Fc_to_Motor }, { node: motor2, share: Fc_to_Motor }, { node: motor3, share: Fc_to_Motor }]\nshare_rx: [{ node: motor1, share: Motor_to_Fc }, { node: motor2, share: Motor_to_Fc }, { node: motor3, share: Motor_to_Fc }]\ndispatch: [{ calc: Gnc }]\n"),
+		("fc_node.yaml", "name: fc\nperiod: 10_000_000\nshare_tx: [{ node: motor1, share: Fc_to_Motor }, { node: motor2, share: Fc_to_Motor }, { node: motor3, share: Fc_to_Motor }]\nshare_rx: [{ node: motor1, share: Motor_to_Fc }, { node: motor2, share: Motor_to_Fc }, { node: motor3, share: Motor_to_Fc }]\ndispatch: [{ calc: Gnc }]\n"),
 		("Gnc_calc.yaml", "name: Gnc\noutputs: [{ name: Gimbal, type: f32 }]\n"),
 		Harness.Share("Fc_to_Motor", "10_000_000", "{ name: Gimbal, type: f32 }"),
-		("Motor_node.yaml", "name: Motor\nperiod: 10_000_000\ntelemetry: [Mt]\nshare_tx: [{ node: fc1, share: Motor_to_Fc }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }]\ndispatch:\n  - calc: Drive\n    bind: { Command: fc1.Gimbal }\n"),
+		("motor_node.yaml", "name: motor\nperiod: 10_000_000\ntelemetry: [Mt]\nshare_tx: [{ node: fc1, share: Motor_to_Fc }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }]\ndispatch:\n  - calc: Drive\n    bind: { Command: fc1.Gimbal }\n"),
 		("Drive_calc.yaml", "name: Drive\nparams: [{ name: Start, type: f32, default: 0 }]\ninputs: [{ name: Command, type: f32 }]\noutputs: [{ name: Position, type: f32, default: Start }]\n"),
 		Harness.Telem("Mt", "100_000_000", "{ name: Position, type: f32 }, { name: Rx.Rejected, type: u32 }"),
 		Harness.Share("Motor_to_Fc", "10_000_000", "{ name: Position, type: f32 }"),
-		("Ground_node.yaml", "name: Ground\nperiod: 100_000_000\n"),
+		("ground_node.yaml", "name: ground\nperiod: 100_000_000\n"),
 		("Rocket_manifest.yaml", manifest)
 	}.Concat(more).ToArray();
 
 	//Three motors, the first two alike and the third starting elsewhere.
-	private const string Rocket = "vehicle: Rocket\nnodes:\n  - node: Fc\n  - node: Motor\n    count: 2\n    overrides: { Drive: { Start: 1 } }\n  - node: Motor\n    overrides: { Drive: { Start: 3 } }\n  - node: Ground\n";
+	private const string Rocket = "vehicle: Rocket\nnodes:\n  - node: fc\n  - node: motor\n    count: 2\n    overrides: { Drive: { Start: 1 } }\n  - node: motor\n    overrides: { Drive: { Start: 3 } }\n  - node: ground\n";
 
 	[TestMethod]
 	public void EachPhysicalNodeIsNamedByItsNodeAndItsPlaceAmongThatNodesInTheManifest()
@@ -31,7 +31,7 @@ public class ManifestTest
 		Vehicle vehicle = result.Model.Vehicle;
 		Assert.AreEqual("Rocket", vehicle.Name);
 		CollectionAssert.AreEqual(new[] { "fc1", "motor1", "motor2", "motor3", "ground1" }, vehicle.Nodes.Select(i => i.Name).ToArray());
-		Assert.AreEqual("Motor", result.Model.Find("motor3").Definition.Name);
+		Assert.AreEqual("motor", result.Model.Find("motor3").Definition.Name);
 		Assert.AreEqual(1.0, (double)result.Model.Find("motor2").Find("Position").Default.Elements[0]);
 		Assert.AreEqual(3.0, (double)result.Model.Find("motor3").Find("Position").Default.Elements[0]);
 		StringAssert.Contains(result.Files["t/model.json"], "\"vehicle\": {\n    \"name\": \"Rocket\",\n    \"nodes\": [\n      \"fc1\",");
@@ -43,7 +43,7 @@ public class ManifestTest
 		string program = Harness.Clean(Model(Rocket)).Files["t/motor3/Program.h"];
 		StringAssert.Contains(program, "#include \"t/motor3/Node.h\"");
 		StringAssert.Contains(program, "namespace Program\n{");
-		StringAssert.Contains(program, "using node_t = ::T::Motor3::Node;");
+		StringAssert.Contains(program, "using node_t = ::T::motor3::Node;");
 	}
 
 	[TestMethod]
@@ -61,12 +61,12 @@ public class ManifestTest
 	public void EveryPhysicalNodeOfANodeGetsItsMachinesAndCommandsAndSharesItsEnums()
 	{
 		GeneratorResult result = Harness.Clean(Model(Rocket, ("Run_sm.yaml", "name: Run\ntriggers: [{ name: go, command: GO }]\nstates: [{ name: Off, transitions: { GO: On } }, { name: On }]\n"), ("Motor_cmd.yaml", "name: Motor\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n"))
-			.Select(i => i.Item1 == "Motor_node.yaml" ? (i.Item1, i.Item2.Replace("period: 10_000_000\n", "period: 10_000_000\ncommands: Motor\n").Replace("dispatch:\n", "dispatch:\n  - machine: Run\n")) : i).ToArray());
+			.Select(i => i.Item1 == "motor_node.yaml" ? (i.Item1, i.Item2.Replace("period: 10_000_000\n", "period: 10_000_000\ncommands: Motor\n").Replace("dispatch:\n", "dispatch:\n  - machine: Run\n")) : i).ToArray());
 		EnumType states = result.Model.Find("motor1").Machines.Single().States;
 		Assert.AreSame(states, result.Model.Find("motor3").Machines.Single().States);
-		Assert.AreEqual("Motor.Run_State", states.SchemaName);
-		StringAssert.Contains(result.Files["t/Motor/Types.h"], "namespace T::Motor\n{");
-		StringAssert.Contains(result.Files["t/Motor/Types.h"], "enum class Run_State : uint32_t");
+		Assert.AreEqual("motor.Run_State", states.SchemaName);
+		StringAssert.Contains(result.Files["t/motor/Types.h"], "namespace T::motor\n{");
+		StringAssert.Contains(result.Files["t/motor/Types.h"], "enum class Run_State : uint32_t");
 		Assert.IsFalse(result.Files.ContainsKey("t/motor1/Types.h"));
 		Assert.IsNotNull(result.Model.Find("motor2").Find("Cmd.Go"));
 		Assert.IsNull(result.Model.Find("fc1").Find("Cmd.Go"));
@@ -75,18 +75,18 @@ public class ManifestTest
 	[TestMethod]
 	public void AManifestIsOneVehiclesListOfPhysicalNodesWhichCtrlgenNames()
 	{
-		Harness.Fails("node 'Mtor' would be nodes/mtor/Mtor_node.yaml or node/Mtor_node.yaml, and there is neither", Model(Rocket.Replace("  - node: Motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: Mtor\n    overrides: { Drive: { Start: 3 } }\n")));
-		Harness.Fails("'name' is not one of a manifest's node's properties: node, count, overrides, services, dispatch, telemetry, share_tx, share_rx", Model(Rocket.Replace("  - node: Ground\n", "  - node: Ground\n    name: gs\n")));
-		Harness.Fails("0 nodes of Motor: a manifest's node stands for one physical node at least", Model(Rocket.Replace("count: 2", "count: 0")));
-		Harness.Fails("'Motor' is not its file's name; extra_node.yaml defines extra, since a file is found by the name it defines", Model(Rocket.Replace("  - node: Ground\n", "  - node: Ground\n  - node: extra\n"), ("extra_node.yaml", "name: Motor\nperiod: 100_000_000\n")));
+		Harness.Fails("node 'mtor' would be nodes/mtor/mtor_node.yaml or node/mtor_node.yaml, and there is neither", Model(Rocket.Replace("  - node: motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: mtor\n    overrides: { Drive: { Start: 3 } }\n")));
+		Harness.Fails("'name' is not one of a manifest's node's properties: node, count, overrides, services, dispatch, telemetry, share_tx, share_rx", Model(Rocket.Replace("  - node: ground\n", "  - node: ground\n    name: gs\n")));
+		Harness.Fails("0 nodes of motor: a manifest's node stands for one physical node at least", Model(Rocket.Replace("count: 2", "count: 0")));
+		Harness.Fails("'motor' is not its file's name; extra_node.yaml defines extra, since a file is found by the name it defines", Model(Rocket.Replace("  - node: ground\n", "  - node: ground\n  - node: extra\n"), ("extra_node.yaml", "name: motor\nperiod: 100_000_000\n")));
 		Harness.Fails("node 'Servo' is in no manifest; add it to the nodes of the vehicle's manifest", Model(Rocket, ("Servo_node.yaml", "name: Servo\nperiod: 100_000_000\n")));
-		Harness.Fails("a manifest's node adds calc instances to its node's dispatch; the machines a node runs are its file's", Model(Rocket.Replace("  - node: Fc\n", "  - node: Fc\n    dispatch: [{ machine: Run }]\n")));
-		Harness.Fails("node name 'groundstation1' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("node: Ground", "node: Groundstation"), ("Groundstation_node.yaml", "name: Groundstation\nperiod: 100_000_000\n")).Where(i => i.Item1 != "Ground_node.yaml").ToArray());
+		Harness.Fails("a manifest's node adds calc instances to its node's dispatch; the machines a node runs are its file's", Model(Rocket.Replace("  - node: fc\n", "  - node: fc\n    dispatch: [{ machine: Run }]\n")));
+		Harness.Fails("node name 'groundstation1' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("node: ground", "node: groundstation"), ("groundstation_node.yaml", "name: groundstation\nperiod: 100_000_000\n")).Where(i => i.Item1 != "ground_node.yaml").ToArray());
 		Harness.Fails("motor1's share_tx names motor1 itself", Model(Rocket, Harness.Share("Motor_to_Motor", "10_000_000", "{ name: Position, type: f32 }"))
-			.Select(i => i.Item1 == "Motor_node.yaml" ? (i.Item1, i.Item2.Replace("share_tx: [{ node: fc1, share: Motor_to_Fc }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }]\n", "share_tx: [{ node: fc1, share: Motor_to_Fc }, { node: motor1, share: Motor_to_Motor }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }, { node: motor1, share: Motor_to_Motor }]\n")) : i).ToArray());
-		Harness.Fails("fc1's share_tx names 'motor4', which is no physical node (did you mean 'motor1'?)", Model(Rocket).Select(i => i.Item1 == "Fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor4, share: Fc_to_Motor }")) : i).ToArray());
-		Harness.Fails("'Motor' is a node, which has as many physical nodes as the manifest lists; name each one an entry of its own, as motor1", Model(Rocket).Select(i => i.Item1 == "Fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: Motor, share: Fc_to_Motor }")) : i).ToArray());
-		Harness.Fails("fc1 sends 'Fc_to_Motor' to ground1, whose share_rx has no { node: fc1, share: Fc_to_Motor }", Model(Rocket).Select(i => i.Item1 == "Fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor3, share: Fc_to_Motor }, { node: ground1, share: Fc_to_Motor }")) : i).ToArray());
-		Harness.Fails("ground1 takes 'Fc_to_Motor' from fc1, whose share_tx has no { node: ground1, share: Fc_to_Motor }", Model(Rocket).Select(i => i.Item1 == "Ground_node.yaml" ? (i.Item1, i.Item2 + "share_rx: [{ node: fc1, share: Fc_to_Motor }]\n") : i).ToArray());
+			.Select(i => i.Item1 == "motor_node.yaml" ? (i.Item1, i.Item2.Replace("share_tx: [{ node: fc1, share: Motor_to_Fc }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }]\n", "share_tx: [{ node: fc1, share: Motor_to_Fc }, { node: motor1, share: Motor_to_Motor }]\nshare_rx: [{ node: fc1, share: Fc_to_Motor }, { node: motor1, share: Motor_to_Motor }]\n")) : i).ToArray());
+		Harness.Fails("fc1's share_tx names 'motor4', which is no physical node (did you mean 'motor1'?)", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor4, share: Fc_to_Motor }")) : i).ToArray());
+		Harness.Fails("'motor' is a node, which has as many physical nodes as the manifest lists; name each one an entry of its own, as motor1", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor, share: Fc_to_Motor }")) : i).ToArray());
+		Harness.Fails("fc1 sends 'Fc_to_Motor' to ground1, whose share_rx has no { node: fc1, share: Fc_to_Motor }", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor3, share: Fc_to_Motor }, { node: ground1, share: Fc_to_Motor }")) : i).ToArray());
+		Harness.Fails("ground1 takes 'Fc_to_Motor' from fc1, whose share_tx has no { node: ground1, share: Fc_to_Motor }", Model(Rocket).Select(i => i.Item1 == "ground_node.yaml" ? (i.Item1, i.Item2 + "share_rx: [{ node: fc1, share: Fc_to_Motor }]\n") : i).ToArray());
 	}
 }

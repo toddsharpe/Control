@@ -26,7 +26,7 @@ namespace
 void TaskTests()
 {
 	using bus_t = Sim::Bus<Check::NODE_COUNT>;
-	using links_t = Check::Beta1::Links<Control::Linux::TripleBuffer>;
+	using links_t = Check::beta1::Links<Control::Linux::TripleBuffer>;
 
 	/*
 	 * Step 1: Take the newest slot published and none before the first, a reader keeping what it took until a newer one comes.
@@ -86,18 +86,18 @@ void TaskTests()
 	 * Step 3: Run a node with a task beside it on their links, the task a runner of its own, and a node with none on no links.
 	 */
 	static_assert(Control::TripleBuffer<Control::Linux::TripleBuffer<Control::stamped_t<Check::Message::Beta_to_Doubler::Payload>>>);
-	static_assert(Control::Runner<Control::Task<Check::Beta1::Doubler::Task, links_t>>);
-	static_assert(Control::Node<Check::Beta1::Node, bus_t::Port, links_t>::HOSTS && !Control::Node<Check::Alpha1::Node, bus_t::Port>::HOSTS);
-	static_assert(Check::Beta1::Doubler::Task::PERIOD == 5 * Control::MILLISECOND);
-	static_assert(Check::Beta1::Beta_to_Doubler::DIVIDER == 1 && Check::Beta1::Doubler::Doubler_to_Beta::DIVIDER == 2);
+	static_assert(Control::Runner<Control::Task<Check::beta1::Doubler::Task, links_t>>);
+	static_assert(Control::Node<Check::beta1::Node, bus_t::Port, links_t>::HOSTS && !Control::Node<Check::alpha1::Node, bus_t::Port>::HOSTS);
+	static_assert(Check::beta1::Doubler::Task::PERIOD == 5 * Control::MILLISECOND);
+	static_assert(Check::beta1::Beta_to_Doubler::DIVIDER == 1 && Check::beta1::Doubler::Doubler_to_Beta::DIVIDER == 2);
 
 	static bus_t bus;
-	bus_t::Port alpha_port = bus.Attach(Check::Alpha1::INDEX, Check::Alpha1::LISTENS);
-	bus_t::Port beta_port = bus.Attach(Check::Beta1::INDEX, Check::Beta1::LISTENS);
+	bus_t::Port alpha_port = bus.Attach(Check::alpha1::INDEX, Check::alpha1::LISTENS);
+	bus_t::Port beta_port = bus.Attach(Check::beta1::INDEX, Check::beta1::LISTENS);
 	links_t links;
-	auto alpha = Control::MakeNode<Check::Alpha1::Node>(alpha_port);
-	auto beta = Control::MakeNode<Check::Beta1::Node>(beta_port, links);
-	auto doubler = Control::MakeTask<Check::Beta1::Doubler::Task>(links);
+	auto alpha = Control::MakeNode<Check::alpha1::Node>(alpha_port);
+	auto beta = Control::MakeNode<Check::beta1::Node>(beta_port, links);
+	auto doubler = Control::MakeTask<Check::beta1::Doubler::Task>(links);
 
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");

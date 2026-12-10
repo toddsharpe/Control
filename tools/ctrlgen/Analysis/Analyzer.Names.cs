@@ -92,7 +92,7 @@ public sealed partial class Analyzer
 		foreach (Machine m in node.Machines)
 			Claim(m.Name, $"machine {m.Name}", m.Location);
 		foreach (Node task in node.Tasks)
-			Claim(Node.Pascal(task.Definition.Name), $"task {task.Definition.Name}", task.Location);
+			Claim(task.Definition.Name, $"task {task.Definition.Name}", task.Location);
 		if (node.Tasks.Count > 0)
 			Claim("Links", "the triple buffers its tasks share with it through", node.Location);
 		foreach (CalcUse c in node.Calcs)

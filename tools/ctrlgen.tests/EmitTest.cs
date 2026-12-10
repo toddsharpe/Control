@@ -47,7 +47,7 @@ public class EmitTest
 	public void ARecordSpellsEnumsInFullSoAMemberCannotHideItsType()
 	{
 		string state = Harness.Clean(Model).Files["t/a1/State.h"];
-		StringAssert.Contains(state, "::T::A::Mode Mode = ::T::A::Mode::Run;");
+		StringAssert.Contains(state, "::T::a::Mode Mode = ::T::a::Mode::Run;");
 		StringAssert.Contains(state, "float Accel[3] = { 0.0f, 0.0f, 0.0f };");
 		StringAssert.Contains(state, "{ \"Imu.Accel\", Control::type_code_t::F32, 3, offsetof(State, Imu.Accel), nullptr },");
 	}
@@ -67,9 +67,9 @@ public class EmitTest
 	public void InsideATypeANameIsSpelledInFullSoAMemberCannotShadowIt()
 	{
 		string node = Harness.Clean(Model).Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "static constexpr size_t INDEX = ::T::A1::INDEX;");
-		StringAssert.Contains(node, "return ::T::A1::Receive(frame, length, service, views, now);");
-		StringAssert.Contains(node, "using memory_t = ::T::A1::Memory;");
+		StringAssert.Contains(node, "static constexpr size_t INDEX = ::T::a1::INDEX;");
+		StringAssert.Contains(node, "return ::T::a1::Receive(frame, length, service, views, now);");
+		StringAssert.Contains(node, "using memory_t = ::T::a1::Memory;");
 	}
 
 	[TestMethod]
@@ -78,7 +78,7 @@ public class EmitTest
 		string fuse = Harness.Clean(Model).Files["t/calc/Fuse.h"];
 		StringAssert.Contains(fuse, "namespace T::Calc\n{");
 		StringAssert.Contains(fuse, "\t\t\t\tconst float (&Accel)[3];\n");
-		StringAssert.Contains(fuse, "\t\t\tconst ::T::A::Mode& Mode;\n");
+		StringAssert.Contains(fuse, "\t\t\tconst ::T::a::Mode& Mode;\n");
 		StringAssert.Contains(fuse, "\t\t\tfloat& Fused;\n");
 		StringAssert.Contains(fuse, "\t\t\tfloat Sum = 0.0f;\n");
 		StringAssert.Contains(fuse, "\t\t\tfloat Gain = 1.0f;\n");
@@ -93,11 +93,11 @@ public class EmitTest
 		GeneratorResult result = Harness.Clean(Model);
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "::T::Calc::Fuse::State Fuse = {};");
-		StringAssert.Contains(calcs, "constexpr Views(::T::A1::State& state, ::T::A1::Inputs& in) :\n\t\t\tSense_out{ state.Mode, { state.Imu.Accel } },\n\t\t\tFuse_in{ { state.Imu.Accel }, state.Mode },\n\t\t\tFuse_out{ state.Fused },\n\t\t\tAt_in{ { state.Imu.Accel } },\n\t\t\ta_to_b_in{ state.Mode, { state.Imu.Accel } },\n\t\t\tM_out{ in.M.CurrentState, in.M.PreviousState, in.M.Pending, in.M.Tick, in.M.StateEntryTime, in.M.CurrentPhase, { in.M.Enabled.Fuse } },\n\t\t\ta_out{ { in.Cmd.Gain }, { in.Rx.Commands.Valid, in.Rx.Commands.Invalid } },\n\t\t\tReceiver_out{ { in.Rx.Rejected } },\n\t\t\tCycle_out{ { in.Cycle.ControlTime, in.Cycle.SkippedCycles, in.Cycle.MaxCycleTime } }\n\t\t{\n\t\t}");
+		StringAssert.Contains(calcs, "constexpr Views(::T::a1::State& state, ::T::a1::Inputs& in) :\n\t\t\tSense_out{ state.Mode, { state.Imu.Accel } },\n\t\t\tFuse_in{ { state.Imu.Accel }, state.Mode },\n\t\t\tFuse_out{ state.Fused },\n\t\t\tAt_in{ { state.Imu.Accel } },\n\t\t\ta_to_b_in{ state.Mode, { state.Imu.Accel } },\n\t\t\tM_out{ in.M.CurrentState, in.M.PreviousState, in.M.Pending, in.M.Tick, in.M.StateEntryTime, in.M.CurrentPhase, { in.M.Enabled.Fuse } },\n\t\t\ta_out{ { in.Cmd.Gain }, { in.Rx.Commands.Valid, in.Rx.Commands.Invalid } },\n\t\t\tReceiver_out{ { in.Rx.Rejected } },\n\t\t\tCycle_out{ { in.Cycle.ControlTime, in.Cycle.SkippedCycles, in.Cycle.MaxCycleTime } }\n\t\t{\n\t\t}");
 		StringAssert.Contains(calcs, "inline void RunFuse(const Views& views, Memory& memory, const Control::cycle_t& cycle)\n\t{\n\t\t::T::Calc::Fuse::Run<::T::Calc::Fuse::Params{ 0.5f }>(views.Fuse_in, views.Fuse_out, memory.Fuse, cycle);\n\t}");
 
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "Control::cycle_t cycle = { now, PERIOD };\n\t\t\t::T::A1::M::Run(views.M_out, now);\n\t\t\t::T::A1::RunSense(views, memory, cycle);\n\t\t\tif (views.M_out.Enabled.Fuse)\n\t\t\t\t::T::A1::RunFuse(views, memory, cycle);\n");
+		StringAssert.Contains(node, "Control::cycle_t cycle = { now, PERIOD };\n\t\t\t::T::a1::M::Run(views.M_out, now);\n\t\t\t::T::a1::RunSense(views, memory, cycle);\n\t\t\tif (views.M_out.Enabled.Fuse)\n\t\t\t\t::T::a1::RunFuse(views, memory, cycle);\n");
 	}
 
 	[TestMethod]
@@ -105,7 +105,7 @@ public class EmitTest
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		string header = result.Files["t/message/a_to_b.h"];
-		StringAssert.Contains(header, "struct Inputs\n\t\t{\n\t\t\tconst ::T::A::Mode& Mode;\n\t\t\tstruct Imu_t\n\t\t\t{\n\t\t\t\tconst float (&Accel)[3];\n\t\t\t} Imu;\n\t\t};");
+		StringAssert.Contains(header, "struct Inputs\n\t\t{\n\t\t\tconst ::T::a::Mode& Mode;\n\t\t\tstruct Imu_t\n\t\t\t{\n\t\t\t\tconst float (&Accel)[3];\n\t\t\t} Imu;\n\t\t};");
 		StringAssert.Contains(header, "struct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& Count;\n\t\t\t\tint64_t& Time;\n\t\t\t\tint64_t& Stamp;\n\t\t\t} Receipt;");
 
 		string sender = result.Files["t/a1/Messages.h"];
@@ -116,7 +116,7 @@ public class EmitTest
 		string receiver = result.Files["t/b1/Messages.h"];
 		StringAssert.Contains(receiver, "inline void Unpacka_to_b(const uint8_t* const frame, const ::T::Message::a_to_b::Outputs& out, const Control::nano_t now)\n\t{\n\t\tControl::Get(&frame[52], out.Mode);\n\t\tControl::Get(&frame[56], out.Imu.Accel);\n\t\tControl::Received(frame, out.Receipt, now);\n\t}");
 		StringAssert.Contains(receiver, "Unpacka_to_b(frame, views.a1_a_to_b_out, now);\n\t\t\treturn Control::rx_e::Accepted;");
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "constexpr Views(::T::B1::State& state, ::T::B1::Inputs& in) :");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "constexpr Views(::T::b1::State& state, ::T::b1::Inputs& in) :");
 		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ in.a1.Mode, { in.a1.Imu.Accel }, { in.Rx.a1.a_to_b.Count, in.Rx.a1.a_to_b.Time, in.Rx.a1.a_to_b.Stamp } }");
 	}
 
@@ -124,7 +124,7 @@ public class EmitTest
 	public void TheModelListsItsNodesForAPlatformsMainToPickFrom()
 	{
 		string model = Harness.Clean(Model).Files["t/Model.h"];
-		StringAssert.Contains(model, "using Nodes = Control::NodeList<::T::A1::Node, ::T::B1::Node>;");
+		StringAssert.Contains(model, "using Nodes = Control::NodeList<::T::a1::Node, ::T::b1::Node>;");
 		StringAssert.Contains(model, "#include \"runtime/NodeList.h\"");
 	}
 

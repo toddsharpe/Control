@@ -47,7 +47,7 @@ those files name in turn:
   node owns is in its kind's folder there, `<kind>/<name>_<kind>.yaml`, as `calc/Pid_calc.yaml` is, or else in
   `imports/`, as the demo keeps its constants, types, structs and shares: `{ node: pyro1, share: Fc_to_Pyro }` is
   `share/Fc_to_Pyro_share.yaml`, or else `imports/Fc_to_Pyro_share.yaml`.
-- **A node's folder comes first.** A node's file is at `nodes/<node, lowercased>/<node>_node.yaml`, as fc's is
+- **A node's folder comes first.** A node's file is at `nodes/<node>/<node>_node.yaml`, as fc's is
   `nodes/fc/fc_node.yaml`, or else `node/<node>_node.yaml`. The node's folder holds a folder per kind. A name in a
   node's file, or in a file in that node's folder, is looked for in its kind's folder in the node's folder first,
   then at the top, so fc_gnc's `dispatch: [{ calc: Nav }]` is `nodes/fc_gnc/calc/Nav_calc.yaml`, or else
@@ -72,7 +72,7 @@ those files name in turn:
 
 ```
 src_demo/
-  Rocket_manifest.yaml
+  rocket_manifest.yaml
   svc/        services_svc.yaml
   imports/    Rocket_const.yaml  units_type.yaml  Axes_struct.yaml
               Fc_to_Motor_share.yaml  Fc_to_Pyro_share.yaml  Motor_to_Fc_share.yaml  Pyro_to_Fc_share.yaml
@@ -480,10 +480,10 @@ dispatch:
       Home: Drive.Enabled.home
       Position: Axis.Position
 
-# src_demo/Rocket_manifest.yaml, the vehicle's root
+# src_demo/rocket_manifest.yaml, the vehicle's root
 imports:
   - services_svc
-vehicle: Rocket
+vehicle: rocket
 nodes:
   - node: fc
   - node: pyro
@@ -527,7 +527,7 @@ many of it the vehicle has.
   the commands block they take, goes on for them, in place of the file's, as each motor sends `Motor_to_Fc` on a
   group of its own. A file with no `service` needs every sender's or taker's entry to name one. A name the node
   neither sends nor takes is an error, and so is a service the manifest does not import.
-- **A physical node's name** is its node's, lowercased, and its place among that node's in the manifest's order:
+- **A physical node's name** is its node's, as written, and its place among that node's in the manifest's order:
   `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2`, `pad1`. The rest of the model names it so, as `fc1.Gnc.Gimbal.Pitch`, and
   every frame's header carries it.
 - **Shared enums:** a node's enums, its machines' among them, are declared once, in the node's own namespace, so

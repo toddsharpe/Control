@@ -1,7 +1,7 @@
 # The demo
 
 [src_demo](../src_demo) flies a gimballed rocket with five flight nodes and a pad, which counts down and tells the flight computer to light the engine. Its manifest,
-[Rocket_manifest.yaml](../src_demo/Rocket_manifest.yaml), lists them by type, and each is built as an exe of its own.
+[rocket_manifest.yaml](../src_demo/rocket_manifest.yaml), lists them by type, and each is built as an exe of its own.
 
 | Physical node | Node | Rate | |
 |---|---|---|---|
@@ -98,7 +98,7 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
 ```
 
 - **An exe per node:** `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2` and `pad1`, each built as
-  `build/exe/Linux/Rocket/<node>/<node>` with its identity fixed, on the services in
+  `build/exe/Linux/rocket/<node>/<node>` with its identity fixed, on the services in
   [services_svc.yaml](../src_demo/svc/services_svc.yaml), each on the monotonic clock.
   - **telem_general** (239.255.47.2:47201) carries every node's telemetry, and pyro1's console, which no node hears.
   - **share_fc_to_motor** (239.255.48.1:47300), which both motors join, and **share_fc_to_pyro**

@@ -32,7 +32,7 @@ dispatch:
 ```
 
 ```yaml
-# src_demo/Rocket_manifest.yaml
+# src_demo/rocket_manifest.yaml
 nodes:
   # …
   - node: pyro
@@ -98,8 +98,8 @@ struct Inputs
 	} Cmd;
 	struct Seq_t
 	{
-		::Demo::Pyro::Seq_State CurrentState = ::Demo::Pyro::Seq_State::Safe;
-		::Demo::Pyro::Seq_State PreviousState = ::Demo::Pyro::Seq_State::Safe;
+		::Demo::pyro::Seq_State CurrentState = ::Demo::pyro::Seq_State::Safe;
+		::Demo::pyro::Seq_State PreviousState = ::Demo::pyro::Seq_State::Safe;
 		int64_t StateEntryTime = 0LL;
 		struct Igniter_t
 		{
@@ -107,7 +107,7 @@ struct Inputs
 			bool Fire = false;
 		} Igniter;
 		uint32_t Tick = 0u;
-		::Demo::Pyro::Seq_Command Pending = ::Demo::Pyro::Seq_Command::NoCmd;
+		::Demo::pyro::Seq_Command Pending = ::Demo::pyro::Seq_Command::NoCmd;
 	} Seq;
 	struct Cycle_t
 	{
@@ -119,7 +119,7 @@ struct Inputs
 	{
 		struct Flight_t
 		{
-			::Demo::Fc::Flight_State CurrentState = ::Demo::Fc::Flight_State::Init;
+			::Demo::fc::Flight_State CurrentState = ::Demo::fc::Flight_State::Init;
 		} Flight;
 	} fc1;
 	struct Rx_t
@@ -208,13 +208,13 @@ struct Views
 	::Demo::Message::PyroTelemetry::Inputs PyroTelemetry_in;
 	::Demo::Message::Pyro_to_Fc::Inputs Pyro_to_Fc_in;
 	::Demo::Message::Fc_to_Pyro::Outputs fc1_Fc_to_Pyro_out;
-	::Demo::Pyro1::Seq::Inputs Seq_in;
-	::Demo::Pyro1::Seq::Outputs Seq_out;
+	::Demo::pyro1::Seq::Inputs Seq_in;
+	::Demo::pyro1::Seq::Outputs Seq_out;
 	::Demo::Command::PyroCommands::Outputs PyroCommands_out;
-	::Demo::Pyro1::Receiver::Outputs Receiver_out;
+	::Demo::pyro1::Receiver::Outputs Receiver_out;
 	Control::cycle_view_t Cycle_out;
 
-	constexpr Views(::Demo::Pyro1::State& state, ::Demo::Pyro1::Inputs& in) :
+	constexpr Views(::Demo::pyro1::State& state, ::Demo::pyro1::Inputs& in) :
 		BoardRead_out{ { state.Board.In } },
 		Latch_in{ { { in.Seq.Igniter.Fire } }, state.Board.In.Continuity },
 		Latch_out{ { state.Igniter.Continuity, state.Igniter.Fired } },
@@ -257,33 +257,33 @@ inline void RunBoardWrite(const Views& views, [[maybe_unused]] Memory& memory, c
 ```cpp
 struct Node
 {
-	using state_t = ::Demo::Pyro1::State;
-	using inputs_t = ::Demo::Pyro1::Inputs;
-	using memory_t = ::Demo::Pyro1::Memory;
-	using views_t = ::Demo::Pyro1::Views;
+	using state_t = ::Demo::pyro1::State;
+	using inputs_t = ::Demo::pyro1::Inputs;
+	using memory_t = ::Demo::pyro1::Memory;
+	using views_t = ::Demo::pyro1::Views;
 	static constexpr const char* NAME = "pyro1";
-	static constexpr size_t INDEX = ::Demo::Pyro1::INDEX;
+	static constexpr size_t INDEX = ::Demo::pyro1::INDEX;
 	static constexpr Control::nano_t PERIOD = 20000000;
 	static constexpr double RATE = static_cast<double>(Control::SECOND) / PERIOD;
 	static constexpr bool CONSOLE = true;
 	static constexpr std::span<const Control::service_t> SERVICES = ::Demo::SERVICES;
-	static constexpr std::span<const size_t> LISTENS = ::Demo::Pyro1::LISTENS;
-	static constexpr std::span<const size_t> SENDS = ::Demo::Pyro1::SENDS;
+	static constexpr std::span<const size_t> LISTENS = ::Demo::pyro1::LISTENS;
+	static constexpr std::span<const size_t> SENDS = ::Demo::pyro1::SENDS;
 
-	static void Init(const ::Demo::Pyro1::Views& views, ::Demo::Pyro1::Memory& memory)
+	static void Init(const ::Demo::pyro1::Views& views, ::Demo::pyro1::Memory& memory)
 	{
-		::Demo::Pyro1::InitBoardWrite(views, memory);
+		::Demo::pyro1::InitBoardWrite(views, memory);
 	}
 
 	// … Receive
 
-	static void Run(const ::Demo::Pyro1::Views& views, ::Demo::Pyro1::Memory& memory, const Control::nano_t now)
+	static void Run(const ::Demo::pyro1::Views& views, ::Demo::pyro1::Memory& memory, const Control::nano_t now)
 	{
 		Control::cycle_t cycle = { now, PERIOD };
-		::Demo::Pyro1::Seq::Run(views.Seq_in, views.Seq_out, now);
-		::Demo::Pyro1::RunBoardRead(views, memory, cycle);
-		::Demo::Pyro1::RunLatch(views, memory, cycle);
-		::Demo::Pyro1::RunBoardWrite(views, memory, cycle);
+		::Demo::pyro1::Seq::Run(views.Seq_in, views.Seq_out, now);
+		::Demo::pyro1::RunBoardRead(views, memory, cycle);
+		::Demo::pyro1::RunLatch(views, memory, cycle);
+		::Demo::pyro1::RunBoardWrite(views, memory, cycle);
 	}
 
 	// … Send
@@ -292,7 +292,7 @@ struct Node
 
 ## Where they run: `src_demo/runtime/Node.h`
 
-This part is hand-written, not generated. `Control::Node<Demo::Pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:
+This part is hand-written, not generated. `Control::Node<Demo::pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:
 
 ```cpp
 explicit Node(T_transport& transport, T_links& links = NO_LINKS) :

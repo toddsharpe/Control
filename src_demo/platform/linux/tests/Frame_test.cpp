@@ -49,7 +49,7 @@ namespace
 
 void FrameTests()
 {
-	using Data = Check::Alpha1::Alpha_to_Beta;
+	using Data = Check::alpha1::Alpha_to_Beta;
 
 	/*
 	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field.
@@ -62,12 +62,12 @@ void FrameTests()
 	/*
 	 * Step 2: Lay the header out as Nighthawk's telemetry does, a fragment of the schema per frame in turn.
 	 */
-	Check::Alpha1::State state{};
-	Check::Alpha1::Inputs in{};
-	const Check::Alpha1::Views views{ state, in };
+	Check::alpha1::State state{};
+	Check::alpha1::Inputs in{};
+	const Check::alpha1::Views views{ state, in };
 	uint8_t frame[Data::SIZE];
 	const uint64_t sequence = Data::SPEC.fragments + 1;
-	Check::Alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0x0102030405060708LL, sequence);
+	Check::alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0x0102030405060708LL, sequence);
 
 	const uint16_t index = sequence % Data::SPEC.fragments;
 	AssertEqual(frame[0], 0);
@@ -103,7 +103,7 @@ void FrameTests()
 	state.All.Pose.Tally = 42u;
 	state.Pairs[1].Count = -6;
 	in.Seq.Lamps[1] = 9;
-	Check::Alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0, 0);
+	Check::alpha1::PackAlpha_to_Beta(frame, views.Alpha_to_Beta_in, 0, 0);
 
 	Check::Message::Alpha_to_Beta::Payload payload{};
 	AssertEqual(Control::Get(&frame[Control::HEADER_SIZE], payload), Data::SIZE - Control::HEADER_SIZE);
@@ -119,29 +119,29 @@ void FrameTests()
 	/*
 	 * Step 5: Send one frame per telemetry whatever node sends it, so alpha1's and beta1's Health share a schema and only their names tell them apart.
 	 */
-	static_assert(std::is_base_of_v<Check::Message::Health, Check::Alpha1::Health> && std::is_base_of_v<Check::Message::Health, Check::Beta1::Health>);
-	Assert(Check::Alpha1::Health::SPEC.hash == Check::Beta1::Health::SPEC.hash);
-	Assert(Check::Alpha1::Health::SPEC.node != Check::Beta1::Health::SPEC.node);
+	static_assert(std::is_base_of_v<Check::Message::Health, Check::alpha1::Health> && std::is_base_of_v<Check::Message::Health, Check::beta1::Health>);
+	Assert(Check::alpha1::Health::SPEC.hash == Check::beta1::Health::SPEC.hash);
+	Assert(Check::alpha1::Health::SPEC.node != Check::beta1::Health::SPEC.node);
 
 	/*
 	 * Step 6: Inflate every message's schema stream back to its text, as decode.py will.
 	 */
-	schema_inflates<Check::Alpha1::Alpha_to_Beta>();
-	schema_inflates<Check::Alpha1::AlphaTelemetry>();
-	schema_inflates<Check::Alpha1::Health>();
-	schema_inflates<Check::Beta1::Beta_to_Alpha>();
-	schema_inflates<Check::Beta1::BetaTelemetry>();
-	schema_inflates<Check::Beta1::Health>();
-	schema_inflates<Demo::Fc1::Fc_to_Pyro>();
-	schema_inflates<Demo::Fc1::FcTelemetry>();
-	schema_inflates<Demo::Pyro1::Pyro_to_Fc>();
-	schema_inflates<Demo::Pyro1::PyroTelemetry>();
+	schema_inflates<Check::alpha1::Alpha_to_Beta>();
+	schema_inflates<Check::alpha1::AlphaTelemetry>();
+	schema_inflates<Check::alpha1::Health>();
+	schema_inflates<Check::beta1::Beta_to_Alpha>();
+	schema_inflates<Check::beta1::BetaTelemetry>();
+	schema_inflates<Check::beta1::Health>();
+	schema_inflates<Demo::fc1::Fc_to_Pyro>();
+	schema_inflates<Demo::fc1::FcTelemetry>();
+	schema_inflates<Demo::pyro1::Pyro_to_Fc>();
+	schema_inflates<Demo::pyro1::PyroTelemetry>();
 
 	/*
 	 * Step 7: Carry a device list's devices where a frame includes it: alpha's and beta's telemetry each start with Receipts'.
 	 */
-	const std::string alpha = Check::Alpha1::AlphaTelemetry::SCHEMA_TEXT;
-	const std::string beta = Check::Beta1::BetaTelemetry::SCHEMA_TEXT;
+	const std::string alpha = Check::alpha1::AlphaTelemetry::SCHEMA_TEXT;
+	const std::string beta = Check::beta1::BetaTelemetry::SCHEMA_TEXT;
 	Assert(alpha.find(";u32:Rx.Rejected;bool:All.B;") != std::string::npos);
 	Assert(beta.find(";u32:Rx.Rejected;u32:Count;") != std::string::npos);
 }

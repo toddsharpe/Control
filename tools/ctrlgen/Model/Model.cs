@@ -144,9 +144,6 @@ public sealed class Node
 	//The physical node a task runs beside, or null for a physical node.
 	public Node Host { get; init; }
 
-	//A name in PascalCase, its first letter capitalized, as a generated namespace is.
-	public static string Pascal(string name) => char.ToUpperInvariant(name[0]) + name[1..];
-
 	//The folder the node's generated files go in: its name, and a task's its task's name in its host's, as fc1/FcCtrl.
 	public string Path => Host == null ? Name : $"{Host.Name}/{Definition.Name}";
 
