@@ -46,6 +46,13 @@ namespace Control::Platform
 	void SleepUntil(const nano_t desired);
 
 	/**
+	 * Waits until a time without yielding the core, polling the clock, for a node on a core of its own; returns at once when it has passed, and early when the platform asks the run to stop.
+	 *
+	 * @param desired The time to wait for.
+	 */
+	void SpinUntil(const nano_t desired);
+
+	/**
 	 * Checks whether the platform has asked the run to stop, as Ctrl-C does on Linux.
 	 *
 	 * @return true once a stop was asked for.

@@ -255,6 +255,8 @@ public sealed class Reader
 			if (text != "false")
 				node.Console = new ConsoleDecl(text == "true" ? null : text, At(console));
 		}
+		if (p.TryGetValue("isolated", out YamlNode isolated))
+			node.Isolated = Flag(isolated, "isolated");
 		if (p.TryGetValue("commands", out YamlNode commands))
 			node.Commands.AddRange(Names(Kinds.Commands, new[] { commands }, "the commands block the node takes, one at most"));
 		if (p.TryGetValue("tasks", out YamlNode tasks))

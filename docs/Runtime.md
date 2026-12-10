@@ -16,7 +16,7 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Console.h` | the console frame, `PackConsole`, `IsConsole` and `SendConsole`, which sends what the platform's console took |
 | `Field.h` | `field_t`, which the field tables are made of, an enum field's naming its ordinal through `OrdinalName` and the enum's `to_str`, and `Format`, which prints a field by its table entry |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses, a struct as `{a,b}` |
-| `Platform.h` | what a platform defines: `Init`, `Write`, `ReadConsole`, which gives what the console took since last asked or nothing where it is a terminal, `GetTime`, `SleepUntil` and `Stopping` |
+| `Platform.h` | what a platform defines: `Init`, `Write`, `ReadConsole`, which gives what the console took since last asked or nothing where it is a terminal, `GetTime`, `SleepUntil`, `SpinUntil`, which waits without yielding the core, and `Stopping` |
 | `Service.h` | `service_t`, a service's name, address and port, whether it is shared memory and its longest frame, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
 | `Split.h` | `Split`, a `Transport` that sends each frame through one of two links as its service says, shared memory or sockets, and takes frames from both |
@@ -24,7 +24,7 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `NodeList.h` | `NodeList`, a model's nodes as one type, which code generic over every node can walk |
 | `TripleBuffer.h` | the `TripleBuffer` concept, which each platform's triple buffer meets, `Copy`, which copies a field into or out of a slot, an array element by element, `stamped_t`, a share's slot, its devices and when they were published, and `Taken`, which counts a slot in |
 | `Task.h` | `Task<t_task, T_links>`, which runs a generated task a cycle at a time on its node's links, and `TaskList`, a node's tasks as one type, which a platform's `main` walks |
-| `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, skipping the periods an overrun ran into, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
+| `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, spinning until it for an isolated node and sleeping for any other, skipping the periods an overrun ran into, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
 
 ## Concepts, not base classes
 
@@ -105,7 +105,9 @@ Every physical node holds three fields the runtime writes, which a telemetry car
 | `cycle.max_cycle_time` | `i64` | the longest a cycle has taken, from its wakeup until its sends and publishes were done |
 
 `Pace` runs each cycle at its wakeup quantized to the period, so every runner on a host
-shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late. It times
+shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late. It spins
+until each cycle is due for a node whose `ISOLATED` is true ([Model.md](Model.md#isolated-nodes)) and sleeps for any
+other runner. It times
 each cycle from its wakeup and hands the time to the node's `Took`, which keeps the longest. A simulation never
 waits, so it leaves `cycle.max_cycle_time` 0, and cycles every period, so it skips none. A task keeps no figures,
 since it sends no telemetry of its own.

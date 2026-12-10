@@ -23,6 +23,10 @@
       ],
       "description": "true to send its console on the Telemetry service, or the service it goes on, to whatever outside the model listens."
     },
+    "isolated": {
+      "type": "boolean",
+      "description": "true to spin until each cycle is due, for a node on a core of its own; false, the default, to sleep until then and yield the core."
+    },
     "commands": {
       "type": "string",
       "description": "The commands block it takes, by name."

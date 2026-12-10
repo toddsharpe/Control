@@ -34,6 +34,25 @@ namespace
 			took[told++] = duration;
 		}
 	};
+
+	/**
+	 * A runner the loop spins for, as it does an isolated node, keeping the time of each cycle and when it woke for it.
+	 */
+	struct Spinner
+	{
+		static constexpr Control::nano_t PERIOD = 2 * Control::MILLISECOND;
+		static constexpr bool ISOLATED = true;
+
+		Control::nano_t times[16] = {};
+		Control::nano_t woke[16] = {};
+		size_t cycles = 0;
+
+		void Cycle(const Control::nano_t now)
+		{
+			woke[cycles] = Control::Platform::GetTime();
+			times[cycles++] = now;
+		}
+	};
 }
 
 void RunTests()
@@ -70,4 +89,21 @@ void RunTests()
 	AssertEqual(ran, alpha.Cycles());
 	AssertEqual(alpha.Inputs().cycle.control_time % check::alpha1::Node::PERIOD, 0);
 	Assert(alpha.Inputs().cycle.max_cycle_time > 0);
+
+	/*
+	 * Step 3: Spin until a time without yielding the core, never returning before it, and pace an isolated runner so, each cycle on the same grid once it is due; alpha's file makes it isolated and beta's leaves it sleeping.
+	 */
+	static_assert(check::alpha1::Node::ISOLATED && !check::beta1::Node::ISOLATED && decltype(alpha)::ISOLATED);
+	const Control::nano_t due = Control::Platform::GetTime() + Control::MILLISECOND;
+	Control::Platform::SpinUntil(due);
+	Assert(Control::Platform::GetTime() >= due);
+	Spinner spinner;
+	const uint64_t spun = Control::Pace(spinner, Control::Platform::GetTime(), 6 * Spinner::PERIOD);
+	AssertEqual(spun, spinner.cycles);
+	Assert(spinner.cycles >= 4);
+	for (size_t k = 0; k < spinner.cycles; k++)
+	{
+		AssertEqual(spinner.times[k] % Spinner::PERIOD, 0);
+		Assert(spinner.woke[k] >= spinner.times[k]);
+	}
 }

@@ -26,7 +26,7 @@ public sealed partial class Analyzer
 				continue;
 			}
 
-			NodeDefinition definition = new() { Name = d.Name, Location = d.Location, Task = d.Task, Period = Period(d.Period, $"{(d.Task ? "task" : "node")} {d.Name}'s period", d.Location) };
+			NodeDefinition definition = new() { Name = d.Name, Location = d.Location, Task = d.Task, Isolated = d.Isolated, Period = Period(d.Period, $"{(d.Task ? "task" : "node")} {d.Name}'s period", d.Location) };
 			_declared[definition] = d;
 			_model.Definitions.Add(definition);
 		}

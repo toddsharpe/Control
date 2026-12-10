@@ -266,6 +266,7 @@ struct Node
 	static constexpr Control::nano_t PERIOD = 20000000;
 	static constexpr double RATE = static_cast<double>(Control::SECOND) / PERIOD;
 	static constexpr bool CONSOLE = true;
+	static constexpr bool ISOLATED = false;
 	static constexpr std::span<const Control::service_t> SERVICES = ::demo::SERVICES;
 	static constexpr std::span<const size_t> LISTENS = ::demo::pyro1::LISTENS;
 	static constexpr std::span<const size_t> SENDS = ::demo::pyro1::SENDS;

@@ -62,6 +62,11 @@ namespace Control
 		static constexpr nano_t PERIOD = T_node::PERIOD;
 
 		/**
+		 * Whether the loop running the node spins until each cycle is due, on a core of its own, rather than sleeping.
+		 */
+		static constexpr bool ISOLATED = T_node::ISOLATED;
+
+		/**
 		 * Starts every field, and what each calc keeps, at its default, then runs each calc instance's Init in the node's order on the views bound to its fields as the program compiled.
 		 *
 		 * @param transport The node's link.

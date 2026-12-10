@@ -3,6 +3,8 @@ name: alpha
 imports:
   - services_svc
 period: 10_000_000
+# Isolated, so its exe spins until each cycle is due rather than sleeping, as a node pinned to a core of its own would.
+isolated: true
 console: true
 commands: alpha_commands
 telemetry:

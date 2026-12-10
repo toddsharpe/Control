@@ -80,6 +80,18 @@ void Control::Platform::SleepUntil(const nano_t desired)
 	clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &wake, nullptr);
 }
 
+void Control::Platform::SpinUntil(const nano_t desired)
+{
+	while (GetTime() < desired && !Stopping())
+	{
+#if defined(__x86_64__) || defined(__i386__)
+		__builtin_ia32_pause();
+#elif defined(__aarch64__) || defined(__arm__)
+		asm volatile("yield");
+#endif
+	}
+}
+
 bool Control::Platform::Stopping()
 {
 	return stopping != 0;

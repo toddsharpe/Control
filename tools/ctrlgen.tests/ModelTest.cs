@@ -31,6 +31,19 @@ public class ModelTest
 	}
 
 	[TestMethod]
+	public void AnIsolatedNodeSpinsUntilEachCycleIsDueAndAnyOtherSleeps()
+	{
+		GeneratorResult result = Harness.Clean(Harness.Model("isolated: true\n", "isolated: false\n"));
+		Assert.IsTrue(result.Model.Find("a1").Definition.Isolated);
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr bool ISOLATED = true;");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "static constexpr bool ISOLATED = false;");
+		StringAssert.Contains(result.Files["t/model.json"], "\"isolated\": true");
+		StringAssert.Contains(Harness.Clean(Harness.Model()).Files["t/a1/Node.h"], "static constexpr bool ISOLATED = false;");
+		Harness.Fails("isolated is true or false, not 'yes'", Harness.Model("isolated: yes\n"));
+		Harness.Fails("'isolated' is not one of a task's properties", Harness.Model("tasks: [Fast]\n", ("Fast_task.yaml", "name: Fast\nperiod: 1_000_000\nisolated: true\n")));
+	}
+
+	[TestMethod]
 	public void EachPhysicalNodeKeepsItsCycleFiguresWhichTheRuntimeWritesThroughAViewOfItsOwn()
 	{
 		string[] figures = { "cycle.control_time", "cycle.skipped_cycles", "cycle.max_cycle_time" };

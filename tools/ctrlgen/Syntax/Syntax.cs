@@ -142,6 +142,9 @@ public sealed class NodeDecl : ListsDecl
 	public List<NameRef> Tasks { get; } = new();
 
 	public ConsoleDecl Console { get; set; }
+
+	//Whether the loop running the node spins until each cycle is due rather than sleeping.
+	public bool Isolated { get; set; }
 }
 
 //One of a manifest entry's services, <Name>: <Service>: the service a telemetry, share or commands block its physical nodes use goes on for them.

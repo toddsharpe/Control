@@ -776,6 +776,23 @@ A node whose file says `console: true` sends what its console is written, a mach
   in a node's own exe, which `NodeMain` asks for when the node has a console. A whole flight in one process keeps
   none, so its transcript is the terminal's alone.
 
+## Isolated nodes
+
+```yaml
+# src_demo/platform/linux/tests/configs/nodes/alpha/alpha_node.yaml
+period: 10_000_000
+isolated: true
+```
+
+A node whose file says `isolated: true` spins until each cycle is due: its loop polls the clock without giving up
+the core, for a node pinned to a core of its own, so it wakes when the cycle is due rather than when the kernel next
+schedules it. `isolated: false`, or none, sleeps until then and hands the core to the kernel, as Linux's
+`clock_nanosleep` does.
+- **The generated `Node`** says which as `ISOLATED`, and `Pace` waits with `Platform::SpinUntil` or
+  `Platform::SleepUntil` by it.
+- **A task's file** takes no `isolated`, and a thread running a task sleeps. A simulation never waits, so it ignores
+  the flag.
+
 ## Commands
 
 ```yaml

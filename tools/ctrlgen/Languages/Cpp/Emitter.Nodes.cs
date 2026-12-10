@@ -613,6 +613,7 @@ internal sealed partial class Emitter
 			type.Add(type.Constant(h.Size, "INDEX", names.Of(node, "INDEX")));
 			Clock(type, node);
 			type.Add(type.Constant("bool", "CONSOLE", node.ConsoleService != null ? "true" : "false"));
+			type.Add(type.Constant("bool", "ISOLATED", node.Definition.Isolated ? "true" : "false"));
 			type.Add(type.Constant(h.Span(h.Service), "SERVICES", names.Model("SERVICES")));
 			type.Add(type.Constant(h.Span(h.Size), "LISTENS", names.Of(node, "LISTENS")));
 			type.Add(type.Constant(h.Span(h.Size), "SENDS", names.Of(node, "SENDS")));

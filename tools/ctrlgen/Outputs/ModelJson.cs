@@ -38,6 +38,7 @@ public static class ModelJson
 				["definition"] = node.Definition.Name,
 				["index"] = node.Index,
 				["period"] = node.Period,
+				["isolated"] = node.Definition.Isolated,
 				["listens"] = Strings(node.Listens.Select(i => i.Name)),
 				["command_service"] = node.CommandService?.Name,
 				["console_service"] = node.ConsoleService?.Name,

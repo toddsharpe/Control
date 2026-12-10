@@ -116,7 +116,10 @@ public sealed class NodeDefinition
 	//A cycle of each of its physical nodes or tasks, in nanoseconds, or 0 once its error is reported.
 	public long Period { get; init; }
 
-	//The enums the definition declares, which a field names as <Node>.<Enum>, as Motor.Drive_State.
+	//Whether the loop running each physical node spins until each cycle is due, on a core of its own, rather than sleeping.
+	public bool Isolated { get; init; }
+
+	//The enums the definition declares, which a field names as <node>.<Enum>, as motor.drive_State.
 	public List<EnumType> Enums { get; } = new();
 
 	//Each physical node of a node, or each task beside one of its host's.

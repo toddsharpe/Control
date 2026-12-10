@@ -8,7 +8,7 @@
 namespace Control
 {
 	/**
-	 * Runs a node or task at its period on the platform's clock from a start until the platform asks it to stop or the duration passes: each cycle runs at its wakeup quantized to the period, so every runner on a host shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late; a node is told how long each cycle took from its wakeup, and a thread a platform gives a task runs one.
+	 * Runs a node or task at its period on the platform's clock from a start until the platform asks it to stop or the duration passes: each cycle runs at its wakeup quantized to the period, so every runner on a host shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late; an isolated node spins until each cycle is due and any other runner sleeps; a node is told how long each cycle took from its wakeup, and a thread a platform gives a task runs one.
 	 *
 	 * @param runner The node or task.
 	 * @param start When to wake first, its first cycle running at the period that falls in.
@@ -23,7 +23,10 @@ namespace Control
 		nano_t next = start;
 		while (!Platform::Stopping())
 		{
-			Platform::SleepUntil(next);
+			if constexpr (requires { requires T_runner::ISOLATED; })
+				Platform::SpinUntil(next);
+			else
+				Platform::SleepUntil(next);
 			//A signal can end the wait early, as Ctrl-C does before the loop sees it.
 			const nano_t woke = Platform::GetTime();
 			if (woke < next)
