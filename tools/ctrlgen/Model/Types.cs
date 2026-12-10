@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace Ctrlgen;
 
-//The primitive types a field holds, in the order Nighthawk's TypeCodes number them.
+//The primitive types a field holds, in the order their TypeCodes number them.
 public enum Primitive
 {
 	Bool,
@@ -70,7 +70,7 @@ public sealed class EnumType
 
 	public Location Location { get; }
 
-	//The enum's name in a schema: the model's alone, as Nighthawk's are, and a node's qualified by it so two never share one.
+	//The enum's name in a schema: the model's alone, and a node's qualified by it so two never share one.
 	public string SchemaName => Owner == null ? Name : $"{Owner.Name}.{Name}";
 }
 

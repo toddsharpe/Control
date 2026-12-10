@@ -402,7 +402,7 @@ each frame names it in its schema.
 - **A machine's** states, commands and phases are its node's enums `<Machine>_State`,
   `<Machine>_Command` and `<Machine>_Phase`.
 - **On the wire** an enum travels as its u32 ordinal, in a frame or a command, and the schema spells its members,
-  as Nighthawk's does, so a decoder names every value. A command's ordinal that no member has is refused.
+  so a decoder names every value. A command's ordinal that no member has is refused.
 - **In a trigger** an enum, like a bool, compares only by `==` or `!=`: its members have no order.
 - **In C++** it is an `enum class` of `uint32_t` in its owner's namespace, and a `to_str()` naming a value from a constexpr table of its members' names.
 
@@ -690,7 +690,7 @@ manifest line may name in its place, optional `gates` and its `devices`.
   sender's frames brings it; a frame cannot carry both a field and a member of it.
 - **A device list** holds devices several frames carry, in a `<Name>_devices.yaml` of its own, its `name` and
   `devices`, as a frame writes them. An entry `- include: <Name>` in a telemetry's, share's or list's `devices`
-  puts the list's devices there, in its order, as each of Nighthawk's General frames starts with Platform's. A list
+  puts the list's devices there, in its order. A list
   may include another, but not itself through any number of others, and a device it brings counts as written where
   it is included, so the frame's schema and hash are what writing them out would give, and one written twice is an
   error. Each device is typed by its own file's imports, so a frame including a list need not import what the list
@@ -765,7 +765,7 @@ console: true
 ```
 
 A node whose file says `console: true` sends what its console is written, a machine's trace or a calc's
-`Control::PrintText`, as Nighthawk's console frame, for whatever listens outside the model, as a board with no terminal sends its printf
+`Control::PrintText`, as a console frame, for whatever listens outside the model, as a board with no terminal sends its printf
 ([Frames.md](Frames.md#the-console-frame)).
 - **It goes** on the service named `Telemetry` unless `console: <Service>` names another, as the demo's pyro board
   names `telem_general`. No node of the model takes it; `tools/decode.py` shows each line after the sender's name,

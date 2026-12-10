@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Ctrlgen.Tests;
 
-//The frame format is Nighthawk's telemetry: these pin the schema text, its hash and stream, and the command CRC to what decode.py and zlib compute.
+//These pin the schema text, its hash and stream, and the command CRC to what decode.py and zlib compute.
 [TestClass]
 public class SchemaTest
 {

@@ -2,7 +2,7 @@ using System.Text;
 
 namespace Ctrlgen;
 
-//Builds source text a line at a time, indenting with tabs as Nighthawk does; any language with braces and block comments lays its code out with it.
+//Builds source text a line at a time, indenting with tabs; any language with braces and block comments lays its code out with it.
 public sealed class CodeWriter
 {
 	private readonly StringBuilder _text = new();

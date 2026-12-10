@@ -1,6 +1,6 @@
 # Frames
 
-Three frames travel, all Nighthawk's, all integers little-endian.
+Three frames travel, all integers little-endian.
 
 ## The telemetry frame, for every message
 
@@ -35,7 +35,7 @@ Shares between nodes and telemetry are the same frame, so one decoder reads them
   a message it expects; a frame from a node built from a different model carries a different hash, and is
   refused and counted in `Rx.Rejected`.
 
-[tools/decode.py](../tools/decode.py) is Nighthawk's decoder. It joins a service's multicast group, or binds a
+[tools/decode.py](../tools/decode.py) decodes them. It joins a service's multicast group, or binds a
 unicast one, and by default listens on the demo's `telem_general` service.
 
 ## Where frames go
@@ -68,7 +68,7 @@ Each receiver hears a service on a socket of its own, and sorts what comes in on
 | 20 | 16 | the file name, `console`, zero-padded |
 | 36 | 1387 | the text, zero-padded to the frame's end |
 
-A frame is always 1423 bytes, Nighthawk's largest telemetry frame, so a node sends what its console took in a cycle
+A console frame is always 1423 bytes, whatever its text, so a node sends what its console took in a cycle
 as one frame and a receiver trims the padding. [tools/decode.py](../tools/decode.py) prints each one it hears as
 `console pyro1: ...`; no node of the model takes it.
 

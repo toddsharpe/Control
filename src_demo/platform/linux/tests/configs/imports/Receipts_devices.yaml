@@ -1,4 +1,4 @@
-# What every node's telemetry starts with, as each of Nighthawk's General frames starts with Platform's: the frames it turned away.
+# What every node's telemetry starts with: the frames it turned away.
 name: Receipts
 devices:
   - { name: Rx.Rejected, type: u32 }

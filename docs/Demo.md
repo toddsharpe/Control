@@ -51,8 +51,7 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 - **Ignition:** the count's end tells fc to light the engine, while the pad's link is heard: fc goes to Ignition, and
   pyro fires the igniter. The engine lights when pyro reports it fired; if it does not light in three seconds, the
   `Flight` machine's timeout aborts.
-- **The pyro board's hardware:** pyro1 reads its board first each cycle and drives it last, as Nighthawk's
-  `flight_read` and `flight_write` do. `BoardRead` fills a `BoardInputs` (the pyro bus's volts and the volts across
+- **The pyro board's hardware:** pyro1 reads its board first each cycle and drives it last. `BoardRead` fills a `BoardInputs` (the pyro bus's volts and the volts across
   the igniter) from the board's `Read`, and `BoardWrite`, a sink that writes no field, hands a `BoardOutputs` (the
   arming relay and the igniter's switch) built from the `Seq` machine's outputs to its `Write`. Linux's pyro board, [src_demo/platform/linux/boards/pyro/Board.cpp](../src_demo/platform/linux/boards/pyro/Board.cpp), simulates both: the bus
   sags while the igniter draws, and the bridge wire burns through after 100 ms, so continuity reads open after.

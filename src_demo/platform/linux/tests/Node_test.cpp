@@ -186,7 +186,7 @@ void NodeTests()
 	}
 
 	/*
-	 * Step 12: Send what a node's console took, once its exe keeps a copy, as Nighthawk's console frame, for whatever listens outside the model: the ground, which listens on its service for its shares, leaves it, and beta, which does not listen there, counts it.
+	 * Step 12: Send what a node's console took, once its exe keeps a copy, as a console frame, for whatever listens outside the model: the ground, which listens on its service for its shares, leaves it, and beta, which does not listen there, counts it.
 	 */
 	{
 		static bus_t heard;

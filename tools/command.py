@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Send a node commands: Nighthawk's command frame, one per datagram, typed and addressed by the model ctrlgen resolved.
+"""Send a node commands: a command frame per datagram, typed and addressed by the model ctrlgen resolved.
 
   python3 tools/command.py fc1 Cmd.Arm=1                     the demo's flight computer armed
   python3 tools/command.py fc1 Cmd.Delay=1.5 Cmd.Arm=true    two datagrams, in the order given
@@ -25,7 +25,7 @@ import zlib
 FRAME_COMMAND = 2
 NODE_LEN = 7
 
-# How each TypeCode packs, in Nighthawk's order; a value narrower than eight bytes leaves the rest zero.
+# How each TypeCode packs; a value narrower than eight bytes leaves the rest zero.
 FORMATS = ["<?", "<B", "<H", "<I", "<Q", "<b", "<h", "<i", "<q", "<f", "<d"]
 
 

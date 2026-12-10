@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Ctrlgen.Tests;
 
-//Where and when a frame goes: a struct's members as devices of their own, a phase into each period and gates, a telemetry's own service, which no node of the model hears, a service's frame limit, and a node's console as Nighthawk's console frames.
+//Where and when a frame goes: a struct's members as devices of their own, a phase into each period and gates, a telemetry's own service, which no node of the model hears, a service's frame limit, and a node's console as console frames.
 [TestClass]
 public class DeliveryTest
 {
@@ -91,7 +91,7 @@ public class DeliveryTest
 	}
 
 	[TestMethod]
-	public void ANodesConsoleGoesOutAsNighthawksConsoleFrameToNoNodeOfTheModel()
+	public void ANodesConsoleGoesOutAsAConsoleFrameToNoNodeOfTheModel()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("console: true\n"));
 		Node a1 = result.Model.Find("a1");

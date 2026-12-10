@@ -33,7 +33,7 @@ namespace Control
 	inline constexpr size_t COMMAND_SIZE = 32;
 
 	/**
-	 * The TypeCode a command frame gives a primitive, in Nighthawk's order; an enum travels as its u32 ordinal, as a field does.
+	 * The TypeCode a command frame gives a primitive; an enum travels as its u32 ordinal, as a field does.
 	 *
 	 * @tparam T The primitive or enum.
 	 *

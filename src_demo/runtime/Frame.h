@@ -10,7 +10,7 @@
 namespace Control
 {
 	/**
-	 * The first byte of every frame, which says what follows: Nighthawk's numbering.
+	 * The first byte of every frame, which says what follows.
 	 */
 	enum class frame_type_e : uint8_t
 	{

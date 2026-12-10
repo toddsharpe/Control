@@ -104,7 +104,7 @@ Every physical node holds three fields the runtime writes, which a telemetry car
 | `Cycle.SkippedCycles` | `u32` | the periods with no cycle since the first: at a 100 ms period, a cycle at 400 ms after one at 100 ms adds 2 |
 | `Cycle.MaxCycleTime` | `i64` | the longest a cycle has taken, from its wakeup until its sends and publishes were done |
 
-`Pace` runs each cycle at its wakeup quantized to the period, as Nighthawk's loop does, so every runner on a host
+`Pace` runs each cycle at its wakeup quantized to the period, so every runner on a host
 shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late. It times
 each cycle from its wakeup and hands the time to the node's `Took`, which keeps the longest. A simulation never
 waits, so it leaves `Cycle.MaxCycleTime` 0, and cycles every period, so it skips none. A task keeps no figures,

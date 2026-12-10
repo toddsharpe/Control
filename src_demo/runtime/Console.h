@@ -12,7 +12,7 @@
 namespace Control
 {
 	/**
-	 * A console frame's length whatever its text: Nighthawk's, a 36-byte header and one chunk of text zero-padded to its end.
+	 * A console frame's length whatever its text: a 36-byte header and one chunk of text zero-padded to its end.
 	 */
 	inline constexpr size_t CONSOLE_SIZE = 1423;
 
