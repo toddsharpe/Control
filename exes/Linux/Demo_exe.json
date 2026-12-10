@@ -1,8 +1,0 @@
-{
-	"Name": "Demo",
-	"Extends": "Linux/Base",
-	# Every node in one process: the in-process flight in sim, every calc's body, beside its file in calc or its node's calc folder, Linux's pyro board, and the platform's main.
-	"Sources": [ "sim/*.cpp", "calc/*.cpp", "nodes/fc/calc/*.cpp", "nodes/fcgnc/calc/*.cpp", "nodes/motor/calc/*.cpp", "nodes/pyro/calc/*.cpp", "platform/linux/boards/pyro/*.cpp", "platform/linux/Main.cpp" ],
-	"Defines": [ "CONTROL_PROGRAM=\"sim/Program.h\"" ],
-	"PreBuild": [ "$Bash: tools/scripts/generate.sh src_demo/Rocket_manifest.yaml Demo" ]
-}

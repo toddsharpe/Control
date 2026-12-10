@@ -1,6 +1,0 @@
-{
-	"Name": "Base",
-	"Extends": "Base",
-	# What the Linux platform defines beneath the runtime: its clock, console and stop, its UDP link and its shared-memory one.
-	"Sources": [ "platform/linux/Platform.cpp", "platform/linux/Udp.cpp", "platform/linux/Shared.cpp" ]
-}

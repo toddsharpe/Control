@@ -33,7 +33,6 @@ Where each mistake is caught:
 | A phase naming no calc instance and no flag anything reads | ctrlgen, with the nearest instance's name |
 | A manifest listing a node no file defines, or an override of a calc the node lacks | ctrlgen, with the nearest name |
 | A manifest naming a physical node, a name too long for a frame, or a node in no manifest | ctrlgen |
-| An exe recipe or the build's exe list out of step with the manifest | `./build.sh`, which rewrites them from it; `tools/manifest.py --check` reports it |
 | A trigger ordering an enum or a bool, or a node's enum hiding the model's | ctrlgen |
 | An enum command's ordinal that no member has | the receiver, which refuses it and counts it invalid |
 | A frame past the MTU or its service's `max`, a console frame among them | ctrlgen |

@@ -539,9 +539,8 @@ many of it the vehicle has.
   reported at that line, once for all its physical nodes unless it names the one it is about. A node in no
   manifest is an error.
 - **An exe per physical node:** ctrlgen writes each a `<namespace>/<node>/Program.h` naming it as the program's
-  node, and `tools/manifest.py` writes each a UBuild recipe, `exes/Linux/<Vehicle>/<node>_exe.json`, naming that
-  header, and lists them in the vehicle's project in `Env_build.json`. `./build.sh` runs both before UBuild, so a
-  build builds an exe per physical node the manifest lists, each knowing which it is when it compiles.
+  node. The Makefile reads the vehicle's nodes from `model.json` and compiles each one's `NodeMain.cpp` naming that
+  header, so a build builds an exe per physical node the manifest lists, each knowing which it is when it compiles.
 
 ## Tasks
 
