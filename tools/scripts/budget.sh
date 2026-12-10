@@ -4,7 +4,7 @@
 #
 # Usage: tools/scripts/budget.sh <manifest, node, telemetry or share file, relative to the root or absolute>
 #
-# The Makefile runs it on the vehicle's manifest whenever the model changes.
+# The demo's Makefile runs it on the vehicle's manifest whenever the model changes.
 
 set -euo pipefail
 

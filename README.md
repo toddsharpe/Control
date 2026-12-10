@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 ```
-make -j                                # generate the models, then build the demo, the tests and an exe per node
+./build.sh                             # generate the models, then build the demo, the tests and an exe per node
 ./test.sh                              # ctrlgen's tests, the build, the C++ tests and the demo's flight
 build/exe/Linux/Demo/Demo              # fly the demo in one process, on simulated time
 tools/scripts/demo_udp.sh 8 --decode   # fly it as an exe per node over UDP, decode.py listening
@@ -371,4 +371,4 @@ See [docs/](docs/README.md) for the full model format, the generator, frames, st
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests and the golden list of everything it generates |
 | [tools/schemas/](tools/schemas) | a JSON Schema per kind of file, for an editor |
 | [tools/](tools) | `decode.py`, `command.py`, `golden.py`, and the scripts the build, demo and releases run |
-| [Makefile](Makefile) | the build: ctrlgen first, then the demo, the tests and an exe per node the manifest lists |
+| [src_demo/Makefile](src_demo/Makefile) | the demo's build: ctrlgen first, then the demo, the tests and an exe per node the manifest lists, into `build/` |

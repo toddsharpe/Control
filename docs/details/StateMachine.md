@@ -1,6 +1,6 @@
 # A state machine
 
-This page shows pyro1's `Seq` machine, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `make`, with its dox comments left out. [StateMachines.md](../StateMachines.md) has the rules.
+This page shows pyro1's `Seq` machine, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [StateMachines.md](../StateMachines.md) has the rules.
 
 ## The model
 

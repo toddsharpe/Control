@@ -1,40 +1,46 @@
 # Builds the demo: ctrlgen generates each model's C++ into build/gen as the first step, then the demo, the tests and an exe per node the vehicle's manifest lists compile, and the vehicle's link budget is checked.
 #
-# Usage: make [-j], make CXX=clang++, or make clean
+# Usage: ./build.sh at the top, which runs make -C src_demo -j; or make -C src_demo [-j], CXX=clang++ or clean
 
-SRC := src_demo
-OUT := build
+# Paths are relative to this folder, and what the build writes goes to the repository's build folder.
+ifneq ($(abspath $(dir $(lastword $(MAKEFILE_LIST)))),$(CURDIR))
+$(error run it from its folder: ./build.sh, or make -C src_demo)
+endif
+
+ROOT := ..
+OUT := $(ROOT)/build
 GEN := $(OUT)/gen
 OBJ := $(OUT)/obj
 EXE := $(OUT)/exe/Linux
+SCRIPTS := $(ROOT)/tools/scripts
 
-MANIFEST := $(SRC)/Rocket_manifest.yaml
+MANIFEST := Rocket_manifest.yaml
 VEHICLE := Rocket
-CHECK := $(SRC)/platform/linux/tests/configs/Check_manifest.yaml
+CHECK := platform/linux/tests/configs/Check_manifest.yaml
 
-CPPFLAGS := -I$(SRC) -I$(GEN) -MMD -MP
+CPPFLAGS := -I. -I$(GEN) -MMD -MP
 CXXFLAGS := -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
 
 .DELETE_ON_ERROR:
 .SECONDEXPANSION:
 .PHONY: all clean
 
-all: $(EXE)/Demo/Demo $(EXE)/Tests/Tests $(OUT)/budget/$(notdir $(MANIFEST:.yaml=.txt)) compile_commands.json
+all: $(EXE)/Demo/Demo $(EXE)/Tests/Tests $(OUT)/budget/$(MANIFEST:.yaml=.txt) $(ROOT)/compile_commands.json
 
 clean:
-	rm -rf $(GEN) $(OBJ) $(OUT)/exe $(OUT)/budget compile_commands.json
+	rm -rf $(GEN) $(OBJ) $(OUT)/exe $(OUT)/budget $(ROOT)/compile_commands.json
 
 # Generation: each model again whenever one of its files or ctrlgen's sources change; ctrlgen leaves an unchanged file's timestamp alone, so only what includes a changed header recompiles.
-CTRLGEN := $(shell find tools/ctrlgen tools/Directory.Build.props \( -name '*.cs' -o -name '*.csproj' -o -name '*.props' \))
+CTRLGEN := $(shell find $(ROOT)/tools/ctrlgen $(ROOT)/tools/Directory.Build.props \( -name '*.cs' -o -name '*.csproj' -o -name '*.props' \))
 CHECK_MODELS := $(shell find $(dir $(CHECK)) -name '*.yaml' -o -name '*.gen')
-DEMO_MODELS := $(filter-out $(CHECK_MODELS),$(shell find $(SRC) -name '*.yaml' -o -name '*.gen'))
+DEMO_MODELS := $(filter-out $(CHECK_MODELS),$(patsubst ./%,%,$(shell find . -name '*.yaml' -o -name '*.gen')))
 
 $(GEN)/demo.stamp: $(DEMO_MODELS) $(CTRLGEN)
-	tools/scripts/generate.sh $(MANIFEST) Demo
+	$(SCRIPTS)/generate.sh $(abspath $(MANIFEST)) Demo
 	@touch $@
 
 $(GEN)/check.stamp: $(CHECK_MODELS) $(CTRLGEN)
-	tools/scripts/generate.sh $(CHECK) Check
+	$(SCRIPTS)/generate.sh $(abspath $(CHECK)) Check
 	@touch $@
 
 # The vehicle's nodes, from the model.json ctrlgen writes; make generates both models to remake this file, then reads it, so nothing compiles before generation is done.
@@ -47,16 +53,16 @@ endif
 
 # The link budget of each service whose entry names a limit, which fails the build past it.
 $(OUT)/budget/%.txt: $(GEN)/demo.stamp
-	tools/scripts/budget.sh $(MANIFEST)
+	$(SCRIPTS)/budget.sh $(abspath $(MANIFEST))
 
 # Sources: the portable runtime and the Linux platform beneath every program, then each program's own.
-BASE := $(wildcard $(SRC)/runtime/*.cpp) $(addprefix $(SRC)/platform/linux/,Platform.cpp Udp.cpp Shared.cpp)
-CALCS := $(wildcard $(SRC)/calc/*.cpp $(SRC)/nodes/*/calc/*.cpp $(SRC)/platform/linux/boards/pyro/*.cpp)
-DEMO := $(BASE) $(CALCS) $(wildcard $(SRC)/sim/*.cpp) $(SRC)/platform/linux/Main.cpp
-TESTS := $(BASE) $(wildcard $(SRC)/platform/linux/tests/*.cpp $(SRC)/platform/linux/tests/configs/nodes/*/calc/*.cpp) $(SRC)/calc/Fresh.cpp
+BASE := $(wildcard runtime/*.cpp) $(addprefix platform/linux/,Platform.cpp Udp.cpp Shared.cpp)
+CALCS := $(wildcard calc/*.cpp nodes/*/calc/*.cpp platform/linux/boards/pyro/*.cpp)
+DEMO := $(BASE) $(CALCS) $(wildcard sim/*.cpp) platform/linux/Main.cpp
+TESTS := $(BASE) $(wildcard platform/linux/tests/*.cpp platform/linux/tests/configs/nodes/*/calc/*.cpp) calc/Fresh.cpp
 NODE := $(BASE) $(CALCS)
 
-objects = $(patsubst $(SRC)/%.cpp,$(OBJ)/$(1)/%.o,$(2))
+objects = $(patsubst %.cpp,$(OBJ)/$(1)/%.o,$(2))
 DEMO_OBJS := $(call objects,Demo,$(DEMO))
 TESTS_OBJS := $(call objects,Tests,$(TESTS))
 NODE_OBJS := $(call objects,$(VEHICLE),$(NODE))
@@ -91,19 +97,19 @@ $(compile)
 @printf '%s\n' '{ "directory": "$(CURDIR)", "file": "$<", "command": "$(call json,$(compile))" }' > $(@:.o=.json)
 endef
 
-$(OBJ)/Demo/%.o: $(SRC)/%.cpp
+$(OBJ)/Demo/%.o: %.cpp
 	$(build)
 
-$(OBJ)/Tests/%.o: $(SRC)/%.cpp
+$(OBJ)/Tests/%.o: %.cpp
 	$(build)
 
-$(OBJ)/$(VEHICLE)/%.o: $(SRC)/%.cpp
+$(OBJ)/$(VEHICLE)/%.o: %.cpp
 	$(build)
 
-$(OBJ)/$(VEHICLE)/%/NodeMain.o: $(SRC)/platform/linux/NodeMain.cpp
+$(OBJ)/$(VEHICLE)/%/NodeMain.o: platform/linux/NodeMain.cpp
 	$(build)
 
-compile_commands.json: $(OBJS)
+$(ROOT)/compile_commands.json: $(OBJS)
 	@{ echo '['; sed '$$!s/$$/,/' $(OBJS:.o=.json); echo ']'; } > $@
 
 -include $(OBJS:.o=.d)

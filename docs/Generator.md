@@ -46,7 +46,7 @@ radio, 239.255.47.4:47203, limit 9600 bit/s
   limit and exits 1. `limit: show` only reports.
 
 [tools/scripts/budget.sh](../tools/scripts/budget.sh) runs it on any of those files and keeps the report in
-`build/budget/<file>.txt`. The Makefile runs it on the manifest whenever the model changes, so a vehicle's build fails
+`build/budget/<file>.txt`. The demo's Makefile runs it on the manifest whenever the model changes, so a vehicle's build fails
 when one of its services is past its limit.
 
 ## One file alone
@@ -91,7 +91,7 @@ executable of about 5 MB that needs no .NET. Pushing a `v*` tag runs [release.ym
 which builds it for Linux x64 and arm64, macOS arm64 and Windows x64, checks each build generates the demo and the
 test model byte for byte, and publishes the archives, with their SHA-256 sums, as the tag's release; a pull request
 changing ctrlgen builds and checks them without releasing. [tools/scripts/generate.sh](../tools/scripts/generate.sh) builds it when its sources change and runs it as
-the Makefile's first step, before anything compiles. `make -j` generates two models at once, so the script holds a lock. A model with errors prints every one as
+the first step of the demo's Makefile, before anything compiles. `make -j` generates two models at once, so the script holds a lock. A model with errors prints every one as
 `file:line: error: ...` and writes nothing.
 
 ## The stages

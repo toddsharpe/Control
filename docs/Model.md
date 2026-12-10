@@ -539,7 +539,7 @@ many of it the vehicle has.
   reported at that line, once for all its physical nodes unless it names the one it is about. A node in no
   manifest is an error.
 - **An exe per physical node:** ctrlgen writes each a `<namespace>/<node>/Program.h` naming it as the program's
-  node. The Makefile reads the vehicle's nodes from `model.json` and compiles each one's `NodeMain.cpp` naming that
+  node. The demo's Makefile reads the vehicle's nodes from `model.json` and compiles each one's `NodeMain.cpp` naming that
   header, so a build builds an exe per physical node the manifest lists, each knowing which it is when it compiles.
 
 ## Tasks
