@@ -2,7 +2,7 @@ using System.Linq;
 
 namespace Ctrlgen.Tests;
 
-//A device list holds devices a telemetry, share or another list includes where it names it, so frames share a part, as each of Nighthawk's General frames starts with Platform's.
+//A device list holds devices a telemetry, share or another list includes where it names it, so frames share a part.
 [TestClass]
 public class DeviceListTest
 {

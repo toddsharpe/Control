@@ -53,7 +53,7 @@ A machine's file is one YAML mapping, its `name` and these properties:
 It generates `<Machine>_State`, `<Machine>_Command` (`NoCmd` first) and, with phases, `<Machine>_Phase` (`None`
 first). It also writes these fields into the node's `Inputs`:
 - `CurrentState`, `PreviousState`, `StateEntryTime`, `CurrentPhase`: `PreviousState` is the state the last
-  transition left, as Nighthawk's machines keep it, and the initial state until one is taken
+  transition left, and the initial state until one is taken
 - `Enabled.<name>` for each name any phase enables
 - `Tick`, `Pending`
 

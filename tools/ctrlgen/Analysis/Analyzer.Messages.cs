@@ -562,7 +562,7 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//Sends each node's console, when its file lists one, as Nighthawk's console frames, to whatever outside the model listens, so no node takes them.
+	//Sends each node's console, when its file lists one, as console frames, to whatever outside the model listens, so no node takes them.
 	private void Consoles()
 	{
 		foreach (Written w in _written)

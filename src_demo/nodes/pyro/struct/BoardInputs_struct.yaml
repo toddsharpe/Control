@@ -1,4 +1,4 @@
-# What the pyro board's hardware reads each cycle, which the board's own Read fills, as Nighthawk's BoardInputs is: the pyro bus's volts and the volts across the igniter.
+# What the pyro board's hardware reads each cycle, which the board's own Read fills: the pyro bus's volts and the volts across the igniter.
 name: BoardInputs
 members:
   - { name: Bus, type: f32, default: 7.4 }

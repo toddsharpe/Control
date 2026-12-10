@@ -7,7 +7,7 @@ using System.Text;
 
 namespace Ctrlgen;
 
-//The sizes of the frames that travel, laid out as Nighthawk's and read by decode.py.
+//The sizes of the frames that travel, as decode.py reads them.
 public static class Frame
 {
 	//The bytes of a header that carry the sender's name.
@@ -25,7 +25,7 @@ public static class Frame
 	//A command frame's length: a 24-byte header and an 8-byte value.
 	public const int CommandSize = 32;
 
-	//A console frame's length whatever its text: Nighthawk's, a 36-byte header and one chunk of text zero-padded to its end.
+	//A console frame's length whatever its text: a 36-byte header and one chunk of text zero-padded to its end.
 	public const int ConsoleSize = 1423;
 }
 
@@ -83,7 +83,7 @@ public static class Schema
 		return stream;
 	}
 
-	//The CRC-32 a command frame names its channel by: ISO-HDLC, zlib's and Nighthawk's.
+	//The CRC-32 a command frame names its channel by: ISO-HDLC, zlib's.
 	public static uint Crc32(string text)
 	{
 		uint crc = 0xFFFFFFFF;

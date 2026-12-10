@@ -60,7 +60,7 @@ void FrameTests()
 	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2 + 21 + 4 + 10);
 
 	/*
-	 * Step 2: Lay the header out as Nighthawk's telemetry does, a fragment of the schema per frame in turn.
+	 * Step 2: Lay the header out with a fragment of the schema per frame in turn.
 	 */
 	Check::Alpha1::State state{};
 	Check::Alpha1::Inputs in{};

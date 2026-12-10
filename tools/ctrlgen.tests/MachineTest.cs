@@ -24,7 +24,7 @@ public class MachineTest
 		string[] names = result.Model.Find("a1").Inputs.Select(i => i.Name).ToArray();
 		CollectionAssert.IsSubsetOf(new[] { "M.CurrentState", "M.PreviousState", "M.StateEntryTime", "M.CurrentPhase", "M.Enabled.A", "M.Enabled.nav", "M.Gear", "M.Tick", "M.Pending" }, names);
 
-		//A transition keeps the state it leaves, as Nighthawk's machines do; until one is taken it holds the initial state.
+		//A transition keeps the state it leaves; until one is taken it holds the initial state.
 		Field previous = result.Model.Find("a1").Find("M.PreviousState");
 		Assert.AreEqual(machine.States, previous.Type.Enum);
 		Assert.AreEqual(0, System.Convert.ToInt32(previous.Default.Elements[0]));

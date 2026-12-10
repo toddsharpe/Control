@@ -11,7 +11,7 @@ void CommandTests()
 	using Gain = Check::Alpha1::Command::Cmd_Gain;
 
 	/*
-	 * Step 1: Pack Nighthawk's command frame: type 2, the node, the stamp, the name's CRC-32, the TypeCode and the value.
+	 * Step 1: Pack the command frame: type 2, the node, the stamp, the name's CRC-32, the TypeCode and the value.
 	 */
 	uint8_t frame[Control::COMMAND_SIZE];
 	Control::PackCommand<Gain>(frame, 2.5f, 77);

@@ -3,8 +3,8 @@
 A vehicle's nodes described in YAML: the calcs each runs, the state machines that sequence them, the shares nodes
 send each other, the telemetry they send whatever listens and the commands they take. `ctrlgen` checks the whole vehicle
 at once and generates the C++ that holds and moves it, so a misspelt field or two nodes disagreeing on a type fails
-the build. Every frame is Nighthawk's, so [`tools/decode.py`](tools/decode.py) reads any of them from the schema
-it carries.
+the build. Every frame carries its schema, so [`tools/decode.py`](tools/decode.py) reads any of them from the
+frame alone.
 
 ## Overview
 

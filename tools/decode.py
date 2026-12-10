@@ -7,8 +7,8 @@ format: this program is told a port number and nothing else.
 
     decode.py [--group 239.255.47.2] [--port 47201] [--frames N] [--node fc]
 
-Every Control frame, telemetry and node-to-node alike, is Nighthawk's telemetry frame, so this is Nighthawk's
-decode.py, listening on a unicast address as well as a multicast group. Frame layout, all integers little-endian:
+Every Control frame, telemetry and node-to-node alike, is one telemetry frame, which this decodes from its
+schema alone, listening on a unicast address or a multicast group. Frame layout, all integers little-endian:
 
     0   u8        frame type, 0
     1   7 bytes   the sending node's name, zero-padded
@@ -19,7 +19,7 @@ decode.py, listening on a unicast address as well as a multicast group. Frame la
     36  16 bytes  one fragment of the DEFLATE'd schema text
     52            the payload: every device end to end, in schema order
 
-A node's console text comes as Nighthawk's console frame, type 1, 1423 bytes whatever its text, which this prints as it arrives:
+A node's console text comes as a console frame, type 1, 1423 bytes whatever its text, which this prints as it arrives:
 
     0   u8        frame type, 1
     1   7 bytes   the sending node's name, zero-padded

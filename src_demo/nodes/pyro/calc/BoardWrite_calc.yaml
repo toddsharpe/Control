@@ -1,4 +1,4 @@
-# Drives the board's hardware through the board's own Write with what the node decided, as Nighthawk's flight_write does: a sink, writing no field, whose code hands Write a BoardOutputs; a node runs it last, and its Init drives the board safe before the first cycle.
+# Drives the board's hardware through the board's own Write with what the node decided: a sink, writing no field, whose code hands Write a BoardOutputs; a node runs it last, and its Init drives the board safe before the first cycle.
 name: BoardWrite
 imports:
   - BoardOutputs_struct

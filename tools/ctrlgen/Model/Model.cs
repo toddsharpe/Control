@@ -663,7 +663,7 @@ public sealed class Machine : IStep
 
 	public Field CurrentState { get; set; }
 
-	//The state the last transition left, the initial state until one is taken, as Nighthawk's machines keep it.
+	//The state the last transition left, the initial state until one is taken.
 	public Field PreviousState { get; set; }
 
 	public Field StateEntryTime { get; set; }

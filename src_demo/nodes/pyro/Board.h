@@ -3,7 +3,7 @@
 #include "demo/Types.h"
 
 /**
- * The pyro board's hardware as its calcs reach it, as Nighthawk's flight_read and flight_write reach a board's, which each platform's boards/pyro defines: a simulated board on Linux, the board's drivers on the STM32H7.
+ * The pyro board's hardware as its calcs reach it, which each platform's boards/pyro defines: a simulated board on Linux, the board's drivers on the STM32H7.
  */
 namespace Demo::Board
 {

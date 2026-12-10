@@ -20,7 +20,7 @@ The platform owns `main`; a program owns only its model, its nodes' code, and a 
 
 ## The program header
 
-A build names the program's header with `-D CONTROL_PROGRAM="<header>"`, as Nighthawk's Linux tests name theirs,
+A build names the program's header with `-D CONTROL_PROGRAM="<header>"`,
 and the platform's `main` includes it. There are two kinds:
 
 | Header | Gives namespace `program` | Run by |
