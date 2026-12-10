@@ -29,7 +29,7 @@ states:
     phase: Live
     sequence:
       - { time: 0, set: { Drogue.Fire: true } }
-      - { time: 25, set: { Drogue.Fire: false } }
+      - { time: 500_000_000, set: { Drogue.Fire: false } }
 phases:
   Live:
     - watch
