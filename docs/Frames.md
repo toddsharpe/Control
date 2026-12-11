@@ -15,17 +15,20 @@ Shares between nodes and telemetry are the same frame, so one decoder reads them
 | 18 | 2 | the schema's fragment count |
 | 20 | 16 | the MD5 of the schema text |
 | 36 | 16 | one fragment of the schema's DEFLATE'd stream |
-| 52 | | the payload: each field end to end in schema order, no padding |
+| 52 | | the payload: each field end to end in schema order, no padding, its bools last, eight to a byte |
 
 - **The schema** declares each type the fields name, each after any it names, then each field as `type:name`:
 
   ```
-  e:[Init|Pad|Armed]:fc.flight_State;t:f32:meters;s:[f32:Pitch,f32:Yaw]:axes;fc.flight_State:flight.current_state;meters:nav.altitude;axes:nav.angle;f32[3]:imu.accel
+  e:[Init|Pad|Armed]:fc.flight_State;t:f32:meters;s:[f32:Pitch,f32:Yaw]:axes;fc.flight_State:flight.current_state;meters:nav.altitude;axes:nav.angle;f32[3]:imu.accel;b:flight.armed;b:flight.ready_for_launch
   ```
 
   An enum (`e:`) is named alone when the model declares it, and by its node otherwise, and travels as its
   u32 ordinal. A typedef (`t:`) travels as its target, and a struct (`s:`) as its members end to end, with no
-  padding. A bool is one byte, and an array runs its elements end to end, row by row.
+  padding. An array runs its elements end to end, row by row, and a bool in one, or in a struct, is one byte.
+- **A bool field** is a bit, its type `b`: every one comes after the frame's other fields, which ctrlgen checks,
+  and they pack eight to a byte in schema order, the first in the low bit of the first byte, the last byte's
+  unused bits zero. So `fc_to_pad`'s two bools take one byte, and `pad_to_fc`'s four another.
 - **The stream** is the text as raw DEFLATE, zero-padded to whole 16-byte fragments. Frame *n* of a message
   carries fragment *n* mod the count, so a listener has the whole schema after one rotation.
 - **ctrlgen computes all of it** (the text, the MD5, the stream) from the telemetry's or share's file alone, since

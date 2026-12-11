@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 
 namespace Ctrlgen.Tests;
@@ -20,6 +21,24 @@ public class SchemaTest
 		Assert.AreEqual("e:[Idle|Run]:a.Mode;a.Mode:Mode;f32[3]:Imu.Accel", message.Schema);
 		Assert.AreEqual("0e2476344b49f67c3e3038071ef5a01a", Convert.ToHexString(message.Hash).ToLowerInvariant());
 		Assert.AreEqual(52 + 4 + 12, message.FrameSize);
+	}
+
+	[TestMethod]
+	public void ABoolTravelsInABitAfterEveryOtherDevice()
+	{
+		string bools = string.Concat(Enumerable.Range(0, 9).Select(i => $"  - {{ name: Flags.F{i}, type: bool }}\n"));
+		const string count = "  - { name: Count, type: u8 }\n";
+		(string, string)[] Model(string devices) => new[] { ("a_node.yaml", "name: a\nperiod: 10_000_000\ndispatch: [{ calc: S }, { share_tx: { node: b1, share: a_to_b } }]\n"), ("b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n"),
+			("S_calc.yaml", "name: S\noutputs:\n" + count + bools), ("net_svc.yaml", Harness.Services), ("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices:\n" + devices) };
+		Harness.Fails("a_to_b carries 'Count' after the bool 'Flags.F0'; a frame packs its bools in bits after everything else, so list them last", Model(bools + count));
+
+		GeneratorResult result = Harness.Clean(Model(count + bools));
+		Message message = result.Model.Messages[0];
+		StringAssert.StartsWith(message.Schema, "u8:Count;b:Flags.F0;b:Flags.F1;");
+		Assert.AreEqual(52 + 1 + 2, message.FrameSize);
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "static constexpr size_t BOOLS = 9;");
+		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Count);\n\t\tControl::PutBit(&frame[53], 0, in.Flags.F0);");
+		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::GetBit(&frame[53], 8, held.payload.Flags.F8);");
 	}
 
 	[TestMethod]

@@ -99,6 +99,7 @@ internal sealed partial class Emitter
 			type.Add(type.Struct("Payload", "The devices the frame carries, each at its default, which Each hands Control::Put and its kin in the frame's order.", record =>
 			{
 				record.Add(record.Record(definition.PayloadSlots()));
+				record.Add(record.Constant(h.Size, "BOOLS", definition.Bools.ToString(), "The bools it carries after every other device, which a frame packs eight to a byte."));
 				record.Add(Speller.Each(definition.Devices.Select(i => i.Name), "payload", "device", "the frame packs them"));
 			}));
 			type.Add(type.Struct("Inputs", $"What a sender reads to send {definition.Name}, by its own names: each device{(definition.Gates.Count > 0 ? " and gate" : "")}, a field another writer owns.", view => view.Add(view.View(definition.SendSlots(), false))));

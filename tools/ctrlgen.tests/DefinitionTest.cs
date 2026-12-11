@@ -12,7 +12,7 @@ public class DefinitionTest
 	public void ANodeSendsWhatItsFileLists()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }]\n", "dispatch: [{ telemetry: Bt }, { share_tx: { node: a1, share: b_to_a } }]\n",
-			Harness.Telem("Bt", "100_000_000", "{ name: Seen, type: bool }, { name: rx.rejected, type: u32 }"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
+			Harness.Telem("Bt", "100_000_000", "{ name: rx.rejected, type: u32 }, { name: Seen, type: bool }"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		CollectionAssert.AreEqual(new[] { "b1.Bt", "b1.b_to_a" }, result.Model.Find("b1").Sends.Select(i => i.FullName).ToArray());
 		Assert.AreEqual(5L, result.Model.Find("b1").Sends[0].Divider);
 	}

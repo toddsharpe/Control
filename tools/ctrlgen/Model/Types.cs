@@ -176,6 +176,9 @@ public sealed class DataType
 	//One primitive or enum, which a command, a trigger and a single slot of a value are.
 	public bool IsScalar => !IsArray && !IsList && Struct == null;
 
+	//One bool, perhaps by a typedef's name, which a telemetry or share packs in a bit.
+	public bool IsBool => IsScalar && Enum == null && Primitive == Primitive.Bool;
+
 	//How many elements the type holds, one unless it is an array.
 	public int Count => Extents.Aggregate(1, (i, j) => i * j);
 

@@ -13,8 +13,6 @@ devices:
   - { name: axis.position, type: f32 }
   - { name: axis.velocity, type: f32 }
   - { name: axis.current, type: f32 }
-  - { name: axis.homed, type: bool }
-  - { name: axis.is_healthy, type: bool }
   - { name: fc1.gnc.gimbal.pitch, type: f32 }
   - { name: fc1.gnc.gimbal.yaw, type: f32 }
   - { name: fc1.flight.current_state, type: fc.flight_State }
@@ -23,3 +21,5 @@ devices:
   - { name: cycle.control_time, type: i64 }
   - { name: cycle.skipped_cycles, type: u32 }
   - { name: cycle.max_cycle_time, type: i64 }
+  - { name: axis.homed, type: bool }
+  - { name: axis.is_healthy, type: bool }

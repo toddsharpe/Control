@@ -95,6 +95,7 @@ public sealed partial class Analyzer
 				AddDevice(definition, d, kind);
 			if (devices.Count == 0)
 				_d.Error(m.Location, $"{m.Name} carries no fields");
+			BoolsLast(definition);
 
 			definition.Schema = Schema.Text(definition.Devices);
 			definition.Hash = Schema.Hash(definition.Schema);
@@ -108,6 +109,15 @@ public sealed partial class Analyzer
 				_d.Error(m.Location, $"{m.Name} is a {definition.FrameSize}-byte frame, past the {service.Max} bytes '{service.Name}' carries");
 			_model.MessageDefinitions.Add(definition);
 		}
+	}
+
+	//Checks a telemetry's or share's bools come after every other device it carries, a device list's where it is included, since its frame packs them in bits at its end.
+	private void BoolsLast(MessageDefinition definition)
+	{
+		Device first = definition.Devices.FirstOrDefault(i => i.Type.IsBool);
+		Device after = definition.Devices.SkipWhile(i => i != first).FirstOrDefault(i => !i.Type.IsBool);
+		if (after != null)
+			_d.Error(after.Location, $"{definition.Name} carries '{after.Name}' after the bool '{first.Name}'; a frame packs its bools in bits after everything else, so list them last");
 	}
 
 	//Adds one device to a telemetry or share, typed by its own file and named apart from the others and from what its header declares.

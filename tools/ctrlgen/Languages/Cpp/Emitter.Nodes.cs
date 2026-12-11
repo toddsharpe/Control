@@ -219,7 +219,7 @@ internal sealed partial class Emitter
 		Param sequence = Param.Of("const uint64_t", "sequence", "The frame's place in the message's run, which picks its schema fragment.");
 
 		List<Stmt> body = new() { new Line(h.Frame("WriteHeader", frame, $"{spec}::SPEC", now, sequence) + ";") };
-		body.AddRange(message.Definition.Parts(true).Select(i => new Line(h.Wire("Put", $"&{frame}[{i.Offset}]", $"{view}.{i.Name}") + ";")));
+		body.AddRange(message.Definition.Parts(true).Select(i => new Line((i.Bit < 0 ? h.Wire("Put", $"&{frame}[{i.Offset}]", $"{view}.{i.Name}") : h.Wire("PutBit", $"&{frame}[{i.Offset}]", i.Bit.ToString(), $"{view}.{i.Name}")) + ";")));
 		return s.Function("void", $"Pack{message.Name}", new[] { frame, view, now, sequence }, body, $"Packs a {message.Name} frame from {node.Name}'s fields.");
 	}
 
@@ -248,7 +248,7 @@ internal sealed partial class Emitter
 		Header h = s.Header;
 		Param frame = FrameParam();
 		Param held = Param.Of($"{h.Held(s.Names.Message(definition.Name, "Payload"))}&", "held", $"Where {node.Name} holds it until the step taking it.", Param.InOut);
-		List<Stmt> body = definition.Parts(false).Select(i => (Stmt)new Line(h.Wire("Get", $"&{frame}[{i.Offset}]", $"{held}.payload.{i.Name}") + ";")).ToList();
+		List<Stmt> body = definition.Parts(false).Select(i => (Stmt)new Line((i.Bit < 0 ? h.Wire("Get", $"&{frame}[{i.Offset}]", $"{held}.payload.{i.Name}") : h.Wire("GetBit", $"&{frame}[{i.Offset}]", i.Bit.ToString(), $"{held}.payload.{i.Name}")) + ";")).ToList();
 		body.Add(new Line(h.Frame("Hold", frame, held) + ";"));
 		return s.Function("void", $"Unpack{definition.Name}", new[] { frame, held }, body, $"Unpacks a {definition.Name} frame and holds it until {node.Name}'s step taking it, in place of any it held.");
 	}

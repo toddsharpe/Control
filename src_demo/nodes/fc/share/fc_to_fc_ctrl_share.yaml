@@ -4,7 +4,7 @@ imports:
   - axes_struct
 period: 10_000_000 # 100Hz
 devices:
-  - { name: flight.enabled.Guide, type: bool }
   - { name: fc_gnc1.gnc.target, type: axes }
   - { name: fc_gnc1.nav.angle, type: axes }
   - { name: fc_gnc1.nav.rate, type: axes }
+  - { name: flight.enabled.Guide, type: bool }

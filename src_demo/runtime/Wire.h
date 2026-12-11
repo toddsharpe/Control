@@ -17,7 +17,47 @@ namespace Control
 	concept Record = requires(T& value) { T::Each(value, [](auto&) {}); };
 
 	/**
-	 * Counts the bytes a value takes in a frame: an enum its u32 ordinal, a bool one byte, an array its elements end to end, a struct its members.
+	 * A telemetry's or share's payload, whose generated Each hands a function its devices in the order a frame packs them, its BOOLS bools last, which a frame packs eight to a byte.
+	 */
+	template <typename T>
+	concept Payload = Record<T> && requires { T::BOOLS; };
+
+	/**
+	 * Whether a payload's device is one of the bools it packs in bits.
+	 */
+	template <typename T>
+	inline constexpr bool IS_BIT = std::is_same_v<std::remove_cvref_t<T>, bool>;
+
+	/**
+	 * Writes a bool into a frame's bools, eight to a byte, the first in the low bit of the first byte; a frame's are written in order, so each byte's first clears it.
+	 *
+	 * @param[out] at Where the frame's bools start.
+	 * @param bit The bool's place among them.
+	 * @param value The bool.
+	 */
+	inline void PutBit(uint8_t* const at, const size_t bit, const bool value)
+	{
+		uint8_t& byte = at[bit / 8];
+		if (bit % 8 == 0)
+			byte = 0;
+		if (value)
+			byte = static_cast<uint8_t>(byte | 1u << (bit % 8));
+	}
+
+	/**
+	 * Reads a bool from a frame's bools, eight to a byte, the first in the low bit of the first byte.
+	 *
+	 * @param at Where the frame's bools start.
+	 * @param bit The bool's place among them.
+	 * @param[out] value The bool.
+	 */
+	inline void GetBit(const uint8_t* const at, const size_t bit, bool& value)
+	{
+		value = (at[bit / 8] >> (bit % 8) & 1u) != 0;
+	}
+
+	/**
+	 * Counts the bytes a value takes in a frame: an enum its u32 ordinal, a bool one byte, an array its elements end to end, a struct its members, and a payload its devices with its bools eight to a byte.
 	 *
 	 * @tparam T The value's type.
 	 *
@@ -28,6 +68,17 @@ namespace Control
 	{
 		if constexpr (std::is_array_v<T>)
 			return std::extent_v<T> * WireSize<std::remove_extent_t<T>>();
+		else if constexpr (Payload<T>)
+		{
+			size_t size = 0;
+			T value{};
+			T::Each(value, [&size](const auto& device)
+			{
+				if constexpr (!IS_BIT<decltype(device)>)
+					size += WireSize<std::remove_cvref_t<decltype(device)>>();
+			});
+			return size + (T::BOOLS + 7) / 8;
+		}
 		else if constexpr (Record<T>)
 		{
 			size_t size = 0;
@@ -70,6 +121,18 @@ namespace Control
 				offset += Put(at + offset, element);
 			return offset;
 		}
+		else if constexpr (Payload<T>)
+		{
+			size_t offset = 0, bit = 0;
+			T::Each(value, [at, &offset, &bit](const auto& device)
+			{
+				if constexpr (IS_BIT<decltype(device)>)
+					PutBit(at + offset, bit++, device);
+				else
+					offset += Put(at + offset, device);
+			});
+			return offset + (bit + 7) / 8;
+		}
 		else if constexpr (Record<T>)
 		{
 			size_t offset = 0;
@@ -111,6 +174,18 @@ namespace Control
 			for (auto& element : value)
 				offset += Get(at + offset, element);
 			return offset;
+		}
+		else if constexpr (Payload<T>)
+		{
+			size_t offset = 0, bit = 0;
+			T::Each(value, [at, &offset, &bit](auto& device)
+			{
+				if constexpr (IS_BIT<decltype(device)>)
+					GetBit(at + offset, bit++, device);
+				else
+					offset += Get(at + offset, device);
+			});
+			return offset + (bit + 7) / 8;
 		}
 		else if constexpr (Record<T>)
 		{

@@ -52,15 +52,15 @@ void FrameTests()
 	using Data = check::alpha1::alpha_to_beta;
 
 	/*
-	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field.
+	 * Step 1: Spell the schema as decode.py reads it: the types the fields name first, each after any it names and an enum qualified by its node, then type:name per field, a bool's b, after the rest.
 	 */
 	const std::string text = Data::SCHEMA_TEXT;
-	Assert(text.starts_with("e:[Idle|Run|Halt]:alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:alpha.seq_State;t:f32:meters;e:[Low|Mid|High]:band;s:[u8:low,i32:count]:pair;s:[meters:height,f32[2]:tilt,band:level,pair:pair]:pose;bool:all.b;u8:all.u8;"));
-	Assert(text.find(";f32[2,3]:grid;alpha.Mode[2]:modes;u16[4]:ramp;alpha.seq_State:seq.current_state;u8[2]:seq.lamps;pose:all.pose;u32:all.pose.tally;pair[2]:pairs") != std::string::npos);
-	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2 + 21 + 4 + 10);
+	Assert(text.starts_with("e:[Idle|Run|Halt]:alpha.Mode;e:[Start|Descent|Approach|Flare|Landed|Safed]:alpha.seq_State;t:f32:meters;e:[Low|Mid|High]:band;s:[u8:low,i32:count]:pair;s:[meters:height,f32[2]:tilt,band:level,pair:pair]:pose;u8:all.u8;"));
+	Assert(text.ends_with(";f32[2,3]:grid;alpha.Mode[2]:modes;u16[4]:ramp;alpha.seq_State:seq.current_state;u8[2]:seq.lamps;pose:all.pose;u32:all.pose.tally;pair[2]:pairs;b:all.b"));
+	AssertEqual(Data::SIZE, Control::HEADER_SIZE + 1 + 2 + 4 + 8 + 1 + 2 + 4 + 8 + 4 + 8 + 4 + 24 + 8 + 8 + 4 + 2 + 21 + 4 + 10 + 1);
 
 	/*
-	 * Step 2: Lay the header out with a fragment of the schema per frame in turn.
+	 * Step 2: Lay the header out with a fragment of the schema per frame in turn, then the fields, the bool in the low bit of the last byte.
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
@@ -78,8 +78,8 @@ void FrameTests()
 	AssertEqual(frame[18] | frame[19] << 8, Data::SPEC.fragments);
 	AssertEqual(memcmp(&frame[20], Data::SPEC.hash.data(), 16), 0);
 	AssertEqual(memcmp(&frame[36], &Data::SCHEMA[index * 16], 16), 0);
-	AssertEqual(frame[52], 1);
-	AssertEqual(frame[53], 0xff);
+	AssertEqual(frame[52], 0xff);
+	AssertEqual(frame[Data::SIZE - 1], 1);
 
 	/*
 	 * Step 3: Match only the message's frames: its length, type, sender and hash.
@@ -112,6 +112,7 @@ void FrameTests()
 	AssertEqual(payload.all.pose.tally, 42u);
 	AssertEqual(payload.pairs[1].count, -6);
 	AssertEqual(payload.seq.lamps[1], 9);
+	Assert(payload.all.b);
 	uint8_t packed[Data::SIZE - Control::HEADER_SIZE];
 	Control::Put(packed, payload);
 	AssertEqual(memcmp(packed, &frame[Control::HEADER_SIZE], sizeof(packed)), 0);
@@ -142,6 +143,6 @@ void FrameTests()
 	 */
 	const std::string alpha = check::alpha1::alpha_telemetry::SCHEMA_TEXT;
 	const std::string beta = check::beta1::beta_telemetry::SCHEMA_TEXT;
-	Assert(alpha.find(";u32:rx.rejected;bool:all.b;") != std::string::npos);
+	Assert(alpha.find(";u32:rx.rejected;u8:all.u8;") != std::string::npos);
 	Assert(beta.find(";u32:rx.rejected;u32:count;") != std::string::npos);
 }

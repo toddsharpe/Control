@@ -142,7 +142,7 @@ def telemetry():
         "The node's `Views` binds each device to pyro1's field of the same name:",
         fence("cpp", [line(gen("pyro1/Calcs.h"), "pyro_telemetry_in{")]),
         "## Packing and sending: `pyro1/Messages.h`",
-        "The payload starts after the 52-byte header:",
+        "The payload starts after the 52-byte header, its bools last, eight to a byte:",
         fence("cpp", [i.strip() for i in messages if i.strip().startswith("static_assert")] + [""] + block(messages, "inline void Packpyro_telemetry(") + [""] + send),
         "## Sending: `pyro1/Node.h`",
         "The send is a step of pyro1's dispatch, where its file lists it:",

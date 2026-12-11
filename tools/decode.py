@@ -17,7 +17,7 @@ schema alone, listening on a unicast address or a multicast group. Frame layout,
     18  u16       fragment count
     20  16 bytes  md5 of the schema TEXT (not of the compressed form)
     36  16 bytes  one fragment of the DEFLATE'd schema text
-    52            the payload: every device end to end, in schema order
+    52            the payload: every device end to end, in schema order, its bools last, eight to a byte
 
 Schema text, entries separated by ';', declarations before the devices that use them:
 
@@ -25,6 +25,7 @@ Schema text, entries separated by ';', declarations before the devices that use 
     s:[AppState:state,u16:held]:Status      a struct and its fields
     t:i64:time                              a typedef and what it travels as
     u32[4]:mode_recent                      a device: its type, then its name
+    b:armed                                 a bool device, in a bit after every other, the first the low bit
 """
 import argparse
 import hashlib
@@ -263,7 +264,8 @@ def main():
     for entry in schema.text.split(";"):
         print("  " + entry)
 
-    payload_len = sum(schema.size(dtype) for dtype, _ in schema.devices)
+    bools = sum(1 for dtype, _ in schema.devices if dtype == "b")
+    payload_len = sum(schema.size(dtype) for dtype, _ in schema.devices if dtype != "b") + (bools + 7) // 8
     peer, frame = frames[-1]
     payload = frame[HEADER_LEN:]
 
@@ -278,18 +280,27 @@ def main():
     print()
     print("  %-6s %-16s %-12s %s" % ("OFFSET", "DEVICE", "TYPE", "VALUE"))
     offset = 0
+    bit = 0
     for dtype, name in schema.devices:
+        # A bool is a bit, eight to a byte after every other device, the first in the low bit; its offset
+        # names its byte and bit.
+        if dtype == "b":
+            at = offset + bit // 8
+            print("  %-6s %-16s %-12s %s" % ("%d.%d" % (at, bit % 8), name, dtype, "true" if payload[at] >> bit % 8 & 1 else "false"))
+            bit += 1
+            continue
+
         # A scalar is one slot and prints on the device's own line; a struct or array is one line per
         # slot underneath it, which is exactly what the packer walked.
         slots = schema.slots("", dtype)
         if len(slots) == 1 and not slots[0][0]:
-            print("  %-6d %-16s %-12s %s" % (offset, name, dtype, schema.read(payload, offset, dtype)))
+            print("  %-6s %-16s %-12s %s" % (offset, name, dtype, schema.read(payload, offset, dtype)))
             offset += schema.size(dtype)
             continue
 
-        print("  %-6d %-16s %-12s" % (offset, name, dtype))
+        print("  %-6s %-16s %-12s" % (offset, name, dtype))
         for path, stype in slots:
-            print("  %-6d   %-14s %-12s %s" % (offset, path, stype, schema.read(payload, offset, stype)))
+            print("  %-6s   %-14s %-12s %s" % (offset, path, stype, schema.read(payload, offset, stype)))
             offset += schema.size(stype)
 
 
