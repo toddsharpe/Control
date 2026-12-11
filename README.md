@@ -360,7 +360,7 @@ See [docs/](docs/README.md) for the full model format, the generator, frames, st
 | [src_demo/](src_demo) | the demo: its manifest, services, `imports/` and shared `calc/`, each calc's code beside its file |
 | [src_demo/nodes/](src_demo/nodes) | a folder per node: its node file, and its own calcs, with their code, commands, machines, telemetry, tasks and the shares with them |
 | [src_demo/runtime/](src_demo/runtime) | the portable runtime: wire packing, frames, commands, the node and task runners, the triple buffer's concept, the link splitting shared memory from sockets, and the run loops |
-| [src_demo/platform/linux/](src_demo/platform/linux) | the Linux platform: its clock, console and stop, the UDP link, the shared-memory link, its triple buffer, `main`, which gives each task a thread, the simulated pyro board, and the host tests with their configs |
+| [src_demo/platform/linux/](src_demo/platform/linux) | the Linux platform: its clock and stop, the UDP link, the shared-memory link, its triple buffer, `main`, which gives each task a thread, the simulated pyro board, and the host tests with their configs |
 | [src_demo/platform/stm32h7/](src_demo/platform/stm32h7) | the STM32H7 platform: its triple buffer, for a task in a timer's interrupt, and its pyro board, empty until its drivers are written |
 | [src_demo/sim/](src_demo/sim) | what only a simulation uses: the in-process bus and simulated time, the in-process flight, its program header and its transcript |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C# |

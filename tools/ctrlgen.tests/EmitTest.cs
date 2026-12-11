@@ -165,8 +165,8 @@ public class EmitTest
 		CollectionAssert.IsSubsetOf(new[] { "\"runtime/Command.h\"", "\"runtime/Frame.h\"", "\"runtime/Transport.h\"", "\"runtime/Wire.h\"", "\"t/a1/Specs.h\"", "\"t/a1/State.h\"" }, includes);
 		CollectionAssert.Contains(Includes(result.Files["t/b1/Messages.h"]), "\"t/a1/Specs.h\"");
 
-		//A header that names nothing of a runtime header's leaves it out: no console frame comes to b1, and it sends none.
-		CollectionAssert.DoesNotContain(Includes(result.Files["t/b1/Messages.h"]), "\"runtime/Console.h\"");
+		//A header that names nothing of a runtime header's leaves it out: no command comes to b1.
+		CollectionAssert.DoesNotContain(Includes(result.Files["t/b1/Messages.h"]), "\"runtime/Command.h\"");
 	}
 
 	//What a header includes, as its #include lines name them.

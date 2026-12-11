@@ -75,10 +75,9 @@ public class BudgetTest
 	}
 
 	[TestMethod]
-	public void ConsolesAndCommandsGoWhenTheyGoSoTheyAreNotedNotCounted()
+	public void CommandsGoWhenTheOperatorSendsThemSoTheyAreNotedNotCounted()
 	{
-		(string text, _) = Report(Harness.Clean(Harness.Model("console: S\n", Services("show"), ("a_cmd.yaml", "name: a\nservice: S\ncommands: [{ name: Cmd.Go, type: bool }]\n"))).Model, true);
-		StringAssert.Contains(text, "  a1's console   a frame of up to 1423 B each cycle it prints, not counted\n");
+		(string text, _) = Report(Harness.Clean(Harness.Model(Services("show"), ("a_cmd.yaml", "name: a\nservice: S\ncommands: [{ name: Cmd.Go, type: bool }]\n"))).Model, true);
 		StringAssert.Contains(text, "  a1's commands  a frame each time the operator sends one, not counted\n");
 		StringAssert.Contains(text, "0/s       0 bit/s\n");
 	}

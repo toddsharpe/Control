@@ -8,9 +8,6 @@ namespace Ctrlgen;
 //Turns what the files declare into a checked model, reporting every rule broken rather than stopping at the first. This file holds what the stages share and the order they run in; each Analyzer.<Stage>.cs is a stage.
 public sealed partial class Analyzer
 {
-	//The service a console goes on unless its node names another.
-	public const string TelemetryService = "Telemetry";
-
 	//The most services a model has: an in-process bus keeps a node's subscriptions as one 64-bit mask.
 	private const int MaxServices = 64;
 
@@ -18,7 +15,7 @@ public sealed partial class Analyzer
 	private static readonly HashSet<string> NodeReserved = new()
 	{
 		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Inbox", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
-		"COMMANDS_JSON", "Field", "Command", "Console", "to_str", "Control", "Receiver", "Views"
+		"COMMANDS_JSON", "Field", "Command", "to_str", "Control", "Receiver", "Views"
 	};
 
 	//The names a calc's own generated code declares inside it, which no calc may take.
@@ -55,7 +52,6 @@ public sealed partial class Analyzer
 		//Where a step's telemetry or share entry runs in the dispatch.
 		public int Order(object entry) => Dispatch.FindIndex(i => ReferenceEquals(i.Telemetry, entry) || ReferenceEquals(i.ShareRx, entry) || (i.ShareTx != null && i.ShareTx.Any(j => ReferenceEquals(j, entry))));
 
-		public ConsoleDecl Console { get; init; }
 	}
 
 	private readonly Diagnostics _d;
@@ -134,9 +130,8 @@ public sealed partial class Analyzer
 		a.CycleFields();
 		a.Gates();
 
-		//What travels, now that every sender's fields exist: each message to its receivers, their copies and receipts, and each console.
+		//What travels, now that every sender's fields exist: each message to its receivers, and their copies and receipts.
 		a.Messages();
-		a.Consoles();
 
 		//What reads fields, now that every field exists, a receiver's copies among them.
 		a.MachineLogic();

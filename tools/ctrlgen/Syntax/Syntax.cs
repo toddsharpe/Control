@@ -101,9 +101,6 @@ public sealed record StepDecl(InstanceDecl Instance, NameRef Machine, NameRef Te
 //A share step's entry: the share by name, and one node on the other end, a physical node's name, as pad1, or between a node and its task the other's file's name.
 public sealed record ShareDecl(string Share, string Node, Location Location);
 
-//console: true or <Service> in a node's file: the service its console frames go on, null for the one named Telemetry.
-public sealed record ConsoleDecl(string Service, Location Location);
-
 //What a node's file, a task's file and a manifest's entry may each list: a dispatch, the telemetry and shares among its steps.
 public abstract class ListsDecl
 {
@@ -118,7 +115,7 @@ public abstract class ListsDecl
 	public IEnumerable<NameRef> Machines => Dispatch.Select(i => i.Machine).Where(i => i != null);
 }
 
-//A node or task as its file defines it: its name and period, its enums, and for a node its console, the commands block it takes and the tasks it runs beside it.
+//A node or task as its file defines it: its name and period, its enums, and for a node the commands block it takes and the tasks it runs beside it.
 public sealed class NodeDecl : ListsDecl
 {
 	public string Name { get; init; }
@@ -134,8 +131,6 @@ public sealed class NodeDecl : ListsDecl
 	public List<NameRef> Commands { get; } = new();
 
 	public List<NameRef> Tasks { get; } = new();
-
-	public ConsoleDecl Console { get; set; }
 
 	//Whether the loop running the node spins until each cycle is due rather than sleeping.
 	public bool Isolated { get; set; }

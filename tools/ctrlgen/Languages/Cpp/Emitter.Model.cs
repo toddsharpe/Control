@@ -196,9 +196,9 @@ internal sealed partial class Emitter
 	private static IEnumerable<Stmt> Report(Header h, string what)
 	{
 		yield return new If("failures != 0",
-			new Line(h.Print("PrintText", Speller.Quote(what)) + ";"),
+			new Line(h.Printf(what) + ";"),
 			new Line(h.Print("Print", "failures") + ";"),
-			new Line(h.Print("PrintText", Speller.Quote(" checks failed\n")) + ";"));
+			new Line(h.Printf(" checks failed\n") + ";"));
 		yield return new Return("failures");
 	}
 }

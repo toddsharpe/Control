@@ -34,7 +34,6 @@ public class ImportTest
 	{
 		Harness.Fails("service 'S' is declared in svc/net_svc.yaml, which this file does not import; add net_svc to its imports",
 			Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", more: "imports: []\n")));
-		Harness.Fails("service 'Telemetry', which a console goes on unless it names another, is declared in svc/net_svc.yaml, which this file does not import", Harness.Model("console: true\nimports: []\n"));
 	}
 
 	[TestMethod]

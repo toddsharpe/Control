@@ -229,7 +229,7 @@ public sealed class Reader
 		Declarations.Structs.Add(new StructDecl(name, members, At(root)));
 	}
 
-	//A node: its name and period, its console, the commands it takes, its tasks, its enums, and its dispatch, the telemetry and shares it sends and takes among its steps; a task takes its name, period, enums and dispatch.
+	//A node: its name and period, the commands it takes, its tasks, its enums, and its dispatch, the telemetry and shares it sends and takes among its steps; a task takes its name, period, enums and dispatch.
 	private void Node(YamlNode root, bool task)
 	{
 		string what = task ? "a task" : "a node";
@@ -237,12 +237,6 @@ public sealed class Reader
 		string name = Named(Need(p, "name", root, what), $"the {what[2..]}'s name");
 		NodeDecl node = new() { Name = name, Period = Expression(Need(p, "period", root, what), "its period"), Task = task, Location = At(root) };
 
-		if (p.TryGetValue("console", out YamlNode console))
-		{
-			string text = Text(console, "a console, true or the service it goes on");
-			if (text != "false")
-				node.Console = new ConsoleDecl(text == "true" ? null : text, At(console));
-		}
 		if (p.TryGetValue("isolated", out YamlNode isolated))
 			node.Isolated = Flag(isolated, "isolated");
 		if (p.TryGetValue("commands", out YamlNode commands))

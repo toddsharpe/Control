@@ -50,7 +50,7 @@ public sealed partial class Analyzer
 	private Written WriteOut(EntryDecl entry, NodeDefinition definition, string name)
 	{
 		NodeDecl d = _declared[definition];
-		Written written = new() { Name = name, Definition = definition, Location = entry.Location, Console = d.Console };
+		Written written = new() { Name = name, Definition = definition, Location = entry.Location };
 		foreach (OverrideDecl o in entry.Overrides.Where(o => !d.Instances.Any(u => u.Called == o.Instance)))
 			_d.Error(o.Bind.Location, $"{definition.Name} has no calc instance '{o.Instance}'{Spelling.Suggest(o.Instance, d.Instances.Select(u => u.Called))}");
 		foreach (StepDecl step in d.Dispatch)
@@ -167,15 +167,14 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//Each node listens on every service carrying a frame for it and sends on every one it puts a frame on, each service's longest frame is its messages', commands' or consoles' longest, and a unicast service can have only one listener.
+	//Each node listens on every service carrying a frame for it and sends on every one it puts a frame on, each service's longest frame is its messages' or commands' longest, and a unicast service can have only one listener.
 	private void Listens()
 	{
 		foreach (Node node in _model.Nodes)
 		{
 			IEnumerable<Service> carrying = node.Receives.Select(i => i.Service).Append(node.CommandService).Where(i => i != null);
 			node.Listens.AddRange(carrying.Distinct().OrderBy(i => i.Index));
-			IEnumerable<Service> putting = node.Sends.Select(i => i.Service).Append(node.ConsoleService).Where(i => i != null);
-			node.SendsOn.AddRange(putting.Distinct().OrderBy(i => i.Index));
+			node.SendsOn.AddRange(node.Sends.Select(i => i.Service).Distinct().OrderBy(i => i.Index));
 		}
 
 		foreach (Service service in _model.Services)
@@ -183,8 +182,6 @@ public sealed partial class Analyzer
 			IEnumerable<int> frames = _model.Messages.Where(i => i.Service == service).Select(i => i.FrameSize);
 			if (_model.Nodes.Any(i => i.CommandService == service))
 				frames = frames.Append(Frame.CommandSize);
-			if (_model.Nodes.Any(i => i.ConsoleService == service))
-				frames = frames.Append(Frame.ConsoleSize);
 			service.Longest = frames.DefaultIfEmpty(0).Max();
 		}
 
@@ -196,7 +193,7 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//Gives each node a handler per service it listens on: what it takes there, what it leaves there, and whose consoles come there.
+	//Gives each node a handler per service it listens on: what it takes there and what it leaves there.
 	private void Handlers()
 	{
 		foreach (Node node in _model.Nodes)
@@ -209,7 +206,6 @@ public sealed partial class Analyzer
 					CarriesCommands = _model.Nodes.Any(i => i.CommandService == service),
 					TakesCommands = service == node.CommandService && node.Commands.Count > 0
 				};
-				handler.Heard.AddRange(_model.Nodes.Where(i => i.ConsoleService == service));
 				handler.Taken.AddRange(node.Receives.Where(i => i.Service == service));
 				handler.Left.AddRange(_model.Messages.Where(i => i.Service == service && !node.Receives.Contains(i)));
 				node.Handlers.Add(handler);

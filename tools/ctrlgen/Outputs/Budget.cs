@@ -66,12 +66,11 @@ public static class Budget
 		return text.ToString();
 	}
 
-	//What a vehicle's physical nodes put on a service: every frame each sends there, and each console and commands block that goes there.
+	//What a vehicle's physical nodes put on a service: every frame each sends there, and each commands block that goes there.
 	private static Block Sent(Model model, Service service)
 	{
 		List<Load> loads = model.Messages.Where(i => i.Service == service).Select(i => new Load(i.FullName, i.Period, i.FrameSize, Gates(i.Gates.Select(j => j.Path)))).ToList();
-		List<(string, string)> uncounted = model.Nodes.Where(i => i.ConsoleService == service).Select(i => ($"{i.Name}'s console", $"a frame of up to {Frame.ConsoleSize} B each cycle it prints"))
-			.Concat(model.Nodes.Where(i => i.CommandService == service && i.Commands.Count > 0).Select(i => ($"{i.Name}'s commands", "a frame each time the operator sends one"))).ToList();
+		List<(string, string)> uncounted = model.Nodes.Where(i => i.CommandService == service && i.Commands.Count > 0).Select(i => ($"{i.Name}'s commands", "a frame each time the operator sends one")).ToList();
 		return new Block(service, loads, uncounted);
 	}
 

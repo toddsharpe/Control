@@ -1,5 +1,5 @@
-#include "runtime/Print.h"
 #include "demo/calc/Latch.h"
+#include <cstdio>
 
 namespace
 {
@@ -24,11 +24,11 @@ void demo::Calc::Latch::Run(const Inputs& in, const Outputs& out, const Control:
 	out.igniter.continuity = in.Continuity > CONTINUITY;
 
 	/*
-	 * Step 2: Latch the igniter fired once the machine pulses it with continuity there, saying so on the console.
+	 * Step 2: Latch the igniter fired once the machine pulses it with continuity there, printing so.
 	 */
 	if (in.seq.igniter.fire && out.igniter.continuity && !out.igniter.fired)
 	{
 		out.igniter.fired = true;
-		Control::PrintText("igniter fired\n");
+		printf("igniter fired\n");
 	}
 }

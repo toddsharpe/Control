@@ -1,10 +1,7 @@
 # Alpha, which writes a field of every type.
 name: alpha
-imports:
-  - services_svc
 period: 10_000_000 # 100Hz
 isolated: true
-console: true
 commands: alpha_commands
 enums:
   - name: Mode

@@ -134,12 +134,6 @@ internal sealed partial class Emitter
 		}
 		ns.Add(LinkSpecs(ns, node));
 
-		if (node.ConsoleService != null)
-		{
-			string doc = $"Where {node.Name}'s console frames go, which Control::SendConsole packs what its console took into: to whatever outside the model listens on {node.ConsoleService.Name}.";
-			ns.Add(ns.Struct("Console", doc, console => Addressed(console, node, node.ConsoleService)));
-		}
-
 		if (node.Commands.Count > 0)
 		{
 			ns.Add(ns.Namespace("Command", $"A tag per command {node.Name} takes, which Control::SendCommand packs a frame from.", tags =>
@@ -177,7 +171,7 @@ internal sealed partial class Emitter
 	{
 		Scope ns = NodeUnit(node, "Messages");
 		Header h = ns.Header;
-		IEnumerable<Node> peers = node.Handlers.SelectMany(i => i.Taken.Concat(i.Left).Select(j => j.Sender).Concat(i.Heard)).Append(node).Distinct();
+		IEnumerable<Node> peers = node.Handlers.SelectMany(i => i.Taken.Concat(i.Left).Select(j => j.Sender)).Append(node).Distinct();
 		foreach (Node peer in peers)
 			h.Include(NodePath(peer, "Specs"));
 		h.Include(NodePath(node, "State"));
@@ -301,7 +295,7 @@ internal sealed partial class Emitter
 			$"Takes a command addressed to {node.Name} into its commands' view, refusing an unknown name, a wrong type, a float that is not a number or an ordinal no member has.", "Accepted when a command took the value.");
 	}
 
-	//What a node does with one frame that came in on one service it listens on, in the handler's order: commands, consoles, the messages it takes, the ones it leaves, and anything else.
+	//What a node does with one frame that came in on one service it listens on, in the handler's order: commands, the messages it takes, the ones it leaves, and anything else.
 	private FunctionDecl Receive(Scope s, Node node, Handler handler)
 	{
 		Header h = s.Header;
@@ -322,13 +316,6 @@ internal sealed partial class Emitter
 				addressed.AddRange(Reject(h, views));
 			body.Add(Step("Take a command addressed to this node, and leave one addressed to another."));
 			body.Add(new If(h.Command("IsCommand", frame, length), addressed));
-			body.Add(new Gap());
-		}
-
-		if (handler.Heard.Count > 0)
-		{
-			body.Add(Step("Leave the console frames that come here, which go to whatever outside the model listens."));
-			body.Add(new If(h.Console("IsConsole", frame, length), new If(string.Join(" || ", handler.Heard.Select(From)), Ignored())));
 			body.Add(new Gap());
 		}
 
@@ -459,14 +446,14 @@ internal sealed partial class Emitter
 		{
 			body.Add(new Gap());
 			body.Add(new Note("Step 5: Trace the state and every output."));
-			body.Add(new Line(h.Print("PrintText", Speller.Quote($"{m.Name} state=")) + ";"));
+			body.Add(new Line(h.Printf($"{m.Name} state=") + ";"));
 			body.Add(new Line(h.Print("Print", current) + ";"));
 			foreach (Field output in m.Outputs)
 			{
-				body.Add(new Line(h.Print("PrintText", Speller.Quote($" {m.OwnName(output)}=")) + ";"));
+				body.Add(new Line(h.Printf($" {m.OwnName(output)}=") + ";"));
 				body.Add(new Line(h.Print("Print", $"{writes}.{m.OwnName(output)}") + ";"));
 			}
-			body.Add(new Line(h.Print("PrintText", Speller.Quote("\n")) + ";"));
+			body.Add(new Line(h.Printf("\n") + ";"));
 		}
 
 		body.Add(new Gap());
@@ -640,7 +627,6 @@ internal sealed partial class Emitter
 			type.Add(type.Constant("const char*", "NAME", Speller.Quote(node.Name)));
 			type.Add(type.Constant(h.Size, "INDEX", names.Of(node, "INDEX")));
 			Clock(type, node);
-			type.Add(type.Constant("bool", "CONSOLE", node.ConsoleService != null ? "true" : "false"));
 			type.Add(type.Constant("bool", "ISOLATED", node.Definition.Isolated ? "true" : "false"));
 			type.Add(type.Constant("bool", "HAS_TASKS", node.Tasks.Count > 0 ? "true" : "false"));
 			type.Add(type.Constant(h.Span(h.Service), "SERVICES", names.Model("SERVICES")));
@@ -707,7 +693,7 @@ internal sealed partial class Emitter
 			$"Starts each calc instance, in the {Kind(node)}'s order, before its first cycle.");
 	}
 
-	//A node's or task's Run: its dispatch, each step in the order it lists them, an instance only while its gate's phase enables it, a message taken from where it is held and one sent on the cycles it is due; then a node's console.
+	//A node's or task's Run: its dispatch, each step in the order it lists them, an instance only while its gate's phase enables it, a message taken from where it is held and one sent on the cycles it is due.
 	private static FunctionDecl Run(Scope s, Node node)
 	{
 		Header h = s.Header;
@@ -738,12 +724,8 @@ internal sealed partial class Emitter
 					break;
 			}
 		}
-		if (!task && node.ConsoleService != null)
-			body.Add(new Line(h.Console($"SendConsole<{s.Names.Of(node, "Console")}>", transport, now) + ";"));
-
-		string console = !task && node.ConsoleService != null ? ", then a console frame of what its console took" : "";
 		return s.Function("void", "Run", task ? new[] { links, views, memory, count, now } : new[] { transport, links, inbox, views, memory, count, now }, body,
-			$"Runs the {Kind(node)}'s dispatch, each machine, calc instance, telemetry and share in the order it lists them: an instance only while its gate's phase enables it, reading the gate through its machine's outputs, a message taken the newest of what came, and one sent on the cycles it is due{console}.",
+			$"Runs the {Kind(node)}'s dispatch, each machine, calc instance, telemetry and share in the order it lists them: an instance only while its gate's phase enables it, reading the gate through its machine's outputs, a message taken the newest of what came, and one sent on the cycles it is due.",
 			typeParams: task ? new[] { LinksType } : new[] { TransportType(h), LinksType });
 	}
 

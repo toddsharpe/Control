@@ -9,7 +9,7 @@
 | `fc_gnc1` | `fc_gnc` | 100 Hz | the flight computer's second core, a node of its own on the same machine and an exe of its own: it navigates and guides on fc1's sensors, talking with fc1 only through shared memory |
 | `fc1.fc_ctrl` | `fc_ctrl`, a task | 1000 Hz | the flight computer's control loop, beside it: a PID loop per axis on what fc1 shares with it, sharing each gimbal command back; the simulation runs it as a runner of its own and fc1's exe on a thread of its own |
 | `motor1`, `motor2` | `motor` | 100 Hz | the motor controllers for the engine's gimbal, `motor1` on pitch and `motor2` on yaw: each one's `drive` machine homes its axis, holds it centred, and tracks the flight computer's command through the boost |
-| `pyro1` | `pyro` | 50 Hz | the pyro board: its `seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition, reading and driving the igniter through its board, and its console goes out on `telem_general` |
+| `pyro1` | `pyro` | 50 Hz | the pyro board: its `seq` machine arms on command and pulses the igniter that lights the engine when the flight computer calls for ignition, reading and driving the igniter through its board |
 | `pad1` | `pad` | 10 Hz | the pad: its `launch` machine arms once fc1 is ready, counts down five seconds with launch held, checking fc1's link and radio every cycle, and tells fc1 to light the engine, an abort returning it to Idle for a new attempt |
 
 ## How they talk
@@ -25,7 +25,6 @@
 | `fc_to_pad` | fc | pad | `share_fc_to_pad` | 100 ms | whether fc is ready for launch, which the pad arms on, and whether it is armed, which the count checks |
 | `pad_to_fc` | pad | fc | `share_pad_to_fc` | 100 ms | the pad armed, counting, telling fc to light the engine, or aborted |
 | `fc_log` | fc | no node, for whatever listens | `telem_log` | 20 ms, 10 ms in, from ignition | navigation, guidance, the gimbal and the raw sensors, for the flight computer's log |
-| pyro1's console | pyro | no node, for whatever listens | `telem_general` | each cycle it prints | `igniter fired`, which decode.py shows as `console pyro1: igniter fired` |
 | `fc_to_fc_gnc` | fc | fc_gnc1 | `shm_fc_to_gnc`, shared memory | 10 ms | whether guidance runs, and the barometer's altitude and the gyro |
 | `fc_gnc_to_fc` | fc_gnc1 | fc | `shm_gnc_to_fc`, shared memory | 10 ms | where navigation says the rocket is, its apogee, and guidance's targets |
 | `fc_to_fc_ctrl` | fc | its fc_ctrl task | `shm_fc_to_fc_ctrl`, a triple buffer in fc1's memory | 10 ms, each fc cycle | whether guidance runs, and each axis's target, angle and rate as fc_gnc1 last sent them |
@@ -87,8 +86,8 @@ program header, [src_demo/sim/Program.h](../src_demo/sim/Program.h).
   every half second through the boost, from each node's own fields, which one process sees all of.
 - **Repeatable:** the run is on simulated time, so it repeats exactly. At the end it prints the pad's inputs by
   their generated field table.
-- **Transcript:** [src_demo/sim/sim.txt](../src_demo/sim/sim.txt) holds the transcript `./test.sh` compares against. One process keeps
-  no console copy, so pyro1's `igniter fired` lands in it as printed, not as a frame.
+- **Transcript:** [src_demo/sim/sim.txt](../src_demo/sim/sim.txt) holds the transcript `./test.sh` compares against, pyro1's
+  `igniter fired` among it as printed.
 
 ## Over UDP
 
@@ -99,7 +98,7 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
 - **An exe per node:** `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2` and `pad1`, each built as
   `build/exe/Linux/rocket/<node>/<node>` with its identity fixed, on the services in
   [services_svc.yaml](../src_demo/svc/services_svc.yaml), each on the monotonic clock.
-  - **telem_general** (239.255.47.2:47201) carries every node's telemetry, and pyro1's console, which no node hears.
+  - **telem_general** (239.255.47.2:47201) carries every node's telemetry, which no node hears.
   - **share_fc_to_motor** (239.255.48.1:47300), which both motors join, and **share_fc_to_pyro**
     (239.255.48.2:47301), which only pyro1 joins, carry fc1's shares.
   - **share_motor_to_fc** (239.255.48.3:47302) carries both motors' share back, fc1 telling their frames apart by
@@ -112,13 +111,11 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
     per commanded node, which its commands block names.
   - **radio** (239.255.47.4:47203) carries `fc_radio` to the pad, whose countdown checks it hears it, and
     **telem_log** (239.255.47.5:47204) carries `fc_log`, which no node hears, as a flash log sits outside the model.
-- **Consoles:** pyro1's exe keeps a copy of its console, so `igniter fired` goes out on telem_general as a console
-  frame, for whatever listens there.
 - **Printout:** no node prints the flight; with `--decode` its telemetry is shown.
 - **The operator** is [tools/command.py](../tools/command.py), sending command frames typed by
   `build/gen/demo/model.json`: pyro1's arm, then pad1's arm and launch, which counts down to ignition.
 - **With `--decode`**, [tools/decode.py](../tools/decode.py) joins the telem_general group, and
-  prints fc1's telemetry from the schema the frames carry, and any console frame it hears.
+  prints fc1's telemetry from the schema the frames carry.
   `decode.py --group 239.255.47.4 --port 47203 --node fc1` reads the radio the same way.
 
 The groups are joined on the loopback with a TTL of 0, so nothing leaves the host.

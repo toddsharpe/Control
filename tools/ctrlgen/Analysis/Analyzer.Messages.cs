@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace Ctrlgen;
 
-//Telemetry, shares and consoles: each definition from its file, each sender's message on its service to its receivers, each share between a node and its task, and the copies and receipts receivers hold.
+//Telemetry and shares: each definition from its file, each sender's message on its service to its receivers, each share between a node and its task, and the copies and receipts receivers hold.
 public sealed partial class Analyzer
 {
 	//Each device list by name, which a telemetry, share or list includes by it.
@@ -585,33 +585,6 @@ public sealed partial class Analyzer
 		return field;
 	}
 
-	//Sends each node's console, when its file lists one, as console frames, to whatever outside the model listens, so no node takes them.
-	private void Consoles()
-	{
-		foreach (Written w in _written)
-		{
-			Node node = Owner(w);
-			ConsoleDecl c = w.Console;
-			if (node == null || c == null)
-				continue;
-
-			Service service = c.Service == null ? _model.Services.FirstOrDefault(i => i.Name == TelemetryService) : FindService(c.Service, c.Location, $"{node.Name}'s console");
-			if (service == null)
-			{
-				if (c.Service == null)
-					_d.Error(c.Location, $"a console goes on the service named '{TelemetryService}' unless it names another, and the model has none; add it to a _svc.yaml file");
-				continue;
-			}
-			if (c.Service == null && !_visibility.Sees(c.Location, service.Location))
-				_d.Error(c.Location, Visibility.Hidden($"service '{TelemetryService}', which a console goes on unless it names another,", service.Location));
-			if (Frame.ConsoleSize > _mtu)
-				_d.Error(c.Location, $"a console frame is {Frame.ConsoleSize} bytes, past the {_mtu} bytes a datagram carries");
-			if (service.Max > 0 && Frame.ConsoleSize > service.Max)
-				_d.Error(c.Location, $"a console frame is {Frame.ConsoleSize} bytes, past the {service.Max} bytes '{service.Name}' carries");
-			node.ConsoleService = service;
-		}
-	}
-
 	//A frame says only its sender and its schema's hash, so no two of a sender's frames may carry the same devices.
 	private void DistinctFrames()
 	{
@@ -623,7 +596,7 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//Checks each shared-memory service carries one share, from one physical node to one other or between a node and its task, and no telemetry, commands or console, since a triple buffer keeps only the newest frame.
+	//Checks each shared-memory service carries one share, from one physical node to one other or between a node and its task, and no telemetry or commands, since a triple buffer keeps only the newest frame.
 	private void SharedServices()
 	{
 		foreach (Service service in _model.Services.Where(i => i.Shared))
@@ -641,8 +614,6 @@ public sealed partial class Analyzer
 				_d.Error(service.Location, $"'{service.Name}' is shared memory, a triple buffer with one writer and one reader, but carries both {clash[0]} and {clash[1]}; give each a service of its own");
 			foreach (Node node in _model.Nodes.Where(i => i.CommandService == service))
 				_d.Error(service.Location, $"{node.Name}'s commands go on '{service.Name}', shared memory, which keeps only the newest frame, so one could be lost; commands go on a socket");
-			foreach (Node node in _model.Nodes.Where(i => i.ConsoleService == service))
-				_d.Error(service.Location, $"{node.Name}'s console goes on '{service.Name}', shared memory, which keeps only the newest frame, so text could be lost; a console goes on a socket");
 		}
 	}
 }

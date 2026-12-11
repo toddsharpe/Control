@@ -1,9 +1,6 @@
 # The pyro board, which fires the engine's igniter.
 name: pyro
-imports:
-  - services_svc
 period: 20_000_000 # 50Hz
-console: telem_general
 commands: pyro_commands
 dispatch:
   # fc1 -> pyro

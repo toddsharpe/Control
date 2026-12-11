@@ -36,7 +36,7 @@ Where each mistake is caught:
 | A manifest naming a physical node, a name too long for a frame, or a node in no manifest | ctrlgen |
 | A trigger ordering an enum or a bool, or a node's enum hiding the model's | ctrlgen |
 | An enum command's ordinal that no member has | the receiver, which refuses it and counts it invalid |
-| A frame past the MTU or its service's `max`, a console frame among them | ctrlgen |
+| A frame past the MTU or its service's `max` | ctrlgen |
 | A gate that is not a bool field of the sender, or a phase outside its period or between the sender's cycles | ctrlgen |
 | Two names that collide once dots become underscores | ctrlgen |
 | A telemetry, share or commands block on no service the model has, two services on one port, or a unicast service two nodes listen on | ctrlgen |
@@ -45,7 +45,7 @@ Where each mistake is caught:
 | A field a telemetry or share names that a node sending it lacks, or holds as another type | ctrlgen, at the file's line |
 | A period that is not a whole number of the sender's cycles, or of a receiver's | ctrlgen |
 | A service carrying more bits per second than its `limit` | `ctrlgen --budget`, which the vehicle's build runs once every node has built |
-| A shared-memory service given an address, or carrying telemetry, commands, a console, two shares or a share to two nodes | ctrlgen |
+| A shared-memory service given an address, or carrying telemetry, commands, two shares or a share to two nodes | ctrlgen |
 | A task no node lists or two do, a share between a task and a node not its own, or a service given one between a node and its task | ctrlgen |
 | A node that runs tasks made without their links, or one running none made with links | the C++ compiler, by a `static_assert` in `Control::Node` |
 | A broken state machine: an unreachable state, a command no state acts on | ctrlgen, as Orion checks one |
