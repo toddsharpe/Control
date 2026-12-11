@@ -197,6 +197,7 @@ public static class Shapes
 		P("period", Expression, "How often it goes, in nanoseconds, as 20_000_000.", true),
 		P("phase", Expression, "How far into each period it goes, in nanoseconds."),
 		P("gates", Names, "Bool fields of the sender it goes only while all are true."),
+		P("link", Name, "The link it goes over when not the usual one, as radio, which ends its services' names, <sender>_to_<receiver>_radio."),
 		P("devices", Devices, "The fields it carries, in frame order, a device list's going where it is included."));
 
 	public static readonly Shape Commands = new("a commands block",

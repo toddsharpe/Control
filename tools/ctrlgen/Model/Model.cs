@@ -463,6 +463,9 @@ public sealed class MessageDefinition
 	//The service a telemetry goes on, by name, or null for a share, which goes to each receiver on the service named for its sender and that receiver.
 	public string Service { get; init; }
 
+	//The link a share goes over when not the usual one, as radio, which ends the name of each service it goes on, or null.
+	public string LinkName { get; init; }
+
 	public Location Location { get; init; }
 
 	public string Schema { get; set; }

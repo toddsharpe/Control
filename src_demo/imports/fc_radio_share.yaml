@@ -1,5 +1,6 @@
 # The flight's state and position, radioed from fc1 to the pad.
 name: fc_radio
+link: radio
 imports:
   - rocket_const
   - units_type

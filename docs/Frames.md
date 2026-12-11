@@ -41,7 +41,8 @@ unicast one, and by default listens on the demo's `telem_general` service.
 ## Where frames go
 
 Each frame goes to a service of the model's `_svc.yaml` file ([Model.md](Model.md)): a telemetry's or commands
-block's to the one its file names, a share's to the one named for its sender and receiver, `<sender>_to_<receiver>`.
+block's to the one its file names, a share's to the one named for its sender and receiver, `<sender>_to_<receiver>`,
+and its link when its file names one, `<sender>_to_<receiver>_<link>`.
 - **Sending:** a message goes on its sender's cycles in its slot, `cycle % DIVIDER == SLOT`, its phase in cycles,
   and only while each of its gates is true.
 - **Delivery:** a share goes to the one node its service is named for, and a telemetry to none of the model's,

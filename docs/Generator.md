@@ -29,10 +29,9 @@ path its kind and name fix ([Model.md](Model.md#how-ctrlgen-finds-the-files)). I
 carries, its 28 bytes of IPv4 and UDP headers with it, and a link's own framing, Ethernet's or a radio's, not.
 
 ```
-fc1_to_pad1, 239.255.47.4:47203, limit show
-  fc1.fc_to_pad           every 100 ms      54 B     10/s    6.6 kbit/s
+fc1_to_pad1_radio, 239.255.47.4:47203, limit 9600 bit/s
   fc1.fc_radio            every 100 ms      76 B     10/s    8.3 kbit/s  while flight.radio.enabled
-  total                                              20/s   14.9 kbit/s
+  total                                              10/s    8.3 kbit/s  87% of its limit
 ```
 
 - **From a manifest** it counts every frame each physical node sends on each limited service, so two motors'
@@ -149,7 +148,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
   whole number of that node's cycles and taken every whole number of each receiver's, at a phase within its period
   that is a whole number of the sender's cycles too, and only while its gates, bool fields of the sender, are all
   true. A share goes to the one physical node each of its sender's `share_tx` steps names, on the service the model
-  declares for the two, `<sender>_to_<receiver>`, each receiver naming the sender back in a `share_rx` step of its
+  declares for the two, `<sender>_to_<receiver>`, or for the two and its link, `<sender>_to_<receiver>_<link>`, when
+  its file names one, each receiver naming the sender back in a `share_rx` step of its
   own, and a node's name stands for none of them.
 - **Order:** no `telemetry` or `share_tx` step sends a field, or reads a gate, that a later step of its node's
   dispatch writes, and an input reads with `prev` exactly the copies a later `share_rx` step takes.

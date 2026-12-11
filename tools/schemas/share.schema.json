@@ -31,6 +31,10 @@
       },
       "description": "Bool fields of the sender it goes only while all are true."
     },
+    "link": {
+      "type": "string",
+      "description": "The link it goes over when not the usual one, as radio, which ends its services' names, <sender>_to_<receiver>_radio."
+    },
     "devices": {
       "type": "array",
       "items": {
