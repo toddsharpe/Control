@@ -23,7 +23,8 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport, T_links>`, which runs a generated node on a link and, when it runs tasks, their links, starting its calc instances' `Init`s when it is made; and `NoLinks`, the links of a node running none |
 | `TripleBuffer.h` | the `TripleBuffer` concept, which each platform's triple buffer meets, and `stamped_t`, a share's slot, its devices and when they were published |
 | `Task.h` | `Task<t_task, T_links>`, which runs a generated task a cycle at a time on its node's links, and `TaskList`, a node's tasks as one type, which a platform's `main` walks |
-| `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, spinning until it for an isolated node and sleeping for any other, skipping the periods an overrun ran into, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
+| `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, spinning until it for an isolated node and sleeping for any other, skipping the periods an overrun ran into, calling a node's `Board::PreCycle` before each cycle and `Board::PostCycle` after, never a task's, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
+| `Board.h` | what a node's board defines: `PreCycle`, which readies it before each of the node's cycles, and `PostCycle`, which finishes it after |
 
 ## Concepts, not base classes
 

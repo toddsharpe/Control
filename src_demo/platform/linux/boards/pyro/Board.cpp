@@ -1,3 +1,4 @@
+#include "runtime/Board.h"
 #include "nodes/pyro/Board.h"
 
 namespace
@@ -53,4 +54,18 @@ bool demo::Board::Write(const board_outputs& out)
 	if (out.arm && out.fire)
 		fired++;
 	return true;
+}
+
+void Control::Board::PreCycle()
+{
+	/*
+	 * Step 1: Ready nothing: the simulated board reads and drives only when its calcs ask.
+	 */
+}
+
+void Control::Board::PostCycle()
+{
+	/*
+	 * Step 1: Finish nothing, as it readied nothing.
+	 */
 }

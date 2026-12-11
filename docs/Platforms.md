@@ -14,7 +14,7 @@ linking nothing.
 | a `Transport` | a link to the model's services: Linux's is `Udp`, beside `Shared` for its shared-memory services, the two joined by `Control::Split` |
 | a triple buffer | a template on what it holds meeting `Control::TripleBuffer`, which a node and its tasks share through: Linux's trades slots by atomic exchange between threads, the STM32H7's with interrupts masked for its two instructions |
 | `main` | the program's entry: one that runs a node on the platform's link and drives each task beside it, and one that runs a simulation |
-| `boards/<board>/` | each board's hardware as the calcs reach it: `boards/pyro/Board.cpp` defines the pyro board's `Read` and `Write`, which [src_demo/nodes/pyro/Board.h](../src_demo/nodes/pyro/Board.h) declares |
+| `boards/<board>/` | each board's hardware as the calcs reach it: `boards/pyro/Board.cpp` defines the pyro board's `Read` and `Write`, which [src_demo/nodes/pyro/Board.h](../src_demo/nodes/pyro/Board.h) declares, and `Control::Board::PreCycle` and `PostCycle`, which `runtime/Board.h` declares and `Pace` calls around each of a node's cycles |
 
 The platform owns `main`; a program owns only its model, its nodes' code, and a program header.
 
@@ -43,7 +43,7 @@ Linux's `main` gives each a thread of its own, and a board's would give each a t
 | `Shared.h`, `Shared.cpp` | `Shared`, a POSIX shared memory object per shared service, `/control.<service>`, holding a `TripleBuffer` of its newest frame, which two processes map; the first to open one starts it under a lock, and the objects stay for the next run |
 | `TripleBuffer.h` | `TripleBuffer`, three slots its writer and reader trade through one `std::atomic` exchange each |
 | `Main.cpp` | `main` for one node: its exe's program names the node, its link is `Udp` and `Shared` under `Split`, and each task it runs beside it gets a thread, paced on the same clock from the node's start |
-| `boards/pyro/Board.cpp` | the pyro board, simulated: the bus sags while the igniter draws, and the bridge wire burns through after 100 ms |
+| `boards/pyro/Board.cpp` | the pyro board, simulated: the bus sags while the igniter draws, and the bridge wire burns through after 100 ms; its `PreCycle` and `PostCycle` do nothing |
 | `tests/` | the host tests, and in `tests/configs` the model they generate |
 
 ## STM32H7
@@ -51,7 +51,7 @@ Linux's `main` gives each a thread of its own, and a board's would give each a t
 | File | |
 |---|---|
 | `TripleBuffer.h` | `TripleBuffer`, three slots its writer and reader trade with interrupts masked, for a task in a timer's interrupt beside its node on the one core; a dual-core part's shared memory needs a buffer whose trade is one step to both cores, such as one taken under a hardware semaphore |
-| `boards/pyro/Board.cpp` | the pyro board's `Read` and `Write`, empty until its drivers are written; each returns false |
+| `boards/pyro/Board.cpp` | the pyro board's `Read` and `Write`, empty until its drivers are written; each returns false, and its `PreCycle` and `PostCycle` do nothing |
 
 ```
 build/exe/Linux/rocket/<node>/<node> [seconds]   one node over UDP on the model's services, until Ctrl-C with no length

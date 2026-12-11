@@ -1,5 +1,6 @@
 #include "Asserts.h"
 #include "check/Model.h"
+#include "runtime/Board.h"
 #include "runtime/Node.h"
 #include "runtime/Platform.h"
 #include "runtime/Run.h"
@@ -10,6 +11,13 @@
 
 namespace
 {
+	/**
+	 * How many cycles the board readied and finished, and whether one came out of turn: a finish with no ready before it, or a ready before the last finished.
+	 */
+	uint64_t readied = 0;
+	uint64_t finished = 0;
+	bool misordered = false;
+
 	/**
 	 * A runner that keeps the time of each cycle and how long the loop said each took, its third overrunning by two and a half periods.
 	 */
@@ -55,6 +63,18 @@ namespace
 	};
 }
 
+void Control::Board::PreCycle()
+{
+	misordered |= readied != finished;
+	readied++;
+}
+
+void Control::Board::PostCycle()
+{
+	misordered |= finished + 1 != readied;
+	finished++;
+}
+
 void RunTests()
 {
 	/*
@@ -75,7 +95,7 @@ void RunTests()
 	Assert(recorder.times[3] - recorder.times[2] >= 2 * Recorder::PERIOD);
 
 	/*
-	 * Step 2: Keep a node's cycle figures from the loop: its time quantized, and the longest a cycle took, which only a loop on a clock measures.
+	 * Step 2: Keep a node's cycle figures from the loop: its time quantized, and the longest a cycle took, which only a loop on a clock measures; and ready its board before each cycle and finish it after, where the recorder, no node, left the board alone.
 	 */
 	using bus_t = Sim::Bus<check::NODE_COUNT>;
 	static bus_t bus;
@@ -87,11 +107,14 @@ void RunTests()
 	fclose(stdout);
 	stdout = shown;
 	AssertEqual(ran, alpha.Cycles());
+	AssertEqual(readied, ran);
+	AssertEqual(finished, ran);
+	Assert(!misordered);
 	AssertEqual(alpha.Inputs().cycle.control_time % check::alpha1::Node::PERIOD, 0);
 	Assert(alpha.Inputs().cycle.max_cycle_time > 0);
 
 	/*
-	 * Step 3: Spin until a time without yielding the core, never returning before it, and pace an isolated runner so, each cycle on the same grid once it is due; alpha's file makes it isolated and beta's leaves it sleeping.
+	 * Step 3: Spin until a time without yielding the core, never returning before it, and pace an isolated runner so, each cycle on the same grid once it is due; alpha's file makes it isolated and beta's leaves it sleeping; the spinner, no node, leaves the board alone too.
 	 */
 	static_assert(check::alpha1::Node::ISOLATED && !check::beta1::Node::ISOLATED && decltype(alpha)::ISOLATED);
 	const Control::nano_t due = Control::Platform::GetTime() + Control::MILLISECOND;
@@ -106,4 +129,5 @@ void RunTests()
 		AssertEqual(spinner.times[k] % Spinner::PERIOD, 0);
 		Assert(spinner.woke[k] >= spinner.times[k]);
 	}
+	AssertEqual(readied, ran);
 }
