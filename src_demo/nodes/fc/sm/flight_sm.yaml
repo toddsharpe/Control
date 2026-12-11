@@ -1,5 +1,4 @@
-# The flight's phases, each running the calcs it names: guidance and each detector only in its own.
-# The pad arms it once it says it is ready, and lights the engine at the end of its countdown; the pad's link, heard within the last second, gates both.
+# The flight's phases.
 name: flight
 outputs:
   - { name: ready_for_launch, type: bool }
@@ -9,40 +8,33 @@ outputs:
   - { name: log.record, type: bool }
 triggers:
   - { name: go, command: GO }
-  # Ready for launch: the pyro board armed and every motor healthy.
   - name: ready
     command: READY
     when:
       - pyro1.seq.current_state == Armed
       - health.motors_healthy == true
-  # Ready no longer: the pyro board disarmed.
   - name: pyro_safe
     command: NOTREADY
     when:
       - pyro1.seq.current_state != Armed
-  # Ready no longer: a motor unhealthy.
   - name: motors_unhealthy
     command: NOTREADY
     when:
       - health.motors_healthy == false
-  # The pad's arm, while its link is heard.
   - name: arm
     command: ARM
     when:
       - pad1.launch.armed == true
       - comms.pad == true
-  # The pad's word to light the engine, at the end of its countdown, while its link is heard; listed before disarm, so it wins on a shared cycle.
   - name: ignite
     command: IGNITE
     when:
       - pad1.launch.ignite == true
       - comms.pad == true
-  # The pad's arm dropped: disarmed, or its countdown aborted.
   - name: disarm
     command: DISARM
     when:
       - pad1.launch.armed == false
-  # The pad's link quiet for a second, which stands an armed rocket down as a disarm does.
   - name: pad_lost
     command: DISARM
     when:
@@ -67,25 +59,21 @@ states:
   - name: Init
     phase: Pad
     transitions: { GO: Pad }
-  # On the pad and not ready, waiting on the pyro board's arm and every motor's health; the radio stays off.
   - name: Pad
     phase: Pad
     transitions: { READY: Ready }
     sequence:
       - { time: 0, set: { ready_for_launch: false, armed: false, radio.enabled: false } }
-  # Ready for launch, which the pad hears and arms on.
   - name: Ready
     phase: Pad
     transitions: { ARM: Armed, NOTREADY: Pad }
     sequence:
       - { time: 0, set: { ready_for_launch: true, armed: false, radio.enabled: false } }
-  # Armed by the pad: the radio keys up, so the pad hears it before it counts down, and a disarm, an abort or a quiet pad goes back to Pad to prove readiness again.
   - name: Armed
     phase: Pad
     transitions: { IGNITE: Ignition, DISARM: Pad }
     sequence:
       - { time: 0, set: { ready_for_launch: false, armed: true, radio.enabled: true } }
-  # The engine has three seconds to light, or the flight is called off.
   - name: Ignition
     phase: Ignition
     transitions: { LIFTOFF: Boost, NOLIGHT: Abort }

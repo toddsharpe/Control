@@ -1,8 +1,8 @@
-# Listed by both Alpha and Beta, so each sends its own health from its own fields.
+# Health telemetry that alpha and beta each send.
 name: health
 imports:
   - services_svc
-period: 100_000_000
+period: 100_000_000 # 10Hz
 service: Telemetry
 devices:
   - { name: rx.rejected, type: u32 }

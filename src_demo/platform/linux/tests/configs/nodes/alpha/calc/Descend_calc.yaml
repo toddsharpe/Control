@@ -1,4 +1,4 @@
-# Counts alpha1's cycles and descends its Level, through outputs of every type with defaults written every way a literal can be.
+# Counts cycles and descends Level, through outputs of every type.
 name: Descend
 imports:
   - check_const
@@ -20,7 +20,6 @@ outputs:
   - { name: all.i64, type: i64, default: -9223372036854775808 }
   - { name: all.f32, type: f32, default: 1.5 }
   - { name: all.f64, type: f64, default: -0.25 }
-  # Named as its node and its type are, which C++ keeps apart.
   - { name: alpha.mode, type: alpha.Mode, default: Run }
   - { name: Grid, type: "f32[Rows, Columns]", default: [[1, 2, 3], [4, 5, 6]] }
   - { name: Modes, type: "alpha.Mode[2]", default: [Halt, Idle] }

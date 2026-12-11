@@ -1,4 +1,4 @@
-# A PID loop: while Active, the command that drives a measurement to its setpoint, limited either way; otherwise zero, with the integral cleared.
+# A PID loop, limited either way, zero while inactive.
 name: Pid
 params:
   - { name: Kp, type: f32 }

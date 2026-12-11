@@ -1,4 +1,4 @@
-# Landing: navigation's altitude reaches the ground.
+# Landing: the altitude reaches the ground.
 name: LandedDetect
 imports:
   - units_type

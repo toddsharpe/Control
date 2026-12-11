@@ -1,4 +1,4 @@
-# The ignition sequence: arm on the operator's word, closing the arming relay, then pulse the igniter for half a second when the flight computer calls for it.
+# The ignition sequence.
 name: seq
 outputs:
   - { name: igniter.arm, type: bool }

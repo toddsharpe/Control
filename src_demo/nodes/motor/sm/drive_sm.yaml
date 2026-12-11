@@ -1,4 +1,4 @@
-# Each motor controller's drive machine, which Motor lists, so every physical Motor runs it and shares its enums.
+# A motor controller's drive machine.
 name: drive
 triggers:
   - { name: power, command: POWER }

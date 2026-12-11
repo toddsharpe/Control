@@ -1,7 +1,6 @@
-# A gimbal actuator: it homes the gimbal, holds it centred or tracks a command, as its flags say, no faster than its slew.
+# A gimbal actuator that homes, centres or tracks a command.
 name: Actuator
 params:
-  # Where the gimbal starts, in degrees.
   - { name: Start, type: f32 }
 inputs:
   - { name: Home, type: bool }
@@ -13,5 +12,4 @@ outputs:
   - { name: Velocity, type: f32 }
   - { name: Current, type: f32 }
   - { name: Homed, type: bool }
-  # Whether it is homed and draws no more current than a healthy actuator does.
   - { name: Healthy, type: bool }

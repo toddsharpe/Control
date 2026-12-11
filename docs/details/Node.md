@@ -9,13 +9,13 @@ This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++
 name: pyro
 imports:
   - services_svc
-period: 20_000_000
+period: 20_000_000 # 50Hz
 console: telem_general
 commands: pyro_commands
 dispatch:
+  # fc1 -> pyro
   - share_rx: { node: fc1, share: fc_to_pyro }
   - machine: seq
-  # The board's hardware: read first each cycle, latched, then driven with what the seq machine decided.
   - calc: BoardRead
   - calc: Latch
     bind:
@@ -24,7 +24,9 @@ dispatch:
     bind:
       Arm: seq.igniter.arm
       Fire: seq.igniter.fire
+  # pyro -> fc1
   - share_tx: { node: fc1, share: pyro_to_fc }
+  # pyro -> telem_general
   - telemetry: pyro_telemetry
 ```
 

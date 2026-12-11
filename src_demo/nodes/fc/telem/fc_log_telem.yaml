@@ -1,11 +1,11 @@
-# What the flight computer records onto its log from ignition on, fifty times a second, half a period after its gimbal command goes.
+# The flight computer's log, from ignition on.
 name: fc_log
 imports:
   - services_svc
   - units_type
   - axes_struct
   - fc_node
-period: 20_000_000
+period: 20_000_000 # 50Hz
 phase: 10_000_000
 service: telem_log
 gates:

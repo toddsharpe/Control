@@ -1,4 +1,4 @@
-# Beta's dispatch runs it after the calcs, so it sees what Notice wrote this cycle.
+# Beta's watch machine.
 name: watch
 triggers:
   - name: seen

@@ -1,6 +1,8 @@
-# The test model's ground station, which hears alpha's alpha_to_ground share and what beta forwards of alpha's in beta_to_ground.
+# The test model's ground station.
 name: ground
-period: 20_000_000
+period: 20_000_000 # 50Hz
 dispatch:
+  # alpha1 -> ground
   - share_rx: { node: alpha1, share: alpha_to_ground }
+  # beta1 -> ground
   - share_rx: { node: beta1, share: beta_to_ground }

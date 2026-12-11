@@ -1,4 +1,4 @@
-# A member of every kind: a typedef, an array, an enum and another struct.
+# A struct with a member of every kind.
 name: pose
 imports:
   - check_const

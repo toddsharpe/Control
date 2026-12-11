@@ -1,10 +1,11 @@
+# A field of every type, from alpha1 to beta1.
 name: alpha_to_beta
 imports:
   - services_svc
   - pair_struct
   - pose_struct
   - alpha_node
-period: 20_000_000
+period: 20_000_000 # 50Hz
 service: Links
 devices:
   - { name: all.b, type: bool }

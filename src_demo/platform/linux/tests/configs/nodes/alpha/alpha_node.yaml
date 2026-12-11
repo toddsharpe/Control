@@ -1,9 +1,8 @@
-# Every type a field can be, written by Descend, and two instances of Counter: Trim, which only alpha's Final phase runs, and Tally, which counts by two into all.pose.tally beside Descend's all.pose.
+# Alpha, which writes a field of every type.
 name: alpha
 imports:
   - services_svc
-period: 10_000_000
-# Isolated, so its exe spins until each cycle is due rather than sleeping, as a node pinned to a core of its own would.
+period: 10_000_000 # 100Hz
 isolated: true
 console: true
 commands: alpha_commands
@@ -14,6 +13,7 @@ enums:
       - Run
       - Halt
 dispatch:
+  # beta1 -> alpha
   - share_rx: { node: beta1, share: beta_to_alpha }
   - machine: seq
   - calc: Descend
@@ -34,8 +34,13 @@ dispatch:
     bind:
       Step: 2
       Count: all.pose.tally
+  # alpha -> beta1
   - share_tx: { node: beta1, share: alpha_to_beta }
+  # alpha -> ground1
   - share_tx: { node: ground1, share: alpha_to_ground }
+  # alpha -> Telemetry
   - telemetry: alpha_telemetry
+  # alpha -> Telemetry
   - telemetry: health
+  # alpha -> Flash
   - telemetry: alpha_log

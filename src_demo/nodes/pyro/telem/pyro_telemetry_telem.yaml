@@ -1,11 +1,11 @@
-# What the pyro board reports, ten times a second, to whatever listens outside the model.
+# The pyro board's telemetry.
 name: pyro_telemetry
 imports:
   - services_svc
   - rocket_const
   - fc_node
   - pyro_node
-period: TelemetryPeriod
+period: TelemetryPeriod # 10Hz
 service: telem_general
 devices:
   - { name: seq.current_state, type: pyro.seq_State }

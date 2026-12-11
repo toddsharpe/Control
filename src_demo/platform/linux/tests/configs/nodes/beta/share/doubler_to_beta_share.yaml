@@ -1,8 +1,8 @@
-# Twice what beta1 added up, as doubler last took it, on every fourth of doubler's cycles, once each of beta1's.
+# The doubled total, from doubler to beta.
 name: doubler_to_beta
 imports:
   - services_svc
-period: 20_000_000
+period: 20_000_000 # 50Hz
 service: shm_doubler_to_beta
 devices:
   - { name: doubled, type: u32 }

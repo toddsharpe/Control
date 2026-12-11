@@ -1,9 +1,12 @@
+# Beta, which hears alpha and runs its doubler task.
 name: beta
-period: 20_000_000
+period: 20_000_000 # 50Hz
 tasks:
   - doubler
 dispatch:
+  # alpha1 -> beta
   - share_rx: { node: alpha1, share: alpha_to_beta }
+  # doubler -> beta
   - share_rx: { node: doubler, share: doubler_to_beta }
   - calc: Notice
     bind:
@@ -11,7 +14,6 @@ dispatch:
       Count: count
       Seen: seen
       Top: top
-  # A list input, wired to a receipt, a field of beta's own, alpha1's all.u32 and a constant.
   - calc: Sum
     bind:
       Counts:
@@ -21,8 +23,13 @@ dispatch:
         - 100
       Total: total
   - machine: watch
+  # beta -> alpha1
   - share_tx: { node: alpha1, share: beta_to_alpha }
+  # beta -> doubler
   - share_tx: { node: doubler, share: beta_to_doubler }
+  # beta -> ground1
   - share_tx: { node: ground1, share: beta_to_ground }
+  # beta -> Telemetry
   - telemetry: beta_telemetry
+  # beta -> Telemetry
   - telemetry: health

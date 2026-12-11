@@ -1,11 +1,11 @@
-# The flight computer's control loop, a thousand times a second beside it: a PID loop per axis on what Fc shares with it, each gimbal command shared back.
+# The flight computer's control loop, a PID per axis.
 name: fc_ctrl
 imports:
   - rocket_const
-period: 1_000_000
+period: 1_000_000 # 1000Hz
 dispatch:
+  # fc -> fc_ctrl
   - share_rx: { node: fc, share: fc_to_fc_ctrl }
-  # A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
   - calc: Pid
     name: PitchPid
     bind:
@@ -28,4 +28,5 @@ dispatch:
       Measurement: fc_gnc1.nav.angle.yaw
       Rate: fc_gnc1.nav.rate.yaw
       Command: gnc.gimbal.yaw
+  # fc_ctrl -> fc
   - share_tx: { node: fc, share: fc_ctrl_to_fc }

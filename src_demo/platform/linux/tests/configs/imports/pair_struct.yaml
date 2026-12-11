@@ -1,4 +1,4 @@
-# Two members of unlike sizes, so the C++ struct has padding its frame does not.
+# A struct with padding its frame does not have.
 name: pair
 members:
   - { name: low, type: u8, default: 1 }

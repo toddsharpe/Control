@@ -1,4 +1,4 @@
-# Guidance's pitch and yaw targets: straight up for the first half second of the boost, then a three-degree pitch-over, guiding only while Active, its targets held otherwise.
+# Guidance's pitch and yaw targets.
 name: Guide
 imports:
   - axes_struct
@@ -7,5 +7,4 @@ inputs:
 outputs:
   - { name: gnc.target, type: axes }
 state:
-  # How long guidance has run, which is how long the boost has flown.
   - { name: BoostTime, type: f32 }

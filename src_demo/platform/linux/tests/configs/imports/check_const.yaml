@@ -1,4 +1,4 @@
-# The values the test model's configs and calcs share, one built from another.
+# Values the test model's configs share.
 constants:
   Rows: 2
   Columns: Rows + 1

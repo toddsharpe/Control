@@ -1,4 +1,4 @@
-# The simulated rocket and the sensors read off it: the engine lights when the pyro board's igniter fires, and each axis turns by where its motor holds the gimbal.
+# The simulated rocket and its sensors.
 name: Vehicle
 imports:
   - rocket_const
@@ -15,7 +15,6 @@ outputs:
   - { name: imu.accel, type: "f32[3]", default: [0, 0, G] }
   - { name: imu.gyro, type: "f32[2]" }
 state:
-  # The truth, which only the sensors read.
   - { name: Lit, type: bool }
   - { name: Burn, type: f32 }
   - { name: Altitude, type: f32 }

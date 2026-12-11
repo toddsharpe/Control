@@ -44,7 +44,7 @@ states:
 
 ```yaml
 # src_demo/nodes/pyro/pyro_node.yaml
-period: 20_000_000
+period: 20_000_000 # 50Hz
 dispatch:
   - machine: seq
   # …

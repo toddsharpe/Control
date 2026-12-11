@@ -1,4 +1,4 @@
-# Whether every flag it reads is true, as many as each instance wires to it, such as each motor's health.
+# Whether every flag it reads is true.
 name: All
 inputs:
   - { name: Flags, type: "bool[]" }

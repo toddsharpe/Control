@@ -1,5 +1,4 @@
-# The pad's countdown: armed by the operator once fc1 is ready, it counts down five seconds with launch held, then tells fc1 to light the engine.
-# fc1's link, its radio and its arm are checked on every cycle of the count, and losing any aborts it; Aborted returns to Idle for a new attempt.
+# The pad's countdown.
 name: launch
 outputs:
   - { name: armed, type: bool }
@@ -7,19 +6,16 @@ outputs:
   - { name: ignite, type: bool }
   - { name: abort, type: bool }
 triggers:
-  # The operator's arm, only with fc1 ready for launch and its link heard within the last second.
   - name: arm
     command: ARM
     when:
       - cmd.arm == true
       - fc1.flight.ready_for_launch == true
       - comms.fc == true
-  # The operator's arm taken back, listed before launch, so a disarm on the cycle of a press wins.
   - name: disarm
     command: DISARM
     when:
       - cmd.arm == false
-  # The operator's launch, with fc1 armed and its link and its radio both heard within the last second, so the count never starts on a dead path.
   - name: launch
     command: LAUNCH
     when:
@@ -27,61 +23,50 @@ triggers:
       - fc1.flight.armed == true
       - comms.fc == true
       - comms.radio == true
-  # Launch let go: a countdown aborts on it, and Cooldown waits for it.
   - name: release
     command: RELEASE
     when:
       - cmd.launch == false
-  # The comms check on every cycle of the count: fc1's link quiet for a second.
   - name: link_lost
     command: LOST
     when:
       - comms.fc == false
-  # fc1's radio quiet for a second.
   - name: radio_lost
     command: LOST
     when:
       - comms.radio == false
-  # fc1 no longer saying it is armed.
   - name: fc_unarmed
     command: LOST
     when:
       - fc1.flight.armed == false
-  # An abort over: launch let go, and fc1 ready for launch again, having stood down.
   - name: cleared
     command: CLEAR
     when:
       - cmd.launch == false
       - fc1.flight.ready_for_launch == true
 states:
-  # Waiting on the operator's arm.
   - name: Idle
     transitions: { ARM: Armed }
     sequence:
       - { time: 0, set: { armed: false, counting: false, ignite: false, abort: false } }
-  # Armed, which fc1 arms on, waiting on launch.
   - name: Armed
     transitions: { DISARM: Idle, LAUNCH: Countdown }
     sequence:
       - { time: 0, set: { armed: true, counting: false, ignite: false, abort: false } }
-  # Five seconds with launch held and comms checked every cycle; letting go, disarming or losing comms aborts it.
   - name: Countdown
     transitions: { DISARM: Aborted, RELEASE: Aborted, LOST: Aborted, IGNITE: Ignition }
     sequence:
       - { time: 0, set: { armed: true, counting: true, ignite: false, abort: false } }
       - { time: 5_000_000_000, timeout: IGNITE }
-  # fc1 told to light the engine for a second, which it does through the pyro board.
   - name: Ignition
     transitions: { DONE: Cooldown }
     sequence:
       - { time: 0, set: { armed: true, counting: false, ignite: true, abort: false } }
       - { time: 1_000_000_000, timeout: DONE }
-  # A countdown taken back before ignition, told to fc1 so it stands down; held until launch is let go and fc1 is ready again, then a new attempt starts from Idle.
   - name: Aborted
     transitions: { CLEAR: Idle }
     sequence:
       - { time: 0, set: { armed: false, counting: false, ignite: false, abort: true } }
-  # The engine lit, held until launch is let go.
   - name: Cooldown
     transitions: { RELEASE: Idle }
     sequence:
