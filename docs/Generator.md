@@ -37,8 +37,7 @@ radio, 239.255.47.4:47203, limit 9600 bit/s
 - **From a manifest** it counts every frame each physical node sends on each limited service, so two motors'
   telemetry counts twice.
 - **From a node, telemetry or share file** it counts each frame once, as one sender sends it, on the limited
-  services the file names, and lists the frames whose service each sender's manifest line names, which only a
-  manifest's budget counts.
+  services the file names.
 - **A frame goes as if its gates hold**, so a budget is what a service carries at most; its gates end its row.
 - **Every row's columns line up** across the services, so one service's load reads against another's.
 - **A console or commands** go when a node prints or the operator commands, so they are listed but not counted.
@@ -189,7 +188,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
   something.
 - **Tasks:** each task is alone in its file and runs beside one node, which lists it once; it takes no telemetry,
   commands or console, and its machines do not trace. A share between a node and its task goes every whole number of its
-  sender's cycles, as a frame does, on no service, and none goes between a task and a node not its own or between
+  sender's cycles, as a frame does, on a shared-memory service no other share uses, but for the same share between
+  another physical node of the node and its own task, and none goes between a task and a node not its own or between
   two tasks. A copy a share between them makes keeps its field's name, so one the reader also writes is refused.
 - **Distinct frames:** a receiver can tell every message it takes apart by its schema's hash.
 - **Frame size:** every frame fits the MTU (1472 bytes by default), and every schema fits the fragments

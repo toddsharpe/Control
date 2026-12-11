@@ -73,10 +73,10 @@ public sealed record DeviceDecl(TypeRef Type, string Name, Location Location, st
 //A device list as its file defines it: devices a telemetry, share or list includes in place.
 public sealed record DeviceListDecl(string Name, IReadOnlyList<DeviceDecl> Devices, Location Location);
 
-//A telemetry or share as its file defines it: its period and phase, each an expression that must come to a time, the service it goes on or null when each sender's manifest line names it, its gates and its devices.
+//A telemetry or share as its file defines it: its period and phase, each an expression that must come to a time, the service it goes on, its gates and its devices.
 public sealed record MessageDecl(string Name, bool Telemetry, Expr Period, Expr Phase, string Service, IReadOnlyList<string> Gates, IReadOnlyList<DeviceDecl> Devices, Location Location);
 
-//A commands block as its file defines it: the service the operator sends them on, or null when each node's manifest line names it, and each command.
+//A commands block as its file defines it: the service the operator sends them on and each command.
 public sealed record CommandsDecl(string Name, string Service, IReadOnlyList<FieldDecl> Commands, Location Location);
 
 //A field a calc reads, Prev when its writer runs later in the cycle so it holds last cycle's value.
@@ -141,9 +141,6 @@ public sealed class NodeDecl : ListsDecl
 	public bool Isolated { get; set; }
 }
 
-//One of a manifest entry's services, <Name>: <Service>: the service a telemetry, share or commands block its physical nodes use goes on for them.
-public sealed record ServiceChoice(string Of, string Service, Location Location);
-
 //One of a manifest entry's overrides, <Instance>: { <local>: ... }, replacing or adding to one line of that calc instance's bind.
 public sealed record OverrideDecl(string Instance, BindDecl Bind);
 
@@ -155,8 +152,6 @@ public sealed class EntryDecl : ListsDecl
 	public int Count { get; init; } = 1;
 
 	public List<OverrideDecl> Overrides { get; } = new();
-
-	public List<ServiceChoice> Services { get; } = new();
 }
 
 //A vehicle as a manifest names it, and the line it does.

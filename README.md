@@ -60,7 +60,7 @@ imports what declares the names it uses.
 services:
   - { name: telem_general, address: 239.255.47.2, port: 47201, limit: show }   # report its link budget
   - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
-  - { name: cmd_pad1, address: 239.255.49.1, port: 47400 }
+  - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: shm_gnc_to_fc, shared: true }   # shared memory between two nodes on one machine, as a dual-core part's
 
 # calc/Pid_calc.yaml: a recipe, its ports by its own names, which any node may instance
@@ -80,34 +80,28 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# nodes/fc/fc_node.yaml: what the node has, and its dispatch, the machines and calcs it runs in order
+# nodes/fc/fc_node.yaml: what the node has, and its dispatch, the shares it takes, the machines and calcs it runs and what it sends, in order
 name: fc
 period: 10_000_000
 tasks:
   - fc_ctrl
-telemetry:
-  - fc_telemetry
-share_tx:
-  - { node: pyro1, share: fc_to_pyro }
-  - { node: fc_ctrl, share: fc_to_fc_ctrl }
-share_rx:
-  - { node: pyro1, share: pyro_to_fc }
-  - { node: fc_ctrl, share: fc_ctrl_to_fc }
-  - { node: fc_gnc1, share: fc_gnc_to_fc }
 dispatch:
+  - share_rx: { node: pyro1, share: pyro_to_fc }
+  - share_rx: { node: fc_ctrl, share: fc_ctrl_to_fc }
+  - share_rx: { node: fc_gnc1, share: fc_gnc_to_fc }
   - machine: flight
   - calc: Vehicle
+  - share_tx: { node: pyro1, share: fc_to_pyro }
+  - share_tx: { node: fc_ctrl, share: fc_to_fc_ctrl }
+  - telemetry: fc_telemetry
 
 # nodes/fc/task/fc_ctrl_task.yaml: a task fc1 runs beside it, a cycle at a time, as from a timer's interrupt
 name: fc_ctrl
 imports:
   - rocket_const
 period: 1_000_000
-share_rx:
-  - { node: fc, share: fc_to_fc_ctrl }
-share_tx:
-  - { node: fc, share: fc_ctrl_to_fc }
 dispatch:
+  - share_rx: { node: fc, share: fc_to_fc_ctrl }
   - calc: Pid
     name: PitchPid
     bind:
@@ -122,6 +116,7 @@ dispatch:
   - calc: Pid
     name: YawPid
     bind: { Kp: PidKp, Kd: PidKd, Limit: GimbalLimit, Active: flight.enabled.Guide, Setpoint: fc_gnc1.gnc.target.yaw, Measurement: fc_gnc1.nav.angle.yaw, Rate: fc_gnc1.nav.rate.yaw, Command: gnc.gimbal.yaw }
+  - share_tx: { node: fc, share: fc_ctrl_to_fc }
 
 # imports/rocket_const.yaml and imports/axes_struct.yaml: a value named once, and a type of the model's
 constants:
@@ -143,11 +138,13 @@ devices:
   - { name: gnc.gimbal.pitch, type: f32 }
   - { name: pyro1.seq.current_state, type: pyro.seq_State }
 
-# nodes/fc/share/fc_to_fc_ctrl_share.yaml: from fc to its task fc_ctrl, so through a triple buffer, every 10 ms
+# nodes/fc/share/fc_to_fc_ctrl_share.yaml: from fc to its task fc_ctrl, on shared memory as if fc_ctrl were another node, so through a triple buffer, every 10 ms
 name: fc_to_fc_ctrl
 imports:
+  - services_svc
   - axes_struct
 period: 10_000_000
+service: shm_fc_to_fc_ctrl
 devices:
   - { name: flight.enabled.Guide, type: bool }
   - { name: fc_gnc1.nav.angle, type: axes }
@@ -173,21 +170,18 @@ service: share_fc_to_pyro
 devices:
   - { name: flight.current_state, type: fc.flight_State }
 
-# nodes/pad/cmd/pad_commands_cmd.yaml: what the operator sets on the pad, which counts down and tells fc1 to light the engine
+# nodes/pad/cmd/pad_commands_cmd.yaml: what the operator sets on the pad, which counts down and tells fc1 to light the engine, and the group they go on
 name: pad_commands
+service: cmd_pad
 commands:
   - { name: cmd.arm, type: bool }
   - { name: cmd.launch, type: bool }
 
-# rocket_manifest.yaml: the physical nodes, and the group each one's commands go on
-imports:
-  - services_svc
+# rocket_manifest.yaml: the physical nodes
 vehicle: rocket
 nodes:
   - node: fc
   - node: pad
-    services:
-      pad_commands: cmd_pad1
 ```
 
 ### A calc

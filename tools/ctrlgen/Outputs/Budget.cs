@@ -63,13 +63,6 @@ public static class Budget
 			}
 			text.Append($"  {"total".PadRight(width)}  {"",-13}  {"",7}  {Rate(frames),7}  {Bits(bits),12}{share}\n");
 		}
-
-		if (!vehicle)
-		{
-			List<string> unplaced = model.MessageDefinitions.Where(i => i.Service == null).Select(i => i.Name).ToList();
-			if (unplaced.Count > 0)
-				text.Append($"not budgeted here, naming no service in their files: {string.Join(", ", unplaced)}\n");
-		}
 		return text.ToString();
 	}
 

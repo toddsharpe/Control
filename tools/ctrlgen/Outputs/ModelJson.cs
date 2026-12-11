@@ -85,6 +85,7 @@ public static class ModelJson
 				["name"] = link.Name,
 				["sender"] = link.Sender.Name,
 				["receiver"] = link.Receivers[0].Name,
+				["service"] = link.Service.Name,
 				["fields"] = Strings(link.Fields.Select(i => i.Path))
 			})
 		};

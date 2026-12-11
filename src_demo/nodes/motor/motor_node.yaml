@@ -15,5 +15,5 @@ dispatch:
       Current: axis.current
       Homed: axis.homed
       Healthy: axis.is_healthy
-  - telemetry: motor_telemetry
   - share_tx: { node: fc1, share: motor_to_fc }
+  - telemetry: motor_telemetry

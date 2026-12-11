@@ -68,10 +68,9 @@ public class BudgetTest
 		StringAssert.Contains(text, "link budget of each frame once, as one sender sends it");
 		StringAssert.Contains(text, "  a_to_b  every 20 ms       53 B     50/s   32.4 kbit/s\n");
 
-		(result, diagnostics) = Harness.Render("Up_telem.yaml", Services("show"), ("Up_telem.yaml", "name: Up\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n"));
+		(result, diagnostics) = Harness.Render("Up_telem.yaml", Services("show"), Harness.Telem("Up", "100_000_000", "{ name: Count, type: u8 }"));
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		(text, _) = Report(result.Model, false);
-		StringAssert.Contains(text, "not budgeted here, naming no service in their files: Up\n");
 		Assert.IsFalse(text.Contains("S, 239"), "a file alone budgets only the limited services it names");
 	}
 

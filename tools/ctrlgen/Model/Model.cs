@@ -454,13 +454,13 @@ public sealed class MessageDefinition
 	//How far into each period it goes, in nanoseconds.
 	public long Phase { get; init; }
 
-	//Whether it is a share between a node and one of its tasks, which goes through a triple buffer on no service, as the nodes' entries say.
+	//Whether it is a share between a node and one of its tasks, which goes through a triple buffer in the node's memory, as the nodes' entries say.
 	public bool Link { get; set; }
 
 	//The sender's bool fields it goes only while all are true, by name, which each sender resolves.
 	public IReadOnlyList<string> Gates { get; init; }
 
-	//The service it goes on, by name, or null when each sender's manifest line names it.
+	//The service it goes on, by name.
 	public string Service { get; init; }
 
 	public Location Location { get; init; }
@@ -553,7 +553,7 @@ public sealed class Message
 
 	public bool Telemetry => Definition.Telemetry;
 
-	//Whether it goes between a node and one of its tasks through a triple buffer, on no service.
+	//Whether it goes between a node and one of its tasks through a triple buffer in the node's memory, which its shared-memory service names.
 	public bool Link => Definition.Link;
 
 	public Service Service { get; init; }
@@ -603,7 +603,7 @@ public sealed record Command(string Name, DataType Type, Value Default, uint Has
 	public string Flat => Name.Replace('.', '_');
 }
 
-//A commands block as its file defines it: the service the operator sends them on, by name, or null when each node's manifest line names it, and each command.
+//A commands block as its file defines it: the service the operator sends them on, by name, and each command.
 public sealed class CommandBlock
 {
 	//The receipt's members: how many commands a node took, and how many it refused.

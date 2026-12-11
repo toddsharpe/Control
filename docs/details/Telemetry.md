@@ -139,7 +139,7 @@ The divider is the message's 100 ms over the node's 20 ms:
 ```cpp
 inline constexpr Control::node_name_t NODE_NAME = { 'p', 'y', 'r', 'o', '1', 0, 0 };
 
-inline constexpr std::array<size_t, 2> SENDS = { { ::demo::Service::telem_general, ::demo::Service::share_pyro1_to_fc } };
+inline constexpr std::array<size_t, 2> SENDS = { { ::demo::Service::telem_general, ::demo::Service::share_pyro_to_fc } };
 
 struct pyro_telemetry : ::demo::Message::pyro_telemetry
 {
@@ -217,8 +217,8 @@ static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo:
 	::demo::pyro1::RunBoardRead(views, memory, cycle);
 	::demo::pyro1::RunLatch(views, memory, cycle);
 	::demo::pyro1::RunBoardWrite(views, memory, cycle);
-	::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
 	::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
+	::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
 	Control::SendConsole<::demo::pyro1::Console>(transport, now);
 }
 ```

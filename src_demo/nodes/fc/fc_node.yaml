@@ -37,11 +37,11 @@ dispatch:
     bind:
       Flags: [motor1.axis.is_healthy, motor2.axis.is_healthy]
       Result: health.motors_healthy
-  - telemetry: fc_telemetry
-  - telemetry: fc_log
   - share_tx: { node: [motor1, motor2], share: fc_to_motor }
   - share_tx: { node: pyro1, share: fc_to_pyro }
   - share_tx: { node: fc_ctrl, share: fc_to_fc_ctrl }
   - share_tx: { node: fc_gnc1, share: fc_to_fc_gnc }
   - share_tx: { node: pad1, share: fc_to_pad }
   - share_tx: { node: pad1, share: fc_radio }
+  - telemetry: fc_telemetry
+  - telemetry: fc_log

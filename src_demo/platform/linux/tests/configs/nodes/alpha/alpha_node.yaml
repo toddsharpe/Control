@@ -34,8 +34,8 @@ dispatch:
     bind:
       Step: 2
       Count: all.pose.tally
+  - share_tx: { node: beta1, share: alpha_to_beta }
+  - share_tx: { node: ground1, share: alpha_to_ground }
   - telemetry: alpha_telemetry
   - telemetry: health
   - telemetry: alpha_log
-  - share_tx: { node: beta1, share: alpha_to_beta }
-  - share_tx: { node: ground1, share: alpha_to_ground }

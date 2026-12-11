@@ -33,7 +33,7 @@ public class ReaderTest
 	{
 		Harness.Fails("'speed' is not one of a node's properties: name, period, console, isolated, commands, tasks, enums, dispatch", ("a_node.yaml", "name: a\nperiod: 100_000_000\nspeed: 3\n"));
 		Harness.Fails("a node needs 'period'", ("a_node.yaml", "name: a\n"));
-		Harness.Fails("telemetry 'At' names no service, and a1's manifest line gives it none; name one in its file, or in the line's services, At: <service>", Harness.Model("dispatch: [{ telemetry: At }]\n", ("At_telem.yaml", "name: At\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n")));
+		Harness.Fails("a telemetry needs 'service'", Harness.Model("dispatch: [{ telemetry: At }]\n", ("At_telem.yaml", "name: At\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n")));
 		Harness.Fails("a sequence's entry sets outputs at its time, or ends the state with a timeout", Harness.With("M_sm.yaml", "name: M\nstates:\n  - { name: S, sequence: [{ time: 0 }] }\n"));
 	}
 

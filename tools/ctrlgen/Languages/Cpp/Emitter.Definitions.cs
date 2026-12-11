@@ -83,10 +83,7 @@ internal sealed partial class Emitter
 		for (int i = 0; i < definition.Stream.Length; i += 16)
 			stream.Add(string.Join(", ", definition.Stream.Skip(i).Take(16).Select(b => $"0x{b:x2}")));
 
-		string on = definition.Service ?? "the service each sender's manifest line names";
-		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {on}"
-			: definition.Service != null ? $"share, which goes on {on} to the nodes its senders' entries name"
-			: $"share, which goes to the nodes its senders' entries name, on {on} between nodes or through a triple buffer between a node and its task";
+		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {definition.Service}" : $"share, which goes on {definition.Service} to the nodes its senders' entries name";
 		ns.Add(ns.Struct(definition.Name, $"The {definition.Name} {what}, every {definition.Period} ns{Schedule(definition.Phase, definition.Gates, "its sender's ")}.", type =>
 		{
 			type.Add(type.Constant("const char*", "NAME", Speller.Quote(definition.Name)));
@@ -114,7 +111,7 @@ internal sealed partial class Emitter
 	{
 		Scope ns = Unit(CommandPath(block), Speller.Commands);
 		IncludeTypes(ns.Header, block.Commands.Select(i => i.Type));
-		ns.Add(ns.Namespace(block.Name, $"The {block.Name} commands, which the operator sends on {block.Service ?? "the service each node's manifest line names"} to each node taking them.", tags =>
+		ns.Add(ns.Namespace(block.Name, $"The {block.Name} commands, which the operator sends on {block.Service} to each node taking them.", tags =>
 		{
 			foreach (Command command in block.Commands)
 			{

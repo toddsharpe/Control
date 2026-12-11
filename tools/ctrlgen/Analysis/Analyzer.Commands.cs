@@ -90,11 +90,7 @@ public sealed partial class Analyzer
 		foreach ((CommandBlock block, Node node) in taking)
 		{
 			node.CommandBlock = block;
-			ServiceChoice choice = _written.FirstOrDefault(i => !i.Task && Owner(i) == node)?.Services.FirstOrDefault(i => i.Of == block.Name);
-			if (choice == null && block.Service == null)
-				_d.Error(block.Location, $"commands '{block.Name}' name no service, and {node.Name}'s manifest line gives them none; name one in their file, or in the line's services, {block.Name}: <service>");
-			else
-				node.CommandService = choice == null ? FindService(block.Service, block.Location, $"{node.Name}'s commands") : FindService(choice.Service, choice.Location, $"{node.Name}'s commands");
+			node.CommandService = FindService(block.Service, block.Location, $"{node.Name}'s commands");
 			foreach (Command command in block.Commands)
 			{
 				if (!CheckTopLevel(node, command.Name, command.Location, "command"))

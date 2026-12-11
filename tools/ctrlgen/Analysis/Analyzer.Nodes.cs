@@ -73,7 +73,6 @@ public sealed partial class Analyzer
 			written.Dispatch.Add(new StepDecl(u with { Binds = binds }, null));
 		}
 		written.Dispatch.AddRange(entry.Dispatch);
-		written.Services.AddRange(entry.Services);
 		return written;
 	}
 

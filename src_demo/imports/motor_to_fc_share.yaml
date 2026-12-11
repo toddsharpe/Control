@@ -1,8 +1,10 @@
-# Each motor controller's state, where its axis is, which the flight computer's vehicle moves by, and whether it is healthy, which the flight computer rolls up with the other motors', every cycle, each motor on the group its manifest line names.
+# Each motor controller's state, where its axis is, which the flight computer's vehicle moves by, and whether it is healthy, which the flight computer rolls up with the other motors', every cycle, both motors on one group.
 name: motor_to_fc
 imports:
+  - services_svc
   - motor_node
 period: 10_000_000
+service: share_motor_to_fc
 devices:
   - { name: drive.current_state, type: motor.drive_State }
   - { name: axis.position, type: f32 }

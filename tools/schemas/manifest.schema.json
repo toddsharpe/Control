@@ -30,13 +30,6 @@
             },
             "description": "Each calc instance's bindings the entry replaces or adds, by instance and local name."
           },
-          "services": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The service a telemetry, share or commands block its physical nodes use goes on for them, by name."
-          },
           "dispatch": {
             "type": "array",
             "items": {
