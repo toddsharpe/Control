@@ -73,7 +73,7 @@ public sealed record DeviceDecl(TypeRef Type, string Name, Location Location, st
 //A device list as its file defines it: devices a telemetry, share or list includes in place.
 public sealed record DeviceListDecl(string Name, IReadOnlyList<DeviceDecl> Devices, Location Location);
 
-//A telemetry or share as its file defines it: its period and phase, each an expression that must come to a time, the service it goes on, its gates and its devices.
+//A telemetry or share as its file defines it: its period and phase, each an expression that must come to a time, the service a telemetry goes on, null for a share, its gates and its devices.
 public sealed record MessageDecl(string Name, bool Telemetry, Expr Period, Expr Phase, string Service, IReadOnlyList<string> Gates, IReadOnlyList<DeviceDecl> Devices, Location Location);
 
 //A commands block as its file defines it: the service the operator sends them on and each command.
@@ -95,8 +95,8 @@ public sealed record InstanceDecl(string Calc, string Name, IReadOnlyList<BindDe
 	public string Called => Name ?? Calc;
 }
 
-//One step of a dispatch: a calc instance, a machine by name, a telemetry it sends by name, a share it sends, an entry per node it goes to, or a share it takes.
-public sealed record StepDecl(InstanceDecl Instance, NameRef Machine, NameRef Telemetry = null, IReadOnlyList<ShareDecl> ShareTx = null, ShareDecl ShareRx = null);
+//One step of a dispatch: a calc instance, a machine by name, a telemetry it sends by name, a share it sends to one node, or a share it takes from one.
+public sealed record StepDecl(InstanceDecl Instance, NameRef Machine, NameRef Telemetry = null, ShareDecl ShareTx = null, ShareDecl ShareRx = null);
 
 //A share step's entry: the share by name, and one node on the other end, a physical node's name, as pad1, or between a node and its task the other's file's name.
 public sealed record ShareDecl(string Share, string Node, Location Location);

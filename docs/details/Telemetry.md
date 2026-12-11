@@ -139,14 +139,13 @@ The divider is the message's 100 ms over the node's 20 ms:
 ```cpp
 inline constexpr Control::node_name_t NODE_NAME = { 'p', 'y', 'r', 'o', '1', 0, 0 };
 
-inline constexpr std::array<size_t, 2> SENDS = { { ::demo::Service::telem_general, ::demo::Service::share_pyro_to_fc } };
+inline constexpr std::array<size_t, 2> SENDS = { { ::demo::Service::telem_general, ::demo::Service::pyro1_to_fc1 } };
 
 struct pyro_telemetry : ::demo::Message::pyro_telemetry
 {
 	static constexpr const char* NAME = "pyro1.pyro_telemetry";
 	static constexpr uint64_t DIVIDER = 5;
 	static constexpr uint64_t SLOT = 0;
-	static constexpr size_t SERVICE = ::demo::Service::telem_general;
 	static constexpr Control::frame_spec_t SPEC = { ::demo::pyro1::NODE_NAME, HASH, SCHEMA, FRAGMENTS, SIZE };
 };
 ```
@@ -192,13 +191,13 @@ inline void Packpyro_telemetry(uint8_t (&frame)[pyro_telemetry::SIZE], const ::d
 }
 
 template <Control::Transport T_transport>
-void Sendpyro_telemetry(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)
+void Sendpyro_telemetry(T_transport& transport, const size_t service, const uint64_t cycle, const Control::nano_t now, const Views& views)
 {
 	if (cycle % pyro_telemetry::DIVIDER == pyro_telemetry::SLOT)
 	{
 		uint8_t frame[pyro_telemetry::SIZE];
 		Packpyro_telemetry(frame, views.pyro_telemetry_in, now, cycle / pyro_telemetry::DIVIDER);
-		transport.Send(pyro_telemetry::SERVICE, frame, sizeof(frame));
+		transport.Send(service, frame, sizeof(frame));
 	}
 }
 ```
@@ -217,7 +216,7 @@ static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo:
 	::demo::pyro1::RunBoardRead(views, memory, cycle);
 	::demo::pyro1::RunLatch(views, memory, cycle);
 	::demo::pyro1::RunBoardWrite(views, memory, cycle);
-	::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
-	::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
+	::demo::pyro1::Sendpyro_to_fc(transport, ::demo::Service::pyro1_to_fc1, count, now, views);
+	::demo::pyro1::Sendpyro_telemetry(transport, ::demo::Service::telem_general, count, now, views);
 }
 ```

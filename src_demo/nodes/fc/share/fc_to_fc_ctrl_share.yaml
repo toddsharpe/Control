@@ -1,10 +1,8 @@
 # Each axis's target, angle and rate, from fc to fc_ctrl.
 name: fc_to_fc_ctrl
 imports:
-  - services_svc
   - axes_struct
 period: 10_000_000 # 100Hz
-service: shm_fc_to_fc_ctrl
 devices:
   - { name: flight.enabled.Guide, type: bool }
   - { name: fc_gnc1.gnc.target, type: axes }

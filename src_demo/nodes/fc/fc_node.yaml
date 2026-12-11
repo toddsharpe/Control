@@ -40,8 +40,10 @@ dispatch:
     bind:
       Flags: [motor1.axis.is_healthy, motor2.axis.is_healthy]
       Result: health.motors_healthy
-  # fc -> motor1, motor2
-  - share_tx: { node: [motor1, motor2], share: fc_to_motor }
+  # fc -> motor1
+  - share_tx: { node: motor1, share: fc_to_motor }
+  # fc -> motor2
+  - share_tx: { node: motor2, share: fc_to_motor }
   # fc -> pyro1
   - share_tx: { node: pyro1, share: fc_to_pyro }
   # fc -> fc_ctrl

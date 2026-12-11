@@ -1,9 +1,6 @@
 # The pad's countdown state, to fc1.
 name: pad_to_fc
-imports:
-  - services_svc
 period: 100_000_000 # 10Hz
-service: share_pad_to_fc
 devices:
   - { name: launch.armed, type: bool }
   - { name: launch.counting, type: bool }

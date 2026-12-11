@@ -64,7 +64,7 @@ public class EmitTest
 		StringAssert.Contains(messages, "static_assert(Control::WIRE_SIZE<float[3]> == 12, \"ctrlgen and Control::Put disagree on float[3]\");");
 		StringAssert.Contains(messages, "Control::Put(&frame[52], in.Mode);");
 		StringAssert.Contains(messages, "Control::Put(&frame[56], in.Imu.Accel);");
-		StringAssert.Contains(messages, "transport.Send(a_to_b::SERVICE, frame, sizeof(frame));");
+		StringAssert.Contains(messages, "transport.Send(service, frame, sizeof(frame));");
 		StringAssert.Contains(messages, "case Command::Cmd_Gain::HASH:");
 	}
 
@@ -115,7 +115,7 @@ public class EmitTest
 
 		string sender = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(sender, "inline void Packa_to_b(uint8_t (&frame)[a_to_b::SIZE], const ::t::Message::a_to_b::Inputs& in, const Control::nano_t now, const uint64_t sequence)");
-		StringAssert.Contains(sender, "void Senda_to_b(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)");
+		StringAssert.Contains(sender, "void Senda_to_b(T_transport& transport, const size_t service, const uint64_t cycle, const Control::nano_t now, const Views& views)");
 		StringAssert.Contains(sender, "Packa_to_b(frame, views.a_to_b_in, now, cycle / a_to_b::DIVIDER);");
 
 		string receiver = result.Files["t/b1/Messages.h"];
@@ -152,7 +152,7 @@ public class EmitTest
 		GeneratorResult result = Harness.Clean(Model);
 		string messages = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, " * @tparam T_transport The link's type.\n");
-		StringAssert.Contains(messages, "\ttemplate <Control::Transport T_transport>\n\tvoid SendAt(T_transport& transport, const uint64_t cycle,");
+		StringAssert.Contains(messages, "\ttemplate <Control::Transport T_transport>\n\tvoid SendAt(T_transport& transport, const size_t service, const uint64_t cycle,");
 		StringAssert.Contains(result.Files["t/a1/Node.h"], "\t\ttemplate <Control::Transport T_transport, typename T_links>\n\t\tstatic void Run(T_transport& transport, [[maybe_unused]] T_links& links,");
 		Assert.IsFalse(result.Files.Values.Any(i => i.Contains("virtual")));
 	}

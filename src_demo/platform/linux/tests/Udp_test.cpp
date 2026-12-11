@@ -43,7 +43,7 @@ void UdpTests()
 	Assert(ground.Open());
 
 	/*
-	 * Step 2: Send alpha_to_beta to the Links group, which both join: beta takes it and alpha hears its own echo.
+	 * Step 2: Send alpha_to_beta to the alpha1_to_beta1 group, which only beta joins, and beta takes it.
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
@@ -51,7 +51,7 @@ void UdpTests()
 	state.all.u32 = 4242;
 	uint8_t frame[check::alpha1::alpha_to_beta::SIZE];
 	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 7, 0);
-	Assert(alpha.Send(check::alpha1::alpha_to_beta::SERVICE, frame, sizeof(frame)));
+	Assert(alpha.Send(check::Service::alpha1_to_beta1, frame, sizeof(frame)));
 
 	uint8_t buffer[Control::MAX_FRAME];
 	size_t service = 0;
@@ -61,22 +61,18 @@ void UdpTests()
 	check::beta1::Inbox taken_inbox{};
 	const size_t length = await(beta, buffer, sizeof(buffer), service);
 	AssertEqual(length, sizeof(frame));
-	AssertEqual(service, check::Service::Links);
+	AssertEqual(service, check::Service::alpha1_to_beta1);
 	Assert(check::beta1::Receive(buffer, length, service, taken_inbox, taken_views) == Control::rx_e::Accepted);
 	check::beta1::Takealpha1_alpha_to_beta(taken_inbox, taken_views, 0);
 	AssertEqual(taken.alpha1.all.u32, 4242u);
 
+	/*
+	 * Step 3: Send a command from the ground to the unicast Commands service, which only alpha binds, and which alpha's link says it came in on; beta, which sends on no socket of Commands, cannot.
+	 */
 	check::alpha1::State heard_state{};
 	check::alpha1::Inputs heard{};
 	const check::alpha1::Views heard_views{ heard_state, heard };
 	check::alpha1::Inbox heard_inbox{};
-	const size_t echo = await(alpha, buffer, sizeof(buffer), service);
-	AssertEqual(echo, sizeof(frame));
-	Assert(check::alpha1::Receive(buffer, echo, service, heard_inbox, heard_views) == Control::rx_e::Ignored);
-
-	/*
-	 * Step 3: Send a command from the ground to the unicast Commands service, which only alpha binds, and which alpha's link says it came in on; beta, which sends on no socket of Commands, cannot.
-	 */
 	uint8_t command[Control::COMMAND_SIZE];
 	Control::PackCommand<check::alpha1::Command::cmd_gain>(command, 3.0f, 0);
 	Assert(!beta.Send(check::alpha1::Command::cmd_gain::SERVICE, command, sizeof(command)));

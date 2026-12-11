@@ -61,7 +61,7 @@ public class DispatchTest
 		CollectionAssert.AreEqual(new[] { "A", "a_to_b" }, a.Dispatch.Select(i => i.Name).ToArray());
 		Assert.IsTrue(a.Dispatch.Last() is MessageStep { Sends: true });
 		Assert.IsTrue(b.Dispatch.First() is MessageStep { Sends: false });
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::Senda_to_b(transport, count, now, views);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b1, count, now, views);");
 		StringAssert.Contains(result.Files["t/b1/Node.h"], "::t::b1::Takea1_a_to_b(inbox, views, now);\n\t\t\t::t::b1::RunCopied(views, memory, cycle);");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"dispatch\": \\[\\s*\\{\\s*\"kind\": \"share_rx\",\\s*\"name\": \"a1.a_to_b\"\\s*\\},\\s*\\{\\s*\"kind\": \"calc\",\\s*\"name\": \"Copied\""));
 
@@ -82,17 +82,20 @@ public class DispatchTest
 	}
 
 	[TestMethod]
-	public void AShareStepSendsOnceToEveryNodeItNamesAndTakesFromOne()
+	public void AShareStepSendsToOneNodeOnTheServiceNamedForTheTwoAndTakesFromOne()
 	{
 		(string, string)[] three = { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n  - node: b\n    name: b2\n") };
-		GeneratorResult result = Harness.Clean(Sharing("{ calc: A }, { share_tx: { node: [b1, b2], share: a_to_b } }", Rx, three));
-		CollectionAssert.AreEqual(new[] { "b1", "b2" }, result.Model.Messages.Single().Receivers.Select(i => i.Name).ToArray());
-		Assert.AreEqual(1, result.Files["t/a1/Node.h"].Split("Senda_to_b(transport").Length - 1);
+		GeneratorResult result = Harness.Clean(Sharing("{ calc: A }, { share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b2, share: a_to_b } }", Rx, three));
+		Message message = result.Model.Messages.Single();
+		CollectionAssert.AreEqual(new[] { "b1", "b2" }, message.Receivers.Select(i => i.Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "a1_to_b1", "a1_to_b2" }, message.Routes.Select(i => i.Service.Name).ToArray());
+		string node = result.Files["t/a1/Node.h"];
+		StringAssert.Contains(node, "::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b1, count, now, views);\n\t\t\t::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b2, count, now, views);");
 
-		Harness.Fails("a1 sends share 'a_to_b' in two steps; one step sends it to every node it goes to, as { node: [b1, b2], share: a_to_b }", Sharing($"{{ calc: A }}, {Tx}, {{ share_tx: {{ node: b2, share: a_to_b }} }}", Rx, three));
+		Harness.Fails("a1's share_tx names { node: b1, share: a_to_b } twice", Sharing($"{{ calc: A }}, {Tx}, {Tx}", Rx, three));
 		Harness.Fails("a1 sends telemetry 'At' in two steps; one step sends it", Sharing("{ calc: A }, { telemetry: At }, { telemetry: At }", "", Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")));
 		Harness.Fails("a share_rx step takes a_to_b from one node, so it names one; take it from another in a step of its own", Sharing($"{{ calc: A }}, {Tx}", "{ share_rx: { node: [a1, a2], share: a_to_b } }"));
-		Harness.Fails("a share_tx step sends a_to_b to a node at least, so it names one or a list of them", Sharing("{ calc: A }, { share_tx: { node: [], share: a_to_b } }", Rx));
+		Harness.Fails("a share_tx step sends a_to_b to one node, so it names one; send it to another in a step of its own", Sharing("{ calc: A }, { share_tx: { node: [b1, b2], share: a_to_b } }", Rx, three));
 		Harness.Fails("a dispatch's step does one thing, so a telemetry step names telemetry alone, not with calc", Sharing("{ calc: A, telemetry: At }", Rx, Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")));
 	}
 

@@ -1,17 +1,18 @@
 # Every service the demo's frames travel on.
 services:
   - { name: telem_general, address: 239.255.47.2, port: 47201, limit: show }
-  - { name: radio, address: 239.255.47.4, port: 47203, max: 223, limit: 9600 }
   - { name: telem_log, address: 239.255.47.5, port: 47204, limit: show }
-  - { name: share_fc_to_motor, address: 239.255.48.1, port: 47300 }
-  - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
-  - { name: share_motor_to_fc, address: 239.255.48.3, port: 47302 }
-  - { name: share_pyro_to_fc, address: 239.255.48.4, port: 47303 }
-  - { name: share_fc_to_pad, address: 239.255.48.5, port: 47304 }
-  - { name: share_pad_to_fc, address: 239.255.48.6, port: 47305 }
+  - { name: fc1_to_motor1, address: 239.255.48.1, port: 47300 }
+  - { name: fc1_to_motor2, address: 239.255.48.2, port: 47301 }
+  - { name: motor1_to_fc1, address: 239.255.48.3, port: 47302 }
+  - { name: motor2_to_fc1, address: 239.255.48.4, port: 47303 }
+  - { name: fc1_to_pyro1, address: 239.255.48.5, port: 47304 }
+  - { name: pyro1_to_fc1, address: 239.255.48.6, port: 47305 }
+  - { name: fc1_to_pad1, address: 239.255.47.4, port: 47203, max: 223, limit: show }
+  - { name: pad1_to_fc1, address: 239.255.48.7, port: 47306 }
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
-  - { name: shm_fc_to_gnc, shared: true }
-  - { name: shm_gnc_to_fc, shared: true }
-  - { name: shm_fc_to_fc_ctrl, shared: true }
-  - { name: shm_fc_ctrl_to_fc, shared: true }
+  - { name: fc1_to_fc_gnc1, shared: true }
+  - { name: fc_gnc1_to_fc1, shared: true }
+  - { name: fc1_to_fc_ctrl, shared: true }
+  - { name: fc_ctrl_to_fc1, shared: true }

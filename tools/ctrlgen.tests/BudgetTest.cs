@@ -12,10 +12,10 @@ public class BudgetTest
 		("net_svc.yaml", $"services:\n  - {{ name: S, address: 239.255.1.1, port: 40000, limit: {limit} }}\n  - {{ name: Telemetry, address: 239.255.1.2, port: 40001 }}\n  - {{ name: C, address: 239.255.1.3, port: 40002 }}\n");
 
 	//a's Count every 20 ms on S, a 53-byte frame, 81 bytes as a datagram, 32400 bit/s from each sender.
-	private static readonly (string, string) Share = Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }");
+	private static readonly (string, string) Count = Harness.Telem("Count", "20_000_000", "{ name: Count, type: u8 }", "S");
 
-	//Two physical nodes of a, each sending a_to_b on S, which is limited as given.
-	private static (string, string)[] TwoSenders(string limit) => Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a2, share: a_to_b } }]\n", Services(limit), Share,
+	//Two physical nodes of a, each sending Count on S, which is limited as given.
+	private static (string, string)[] TwoSenders(string limit) => Harness.Model("dispatch: [{ telemetry: Count }]\n", "", Services(limit), Count,
 		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n  - node: a\n    name: a2\n  - node: b\n    name: b1\n"));
 
 	//The budget of a model, from a manifest or from one file, and what it found past a limit.
@@ -30,9 +30,9 @@ public class BudgetTest
 	{
 		(string text, List<string> over) = Report(Harness.Clean(TwoSenders("show")).Model, true);
 		StringAssert.Contains(text, "S, 239.255.1.1:40000, limit show\n");
-		StringAssert.Contains(text, "  a1.a_to_b  every 20 ms       53 B     50/s   32.4 kbit/s\n");
-		StringAssert.Contains(text, "  a2.a_to_b  every 20 ms       53 B     50/s   32.4 kbit/s\n");
-		StringAssert.Contains(text, "  total                                100/s   64.8 kbit/s\n");
+		StringAssert.Contains(text, "  a1.Count  every 20 ms       53 B     50/s   32.4 kbit/s\n");
+		StringAssert.Contains(text, "  a2.Count  every 20 ms       53 B     50/s   32.4 kbit/s\n");
+		StringAssert.Contains(text, "  total                               100/s   64.8 kbit/s\n");
 		Assert.IsFalse(text.Contains("Telemetry,"), "a service with no limit has no budget");
 		Assert.AreEqual(0, over.Count);
 	}
@@ -42,9 +42,9 @@ public class BudgetTest
 	{
 		(string, string) services = ("net_svc.yaml", "services:\n  - { name: S, address: 239.255.1.1, port: 40000, limit: show }\n  - { name: Telemetry, address: 239.255.1.2, port: 40001, limit: show }\n  - { name: C, address: 239.255.1.3, port: 40002 }\n");
 		(string, string) gated = Harness.Telem("Bt", "100_000_000", "{ name: Seen, type: bool }", more: "gates: [Seen]\n");
-		(string text, _) = Report(Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { telemetry: Bt }]\n", services, Share, gated)).Model, true);
-		StringAssert.Contains(text, "  a1.a_to_b  every 20 ms       53 B     50/s   32.4 kbit/s\n");
-		StringAssert.Contains(text, "  b1.Bt      every 100 ms      53 B     10/s    6.5 kbit/s  while Seen\n");
+		(string text, _) = Report(Harness.Clean(Harness.Model("dispatch: [{ telemetry: Count }]\n", "dispatch: [{ telemetry: Bt }]\n", services, Count, gated)).Model, true);
+		StringAssert.Contains(text, "  a1.Count  every 20 ms       53 B     50/s   32.4 kbit/s\n");
+		StringAssert.Contains(text, "  b1.Bt     every 100 ms      53 B     10/s    6.5 kbit/s  while Seen\n");
 	}
 
 	[TestMethod]
@@ -62,11 +62,11 @@ public class BudgetTest
 	[TestMethod]
 	public void OneFileAloneCountsEachOfItsFramesOnce()
 	{
-		(GeneratorResult result, Diagnostics diagnostics) = Harness.Render("a_to_b_share.yaml", Services("show"), Share);
+		(GeneratorResult result, Diagnostics diagnostics) = Harness.Render("Count_telem.yaml", Services("show"), Count);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		(string text, List<string> over) = Report(result.Model, false);
 		StringAssert.Contains(text, "link budget of each frame once, as one sender sends it");
-		StringAssert.Contains(text, "  a_to_b  every 20 ms       53 B     50/s   32.4 kbit/s\n");
+		StringAssert.Contains(text, "  Count  every 20 ms       53 B     50/s   32.4 kbit/s\n");
 
 		(result, diagnostics) = Harness.Render("Up_telem.yaml", Services("show"), Harness.Telem("Up", "100_000_000", "{ name: Count, type: u8 }"));
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));

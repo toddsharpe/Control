@@ -70,7 +70,7 @@ public static class ModelJson
 				["sender"] = message.Sender.Name,
 				["receivers"] = Strings(message.Receivers.Select(i => i.Name)),
 				["telemetry"] = message.Telemetry,
-				["service"] = message.Service.Name,
+				["services"] = Strings(message.Routes.Select(i => i.Service.Name)),
 				["period"] = message.Period,
 				["phase"] = message.Definition.Phase,
 				["gates"] = Strings(message.Gates.Select(i => i.Path)),
@@ -84,7 +84,7 @@ public static class ModelJson
 				["name"] = link.Name,
 				["sender"] = link.Sender.Name,
 				["receiver"] = link.Receivers[0].Name,
-				["service"] = link.Service.Name,
+				["service"] = link.Routes[0].Service.Name,
 				["fields"] = Strings(link.Fields.Select(i => i.Path))
 			})
 		};

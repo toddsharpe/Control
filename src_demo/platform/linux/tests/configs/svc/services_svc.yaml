@@ -1,8 +1,11 @@
 # Every service the test model's frames travel on.
 services:
-  - { name: Links, address: 239.255.48.1, port: 47210 }
+  - { name: alpha1_to_beta1, address: 239.255.48.1, port: 47210 }
+  - { name: beta1_to_alpha1, address: 239.255.48.5, port: 47214 }
+  - { name: alpha1_to_ground1, address: 239.255.48.6, port: 47215 }
+  - { name: beta1_to_ground1, address: 239.255.48.7, port: 47216 }
   - { name: Telemetry, address: 239.255.48.2, port: 47211 }
   - { name: Commands, address: 127.0.0.1, port: 47212 }
   - { name: Flash, address: 239.255.48.4, port: 47213, max: 100 }
-  - { name: shm_beta_to_doubler, shared: true }
-  - { name: shm_doubler_to_beta, shared: true }
+  - { name: beta1_to_doubler, shared: true }
+  - { name: doubler_to_beta1, shared: true }

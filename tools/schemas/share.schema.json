@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ctrlgen share file, <name>_share.yaml",
   "type": "object",
-  "description": "a telemetry or share",
+  "description": "a share",
   "properties": {
     "name": {
       "type": "string",
@@ -23,10 +23,6 @@
         "boolean"
       ],
       "description": "How far into each period it goes, in nanoseconds."
-    },
-    "service": {
-      "type": "string",
-      "description": "The service it goes on; a share between a node and its task goes on a shared-memory one, a triple buffer."
     },
     "gates": {
       "type": "array",
@@ -87,7 +83,6 @@
   "additionalProperties": false,
   "required": [
     "name",
-    "period",
-    "service"
+    "period"
   ]
 }

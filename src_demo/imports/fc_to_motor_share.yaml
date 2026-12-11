@@ -1,10 +1,8 @@
 # The flight's phase and each gimbal command, from fc1 to the motors.
 name: fc_to_motor
 imports:
-  - services_svc
   - fc_node
 period: 10_000_000 # 100Hz
-service: share_fc_to_motor
 devices:
   - { name: flight.current_state, type: fc.flight_State }
   - { name: gnc.gimbal.pitch, type: f32 }

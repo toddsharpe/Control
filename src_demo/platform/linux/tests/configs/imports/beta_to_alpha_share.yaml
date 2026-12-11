@@ -1,8 +1,5 @@
 # Beta's count, to alpha1.
 name: beta_to_alpha
-imports:
-  - services_svc
 period: 100_000_000 # 10Hz
-service: Links
 devices:
   - { name: count, type: u32 }

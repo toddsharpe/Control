@@ -127,10 +127,12 @@ public class AnalyzerTest
 	}
 
 	[TestMethod]
-	public void TwoMessagesFromOneSenderWithTheSameFieldsAreRefused()
+	public void TwoMessagesFromOneSenderOnOneServiceWithTheSameFieldsAreRefused()
 	{
-		Harness.Fails("a1.At and a1.a_to_b carry the same fields, so no node can tell their frames apart", Harness.Model("dispatch: [{ telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
-			Harness.Telem("At", "100_000_000", "{ name: Baro.Altitude, type: f32 }"), Harness.Share("a_to_b", "20_000_000", "{ name: Baro.Altitude, type: f32 }")));
+		(string, string)[] Same(string service) => Harness.Model("dispatch: [{ telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
+			Harness.Telem("At", "100_000_000", "{ name: Baro.Altitude, type: f32 }", service), Harness.Share("a_to_b", "20_000_000", "{ name: Baro.Altitude, type: f32 }"));
+		Harness.Fails("a1.At and a1.a_to_b carry the same fields, so no node can tell their frames apart", Same("a1_to_b1"));
+		Harness.Clean(Same("Telemetry"));
 	}
 
 	[TestMethod]

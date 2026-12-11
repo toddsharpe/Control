@@ -143,7 +143,7 @@ internal sealed partial class Emitter
 			body.Add(new Line($"{names.Of(receiver, "Views")} out_views = {{ out_state, out }};"));
 			body.Add(new Line($"{names.Of(receiver, "Inbox")} inbox{{}};"));
 			body.Add(new Line("int failures = 0;"));
-			body.Add(Fail($"{names.Of(receiver, "Receive")}(frame, sizeof(frame), {names.Service(message.Service)}, inbox, out_views) != {h.Rx("Accepted")}"));
+			body.Add(Fail($"{names.Of(receiver, "Receive")}(frame, sizeof(frame), {names.Service(message.ServiceTo(receiver))}, inbox, out_views) != {h.Rx("Accepted")}"));
 			body.Add(new Line($"{names.Of(receiver, $"Take{message.From}_{message.Name}")}(inbox, out_views, {RoundTrips.Arrived});"));
 			foreach (Wire field in message.Fields)
 			{

@@ -29,15 +29,16 @@ path its kind and name fix ([Model.md](Model.md#how-ctrlgen-finds-the-files)). I
 carries, its 28 bytes of IPv4 and UDP headers with it, and a link's own framing, Ethernet's or a radio's, not.
 
 ```
-radio, 239.255.47.4:47203, limit 9600 bit/s
+fc1_to_pad1, 239.255.47.4:47203, limit show
+  fc1.fc_to_pad           every 100 ms      54 B     10/s    6.6 kbit/s
   fc1.fc_radio            every 100 ms      76 B     10/s    8.3 kbit/s  while flight.radio.enabled
-  total                                             10/s    8.3 kbit/s  87% of its limit
+  total                                              20/s   14.9 kbit/s
 ```
 
 - **From a manifest** it counts every frame each physical node sends on each limited service, so two motors'
   telemetry counts twice.
-- **From a node, telemetry or share file** it counts each frame once, as one sender sends it, on the limited
-  services the file names.
+- **From a node or telemetry file** it counts each frame once, as one sender sends it, on the limited services
+  the file names; a share names none, since it goes on the service named for each sender and receiver.
 - **A frame goes as if its gates hold**, so a budget is what a service carries at most; its gates end its row.
 - **Every row's columns line up** across the services, so one service's load reads against another's.
 - **Commands** go when the operator sends them, so they are listed but not counted.
@@ -147,8 +148,9 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **Definitions:** every telemetry and share is alone in its file, defined once, sent by some node, and sent every
   whole number of that node's cycles and taken every whole number of each receiver's, at a phase within its period
   that is a whole number of the sender's cycles too, and only while its gates, bool fields of the sender, are all
-  true. A share goes to the physical nodes its sender's `share_tx` step names, each naming the sender back in a
-  `share_rx` step of its own, and a node's name stands for none of them.
+  true. A share goes to the one physical node each of its sender's `share_tx` steps names, on the service the model
+  declares for the two, `<sender>_to_<receiver>`, each receiver naming the sender back in a `share_rx` step of its
+  own, and a node's name stands for none of them.
 - **Order:** no `telemetry` or `share_tx` step sends a field, or reads a gate, that a later step of its node's
   dispatch writes, and an input reads with `prev` exactly the copies a later `share_rx` step takes.
 - **Services:** every frame fits its service's `max`. A shared-memory service has no address or port and carries one share, from one
@@ -205,8 +207,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 |---|---|
 | `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes, and a tag per field |
 | `Fields.h` | `STATE_FIELDS` and `INPUT_FIELDS`, a table of each record's fields by name, type and offset, of `sim/Field.h`'s rows, which only a simulation and the tests walk, so no node's own code includes it |
-| `Specs.h` | the node's index, header name, `LISTENS` and `SENDS`, the services it puts a frame on, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its phase in cycles), service and `SPEC`, a spec per share it publishes for its tasks, adding its name, `DIVIDER` and `SLOT`, a tag per command, deriving from its commands block's and adding its service and the node's name |
-| `Messages.h` | a `static_assert` per type it packs; `Inbox`, a `Control::held_t` per message it takes from each sender, its newest valid frame held until the step taking it; `Pack<Message>` per message it sends, from the message's `Inputs`, and `Send<Message>`, its step, which sends it in its slot while its gates hold, reading both through the message's view in `Views`; `Unpack<Message>` per message it takes, into the frame it holds; `Take<sender>_<Message>` per message it takes from each sender, its step, which copies the newest frame held into the message's `Outputs`, counts it in and clears the receipt's `connected` when one was due and did not come; `Receive_<Service>` per service the node listens on, which holds the messages and takes the commands that come to it there,; `Receive`, which hands a frame to the handler of the service it came in on, counting what nothing in the model sends through `Receiver_out`; and `ReceiveCommand`, which takes a command through the block's `Outputs` and counts it in, valid or not |
+| `Specs.h` | the node's index, header name, `LISTENS` and `SENDS`, the services it puts a frame on, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its phase in cycles) and `SPEC`, a spec per share it publishes for its tasks, adding its name, `DIVIDER` and `SLOT`, a tag per command, deriving from its commands block's and adding its service and the node's name |
+| `Messages.h` | a `static_assert` per type it packs; `Inbox`, a `Control::held_t` per message it takes from each sender, its newest valid frame held until the step taking it; `Pack<Message>` per message it sends, from the message's `Inputs`, and `Send<Message>`, its step, which sends it on the service the step's route names in its slot while its gates hold, reading both through the message's view in `Views`; `Unpack<Message>` per message it takes, into the frame it holds; `Take<sender>_<Message>` per message it takes from each sender, its step, which copies the newest frame held into the message's `Outputs`, counts it in and clears the receipt's `connected` when one was due and did not come; `Receive_<Service>` per service the node listens on, which holds the messages and takes the commands that come to it there,; `Receive`, which hands a frame to the handler of the service it came in on, counting what nothing in the model sends through `Receiver_out`; and `ReceiveCommand`, which takes a command through the block's `Outputs` and counts it in, valid or not |
 | `Machines.h` | a struct per machine, as a calc's header is: its `Inputs`, what its triggers compare, its `Outputs`, its state, pending command, tick, entry time, phase, block flags and outputs by its own names, and `Run` on them |
 | `Calcs.h` | `Memory`, what each of its calc instances keeps; `Receiver`, whose `Outputs` hold `rx.rejected`; `Views`, through which everything generated reaches the node's fields: each instance's and machine's `Inputs` and `Outputs`, the `Inputs` of each message it sends or publishes and the `Outputs` of each it takes from each sender, frame or triple buffer, named `<Name>_in` and `<sender>_<Name>_out` as an instance's are, its commands' `Outputs`, `<Commands>_out`, `Receiver_out`, and `Cycle_out`, a `Control::cycle_view_t` the runtime writes the node's cycle figures through, which its `constexpr` constructor binds once to the fields the instance is wired to, as the program compiles for a node, whose fields are static, and as a task starts, a list input's to a table of their addresses; and `Run<Instance>` per instance, which calls the calc's `Run` with its views, its memory and its params as the template argument, and `Init<Instance>` likewise |
 | `Node.h` | when it runs tasks, `Take<Task>_<Share>` per share it takes from one, which copies the newest slot through the share's `Outputs`, counts it in and clears the receipt's `connected` when one was due and did not come, and `Publish<Share>` per share it gives one, which fills its buffer through the share's `Inputs` on its cycles, stamps it and publishes it; and `Node`, which `Control::Node` runs: its types, period, `ISOLATED`, `HAS_TASKS`, `Init`, which starts each instance in the node's order, `Receive`, and `Run`, which runs its dispatch, each machine, calc instance and message step in the order it lists them |

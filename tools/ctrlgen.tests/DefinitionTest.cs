@@ -40,7 +40,7 @@ public class DefinitionTest
 		Harness.Fails("share 'a_to_b' is sent by no node; add a share_tx step to its sender's dispatch", Harness.Model("", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", Count)));
 		Harness.Fails("share 'a_to_bx' would be nodes/a/share/a_to_bx_share.yaml or share/a_to_bx_share.yaml or imports/a_to_bx_share.yaml, and there is none of them", Harness.Model("dispatch: [{ share_tx: { node: bx1, share: a_to_bx } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", Count)));
 		Harness.Fails("telemetry 'a_to_b' would be nodes/a/telem/a_to_b_telem.yaml or telem/a_to_b_telem.yaml or imports/a_to_b_telem.yaml, and there is none of them", Harness.Model("dispatch: [{ telemetry: a_to_b }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", Count)));
-		Harness.Fails("a1's share_tx names { node: b1, share: a_to_b } twice", Harness.Model("dispatch: [{ share_tx: { node: [b1, b1], share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", Count)));
+		Harness.Fails("a1's share_tx names { node: b1, share: a_to_b } twice", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", Count)));
 	}
 
 	[TestMethod]

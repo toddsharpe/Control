@@ -1,9 +1,6 @@
 # Each gimbal command, from fc_ctrl to fc.
 name: fc_ctrl_to_fc
-imports:
-  - services_svc
 period: 10_000_000 # 100Hz
-service: shm_fc_ctrl_to_fc
 devices:
   - { name: gnc.gimbal.pitch, type: f32 }
   - { name: gnc.gimbal.yaw, type: f32 }

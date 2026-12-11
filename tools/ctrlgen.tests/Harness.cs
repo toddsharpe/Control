@@ -63,16 +63,23 @@ internal static class Harness
 	internal static (string, string)[] Model(string a, string b, params (string, string)[] files) =>
 		Nodes(a, b).Append(("net_svc.yaml", Services)).Concat(Calcs).Concat(files).ToArray();
 
-	//A share's file: its name, which says its route, its period, its devices in YAML, each { name, type }, its service and any more properties.
-	internal static (string, string) Share(string name, string period, string devices, string service = "S", string more = "") =>
-		($"{name}_share.yaml", $"name: {name}\nperiod: {period}\nservice: {service}\n{more}devices: [{devices}]\n");
+	//A share's file: its name, which says its route, its period, its devices in YAML, each { name, type }, and any more properties.
+	internal static (string, string) Share(string name, string period, string devices, string more = "") =>
+		($"{name}_share.yaml", $"name: {name}\nperiod: {period}\n{more}devices: [{devices}]\n");
 
 	//A telemetry's file, alike a share's but on the Telemetry service unless it names another.
 	internal static (string, string) Telem(string name, string period, string devices, string service = "Telemetry", string more = "") =>
 		($"{name}_telem.yaml", $"name: {name}\nperiod: {period}\nservice: {service}\n{more}devices: [{devices}]\n");
 
-	//Three multicast services a test's shares and commands go on.
-	internal const string Services = "services:\n  - { name: S, address: 239.255.1.1, port: 40000 }\n  - { name: Telemetry, address: 239.255.1.2, port: 40001 }\n  - { name: C, address: 239.255.1.3, port: 40002 }\n";
+	//Three multicast services a test's telemetry and commands go on, S, Telemetry and C, and one each way between every two of a1, a2, b1 and b2, which a share between them goes on.
+	internal static readonly string Services = "services:\n  - { name: S, address: 239.255.1.1, port: 40000 }\n  - { name: Telemetry, address: 239.255.1.2, port: 40001 }\n  - { name: C, address: 239.255.1.3, port: 40002 }\n" + Routes(41000, "a1", "a2", "b1", "b2");
+
+	//The base services with one's properties replaced by those given, as shared: true for shared memory.
+	internal static string ServicesWith(string name, string properties) => Regex.Replace(Services, $@"\{{ name: {name}, [^}}]*\}}", $"{{ name: {name}, {properties} }}");
+
+	//A services file's entries for a share each way between every two of the physical nodes given, <sender>_to_<receiver>, each a multicast group on a port of its own from the one given.
+	internal static string Routes(int port, params string[] nodes) =>
+		string.Concat(nodes.SelectMany(i => nodes.Where(j => j != i).Select(j => $"{i}_to_{j}")).Select((name, k) => $"  - {{ name: {name}, address: 239.255.2.1, port: {port + k} }}\n"));
 
 	//A manifest listing one physical node of each node the files define, in their order, for a test that brings none of its own.
 	private static IEnumerable<(string Name, string Text)> Manifest((string Name, string Text)[] files)

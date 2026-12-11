@@ -59,21 +59,11 @@
                 },
                 "share_tx": {
                   "type": "object",
-                  "description": "A share the node sends here on the cycles it is due, to the node or nodes on the other end.",
+                  "description": "A share the node sends here on the cycles it is due, to the node on the other end, on the service named for the two, <sender>_to_<receiver>.",
                   "properties": {
                     "node": {
-                      "oneOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ],
-                      "description": "The node it goes to, or a list of them for one frame to several: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+                      "type": "string",
+                      "description": "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
                     },
                     "share": {
                       "type": "string",
@@ -92,7 +82,7 @@
                   "properties": {
                     "node": {
                       "type": "string",
-                      "description": "The node it comes from: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+                      "description": "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
                     },
                     "share": {
                       "type": "string",

@@ -1,10 +1,7 @@
 # Struct members, from alpha1 to ground1 while Go is set.
 name: alpha_to_ground
-imports:
-  - services_svc
 period: 20_000_000 # 50Hz
 phase: 10_000_000
-service: Telemetry
 gates:
   - cmd.go
 devices:

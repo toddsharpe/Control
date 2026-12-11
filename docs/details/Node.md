@@ -193,8 +193,8 @@ struct Views
 	::demo::Calc::Latch::Inputs Latch_in;
 	::demo::Calc::Latch::Outputs Latch_out;
 	::demo::Calc::BoardWrite::Inputs BoardWrite_in;
-	::demo::Message::pyro_to_fc::Inputs pyro_to_fc_in;
 	::demo::Message::pyro_telemetry::Inputs pyro_telemetry_in;
+	::demo::Message::pyro_to_fc::Inputs pyro_to_fc_in;
 	::demo::Message::fc_to_pyro::Outputs fc1_fc_to_pyro_out;
 	::demo::pyro1::seq::Inputs seq_in;
 	::demo::pyro1::seq::Outputs seq_out;
@@ -277,8 +277,8 @@ struct Node
 		::demo::pyro1::RunBoardRead(views, memory, cycle);
 		::demo::pyro1::RunLatch(views, memory, cycle);
 		::demo::pyro1::RunBoardWrite(views, memory, cycle);
-		::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
-		::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
+		::demo::pyro1::Sendpyro_to_fc(transport, ::demo::Service::pyro1_to_fc1, count, now, views);
+		::demo::pyro1::Sendpyro_telemetry(transport, ::demo::Service::telem_general, count, now, views);
 	}
 };
 ```

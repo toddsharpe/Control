@@ -83,7 +83,7 @@ internal sealed partial class Emitter
 		for (int i = 0; i < definition.Stream.Length; i += 16)
 			stream.Add(string.Join(", ", definition.Stream.Skip(i).Take(16).Select(b => $"0x{b:x2}")));
 
-		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {definition.Service}" : $"share, which goes on {definition.Service} to the nodes its senders' entries name";
+		string what = definition.Telemetry ? $"telemetry, which each node listing it sends on {definition.Service}" : "share, which goes from each sender to each node its share_tx steps name, on the service named for the two, <sender>_to_<receiver>";
 		ns.Add(ns.Struct(definition.Name, $"The {definition.Name} {what}, every {definition.Period} ns{Schedule(definition.Phase, definition.Gates, "its sender's ")}.", type =>
 		{
 			type.Add(type.Constant("const char*", "NAME", Speller.Quote(definition.Name)));

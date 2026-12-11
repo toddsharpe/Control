@@ -67,7 +67,7 @@ void CommandTests()
 	/*
 	 * Step 5: Count a command that comes in on a service other than the node's commands, whose handler takes none.
 	 */
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, inbox, views) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::beta1_to_alpha1, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.rx.rejected, 2u);
 	Assert(!in.cmd.go);
 

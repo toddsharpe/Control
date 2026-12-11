@@ -123,12 +123,11 @@ internal sealed partial class Emitter
 
 		foreach (Message message in node.Sends)
 		{
-			string to = message.Telemetry ? "whatever outside the model listens" : string.Join(" and ", message.Receivers.Select(i => i.Name));
-			string doc = $"The {message.Name} frame {node.Name} sends to {to} on {message.Service.Name}, every {message.Period} ns{Schedule(message.Definition.Phase, message.Gates.Select(i => i.Path).ToList())}.";
+			string to = string.Join(" and ", message.Routes.Select(i => $"{i.Receiver?.Name ?? "whatever outside the model listens"} on {i.Service.Name}"));
+			string doc = $"The {message.Name} frame {node.Name} sends to {to}, every {message.Period} ns{Schedule(message.Definition.Phase, message.Gates.Select(i => i.Path).ToList())}.";
 			ns.Add(ns.Struct(message.Name, doc, spec =>
 			{
 				Sent(spec, message);
-				spec.Add(spec.Constant(h.Size, "SERVICE", spec.Names.Service(message.Service)));
 				spec.Add(spec.Constant(h.FrameSpec, "SPEC", $"{{ {spec.Names.Of(node, "NODE_NAME")}, HASH, SCHEMA, FRAGMENTS, SIZE }}"));
 			}, ns.Names.Message(message.Name)));
 		}
@@ -224,20 +223,20 @@ internal sealed partial class Emitter
 		return s.Function("void", $"Pack{message.Name}", new[] { frame, view, now, sequence }, body, $"Packs a {message.Name} frame from {node.Name}'s fields.");
 	}
 
-	//Sends a message to its service on the cycles it is due, while its gates hold, which carries it to its receivers.
+	//Sends a message on the service its step names on the cycles it is due, while its gates hold, which carries it to the receiver there.
 	private FunctionDecl SendMessage(Scope s, Node node, Message message)
 	{
 		Header h = s.Header;
-		Param transport = TransportParam(), cycle = Param.Of("const uint64_t", "cycle", $"{node.Name}'s cycle count."), now = NowParam(h), views = ViewsParam(s, node, SendViewsDoc(node));
+		Param transport = TransportParam(), service = Param.Of($"const {h.Size}", "service", "The service it goes on, the one its step's route names."), cycle = Param.Of("const uint64_t", "cycle", $"{node.Name}'s cycle count."), now = NowParam(h), views = ViewsParam(s, node, SendViewsDoc(node));
 		string spec = s.Names.Of(node, message.Name);
 		string view = $"{views}.{message.SendView}";
 		Stmt due = new If(Due(message, spec, cycle, view),
 			new Line($"uint8_t frame[{spec}::SIZE];"),
 			new Line($"{s.Names.Of(node, $"Pack{message.Name}")}(frame, {view}, {now}, {cycle} / {spec}::DIVIDER);"),
-			new Line(h.Send(transport, $"{spec}::SERVICE", "frame", "sizeof(frame)") + ";"));
+			new Line(h.Send(transport, service, "frame", "sizeof(frame)") + ";"));
 		string gates = message.Gates.Count == 0 ? "" : ", while its gates hold";
-		return s.Function("void", $"Send{message.Name}", new[] { transport, cycle, now, views }, new[] { due },
-			$"Sends {message.Name} to its service on the cycles it is due{gates}, which carries it to its receivers.", typeParams: new[] { TransportType(h) });
+		return s.Function("void", $"Send{message.Name}", new[] { transport, service, cycle, now, views }, new[] { due },
+			$"Sends {message.Name} on the service given on the cycles it is due{gates}, which carries it to the receiver there.", typeParams: new[] { TransportType(h) });
 	}
 
 	//Whether a message goes on a cycle: in its slot, and while each of its gates holds, read through its sender's view.
@@ -719,8 +718,11 @@ internal sealed partial class Emitter
 				case MessageStep { Sends: false } taken:
 					body.Add(new Line($"{s.Names.Of(node, $"Take{taken.Message.From}_{taken.Name}")}({(taken.Message.Link ? links : inbox)}, {views}, {now});"));
 					break;
+				case MessageStep { Message.Link: true } published:
+					body.Add(new Line($"{s.Names.Of(node, $"Publish{published.Name}")}({links}, {count}, {now}, {views});"));
+					break;
 				case MessageStep sent:
-					body.Add(new Line($"{s.Names.Of(node, $"{(sent.Message.Link ? "Publish" : "Send")}{sent.Name}")}({(sent.Message.Link ? links : transport)}, {count}, {now}, {views});"));
+					body.Add(new Line($"{s.Names.Of(node, $"Send{sent.Name}")}({transport}, {s.Names.Service(sent.Route.Service)}, {count}, {now}, {views});"));
 					break;
 			}
 		}

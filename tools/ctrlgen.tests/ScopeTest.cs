@@ -150,9 +150,9 @@ public class ScopeTest
 		StringAssert.Contains(Printer.Print(ns.Header), "\t\t\tcase 1:\n\t\t\t\treturn Take();\n\t\t\tcase 2:\n\t\t\t\tif (due)\n\t\t\t\t\treturn 0;\n\t\t\t\tbreak;\n\t\t\tdefault:\n\t\t\t\tbreak;\n\t\t}\n\t\treturn -1;\n");
 	}
 
-	//a takes its commands on S, where it also sends b a share named now, so a's handler for S leaves its own share and takes nothing that needs the time.
+	//a takes its commands on a1_to_b1, where it also sends b a share named now, so a's handler for it leaves its own share and takes nothing that needs the time.
 	private static readonly (string, string)[] SharesAName = Harness.Model("dispatch: [{ share_tx: { node: b1, share: now } }]\n", "dispatch: [{ share_rx: { node: a1, share: now } }]\n",
-		Harness.Share("now", "20_000_000", "{ name: Count, type: u8 }"), ("ac_cmd.yaml", "name: ac\nservice: S\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
+		Harness.Share("now", "20_000_000", "{ name: Count, type: u8 }"), ("ac_cmd.yaml", "name: ac\nservice: a1_to_b1\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 
 	[TestMethod]
 	public void AMessageNamedAsAParameterDoesNotReadTheParameter()
@@ -174,13 +174,13 @@ public class ScopeTest
 		string messages = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, "\t\t\tPacknow(frame, views.now_in, now, cycle / now::DIVIDER);\n");
 		StringAssert.Contains(messages, "\t\t\treturn ReceiveCommand(frame, views.ac_out);\n");
-		StringAssert.Contains(messages, "\t\t\t\treturn Receive_S(frame, length, inbox, views);\n");
+		StringAssert.Contains(messages, "\t\t\t\treturn Receive_a1_to_b1(frame, length, inbox, views);\n");
 		StringAssert.Contains(result.Files["t/b1/Messages.h"], "if (Control::Matches(frame, length, ::t::a1::now::SPEC))");
 
 		//Inside struct Node, which declares a Receive, a Run and an Init of its own, the node's functions are named in full.
 		string node = result.Files["t/a1/Node.h"];
 		StringAssert.Contains(node, "\t\t\treturn ::t::a1::Receive(frame, length, service, inbox, views);\n");
-		StringAssert.Contains(node, "\t\t\t::t::a1::Sendnow(transport, count, now, views);\n");
+		StringAssert.Contains(node, "\t\t\t::t::a1::Sendnow(transport, ::t::Service::a1_to_b1, count, now, views);\n");
 		StringAssert.Contains(node, "\t\t\t::t::a1::RunA(views, memory, cycle);\n");
 		foreach (string hidden in new[] { "return Receive(", "\tSendnow(transport", "\tRunA(", "= INDEX;", "= LISTENS;", "= SERVICES;", " Views& views", " Memory& memory" })
 			Assert.IsFalse(node.Contains(hidden), $"struct Node names '{hidden}' bare");

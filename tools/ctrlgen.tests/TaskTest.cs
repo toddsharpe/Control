@@ -16,11 +16,11 @@ public class TaskTest
 	//A calc reading a's altitude and writing Out.
 	private static readonly (string, string) Tc = ("Tc_calc.yaml", "name: Tc\ninputs: [{ name: Baro.Altitude, type: f32 }]\noutputs: [{ name: Out, type: f32 }]\n");
 
-	//A share on its own shared-memory service, shm_<name> unless another is given, carrying the devices given, each { name, type }, every period given, and any more properties.
-	private static (string, string) Link(string name, string devices, string period = "10_000_000", string more = "", string service = null) => ($"{name}_share.yaml", $"name: {name}\nperiod: {period}\nservice: {service ?? "shm_" + name}\n{more}devices: [{devices}]\n");
+	//A share carrying the devices given, each { name, type }, every period given, with any more properties.
+	private static (string, string) Link(string name, string devices, string period = "10_000_000", string more = "") => ($"{name}_share.yaml", $"name: {name}\nperiod: {period}\n{more}devices: [{devices}]\n");
 
-	//A shared-memory service for each share between a node and its task the tests name.
-	private static readonly (string, string) Shm = ("shm_svc.yaml", "services:\n" + string.Concat(new[] { "a_to_Fast", "Fast_to_a", "b_to_Fast", "Fast_to_Fast", "Fast_to_a1" }.Select(i => $"  - {{ name: shm_{i}, shared: true }}\n")));
+	//The shared-memory services between a1 and a2 and the Fast beside each, each way, a1_to_Fast among them.
+	private static readonly (string, string) Shm = ("shm_svc.yaml", "services:\n" + string.Concat(new[] { "a1_to_Fast", "Fast_to_a1", "a2_to_Fast", "Fast_to_a2" }.Select(i => $"  - {{ name: {i}, shared: true }}\n")));
 
 	//The files of a running Fast, a's altitude going to it each of a's cycles and its Out coming back every tenth of Fast's, once each of a's, with any more files, the last given winning.
 	private static (string, string)[] Files(params (string, string)[] more) => Harness.Model(Lists, new[]
@@ -99,9 +99,10 @@ public class TaskTest
 
 		Harness.Fails("a1.Fast.Fast_to_a is sent every 1500000 ns, which is not a whole number of a1.Fast's 1000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "1_500_000")));
 		Harness.Fails("a1 takes a1.Fast.Fast_to_a every 2000000 ns, which is not a whole number of a1's 10000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "2_000_000")));
-		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, but 'S' is a socket; name a shared-memory service, one with shared: true", Files(Link("a_to_Fast", "{ name: Baro.Altitude, type: f32 }", service: "S")));
-		Harness.Fails("'shm_a_to_Fast' is shared memory, a triple buffer with one writer and one reader, but carries both a1.a_to_Fast and a1.Fast.Fast_to_a", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", service: "shm_a_to_Fast")));
-		Harness.Fails("a share needs 'service'", Files(("a_to_Fast_share.yaml", "name: a_to_Fast\nperiod: 10_000_000\ndevices: [{ name: Baro.Altitude, type: f32 }]\n")));
+		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, but its service, 'a1_to_Fast', is a socket; declare it shared: true", Files(("shm_svc.yaml", Shm.Item2.Replace("{ name: a1_to_Fast, shared: true }", "{ name: a1_to_Fast, address: 239.255.3.1, port: 43000 }"))));
+		Harness.Fails("'a1_to_Fast' is shared memory, a triple buffer with one writer and one reader, but carries both a1.a_to_Fast and a1.a_to_Fast_Two; shared memory carries one share each way between two nodes",
+			Files(Harness.Nodes(Lists.Replace("a_to_Fast } }]\n", "a_to_Fast } }, { share_tx: { node: Fast, share: a_to_Fast_Two } }]\n"))[0], Task(steps: "{ share_rx: { node: a, share: a_to_Fast_Two } }, "), Link("a_to_Fast_Two", "{ name: Baro.Altitude, type: f32 }")));
+		Harness.Fails("'service' is not one of a share's properties", Files(Link("a_to_Fast", "{ name: Baro.Altitude, type: f32 }", more: "service: a1_to_Fast\n")));
 	}
 
 	[TestMethod]
@@ -111,7 +112,7 @@ public class TaskTest
 		Harness.Fails("'Fast' is a task of a, which shares only with the node it runs beside", Files(Harness.Nodes(Lists, "dispatch: [{ share_tx: { node: Fast, share: b_to_Fast } }]\n")[1], Link("b_to_Fast", "{ name: Seen, type: bool }")));
 		Harness.Fails("task Fast's share_tx names 'Fast', but a task shares only with the node it runs beside, which it names by its file's name, a", Files(Task(tx: ", { share_tx: { node: Fast, share: Fast_to_Fast } }"), Link("Fast_to_Fast", "{ name: Out, type: f32 }")));
 		Harness.Fails("task Fast's share_tx names 'a1', but a task shares only with the node it runs beside, which it names by its file's name, a", Files(Task(tx: ", { share_tx: { node: a1, share: Fast_to_a1 } }"), Link("Fast_to_a1", "{ name: Out, type: f32 }")));
-		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, so it goes to no other node; give a1's to b1 a share of its own", Files(Harness.Nodes(Lists.Replace("{ share_tx: { node: Fast, share: a_to_Fast } }", "{ share_tx: { node: [Fast, b1], share: a_to_Fast } }"), "dispatch: [{ share_rx: { node: a1, share: a_to_Fast } }]\n")));
+		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, so it goes to no other node; give a1's to b1 a share of its own", Files(Harness.Nodes(Lists.Replace("{ share_tx: { node: Fast, share: a_to_Fast } }", "{ share_tx: { node: Fast, share: a_to_Fast } }, { share_tx: { node: b1, share: a_to_Fast } }"), "dispatch: [{ share_rx: { node: a1, share: a_to_Fast } }]\n")));
 		Harness.Fails("task 'Fast' is listed by no node; add it to the tasks of the node it runs beside", Harness.Model(Task(), Tc));
 		Harness.Fails("a lists task 'Fast' twice", Files(Harness.Nodes("tasks: [Fast, Fast]\ndispatch: [{ share_rx: { node: Fast, share: Fast_to_a } }, { share_tx: { node: Fast, share: a_to_Fast } }]\n")[0]));
 	}
@@ -133,12 +134,12 @@ public class TaskTest
 	}
 
 	[TestMethod]
-	public void AShareOnNoServiceStandsAlone()
+	public void AShareStandsAloneWhicheverRouteItGoes()
 	{
 		(GeneratorResult result, Diagnostics diagnostics) = Harness.Render("a_to_Fast_share.yaml", Link("a_to_Fast", "{ name: Baro.Altitude, type: f32 }"));
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		string header = result.Files["t/message/a_to_Fast.h"];
-		StringAssert.Contains(header, "The a_to_Fast share, which goes on shm_a_to_Fast to the nodes its senders' entries name, every 10000000 ns");
+		StringAssert.Contains(header, "The a_to_Fast share, which goes from each sender to each node its share_tx steps name, on the service named for the two, <sender>_to_<receiver>, every 10000000 ns");
 		StringAssert.Contains(header, "struct Payload");
 		StringAssert.Contains(header, "PERIOD = 10000000;");
 	}

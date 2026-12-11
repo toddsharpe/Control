@@ -9,8 +9,8 @@ public class ManifestTest
 	//A flight computer, three motors, a ground station and the manifest given, the flight computer sharing each motor its command and taking each one's position, each by name.
 	private static (string, string)[] Model(string manifest, params (string, string)[] more) => new[]
 	{
-		("net_svc.yaml", Harness.Services),
-		("fc_node.yaml", "name: fc\nperiod: 10_000_000\ndispatch: [{ share_rx: { node: motor1, share: Motor_to_Fc } }, { share_rx: { node: motor2, share: Motor_to_Fc } }, { share_rx: { node: motor3, share: Motor_to_Fc } }, { calc: Gnc }, { share_tx: { node: [motor1, motor2, motor3], share: Fc_to_Motor } }]\n"),
+		("net_svc.yaml", Harness.Services + Harness.Routes(42000, "fc1", "motor1", "motor2", "motor3", "ground1")),
+		("fc_node.yaml", "name: fc\nperiod: 10_000_000\ndispatch: [{ share_rx: { node: motor1, share: Motor_to_Fc } }, { share_rx: { node: motor2, share: Motor_to_Fc } }, { share_rx: { node: motor3, share: Motor_to_Fc } }, { calc: Gnc }, { share_tx: { node: motor1, share: Fc_to_Motor } }, { share_tx: { node: motor2, share: Fc_to_Motor } }, { share_tx: { node: motor3, share: Fc_to_Motor } }]\n"),
 		("Gnc_calc.yaml", "name: Gnc\noutputs: [{ name: Gimbal, type: f32 }]\n"),
 		Harness.Share("Fc_to_Motor", "10_000_000", "{ name: Gimbal, type: f32 }"),
 		("motor_node.yaml", "name: motor\nperiod: 10_000_000\ndispatch:\n  - share_rx: { node: fc1, share: Fc_to_Motor }\n  - calc: Drive\n    bind: { Command: fc1.Gimbal }\n  - telemetry: Mt\n  - share_tx: { node: fc1, share: Motor_to_Fc }\n"),
@@ -91,9 +91,9 @@ public class ManifestTest
 		Harness.Fails("node name 'groundstation' is longer than the 7 characters a frame header carries", Model(Rocket.Replace("name: ground1", "name: groundstation")));
 		Harness.Fails("motor1's share_tx names motor1 itself", Model(Rocket, Harness.Share("Motor_to_Motor", "10_000_000", "{ name: Position, type: f32 }"))
 			.Select(i => i.Item1 == "motor_node.yaml" ? (i.Item1, i.Item2.Replace("  - share_tx: { node: fc1, share: Motor_to_Fc }\n", "  - share_tx: { node: fc1, share: Motor_to_Fc }\n  - share_tx: { node: motor1, share: Motor_to_Motor }\n").Replace("  - share_rx: { node: fc1, share: Fc_to_Motor }\n", "  - share_rx: { node: fc1, share: Fc_to_Motor }\n  - share_rx: { node: motor1, share: Motor_to_Motor }\n")) : i).ToArray());
-		Harness.Fails("fc1's share_tx names 'motor4', which is no physical node (did you mean 'motor1'?)", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("motor3], share: Fc_to_Motor", "motor4], share: Fc_to_Motor")) : i).ToArray());
-		Harness.Fails("'motor' is a node, not one of its physical nodes; name each by the name its manifest entry gives it, as motor1 or motor2 or motor3", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("motor3], share: Fc_to_Motor", "motor], share: Fc_to_Motor")) : i).ToArray());
-		Harness.Fails("fc1 sends 'Fc_to_Motor' to ground1, whose dispatch has no share_rx: { node: fc1, share: Fc_to_Motor }", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("motor3], share: Fc_to_Motor", "motor3, ground1], share: Fc_to_Motor")) : i).ToArray());
+		Harness.Fails("fc1's share_tx names 'motor4', which is no physical node (did you mean 'motor1'?)", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor4, share: Fc_to_Motor }")) : i).ToArray());
+		Harness.Fails("'motor' is a node, not one of its physical nodes; name each by the name its manifest entry gives it, as motor1 or motor2 or motor3", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor }", "{ node: motor, share: Fc_to_Motor }")) : i).ToArray());
+		Harness.Fails("fc1 sends 'Fc_to_Motor' to ground1, whose dispatch has no share_rx: { node: fc1, share: Fc_to_Motor }", Model(Rocket).Select(i => i.Item1 == "fc_node.yaml" ? (i.Item1, i.Item2.Replace("{ node: motor3, share: Fc_to_Motor } }]", "{ node: motor3, share: Fc_to_Motor } }, { share_tx: { node: ground1, share: Fc_to_Motor } }]")) : i).ToArray());
 		Harness.Fails("ground1 takes 'Fc_to_Motor' from fc1, whose dispatch has no share_tx sending it to ground1", Model(Rocket).Select(i => i.Item1 == "ground_node.yaml" ? (i.Item1, i.Item2 + "dispatch: [{ share_rx: { node: fc1, share: Fc_to_Motor } }]\n") : i).ToArray());
 	}
 }

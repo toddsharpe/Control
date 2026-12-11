@@ -1,10 +1,8 @@
 # The sensors and whether guidance runs, from fc1 to fc_gnc1.
 name: fc_to_fc_gnc
 imports:
-  - services_svc
   - units_type
 period: 10_000_000 # 100Hz
-service: shm_fc_to_gnc
 devices:
   - { name: flight.enabled.Guide, type: bool }
   - { name: baro.altitude, type: meters }

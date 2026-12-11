@@ -40,18 +40,18 @@ unicast one, and by default listens on the demo's `telem_general` service.
 
 ## Where frames go
 
-Each frame goes to the service its telemetry, share or commands block names, from the model's `_svc.yaml` file
-([Model.md](Model.md)).
+Each frame goes to a service of the model's `_svc.yaml` file ([Model.md](Model.md)): a telemetry's or commands
+block's to the one its file names, a share's to the one named for its sender and receiver, `<sender>_to_<receiver>`.
 - **Sending:** a message goes on its sender's cycles in its slot, `cycle % DIVIDER == SLOT`, its phase in cycles,
   and only while each of its gates is true.
-- **Delivery:** a share goes to the nodes listening on its service that take it, and a telemetry to none of the
-  model's, only to what listens outside it, such as a ground station or a flash recorder.
+- **Delivery:** a share goes to the one node its service is named for, and a telemetry to none of the model's,
+  only to what listens outside it, such as a ground station or a flash recorder.
 - **Size:** every frame fits the MTU and its service's `max`, which ctrlgen checks.
 
 Each receiver hears a service on a socket of its own, and sorts what comes in on it with that service's handler:
 - **taken:** a message it receives there, or a command addressed to it on its commands
   service
-- **ignored:** a frame the model sends to someone else there, its own echo among them
+- **ignored:** a frame the model sends to someone else there, as a command addressed to another node
 - **rejected and counted:** anything else, a command on another service and a frame no node of this model sends
   among them
 

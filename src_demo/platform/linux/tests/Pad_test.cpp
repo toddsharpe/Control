@@ -32,13 +32,13 @@ void PadTests()
 			{
 				uint8_t frame[demo::fc1::fc_to_pad::SIZE];
 				demo::fc1::Packfc_to_pad(frame, fc_views.fc_to_pad_in, now, sequence);
-				outside.Send(demo::fc1::fc_to_pad::SERVICE, frame, sizeof(frame));
+				outside.Send(demo::Service::fc1_to_pad1, frame, sizeof(frame));
 			}
 			if (link && radio && fc_in.flight.armed)
 			{
 				uint8_t packet[demo::fc1::fc_radio::SIZE];
 				demo::fc1::Packfc_radio(packet, fc_views.fc_radio_in, now, sequence);
-				outside.Send(demo::fc1::fc_radio::SERVICE, packet, sizeof(packet));
+				outside.Send(demo::Service::fc1_to_pad1, packet, sizeof(packet));
 			}
 			sequence++;
 			pad1.Cycle(now);
