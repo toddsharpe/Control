@@ -16,7 +16,7 @@ public class BudgetTest
 
 	//Two physical nodes of a, each sending a_to_b on S, which is limited as given.
 	private static (string, string)[] TwoSenders(string limit) => Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a2, share: a_to_b } }]\n", Services(limit), Share,
-		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    count: 2\n  - node: b\n"));
+		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n  - node: a\n    name: a2\n  - node: b\n    name: b1\n"));
 
 	//The budget of a model, from a manifest or from one file, and what it found past a limit.
 	private static (string Text, List<string> Over) Report(Model model, bool vehicle)

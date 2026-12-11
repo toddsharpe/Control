@@ -12,7 +12,7 @@ public class ListTest
 	//A model of f, which rolls up what Flags binds to, by default each m's Ok, between a calc writing Early.Ok and one writing Late.Ok, and as many of m as given, each sending f its Ok, which f takes from each by name, with the calc given as All.
 	private static (string, string)[] Rollup(int motors, string flags = null, string all = All, string share = "{ name: Ok, type: bool }") => new[]
 	{
-		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: f\n" + string.Concat(Enumerable.Repeat("  - node: m\n", motors))),
+		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: f\n    name: f1\n" + string.Concat(Enumerable.Range(1, motors).Select(i => $"  - node: m\n    name: m{i}\n"))),
 		("f_node.yaml", $"name: f\nperiod: 100_000_000\ndispatch:\n{string.Concat(Enumerable.Range(1, motors).Select(i => $"  - share_rx: {{ node: m{i}, share: m_to_f }}\n"))}  - calc: Early\n  - calc: All\n    bind:\n      Flags: {flags ?? "[" + string.Join(", ", Enumerable.Range(1, motors).Select(i => $"m{i}.Ok")) + "]"}\n      Result: Healthy\n  - calc: Late\n"),
 		("Early_calc.yaml", "name: Early\noutputs: [{ name: Early.Ok, type: bool }]\n"),
 		("Late_calc.yaml", "name: Late\noutputs: [{ name: Late.Ok, type: bool }]\n"),
@@ -56,8 +56,8 @@ public class ListTest
 	public void PeersOfOneNodeNameEachOtherInTheManifestEachReadingItsOwnFieldBesideTheOthers()
 	{
 		//Each entry takes its peer's share, reads it beside its own field, then shares its own, after the node's dispatch.
-		const string first = "  - node: m\n    dispatch: [{ share_rx: { node: m2, share: m_to_m } }, { calc: All, bind: { Flags: [Ok, m2.Ok], Result: Healthy } }, { share_tx: { node: m2, share: m_to_m } }]\n";
-		const string second = "  - node: m\n    dispatch: [{ share_rx: { node: m1, share: m_to_m } }, { calc: All, bind: { Flags: [m1.Ok, Ok], Result: Healthy } }, { share_tx: { node: m1, share: m_to_m } }]\n";
+		const string first = "  - node: m\n    name: m1\n    dispatch: [{ share_rx: { node: m2, share: m_to_m } }, { calc: All, bind: { Flags: [Ok, m2.Ok], Result: Healthy } }, { share_tx: { node: m2, share: m_to_m } }]\n";
+		const string second = "  - node: m\n    name: m2\n    dispatch: [{ share_rx: { node: m1, share: m_to_m } }, { calc: All, bind: { Flags: [m1.Ok, Ok], Result: Healthy } }, { share_tx: { node: m1, share: m_to_m } }]\n";
 		(string, string)[] files =
 		{
 			("Test_manifest.yaml", "vehicle: Test\nnodes:\n" + first + second),

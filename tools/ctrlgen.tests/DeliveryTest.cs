@@ -109,6 +109,6 @@ public class DeliveryTest
 		Assert.AreEqual("Flash", Harness.Clean(Harness.Model("console: Flash\n", Flash)).Model.Find("a1").ConsoleService.Name);
 		Assert.IsNull(Harness.Clean(Harness.Model("console: false\n")).Model.Find("a1").ConsoleService);
 		Harness.Fails("a console frame is 1423 bytes, past the 223 bytes 'Radio' carries", Harness.Model("console: Radio\n", ("r_svc.yaml", "services: [{ name: Radio, address: 239.255.1.9, port: 40009, max: 223 }]\n")));
-		Harness.Fails("'console' is not one of a manifest's node's properties", Harness.Model(("t_manifest.yaml", "vehicle: T\nnodes:\n  - { node: a, console: true }\n  - node: b\n")));
+		Harness.Fails("'console' is not one of a manifest's node's properties", Harness.Model(("t_manifest.yaml", "vehicle: T\nnodes:\n  - { node: a, name: a1, console: true }\n  - node: b\n    name: b1\n")));
 	}
 }

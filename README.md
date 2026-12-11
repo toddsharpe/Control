@@ -177,11 +177,13 @@ commands:
   - { name: cmd.arm, type: bool }
   - { name: cmd.launch, type: bool }
 
-# rocket_manifest.yaml: the physical nodes
+# rocket_manifest.yaml: the physical nodes, each a node and its own name
 vehicle: rocket
 nodes:
   - node: fc
+    name: fc1
   - node: pad
+    name: pad1
 ```
 
 ### A calc

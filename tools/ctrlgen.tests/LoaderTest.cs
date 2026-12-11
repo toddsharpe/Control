@@ -42,7 +42,7 @@ public class LoaderTest
 	[TestMethod]
 	public void AGenFilesOutputIsTheModelFileItsNameSaysAndItRunsFromItsOwnFolder()
 	{
-		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }]\n");
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }]\n");
 		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch: [{ calc: W }]\n");
 		Write("calc/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho 'outputs:'\nfor i in 0 1 2; do echo \"  - { name: Ch$i.Fired, type: bool }\"; done\necho \"  - { name: In.$(basename \"$PWD\"), type: bool }\"\n", true);
 		Diagnostics diagnostics = new();
@@ -55,7 +55,7 @@ public class LoaderTest
 	[TestMethod]
 	public void ALoadReadsOnlyTheFilesItsRootNamesAndNeverLooksForOthers()
 	{
-		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }]\n");
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }]\n");
 		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\nimports: [k_const]\ndispatch: [{ calc: W }]\n");
 		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32, default: G }]\n");
 		Write("const/k_const.yaml", "constants: { G: 9.81 }\n");
@@ -80,7 +80,7 @@ public class LoaderTest
 	[TestMethod]
 	public void AGenFileThatCannotRunOrFailsIsAnError()
 	{
-		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: b }]\n");
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }, { node: b, name: b1 }]\n");
 		Write("node/a_node.yaml.gen", "#!/bin/sh\necho hi\n");
 		Write("node/b_node.yaml.gen", "#!/bin/sh\necho broken >&2\nexit 3\n", true);
 		Diagnostics diagnostics = new();
@@ -92,7 +92,7 @@ public class LoaderTest
 	[TestMethod]
 	public void AFileNoFileHoldsIsAnErrorWhereItIsNamed()
 	{
-		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: q }]\n");
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }, { node: q, name: q1 }]\n");
 		Write("nodes/a/a_node.yaml", "name: a\nperiod: 100_000_000\nimports: [k_const, a_to_a_share]\ndispatch: [{ calc: ../W }]\n");
 		Diagnostics diagnostics = new();
 		Read("t_manifest.yaml", diagnostics);
@@ -153,7 +153,7 @@ public class LoaderTest
 		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: Y, type: f32 }]\n");
 		Write("imports/a_to_b_share.yaml", "name: a_to_b\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: Z, type: u8 }]\n");
 		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n");
-		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: b }]\n");
+		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }, { node: b, name: b1 }]\n");
 		Diagnostics diagnostics = new();
 		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));

@@ -80,7 +80,7 @@ internal static class Harness
 		if (files.Any(i => i.Name.EndsWith("_manifest.yaml")))
 			return Enumerable.Empty<(string Name, string Text)>();
 		IEnumerable<string> nodes = files.Where(i => i.Name.EndsWith("_node.yaml")).Select(i => i.Name[..^"_node.yaml".Length]).Distinct();
-		return new[] { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n" + string.Concat(nodes.Select(i => $"  - node: {i}\n"))) };
+		return new[] { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n" + string.Concat(nodes.Select(i => $"  - node: {i}\n    name: {i}1\n"))) };
 	}
 
 	//The files with each machine or commands file no node lists listed by a, as a test means by giving it: a machine first in a's dispatch, in the order given, so it runs before a's calcs.
