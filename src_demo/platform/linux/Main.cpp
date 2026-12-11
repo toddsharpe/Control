@@ -61,28 +61,30 @@ int main(int argc, char** argv)
 	fprintf(stderr, "\n");
 
 	/*
-	 * Step 3: Start each task the node runs beside it on a thread of its own, where an STM32H7 would give it a timer's interrupt, each at its own period from the node's start, sharing with the node only through their links.
+	 * Step 3: Run the node on the platform's clock. A node with tasks first starts each on a thread of its own, where an STM32H7 would give it a timer's interrupt, each at its own period from the node's start, sharing with the node only through their links, and waits for them once the node stops.
 	 */
 	Control::Platform::Init();
 	const Control::nano_t start = Control::Platform::GetTime();
-	std::vector<std::thread> threads;
-	Program::tasks_t::Each([&]<class T_task>()
+	uint64_t cycles;
+	if constexpr (node_t::HAS_TASKS)
 	{
-		fprintf(stderr, "%s: %g Hz beside %s\n", T_task::NAME, T_task::RATE, node_t::NAME);
-		threads.emplace_back([&links, start, duration]
+		std::vector<std::thread> threads;
+		Program::tasks_t::Each([&]<class T_task>()
 		{
-			Control::Task<T_task, links_t> task(links);
-			const uint64_t cycles = Control::Pace(task, start, duration);
-			fprintf(stderr, "%s: %llu cycles\n", T_task::NAME, static_cast<unsigned long long>(cycles));
+			fprintf(stderr, "%s: %g Hz beside %s\n", T_task::NAME, T_task::RATE, node_t::NAME);
+			threads.emplace_back([&links, start, duration]
+			{
+				Control::Task<T_task, links_t> task(links);
+				const uint64_t ran = Control::Pace(task, start, duration);
+				fprintf(stderr, "%s: %llu cycles\n", T_task::NAME, static_cast<unsigned long long>(ran));
+			});
 		});
-	});
-
-	/*
-	 * Step 4: Run the node on the platform's clock, then wait for its tasks, which stop when it does.
-	 */
-	const uint64_t cycles = Control::Pace(node, start, duration);
-	for (std::thread& thread : threads)
-		thread.join();
+		cycles = Control::Pace(node, start, duration);
+		for (std::thread& thread : threads)
+			thread.join();
+	}
+	else
+		cycles = Control::Pace(node, start, duration);
 	fprintf(stderr, "%s: %llu cycles\n", node_t::NAME, static_cast<unsigned long long>(cycles));
 	return 0;
 }

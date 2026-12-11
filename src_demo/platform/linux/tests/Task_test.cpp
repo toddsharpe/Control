@@ -87,7 +87,7 @@ void TaskTests()
 	 */
 	static_assert(Control::TripleBuffer<Control::Linux::TripleBuffer<Control::stamped_t<check::Message::beta_to_doubler::Payload>>>);
 	static_assert(Control::Runner<Control::Task<check::beta1::doubler::Task, links_t>>);
-	static_assert(Control::Node<check::beta1::Node, bus_t::Port, links_t>::HOSTS && !Control::Node<check::alpha1::Node, bus_t::Port>::HOSTS);
+	static_assert(Control::Node<check::beta1::Node, bus_t::Port, links_t>::HAS_TASKS && !Control::Node<check::alpha1::Node, bus_t::Port>::HAS_TASKS);
 	static_assert(check::beta1::doubler::Task::PERIOD == 5 * Control::MILLISECOND);
 	static_assert(check::beta1::beta_to_doubler::DIVIDER == 1 && check::beta1::doubler::doubler_to_beta::DIVIDER == 4);
 
