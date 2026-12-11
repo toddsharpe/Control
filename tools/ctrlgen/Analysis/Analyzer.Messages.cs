@@ -177,7 +177,7 @@ public sealed partial class Analyzer
 		return (long)phase;
 	}
 
-	//Makes a message for each telemetry a node's file lists and each share its share_tx names, each sending its definition's devices from the node's own fields, a share to every node its entries name; then the copies and receipts each receiver keeps.
+	//Makes a message for each telemetry and share step of a node's dispatch, each sending its definition's devices from the node's own fields at its step, a share to every node its step names; then has each receiver take it at its share_rx step, and works out the copies and receipts each receiver keeps.
 	private void Messages()
 	{
 		Routes();
@@ -188,31 +188,42 @@ public sealed partial class Analyzer
 			if (node == null)
 				continue;
 
-			IEnumerable<(string Name, Location Location, List<Node> Peers)> sent = w.Telemetry.Select(i => (i.Name, i.Location, (List<Node>)null))
-				.Concat(w.ShareTx.GroupBy(i => i.Share).Select(g => (g.Key, g.First().Location, Peers(node, g, "share_tx"))));
-			foreach ((string name, Location location, List<Node> peers) in sent)
+			foreach (StepDecl step in w.Dispatch.Where(i => i.Telemetry != null || i.ShareTx != null))
 			{
+				if (w.Task && step.Telemetry != null)
+				{
+					_d.Error(step.Telemetry.Location, $"task {w.Definition.Name} sends telemetry '{step.Telemetry.Name}', but a task puts nothing on a service; it shares with the node it runs beside alone");
+					continue;
+				}
+				string name = step.Telemetry?.Name ?? step.ShareTx[0].Share;
+				Location location = step.Telemetry?.Location ?? step.ShareTx[0].Location;
+				List<Node> peers = step.ShareTx == null ? null : Peers(node, step.ShareTx, "share_tx");
 				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == name && i.Telemetry == (peers == null));
 				if (definition == null)
 					continue;
 
 				listed.Add(definition.Name);
-				ServiceChoice choice = w.Services.FirstOrDefault(i => i.Of == definition.Name);
-				if (definition.Link)
+				if (node.MessageSteps.Any(i => i.Sends && i.Name == name))
 				{
-					Message link = Link(definition, node, peers, location, choice);
-					if (link == null)
-						continue;
-
-					node.Publishes.Add(link);
-					link.Receivers[0].Takes.Add(link);
-					_model.Links.Add(link);
+					_d.Error(location, peers == null
+						? $"{node.Name} sends telemetry '{name}' in two steps; one step sends it"
+						: $"{node.Name} sends share '{name}' in two steps; one step sends it to every node it goes to, as {{ node: [{string.Join(", ", w.ShareTx.Where(i => i.Share == name).Select(i => i.Node).Distinct())}], share: {name} }}");
 					continue;
 				}
 
-				Message message = Sent(definition, node, location, choice, peers);
+				ServiceChoice choice = w.Services.FirstOrDefault(i => i.Of == definition.Name);
+				Message message = definition.Link ? Link(definition, node, peers, location, choice) : Sent(definition, node, location, choice, peers);
 				if (message == null)
 					continue;
+
+				node.MessageSteps.Add(new MessageStep { Message = message, Sends = true, Order = w.Order(step.Telemetry ?? (object)step.ShareTx[0]), Location = location });
+				if (message.Link)
+				{
+					node.Publishes.Add(message);
+					message.Receivers[0].Takes.Add(message);
+					_model.Links.Add(message);
+					continue;
+				}
 
 				node.Sends.Add(message);
 				foreach (Node receiver in message.Receivers)
@@ -221,23 +232,63 @@ public sealed partial class Analyzer
 			}
 		}
 
-		//Each node's share_rx entries name a node that lists the share back to it, as share_tx's are checked as messages are made.
+		//Each node's share_rx steps name a node that sends the share to it, as share_tx's are checked as messages are made, and take it where they stand.
 		foreach (Written w in _written)
 		{
 			Node node = Owner(w);
 			if (node == null)
 				continue;
 			foreach (IGrouping<string, ShareDecl> entries in w.ShareRx.GroupBy(i => i.Share))
+			{
 				Peers(node, entries, "share_rx");
+				foreach (ShareDecl entry in entries)
+				{
+					Message taken = node.Receives.Concat(node.Takes).FirstOrDefault(i => i.Name == entry.Share && NameFrom(node, i.Sender) == entry.Node);
+					if (taken != null && node.TakeOrder(taken) < 0)
+						node.MessageSteps.Add(new MessageStep { Message = taken, Order = w.Order(entry), Location = entry.Location });
+				}
+			}
 		}
 
 		foreach (MessageDefinition definition in _model.MessageDefinitions.Where(i => !listed.Contains(i.Name)))
 		{
-			string list = definition.Telemetry ? "telemetry" : "share_tx";
-			_d.Error(definition.Location, $"{(definition.Telemetry ? "telemetry" : "share")} '{definition.Name}' is sent by no node; add it to its sender's {list}");
+			string kind = definition.Telemetry ? "telemetry" : "share";
+			string step = definition.Telemetry ? "telemetry" : "share_tx";
+			_d.Error(definition.Location, $"{kind} '{definition.Name}' is sent by no node; add a {step} step to its sender's dispatch");
 		}
 
 		Settle();
+		SendOrder();
+	}
+
+	//Where in a node's cycle a field of its is written, and by what: a calc instance, a machine or the step taking a message; null for a field written before the dispatch runs, a command, the count of what nothing in the model sends, or a cycle figure.
+	private static (int Order, string What)? WrittenAt(Node node, Field field) => field.Kind switch
+	{
+		FieldKind.Own => (field.Calc.Order, $"calc {field.Calc}"),
+		FieldKind.Machine => (field.Machine.Order, $"machine {field.Machine.Name}"),
+		FieldKind.Mirror or FieldKind.Receipt when field.Writer != null => (node.TakeOrder(field.Writer), $"the share_rx step taking {field.Writer}"),
+		_ => null
+	};
+
+	//Refuses a step sending a field, or going only while a gate, that a later step of its node's cycle writes, which would send last cycle's value.
+	private void SendOrder()
+	{
+		foreach (Node node in _model.Runners)
+		{
+			foreach (MessageStep step in node.MessageSteps.Where(i => i.Sends))
+			{
+				foreach (Wire wire in step.Message.Fields)
+				{
+					if (WrittenAt(node, wire.Field) is { } writer && writer.Order > step.Order)
+						_d.Error(step.Location, $"{step.Message} sends '{wire.Path}', which {writer.What} writes later in {node.Name}'s cycle; send it after");
+				}
+				foreach (Wire gate in step.Message.Gates)
+				{
+					if (WrittenAt(node, gate.Field) is { } writer && writer.Order > step.Order)
+						_d.Error(step.Location, $"{step.Message} goes only while '{gate.Path}', which {writer.What} writes later in {node.Name}'s cycle; send it after");
+				}
+			}
+		}
 	}
 
 	//Settles what each message carries and each receiver keeps. A message may carry what another delivers, so fields settle over passes; each pass only adds, so the end is the same in any order.
@@ -336,8 +387,8 @@ public sealed partial class Analyzer
 			peers.Add(peer);
 			if (!ListsBack(peer, list == "share_tx" ? "share_rx" : "share_tx", entry.Share, node))
 				_d.Error(entry.Location, list == "share_tx"
-					? $"{node.Name} sends '{entry.Share}' to {peer.Name}, whose share_rx has no {{ node: {NameFrom(peer, node)}, share: {entry.Share} }}"
-					: $"{node.Name} takes '{entry.Share}' from {peer.Name}, whose share_tx has no {{ node: {NameFrom(peer, node)}, share: {entry.Share} }}");
+					? $"{node.Name} sends '{entry.Share}' to {peer.Name}, whose dispatch has no share_rx: {{ node: {NameFrom(peer, node)}, share: {entry.Share} }}"
+					: $"{node.Name} takes '{entry.Share}' from {peer.Name}, whose dispatch has no share_tx sending it to {NameFrom(peer, node)}");
 		}
 		return peers;
 	}
@@ -375,12 +426,6 @@ public sealed partial class Analyzer
 	private Message Sent(MessageDefinition m, Node sender, Location listed, ServiceChoice choice, List<Node> peers)
 	{
 		string kind = m.Telemetry ? "telemetry" : "share";
-		if (sender.Sends.Any(i => i.Name == m.Name))
-		{
-			_d.Error(listed, $"{sender.Name} lists '{m.Name}' twice");
-			return null;
-		}
-
 		if (choice == null && m.Service == null)
 		{
 			_d.Error(m.Location, $"{kind} '{m.Name}' names no service, and {sender.Name}'s manifest line gives it none; name one in its file, or in the line's services, {m.Name}: <service>");

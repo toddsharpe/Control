@@ -4,12 +4,9 @@ imports:
   - rocket_const
 period: 100_000_000
 commands: pad_commands
-share_tx:
-  - { node: fc1, share: pad_to_fc }
-share_rx:
-  - { node: fc1, share: fc_to_pad }
-  - { node: fc1, share: fc_radio }
 dispatch:
+  - share_rx: { node: fc1, share: fc_to_pad }
+  - share_rx: { node: fc1, share: fc_radio }
   # fc1's link and its radio, each heard within the last second or not, which the countdown checks every cycle.
   - calc: Fresh
     name: FcLink
@@ -26,3 +23,4 @@ dispatch:
       Time: rx.fc1.fc_radio.time
       Fresh: comms.radio
   - machine: launch
+  - share_tx: { node: fc1, share: pad_to_fc }

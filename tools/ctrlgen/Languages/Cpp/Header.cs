@@ -66,6 +66,8 @@ internal sealed class Header
 
 	public string Stamped(string payload) => From("\"runtime/TripleBuffer.h\"", $"Control::stamped_t<{payload}>");
 
+	public string Held(string payload) => From("\"runtime/Receipt.h\"", $"Control::held_t<{payload}>");
+
 	public string List(string element) => From("\"runtime/Calc.h\"", $"Control::List<{element}>");
 
 	public string Array(string element, int length) => From("<array>", $"std::array<{element}, {length}>");
@@ -92,8 +94,6 @@ internal sealed class Header
 	public string Console(string function, params string[] args) => Call("\"runtime/Console.h\"", function, args);
 
 	public string Print(string function, params string[] args) => Call("\"runtime/Print.h\"", function, args);
-
-	public string Buffer(string function, params string[] args) => Call("\"runtime/TripleBuffer.h\"", function, args);
 
 	public string Receipt(string function, params string[] args) => Call("\"runtime/Receipt.h\"", function, args);
 

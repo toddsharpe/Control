@@ -123,25 +123,29 @@ public static class Shapes
 		P("name", Name, "The enum's name.", true),
 		P("members", Names, "Its members, in ordinal order."));
 
+	public static readonly Shape Share = new("a share step",
+		P("node", Name, "The node it comes from: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
+		P("share", Name, "The share, by name.", true));
+
+	public static readonly Shape ShareTx = new("a share step",
+		P("node", new ChoiceForm(Name, Names), "The node it goes to, or a list of them for one frame to several: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
+		P("share", Name, "The share, by name.", true));
+
 	public static readonly Shape Step = new("a dispatch's step",
 		P("machine", Name, "A machine the node runs, by name."),
 		P("calc", Name, "A calc the step instances, by name."),
 		P("name", Name, "The instance's name, needed to instance a calc twice."),
-		P("bind", new MapForm(Any), "Each port wired to a field, a list input to a list of them, and each param set to a value."));
-
-	public static readonly Shape Share = new("a share entry",
-		P("node", Name, "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
-		P("share", Name, "The share, by name.", true));
+		P("bind", new MapForm(Any), "Each port wired to a field, a list input to a list of them, and each param set to a value."),
+		P("telemetry", Name, "A telemetry the node sends here on the cycles it is due, by name."),
+		P("share_tx", new ShapeForm(ShareTx), "A share the node sends here on the cycles it is due, to the node or nodes on the other end."),
+		P("share_rx", new ShapeForm(Share), "A share the node takes here, the newest of what came from the node on the other end since it last took one."));
 
 	public static readonly Shape ManifestNode = new("a manifest's node",
 		P("node", Name, "The node its physical nodes are, by name.", true),
 		P("count", Count, "How many physical nodes of it the entry stands for."),
 		P("overrides", new MapForm(new MapForm(Any)), "Each calc instance's bindings the entry replaces or adds, by instance and local name."),
 		P("services", new MapForm(Name), "The service a telemetry, share or commands block its physical nodes use goes on for them, by name."),
-		P("dispatch", ListOf(Step), "Calc instances of the entry's own, run after its node's dispatch."),
-		P("telemetry", Names, "Telemetry of the entry's own."),
-		P("share_tx", ListOf(Share), "Shares of the entry's own it sends, each with the node it goes to."),
-		P("share_rx", ListOf(Share), "Shares of the entry's own it receives, each with the node it comes from."));
+		P("dispatch", ListOf(Step), "Calc instances, telemetry and shares of the entry's own, run after its node's dispatch."));
 
 	public static readonly Shape Manifest = new("a manifest",
 		P("vehicle", Name, "The vehicle's name, the namespace a run writes unless -n names another.", true),
@@ -164,19 +168,14 @@ public static class Shapes
 		P("isolated", Flag, "true to spin until each cycle is due, for a node on a core of its own; false, the default, to sleep until then and yield the core."),
 		P("commands", Name, "The commands block it takes, by name."),
 		P("tasks", Names, "The tasks each of its physical nodes runs beside it, each on a clock of its own, sharing with it through triple buffers."),
-		P("telemetry", Names, "The telemetry it sends."),
-		P("share_tx", ListOf(Share), "The shares it sends, each with the node it goes to, a physical node or one of its tasks."),
-		P("share_rx", ListOf(Share), "The shares it receives, each with the node it comes from, a physical node or one of its tasks."),
 		P("enums", ListOf(Enum), "Its own enums, which every physical node of it shares."),
-		P("dispatch", ListOf(Step), "The machines and calc instances it runs, in the order each cycle runs them."));
+		P("dispatch", ListOf(Step), "The machines and calc instances it runs and the telemetry and shares it sends and takes, a physical node's or one of its tasks', in the order each cycle runs them."));
 
 	public static readonly Shape Task = new("a task",
 		P("name", Name, "The task's name.", true),
 		P("period", Expression, "How long each cycle is, in nanoseconds, as 1_000_000 for 1000 a second, which whatever runs it, a timer's interrupt or a thread, keeps.", true),
-		P("share_tx", ListOf(Share), "The shares it puts in a triple buffer for its node, which each names by its file's name."),
-		P("share_rx", ListOf(Share), "The shares it takes from a triple buffer its node fills, which each names by its file's name."),
 		P("enums", ListOf(Enum), "Its own enums, which every node running it shares."),
-		P("dispatch", ListOf(Step), "The machines and calc instances it runs, in the order each cycle runs them."));
+		P("dispatch", ListOf(Step), "The machines and calc instances it runs and the shares it puts in a triple buffer for its node and takes from one its node fills, each naming its node by its file's name, in the order each cycle runs them."));
 
 	public static readonly Shape Device = new("a device",
 		P("name", Name, "The sender's field it carries, named in full.", true),

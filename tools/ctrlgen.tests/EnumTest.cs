@@ -8,7 +8,7 @@ namespace Ctrlgen.Tests;
 public class EnumTest
 {
 	//A model enum, which a1's calc writes and a1's commands take, with properties added to a's and b's files and more files.
-	private static (string, string)[] Model(string a, string b, params (string, string)[] more) => Harness.Model(a + "dispatch: [{ calc: C }]\n", b, new[]
+	private static (string, string)[] Model(string a, string b, params (string, string)[] more) => Harness.Model(Harness.First(a, "{ calc: C }"), b, new[]
 	{
 		("Band_enum.yaml", "name: Band\nmembers: [Low, Mid, High]\n"),
 		("C_calc.yaml", "name: C\nparams: [{ name: Start, type: Band, default: Mid }]\noutputs: [{ name: Level, type: Band, default: Start }]\n"),
@@ -20,7 +20,7 @@ public class EnumTest
 	[TestMethod]
 	public void AModelEnumIsNamedAloneByAnyNodeOrCalcAndTravelsByItsOwnName()
 	{
-		GeneratorResult result = Harness.Clean(Model(Harness.Telem("At", "100_000_000", "{ name: Level, type: Band }"), ("x_node.yaml", "name: x\nperiod: 100_000_000\ntelemetry: [At]\ndispatch:\n  - calc: C\n    bind: { Start: Low }\n")));
+		GeneratorResult result = Harness.Clean(Model(Harness.Telem("At", "100_000_000", "{ name: Level, type: Band }"), ("x_node.yaml", "name: x\nperiod: 100_000_000\ndispatch:\n  - calc: C\n    bind: { Start: Low }\n  - telemetry: At\n")));
 		EnumType band = result.Model.Enums.Single();
 		Assert.IsNull(band.Owner);
 		Assert.AreSame(band, result.Model.Find("a1").Find("Level").Type.Enum);
@@ -65,7 +65,7 @@ public class EnumTest
 	public void AMachineWritesAnEnumAndATriggerComparesOneOrABoolOnlyForEquality()
 	{
 		const string machine = "name: M\noutputs: [{ name: Gear, type: Band, default: Low }]\ntriggers: [{ name: up, command: UP, when: [Level != Low, b1.Seen == true] }]\nstates:\n  - { name: Down, transitions: { UP: Up } }\n  - { name: Up, sequence: [{ time: 0, set: { Gear: High } }] }\n";
-		static (string, string)[] Sharing(string text) => Model("share_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\n", ("M_sm.yaml", text), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }"));
+		static (string, string)[] Sharing(string text) => Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }]\n", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n", ("M_sm.yaml", text), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }"));
 		GeneratorResult result = Harness.Clean(Sharing(machine));
 		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = ::t::Band::High;");

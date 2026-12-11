@@ -151,7 +151,7 @@ public class ScopeTest
 	}
 
 	//a takes its commands on S, where it also sends b a share named now, so a's handler for S leaves its own share and takes nothing that needs the time.
-	private static readonly (string, string)[] SharesAName = Harness.Model("share_tx: [{ node: b1, share: now }]\n", "share_rx: [{ node: a1, share: now }]\n",
+	private static readonly (string, string)[] SharesAName = Harness.Model("dispatch: [{ share_tx: { node: b1, share: now } }]\n", "dispatch: [{ share_rx: { node: a1, share: now } }]\n",
 		Harness.Share("now", "20_000_000", "{ name: Count, type: u8 }"), ("ac_cmd.yaml", "name: ac\nservice: S\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 
 	[TestMethod]
@@ -159,8 +159,7 @@ public class ScopeTest
 	{
 		string messages = Harness.Clean(SharesAName).Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, "Control::Matches(frame, length, now::SPEC)");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_S(const uint8_t* const frame, const size_t length, const Views& views, [[maybe_unused]] const Control::nano_t now)");
-
+		
 		//Where the parameter is read beside the message of its name, it is not marked.
 		StringAssert.Contains(messages, "Control::WriteHeader(frame, now::SPEC, now, sequence);");
 		StringAssert.Contains(messages, "inline void Packnow(uint8_t (&frame)[now::SIZE], const ::t::Message::now::Inputs& in, const Control::nano_t now, const uint64_t sequence)");
@@ -175,15 +174,15 @@ public class ScopeTest
 		string messages = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, "\t\t\tPacknow(frame, views.now_in, now, cycle / now::DIVIDER);\n");
 		StringAssert.Contains(messages, "\t\t\treturn ReceiveCommand(frame, views.ac_out);\n");
-		StringAssert.Contains(messages, "\t\t\t\treturn Receive_S(frame, length, views, now);\n");
+		StringAssert.Contains(messages, "\t\t\t\treturn Receive_S(frame, length, inbox, views);\n");
 		StringAssert.Contains(result.Files["t/b1/Messages.h"], "if (Control::Matches(frame, length, ::t::a1::now::SPEC))");
 
-		//Inside struct Node, which declares a Receive, a Send, a Run and an Init of its own, the node's functions are named in full.
+		//Inside struct Node, which declares a Receive, a Run and an Init of its own, the node's functions are named in full.
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "\t\t\treturn ::t::a1::Receive(frame, length, service, views, now);\n");
-		StringAssert.Contains(node, "\t\t\t::t::a1::Send(transport, cycle, now, views);\n");
+		StringAssert.Contains(node, "\t\t\treturn ::t::a1::Receive(frame, length, service, inbox, views);\n");
+		StringAssert.Contains(node, "\t\t\t::t::a1::Sendnow(transport, count, now, views);\n");
 		StringAssert.Contains(node, "\t\t\t::t::a1::RunA(views, memory, cycle);\n");
-		foreach (string hidden in new[] { "return Receive(", "\tSend(transport", "\tRunA(", "= INDEX;", "= LISTENS;", "= SERVICES;", " Views& views", " Memory& memory" })
+		foreach (string hidden in new[] { "return Receive(", "\tSendnow(transport", "\tRunA(", "= INDEX;", "= LISTENS;", "= SERVICES;", " Views& views", " Memory& memory" })
 			Assert.IsFalse(node.Contains(hidden), $"struct Node names '{hidden}' bare");
 
 		//A spec's struct names its node's name and its service in full, and its base, declared outside it, as its namespace scope does.

@@ -48,8 +48,9 @@ services:
 ```yaml
 # src_demo/nodes/pyro/pyro_node.yaml
 period: 20_000_000
-telemetry:
-  - pyro_telemetry
+dispatch:
+  # …
+  - telemetry: pyro_telemetry
 ```
 
 ## The message: `message/pyro_telemetry.h`
@@ -191,7 +192,7 @@ inline void Packpyro_telemetry(uint8_t (&frame)[pyro_telemetry::SIZE], const ::d
 }
 
 template <Control::Transport T_transport>
-void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)
+void Sendpyro_telemetry(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)
 {
 	if (cycle % pyro_telemetry::DIVIDER == pyro_telemetry::SLOT)
 	{
@@ -199,18 +200,25 @@ void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t no
 		Packpyro_telemetry(frame, views.pyro_telemetry_in, now, cycle / pyro_telemetry::DIVIDER);
 		transport.Send(pyro_telemetry::SERVICE, frame, sizeof(frame));
 	}
-
-	// … pyro_to_fc, the same way, every cycle
-	Control::SendConsole<Console>(transport, now);
 }
 ```
 
 ## Sending: `pyro1/Node.h`
 
+The send is a step of pyro1's dispatch, where its file lists it:
+
 ```cpp
-template <Control::Transport T_transport>
-static void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const ::demo::pyro1::Views& views)
+template <Control::Transport T_transport, typename T_links>
+static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo::pyro1::Inbox& inbox, const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const uint64_t count, const Control::nano_t now)
 {
-	::demo::pyro1::Send(transport, cycle, now, views);
+	Control::cycle_t cycle = { now, PERIOD };
+	::demo::pyro1::Takefc1_fc_to_pyro(inbox, views, now);
+	::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
+	::demo::pyro1::RunBoardRead(views, memory, cycle);
+	::demo::pyro1::RunLatch(views, memory, cycle);
+	::demo::pyro1::RunBoardWrite(views, memory, cycle);
+	::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
+	::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
+	Control::SendConsole<::demo::pyro1::Console>(transport, now);
 }
 ```

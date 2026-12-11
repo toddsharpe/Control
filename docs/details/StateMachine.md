@@ -235,9 +235,9 @@ seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tic
 The machine runs where the node's dispatch lists it:
 
 ```cpp
-static void Run(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const Control::nano_t now)
+static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo::pyro1::Inbox& inbox, const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const uint64_t count, const Control::nano_t now)
 {
-	Control::cycle_t cycle = { now, PERIOD };
+	// …
 	::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
 	// …
 }

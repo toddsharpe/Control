@@ -53,7 +53,7 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//A physical node as if written out: its node's dispatch, its manifest entry overriding calc instances' binds, then the entry's own calc instances, and its node's and entry's telemetry and shares.
+	//A physical node as if written out: its node's dispatch, its manifest entry overriding calc instances' binds, then the entry's own steps.
 	private Written WriteOut(EntryDecl entry, NodeDefinition definition, string name)
 	{
 		NodeDecl d = _declared[definition];
@@ -74,9 +74,6 @@ public sealed partial class Analyzer
 		}
 		written.Dispatch.AddRange(entry.Dispatch);
 		written.Services.AddRange(entry.Services);
-		written.Telemetry.AddRange(d.Telemetry.Concat(entry.Telemetry));
-		written.ShareTx.AddRange(d.ShareTx.Concat(entry.ShareTx));
-		written.ShareRx.AddRange(d.ShareRx.Concat(entry.ShareRx));
 		return written;
 	}
 
@@ -161,8 +158,6 @@ public sealed partial class Analyzer
 
 				Written written = new() { Name = node.Name, Definition = task, Location = t.Location, Task = true };
 				written.Dispatch.AddRange(t.Dispatch);
-				written.ShareTx.AddRange(t.ShareTx);
-				written.ShareRx.AddRange(t.ShareRx);
 				_written.Add(written);
 			}
 		}

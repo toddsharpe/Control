@@ -19,11 +19,11 @@ public class ServiceTest
 	[TestMethod]
 	public void EveryTelemetryShareAndCommandsBlockNamesItsServiceOrEachManifestLineDoes()
 	{
-		Harness.Fails("share 'a_to_b' names no service, and a1's manifest line gives it none; name one in its file, or in the line's services, a_to_b: <service>", Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", ("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n")));
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\n", Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }", "S")));
+		Harness.Fails("share 'a_to_b' names no service, and a1's manifest line gives it none; name one in its file, or in the line's services, a_to_b: <service>", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", ("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: At }]\n", Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }", "S")));
 		Assert.AreEqual("S", result.Model.Messages.Single().Service.Name);
 		Assert.IsFalse(result.Model.Nodes.Any(i => i.Listens.Any()));
-		Harness.Fails("At goes on 'Telemetry', which is not a service (S)", Harness.Nodes("telemetry: [At]\n").Concat(Harness.Calcs).Append(("net_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n")).Append(Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")).ToArray());
+		Harness.Fails("At goes on 'Telemetry', which is not a service (S)", Harness.Nodes("dispatch: [{ telemetry: At }]\n").Concat(Harness.Calcs).Append(("net_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n")).Append(Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")).ToArray());
 		Harness.Fails("commands 'a' name no service, and a1's manifest line gives them none; name one in their file, or in the line's services, a: <service>", Harness.With("a_cmd.yaml", "name: a\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 	}
 
@@ -31,15 +31,15 @@ public class ServiceTest
 	public void AUnicastServiceHasOneListener()
 	{
 		const string unicast = "services: [{ name: U, address: 127.0.0.1, port: 40010 }]\n";
-		Harness.Fails("'U' is unicast at 127.0.0.1:40010, so only one node can listen on it, but a1 and b1 receive on it", Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\nshare_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\nshare_rx: [{ node: a1, share: a_to_b }]\n",
+		Harness.Fails("'U' is unicast at 127.0.0.1:40010, so only one node can listen on it, but a1 and b1 receive on it", Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_tx: { node: a1, share: b_to_a } }]\n",
 			("u_svc.yaml", unicast), Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", "U"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }", "U")));
-		Harness.Clean(Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", ("u_svc.yaml", unicast), Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", "U")));
+		Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", ("u_svc.yaml", unicast), Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", "U")));
 	}
 
 	[TestMethod]
 	public void ANodeListensOnEveryServiceCarryingItsFramesAndSendsOnEveryOneItPutsAFrameOn()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n",
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
 			Harness.Telem("At", "100_000_000", "{ name: Baro.Altitude, type: f32 }"),
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
@@ -61,7 +61,7 @@ public class ServiceTest
 	[TestMethod]
 	public void AFrameForAnotherNodeOnAListenedServiceIsIgnoredAndAnythingElseRejected()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\nshare_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\nshare_rx: [{ node: a1, share: a_to_b }]\n",
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_tx: { node: a1, share: b_to_a } }]\n",
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		string messages = result.Files["t/b1/Messages.h"];
@@ -74,8 +74,8 @@ public class ServiceTest
 	private static (string, string)[] Chosen(string a = "    services: { a: C1 }\n", string b1 = "    services: { b_to_a: S1 }\n", string b2 = "    services: { b_to_a: S2 }\n") => new[]
 	{
 		("Test_manifest.yaml", $"vehicle: Test\nnodes:\n  - node: a\n{a}  - node: b\n{b1}  - node: b\n{b2}"),
-		("a_node.yaml", Harness.Node("a", "10_000_000", "A", "commands: a\nshare_rx: [{ node: b1, share: b_to_a }, { node: b2, share: b_to_a }]\n")),
-		("b_node.yaml", Harness.Node("b", "20_000_000", "B", "share_tx: [{ node: a1, share: b_to_a }]\n")),
+		("a_node.yaml", Harness.Node("a", "10_000_000", "A", "commands: a\ndispatch: [{ share_rx: { node: b1, share: b_to_a } }, { share_rx: { node: b2, share: b_to_a } }]\n")),
+		("b_node.yaml", Harness.Node("b", "20_000_000", "B", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n")),
 		("net_svc.yaml", "services:\n  - { name: S1, address: 239.255.1.1, port: 40000 }\n  - { name: S2, address: 239.255.1.2, port: 40001 }\n  - { name: C1, address: 239.255.1.3, port: 40002 }\n  - { name: radio, address: 239.255.1.4, port: 40003, max: 60 }\n"),
 		("a_cmd.yaml", "name: a\ncommands: [{ name: Cmd.Go, type: bool }]\n"),
 		("b_to_a_share.yaml", "name: b_to_a\nperiod: 100_000_000\ndevices: [{ name: Seen, type: bool }]\n")
@@ -100,10 +100,10 @@ public class ServiceTest
 	public void EachServiceANodeListensOnHasAHandlerOfItsOwn()
 	{
 		string messages = Harness.Clean(Chosen()).Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::t::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, views, now);\n\t\t\tcase ::t::Service::S2:\n\t\t\t\treturn Receive_S2(frame, length, views, now);\n\t\t\tcase ::t::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, views, now);");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, const Views& views, const Control::nano_t now)\n\t{\n\t\t// Step 1: Take each message this node receives on it.\n\t\tif (Control::Matches(frame, length, ::t::b1::b_to_a::SPEC))");
+		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::t::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, inbox, views);\n\t\t\tcase ::t::Service::S2:\n\t\t\t\treturn Receive_S2(frame, length, inbox, views);\n\t\t\tcase ::t::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, inbox, views);");
+		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Hold each message this node receives on it until the step taking it.\n\t\tif (Control::Matches(frame, length, ::t::b1::b_to_a::SPEC))");
 		Assert.IsFalse(messages[messages.IndexOf("Receive_S2(const")..messages.IndexOf("Receive_C1(const")].Contains("B1::b_to_a"), "S2's handler takes only b2's frames");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_C1(const uint8_t* const frame, const size_t length, const Views& views, [[maybe_unused]] const Control::nano_t now)\n\t{\n\t\t// Step 1: Take a command addressed to this node, and leave one addressed to another.");
+		StringAssert.Contains(messages, "inline Control::rx_e Receive_C1(const uint8_t* const frame, const size_t length, [[maybe_unused]] Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Take a command addressed to this node, and leave one addressed to another.");
 	}
 
 	//Two shared-memory services, M and N, beside the base services.
@@ -112,7 +112,7 @@ public class ServiceTest
 	[TestMethod]
 	public void ASharedServiceCarriesOneShareFromOneNodeToAnother()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Shared, Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Shared, Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M")));
 		Service m = result.Model.Services.Single(i => i.Name == "M");
 		Assert.IsTrue(m.Shared && !m.IsMulticast);
 		CollectionAssert.AreEqual(new[] { "M" }, result.Model.Find("b1").Listens.Select(i => i.Name).ToArray());
@@ -127,10 +127,10 @@ public class ServiceTest
 	public void ASharedServiceHasNoAddressAndCarriesNothingATripleBufferWouldLoseOrShare()
 	{
 		Harness.Fails("service 'M' is shared memory, so it has no address or port", Harness.Model(("m_svc.yaml", "services: [{ name: M, shared: true, port: 41000 }]\n")));
-		Harness.Fails("telemetry 'At' goes on 'M', shared memory between two nodes of one machine; telemetry goes out on a socket, to whatever outside the model listens", Harness.Model("telemetry: [At]\n", Shared, Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }", "M")));
-		Harness.Fails("'M' is shared memory, a triple buffer with one writer and one reader, but carries both a1.a_to_b and a1.a_to_b_Two", Harness.Model("share_tx: [{ node: b1, share: a_to_b }, { node: b1, share: a_to_b_Two }]\n", "share_rx: [{ node: a1, share: a_to_b }, { node: a1, share: a_to_b_Two }]\n", Shared,
+		Harness.Fails("telemetry 'At' goes on 'M', shared memory between two nodes of one machine; telemetry goes out on a socket, to whatever outside the model listens", Harness.Model("dispatch: [{ telemetry: At }]\n", Shared, Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }", "M")));
+		Harness.Fails("'M' is shared memory, a triple buffer with one writer and one reader, but carries both a1.a_to_b and a1.a_to_b_Two", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b1, share: a_to_b_Two } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a1, share: a_to_b_Two } }]\n", Shared,
 			Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M"), Harness.Share("a_to_b_Two", "20_000_000", "{ name: Baro.Altitude, type: f32 }", "M")));
-		Harness.Fails("'M' is shared memory, a triple buffer with one reader, but a1.a_to_b goes to b1 and b2", Harness.Model("share_tx: [{ node: b1, share: a_to_b }, { node: b2, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Shared, Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M"),
+		Harness.Fails("'M' is shared memory, a triple buffer with one reader, but a1.a_to_b goes to b1 and b2", Harness.Model("dispatch: [{ share_tx: { node: [b1, b2], share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Shared, Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M"),
 			("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n  - node: b\n    count: 2\n")));
 		Harness.Fails("a1's commands go on 'M', shared memory, which keeps only the newest frame, so one could be lost", Harness.Model(Shared, ("a_cmd.yaml", "name: a\nservice: M\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
 	}

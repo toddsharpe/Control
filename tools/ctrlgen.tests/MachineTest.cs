@@ -70,7 +70,7 @@ public class MachineTest
 	public void ATriggerReadsAScalarFieldAgainstALiteralOfItsType()
 	{
 		Harness.Fails("trigger 'go' reads 'Cuont', which is not a field of a1 (did you mean 'Count'?)", Running("triggers: [{ name: go, command: GO, when: [Cuont > 1] }]\nstates: [{ name: A, transitions: { GO: A } }]\n"));
-		Harness.Fails("'yes' is not a bool", Harness.Model("share_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\n", ("M_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [b1.Seen == yes] }]\nstates: [{ name: A, transitions: { GO: A } }]\n"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
+		Harness.Fails("'yes' is not a bool", Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }]\n", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n", ("M_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [b1.Seen == yes] }]\nstates: [{ name: A, transitions: { GO: A } }]\n"), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		Harness.Fails("a f32[3]; compare one value", Harness.Lone("outputs: [{ name: V, type: \"f32[3]\" }]\n").Append(("M_sm.yaml", "name: M\ntriggers: [{ name: go, command: GO, when: [V > 1] }]\nstates: [{ name: A, transitions: { GO: A } }]\n")).ToArray());
 	}
 

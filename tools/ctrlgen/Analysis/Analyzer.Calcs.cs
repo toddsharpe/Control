@@ -279,12 +279,7 @@ public sealed partial class Analyzer
 			return null;
 		}
 
-		string later = field.Kind switch
-		{
-			FieldKind.Own when field.Calc.Order > use.Order => $"calc {field.Calc}",
-			FieldKind.Machine when field.Machine.Order > use.Order => $"machine {field.Machine.Name}",
-			_ => null
-		};
+		string later = WrittenAt(node, field) is { } writer && writer.Order > use.Order ? writer.What : null;
 		if (later != null && !input.Prev)
 			_d.Error(location, $"calc '{use}' reads '{wired}', which {later} writes later in {node.Name}'s cycle; read it with prev for last cycle's value, or run the writer first");
 		else if (later == null && input.Prev)

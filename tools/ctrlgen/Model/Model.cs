@@ -158,8 +158,14 @@ public sealed class Node
 
 	public List<Machine> Machines { get; } = new();
 
-	//The calc instances and machines the node runs each cycle, in the order its dispatch lists them.
-	public IEnumerable<IStep> Dispatch => Calcs.Cast<IStep>().Concat(Machines).OrderBy(i => i.Order);
+	//The messages the node sends and takes where its dispatch lists them.
+	public List<MessageStep> MessageSteps { get; } = new();
+
+	//The calc instances, machines and message steps the node runs each cycle, in the order its dispatch lists them.
+	public IEnumerable<IStep> Dispatch => Calcs.Cast<IStep>().Concat(Machines).Concat(MessageSteps).OrderBy(i => i.Order);
+
+	//Where in its cycle the node takes a message, or -1 for one it does not take.
+	public int TakeOrder(Message message) => MessageSteps.FirstOrDefault(i => !i.Sends && i.Message == message)?.Order ?? -1;
 
 	//The fields the node's calc instances write.
 	public List<Field> Own { get; } = new();
@@ -348,13 +354,29 @@ public sealed record Wire(Field Field, string Member, IReadOnlyList<int> Indices
 	public Wire Into(string member) => this with { Member = Member == null ? member : $"{Member}.{member}" };
 }
 
-//A calc instance or machine, which its node runs where its dispatch lists it.
+//A calc instance, machine or message step, which its node runs where its dispatch lists it.
 public interface IStep
 {
 	string Name { get; }
 
 	//Its place in its node's dispatch.
 	int Order { get; }
+}
+
+//A message a node sends or takes where its dispatch lists it: sent from its fields on the cycles it is due, or the newest of what came taken into its copies.
+public sealed class MessageStep : IStep
+{
+	public Message Message { get; init; }
+
+	//Whether the step sends the message, rather than takes it.
+	public bool Sends { get; init; }
+
+	public string Name => Message.Name;
+
+	public int Order { get; init; }
+
+	//The step's line in its node's file.
+	public Location Location { get; init; }
 }
 
 //A node's instance of a calc: its name, where it runs in the node's cycle, its params' values, the fields its ports are wired to and the flag that gates it.

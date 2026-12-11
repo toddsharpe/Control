@@ -9,8 +9,8 @@ public class EmitTest
 {
 	private static (string, string)[] Model => new[]
 	{
-		("a_node.yaml", "name: a\nperiod: 10_000_000\ntelemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\nenums: [{ name: Mode, members: [Idle, Run] }]\ndispatch:\n  - calc: Sense\n  - calc: Fuse\n    bind: { Gain: 0.5 }\n"),
-		("b_node.yaml", "name: b\nperiod: 20_000_000\nshare_rx: [{ node: a1, share: a_to_b }]\ndispatch: [{ calc: B }]\n"),
+		("a_node.yaml", "name: a\nperiod: 10_000_000\nenums: [{ name: Mode, members: [Idle, Run] }]\ndispatch:\n  - calc: Sense\n  - calc: Fuse\n    bind: { Gain: 0.5 }\n  - telemetry: At\n  - share_tx: { node: b1, share: a_to_b }\n"),
+		("b_node.yaml", "name: b\nperiod: 20_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }, { calc: B }]\n"),
 		("net_svc.yaml", Harness.Services),
 		("Sense_calc.yaml", "name: Sense\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"),
 		("Fuse_calc.yaml", "name: Fuse\nparams: [{ name: Gain, type: f32, default: 1 }]\ninputs:\n  - { name: Imu.Accel, type: \"f32[3]\" }\n  - { name: Mode, type: a.Mode }\noutputs: [{ name: Fused, type: f32 }]\nstate: [{ name: Sum, type: f32 }]\n"),
@@ -73,7 +73,7 @@ public class EmitTest
 	{
 		string node = Harness.Clean(Model).Files["t/a1/Node.h"];
 		StringAssert.Contains(node, "static constexpr size_t INDEX = ::t::a1::INDEX;");
-		StringAssert.Contains(node, "return ::t::a1::Receive(frame, length, service, views, now);");
+		StringAssert.Contains(node, "return ::t::a1::Receive(frame, length, service, inbox, views);");
 		StringAssert.Contains(node, "using memory_t = ::t::a1::Memory;");
 	}
 
@@ -115,18 +115,19 @@ public class EmitTest
 
 		string sender = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(sender, "inline void Packa_to_b(uint8_t (&frame)[a_to_b::SIZE], const ::t::Message::a_to_b::Inputs& in, const Control::nano_t now, const uint64_t sequence)");
-		StringAssert.Contains(sender, "void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)");
+		StringAssert.Contains(sender, "void Senda_to_b(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)");
 		StringAssert.Contains(sender, "Packa_to_b(frame, views.a_to_b_in, now, cycle / a_to_b::DIVIDER);");
 
 		string receiver = result.Files["t/b1/Messages.h"];
-		StringAssert.Contains(receiver, "inline void Unpacka_to_b(const uint8_t* const frame, const ::t::Message::a_to_b::Outputs& out, const Control::nano_t now)\n\t{\n\t\tControl::Get(&frame[52], out.Mode);\n\t\tControl::Get(&frame[56], out.Imu.Accel);\n\t\tControl::Received(frame, out.Receipt, now);\n\t}");
-		StringAssert.Contains(receiver, "Unpacka_to_b(frame, views.a1_a_to_b_out, now);\n\t\t\treturn Control::rx_e::Accepted;");
+		StringAssert.Contains(receiver, "inline void Unpacka_to_b(const uint8_t* const frame, Control::held_t<::t::Message::a_to_b::Payload>& held)\n\t{\n\t\tControl::Get(&frame[52], held.payload.Mode);\n\t\tControl::Get(&frame[56], held.payload.Imu.Accel);\n\t\tControl::Hold(frame, held);\n\t}");
+		StringAssert.Contains(receiver, "Unpacka_to_b(frame, inbox.a1_a_to_b);\n\t\t\treturn Control::rx_e::Accepted;");
 		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "constexpr Views(::t::b1::State& state, ::t::b1::Inputs& in) :");
 		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ in.a1.Mode, { in.a1.Imu.Accel }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp, in.rx.a1.a_to_b.connected } }");
 
-		//Each cycle, once what came is taken in, a receipt whose frame was due and did not come is no longer connected; a node taking nothing clears nothing.
-		StringAssert.Contains(result.Files["t/b1/Node.h"], "static void Expect(const ::t::b1::Views& views, const Control::nano_t now)\n\t\t{\n\t\t\tControl::Expect(views.a1_a_to_b_out.Receipt, now, ::t::Message::a_to_b::PERIOD);\n\t\t}");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "static void Expect([[maybe_unused]] const ::t::a1::Views& views, [[maybe_unused]] const Control::nano_t now)\n\t\t{\n\t\t}");
+		//Its step takes the newest frame held into the copies and counts it in, then clears the receipt's connected when one was due and did not come; a node taking nothing holds nothing.
+		StringAssert.Contains(receiver, "inline void Takea1_a_to_b(Inbox& inbox, const Views& views, const Control::nano_t now)\n\t{\n\t\tif (Control::Take(inbox.a1_a_to_b))\n\t\t{\n\t\t\tControl::Copy(views.a1_a_to_b_out.Mode, inbox.a1_a_to_b.payload.Mode);\n\t\t\tControl::Copy(views.a1_a_to_b_out.Imu.Accel, inbox.a1_a_to_b.payload.Imu.Accel);\n\t\t\tControl::Taken(inbox.a1_a_to_b, views.a1_a_to_b_out.Receipt, now);\n\t\t}\n\t\tControl::Expect(views.a1_a_to_b_out.Receipt, now, ::t::Message::a_to_b::PERIOD);\n\t}");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "::t::b1::Takea1_a_to_b(inbox, views, now);\n\t\t\t::t::b1::RunB(views, memory, cycle);");
+		Assert.IsFalse(result.Files["t/a1/Messages.h"].Contains("held_t"));
 	}
 
 	[TestMethod]
@@ -141,8 +142,8 @@ public class EmitTest
 	[TestMethod]
 	public void AnUnusedParameterIsMarkedSo()
 	{
-		string messages = Harness.Clean(Model).Files["t/b1/Messages.h"];
-		StringAssert.Contains(messages, "void Send([[maybe_unused]] T_transport& transport");
+		string node = Harness.Clean(Model).Files["t/b1/Node.h"];
+		StringAssert.Contains(node, "static void Run([[maybe_unused]] T_transport& transport, [[maybe_unused]] T_links& links,");
 	}
 
 	[TestMethod]
@@ -151,8 +152,8 @@ public class EmitTest
 		GeneratorResult result = Harness.Clean(Model);
 		string messages = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, " * @tparam T_transport The link's type.\n");
-		StringAssert.Contains(messages, "\ttemplate <Control::Transport T_transport>\n\tvoid Send(T_transport& transport, const uint64_t cycle,");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "\t\ttemplate <Control::Transport T_transport>\n\t\tstatic void Send(T_transport& transport,");
+		StringAssert.Contains(messages, "\ttemplate <Control::Transport T_transport>\n\tvoid SendAt(T_transport& transport, const uint64_t cycle,");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "\t\ttemplate <Control::Transport T_transport, typename T_links>\n\t\tstatic void Run(T_transport& transport, [[maybe_unused]] T_links& links,");
 		Assert.IsFalse(result.Files.Values.Any(i => i.Contains("virtual")));
 	}
 

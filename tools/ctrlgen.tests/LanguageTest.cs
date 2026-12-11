@@ -25,7 +25,7 @@ public class LanguageTest
 	}
 
 	//a sends b its Count on S, and b keeps a copy of it.
-	private static readonly (string, string)[] Model = Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n",
+	private static readonly (string, string)[] Model = Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
 		Harness.Share("a_to_b", "20_000_000", "{ name: Baro.Altitude, type: f32 }, { name: Count, type: u8 }"));
 
 	//Generates the base model in the languages given, as --lang names them.

@@ -147,12 +147,12 @@ public class LoaderTest
 	public void AFileANodeNamesIsLookedForInItsKindsFolderInTheNodesFolderFirstThenAtTheTopThenInImports()
 	{
 		Write("svc/services_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n");
-		Write("nodes/a/a_node.yaml", "name: a\nperiod: 100_000_000\ntelemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\ndispatch: [{ calc: W }]\n");
+		Write("nodes/a/a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch: [{ calc: W }, { telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n");
 		Write("nodes/a/telem/At_telem.yaml", "name: At\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: X, type: f32 }]\n");
 		Write("nodes/a/calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32 }, { name: Z, type: u8 }]\n");
 		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: Y, type: f32 }]\n");
 		Write("imports/a_to_b_share.yaml", "name: a_to_b\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: Z, type: u8 }]\n");
-		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\nshare_rx: [{ node: a1, share: a_to_b }]\n");
+		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n");
 		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a }, { node: b }]\n");
 		Diagnostics diagnostics = new();
 		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
@@ -162,7 +162,7 @@ public class LoaderTest
 		string[] read = Loader.Load(Files, "t_manifest.yaml", new Diagnostics()).Imports.Keys.Select(i => i.Replace('\\', '/')).ToArray();
 		Assert.IsTrue(read.Any(i => i.EndsWith("configs/nodes/a/calc/W_calc.yaml")) && read.Any(i => i.EndsWith("configs/imports/a_to_b_share.yaml")) && !read.Any(i => i.EndsWith("configs/calc/W_calc.yaml")), string.Join("\n", read));
 
-		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\ntelemetry: [At]\nshare_rx: [{ node: a1, share: a_to_b }]\n");
+		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }, { telemetry: At }]\n");
 		diagnostics = new();
 		Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsTrue(diagnostics.Errors.Any(i => i.Message == "telemetry 'At' would be nodes/b/telem/At_telem.yaml or telem/At_telem.yaml or imports/At_telem.yaml, and there is none of them"), string.Join("\n", diagnostics.Errors));
@@ -188,7 +188,7 @@ public class LoaderTest
 		CollectionAssert.AreEqual(new[] { "t/message/a_to_a.h" }, result.Files.Keys.ToArray());
 		CollectionAssert.AreEquivalent(new[] { "a_to_a_share.yaml", "services_svc.yaml", "k_const.yaml", "units_type.yaml" }, Read("share/a_to_a_share.yaml", new Diagnostics()));
 
-		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\ntelemetry: [At]\ndispatch: [{ calc: W }]\n");
+		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch: [{ calc: W }, { telemetry: At }]\n");
 		Write("telem/At_telem.yaml", "name: At\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: X, type: f32 }]\n");
 		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32 }]\n");
 		diagnostics = new();

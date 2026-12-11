@@ -241,7 +241,7 @@ public sealed class Reader
 		Declarations.Structs.Add(new StructDecl(name, members, At(root)));
 	}
 
-	//A node: its name and period, its console, the commands it takes, its tasks, its enums, the telemetry and shares it sends and receives, and its dispatch; a task takes its name, period, enums, shares and dispatch.
+	//A node: its name and period, its console, the commands it takes, its tasks, its enums, and its dispatch, the telemetry and shares it sends and takes among its steps; a task takes its name, period, enums and dispatch.
 	private void Node(YamlNode root, bool task)
 	{
 		string what = task ? "a task" : "a node";
@@ -270,15 +270,9 @@ public sealed class Reader
 		Declarations.Nodes.Add(node);
 	}
 
-	//The telemetry, shares and dispatch a node, a task or a manifest's entry lists, an entry's dispatch only calc instances, which run after its node's.
+	//The dispatch a node, a task or a manifest's entry lists, its telemetry and shares among its steps; an entry's runs after its node's and runs no machine.
 	private void Lists(ListsDecl lists, Dictionary<string, YamlNode> p, bool entry)
 	{
-		if (p.TryGetValue("telemetry", out YamlNode telemetry))
-			lists.Telemetry.AddRange(Names(Kinds.Telemetry, Items(telemetry, "the telemetry a node sends"), "a name"));
-		if (p.TryGetValue("share_tx", out YamlNode tx))
-			lists.ShareTx.AddRange(Shares(tx, "the shares a node sends", "to"));
-		if (p.TryGetValue("share_rx", out YamlNode rx))
-			lists.ShareRx.AddRange(Shares(rx, "the shares a node receives", "from"));
 		if (p.TryGetValue("dispatch", out YamlNode dispatch))
 		{
 			foreach (YamlNode item in Items(dispatch, "a node's dispatch"))
@@ -295,30 +289,43 @@ public sealed class Reader
 		return names;
 	}
 
-	//A node's share entries, each naming the node on the other end and the share, which is also a file a load reads.
-	private List<ShareDecl> Shares(YamlNode node, string what, string way)
+	//A share step's entries, one per node on the other end: the one it comes from, or each one a share it sends goes to, and the share, which is also a file a load reads.
+	private List<ShareDecl> Shares(YamlNode node, string way)
 	{
-		List<ShareDecl> shares = new();
-		foreach (YamlNode item in Items(node, what))
-		{
-			Each(() =>
-			{
-				if (item is YamlScalarNode scalar)
-					Fail(item, $"'{scalar.Value}': a share entry names the node it goes {way} and the share, as {{ node: pad1, share: {scalar.Value} }}");
-				Dictionary<string, YamlNode> p = Properties(item, Shapes.Share);
-				string peer = Text(Need(p, "node", item, "a share entry"), $"the node a share goes {way}");
-				string share = Text(Need(p, "share", item, "a share entry"), "a share's name");
-				Refer(Kinds.Share, share, At(item));
-				shares.Add(new ShareDecl(share, peer, At(item)));
-			});
-		}
-		return shares;
+		string key = way == "to" ? "share_tx" : "share_rx";
+		if (node is YamlScalarNode scalar)
+			Fail(node, $"'{scalar.Value}': a {key} step names the node it goes {way} and the share, as {key}: {{ node: pad1, share: {scalar.Value} }}");
+		Dictionary<string, YamlNode> p = Properties(node, way == "to" ? Shapes.ShareTx : Shapes.Share);
+		YamlNode peers = Need(p, "node", node, $"a {key} step");
+		string share = Text(Need(p, "share", node, $"a {key} step"), "a share's name");
+		Refer(Kinds.Share, share, At(node));
+		if (peers is not YamlSequenceNode list)
+			return new List<ShareDecl> { new(share, Text(peers, $"the node a share goes {way}"), At(peers)) };
+		if (way != "to")
+			Fail(peers, $"a share_rx step takes {share} from one node, so it names one; take it from another in a step of its own");
+		if (list.Children.Count == 0)
+			Fail(peers, $"a share_tx step sends {share} to a node at least, so it names one or a list of them");
+		return list.Children.Select(i => new ShareDecl(share, Text(i, $"the node a share goes {way}"), At(i))).ToList();
 	}
 
-	//One step of a dispatch: machine, a machine the node runs by name, or calc, a calc instance with an optional name and bind.
+	//One step of a dispatch: machine, a machine the node runs by name; calc, a calc instance with an optional name and bind; telemetry, one the node sends by name; share_tx, a share it sends to the node or nodes on the other end; or share_rx, one it takes from the node on the other end.
 	private StepDecl Step(YamlNode item, bool entry)
 	{
 		Dictionary<string, YamlNode> p = Properties(item, Shapes.Step);
+		foreach (string kind in new[] { "telemetry", "share_tx", "share_rx" })
+		{
+			if (!p.TryGetValue(kind, out YamlNode value))
+				continue;
+			if (p.Count > 1)
+				Fail(item, $"a dispatch's step does one thing, so a {kind} step names {kind} alone, not with {string.Join(" and ", p.Keys.Where(i => i != kind))}");
+			if (kind == "share_tx")
+				return new StepDecl(null, null, ShareTx: Shares(value, "to"));
+			if (kind == "share_rx")
+				return new StepDecl(null, null, ShareRx: Shares(value, "from")[0]);
+			NameRef telemetry = new(Text(value, "the telemetry's name"), At(value));
+			Refer(Kinds.Telemetry, telemetry.Name, telemetry.Location);
+			return new StepDecl(null, null, Telemetry: telemetry);
+		}
 		if (!p.TryGetValue("machine", out YamlNode machineNode))
 			return new StepDecl(Instance(item, p), null);
 		if (entry)
@@ -329,7 +336,7 @@ public sealed class Reader
 		if (p.TryGetValue("bind", out YamlNode bind))
 			Fail(bind, $"machine {machine.Name}'s outputs are its own fields, {machine.Name}.<output>, so its step binds nothing; a calc reads one by binding an input to it");
 		if (p.Count > 1)
-			Fail(item, $"a dispatch's step is a machine or a calc instance, so it names a machine alone, not with {string.Join(" and ", p.Keys.Where(i => i != "machine"))}");
+			Fail(item, $"a dispatch's step does one thing, so a machine step names machine alone, not with {string.Join(" and ", p.Keys.Where(i => i != "machine"))}");
 		Refer(Kinds.Machine, machine.Name, machine.Location, true);
 		return new StepDecl(null, machine);
 	}
@@ -338,7 +345,7 @@ public sealed class Reader
 	private InstanceDecl Instance(YamlNode item, Dictionary<string, YamlNode> p)
 	{
 		if (!p.TryGetValue("calc", out YamlNode calcNode))
-			Fail(item, "a dispatch's step is machine: <Machine> or calc: <Calc>, with the calc instance's name and bind");
+			Fail(item, "a dispatch's step is machine: <Machine>, calc: <Calc> with the instance's name and bind, telemetry: <Telemetry>, share_tx: { node, share } or share_rx: { node, share }");
 		string calc = Text(calcNode, "the calc's name");
 		string name = p.TryGetValue("name", out YamlNode nameNode) ? Text(nameNode, "the instance's name") : null;
 		Refer(Kinds.Calc, calc, At(calcNode));

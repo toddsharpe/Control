@@ -11,8 +11,8 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
 | `Cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
 | `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
-| `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received`, which counts a valid frame in |
-| `Receipt.h` | `Expect`, which clears a receipt's `connected` once its message's period has passed since the last frame or slot it counted in |
+| `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Hold`, which holds a valid frame until the step taking it |
+| `Receipt.h` | `held_t`, a message's newest valid frame held until the step taking it, `Take`, which takes one once, `Copy`, which copies a field out of a held frame or into or out of a triple buffer's slot, an array element by element, `Taken`, which counts a frame or slot in, and `Expect`, which clears a receipt's `connected` once its message's period has passed since the last it counted in |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Console.h` | the console frame, `PackConsole`, `IsConsole` and `SendConsole`, which sends what the platform's console took |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses, a struct as `{a,b}` |
@@ -21,7 +21,7 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
 | `Split.h` | `Split`, a `Transport` that sends each frame through one of two links as its service says, shared memory or sockets, and takes frames from both |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport, T_links>`, which runs a generated node on a link and, when it runs tasks, their links, starting its calc instances' `Init`s when it is made; and `NoLinks`, the links of a node running none |
-| `TripleBuffer.h` | the `TripleBuffer` concept, which each platform's triple buffer meets, `Copy`, which copies a field into or out of a slot, an array element by element, `stamped_t`, a share's slot, its devices and when they were published, and `Taken`, which counts a slot in |
+| `TripleBuffer.h` | the `TripleBuffer` concept, which each platform's triple buffer meets, and `stamped_t`, a share's slot, its devices and when they were published |
 | `Task.h` | `Task<t_task, T_links>`, which runs a generated task a cycle at a time on its node's links, and `TaskList`, a node's tasks as one type, which a platform's `main` walks |
 | `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, spinning until it for an isolated node and sleeping for any other, skipping the periods an overrun ran into, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
 
@@ -32,7 +32,7 @@ class.
 
 - **`Transport`** is anything with `bool Send(service, frame, length)` and `size_t Receive(buffer, length, service)`,
   which says the index of the service the frame came in on.
-  `Sim::Bus::Port`, Linux's `Udp` and `Shared`, and `Split` over two of them are four. A generated node's `Send` and
+  `Sim::Bus::Port`, Linux's `Udp` and `Shared`, and `Split` over two of them are four. A generated node's `Run` and
   `Control::SendCommand` take any of them, so a node's code is the same whether a peer is across a network or on
   the machine's other core.
 - **`Runner`** is anything with `Cycle(now)` and a `static constexpr PERIOD`, as every `Control::Node` and
@@ -77,20 +77,22 @@ type shares them, so a program runs one node of a type at a time, and none is co
 1. stamps the cycle with its time in `cycle.control_time`, and adds the periods between it and the last cycle's to
    `cycle.skipped_cycles`
 2. takes in every waiting frame through the generated `Receive`, which hands it to the handler of the service it
-   came in on, then, when it runs tasks, the newest of what each put in a triple buffer for it, then clears the
-   `connected` of each receipt whose frame or slot was due and did not come through the generated `Expect`
-3. runs each machine and calc instance in the order the node's dispatch lists them, a gated instance only while
-   its phase's flag is set
-4. sends each message whose divider the cycle count meets, then puts what its tasks take in their triple buffers
-   and publishes each whose divider it meets
+   came in on: a command it takes into the node's fields there and then, and a message's frame it holds in the
+   node's `Inbox`, the newest standing, until the step taking it
+3. runs the generated `Run`, the node's dispatch, each step in the order it lists them: a machine; a calc instance,
+   a gated one only while its phase's flag is set; a `share_rx`, which takes the newest frame held or the newest
+   slot a task published into the node's copies, counts it in and clears the receipt's `connected` when one was due
+   and did not come; and a `telemetry` or `share_tx`, which sends the message, or puts a task's share in its triple
+   buffer and publishes it, on the cycles its divider meets
+4. sends a console frame of what the cycle printed, when the node has a console
 
 An instance runs through a generated `Run<Instance>`, which calls the calc's `Run` on the instance's views. Its
 views are bound to the fields the instance is wired to once, as the program compiles, and are references, a list
 input's a table of its fields' addresses, so nothing is bound or copied each cycle and the node's `State` stays the
-one record its frames are packed from. A message goes the same way: `Send` packs each from its view in `Views`, its
-gates among it, and `Receive` unpacks each into its sender's, the receipt among it, so a frame reads and writes
-only what its view binds. So do its machines, its commands and its count of frames nothing in the model sends, so
-the generated `Run`, `Receive`, `Expect`, `Send`, `Take` and `Publish` take the node's `Views` and never its `State` or
+one record its frames are packed from. A message goes the same way: its `Send` step packs it from its view in
+`Views`, its gates among it, and its `Take` step copies what was held into its sender's, the receipt among it, so a
+frame reads and writes only what its view binds. So do its machines, its commands and its count of frames nothing
+in the model sends, so the generated `Run`, `Receive` and each step take the node's `Views` and never its `State` or
 `Inputs`, which only the `Views` constructor names.
 
 A message is sent on cycles where `cycle % DIVIDER == 0`, and its fragment index is `(cycle / DIVIDER) %
@@ -118,9 +120,9 @@ since it sends no telemetry of its own.
 
 `Control::Task<demo::fc1::fc_ctrl::Task, T_links>` holds the task's `State`, `Inputs`, `Memory` and `Views` and counts its
 cycles, sharing with its node only through the links both are given: the node's generated `Links`, a triple buffer
-per share between them. Each cycle it takes the newest of what its node published, clears the `connected` of each share whose slot was due and did not come, runs its dispatch, and publishes
-each share its node takes on that share's cycles, each through the share's view in its `Views`, as its node's frames
-go. Nothing in the generated code waits, prints or allocates, so whatever the platform drives it
+per share between them. Each cycle it runs its dispatch, taking the newest of what its node published at each
+`share_rx` step and publishing each share its node takes at its `share_tx` step on that share's cycles, each through
+the share's view in its `Views`, as its node's frames go. Nothing in the generated code waits, prints or allocates, so whatever the platform drives it
 with can run it, a thread on Linux or a timer's interrupt on a board:
 
 ```cpp

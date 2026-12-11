@@ -24,14 +24,14 @@ public class StructTest
 	//A struct of the model's in a file of its own, given its properties.
 	private static (string, string)[] Struct(string text, string name = "Q") => With("outputs: [{ name: X, type: f32 }]\n", "", "", ($"{name}_struct.yaml", text));
 
-	//Node a running calc P, which writes, then calc W, which reads, wired by what W binds, with any more of a's properties, the types and more files.
-	private static (string, string)[] Reading(string writer, string reader, string bind, string more = "", params (string, string)[] files) =>
-		new[] { ("a_node.yaml", $"name: a\nperiod: 100_000_000\n{more}dispatch:\n  - calc: P\n  - calc: W\n    bind:\n" + string.Concat(bind.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(i => $"      {i}\n"))), ("P_calc.yaml", "name: P\n" + writer), ("W_calc.yaml", "name: W\n" + reader) }.Concat(Types).Concat(files).ToArray();
+	//Node a running calc P, which writes, then calc W, which reads, wired by what W binds, then any more steps, with the types and more files.
+	private static (string, string)[] Reading(string writer, string reader, string bind, string steps = "", params (string, string)[] files) =>
+		new[] { ("a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch:\n  - calc: P\n  - calc: W\n    bind:\n" + string.Concat(bind.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(i => $"      {i}\n")) + steps), ("P_calc.yaml", "name: P\n" + writer), ("W_calc.yaml", "name: W\n" + reader) }.Concat(Types).Concat(files).ToArray();
 
 	[TestMethod]
 	public void AStructIsPackedMemberByMemberAndGeneratedWithAFunctionWalkingThem()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\ndispatch: [{ calc: P }]\n", ("P_calc.yaml", "name: P\noutputs:\n  - { name: Pose, type: Pose }\n  - { name: Path, type: \"Vec[2]\", default: [[5, 6], [7, 8]] }\n"),
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: P }, { telemetry: At }]\n", ("P_calc.yaml", "name: P\noutputs:\n  - { name: Pose, type: Pose }\n  - { name: Path, type: \"Vec[2]\", default: [[5, 6], [7, 8]] }\n"),
 			Harness.Telem("At", "100_000_000", "{ name: Pose, type: Pose }, { name: Path, type: \"Vec[2]\" }")).Concat(Types).ToArray());
 		Field pose = result.Model.Find("a1").Find("Pose");
 		Assert.AreEqual(8 + 4 + 4 + 2, pose.Type.Size);
@@ -103,8 +103,8 @@ public class StructTest
 		const string writer = "outputs: [{ name: Pose, type: Pose }]\n";
 		const string reader = "inputs: [{ name: Height, type: Meters }]\noutputs: [{ name: Copy, type: f32 }]\n";
 		const string wiring = "Height: Pose.Height\nCopy: Pose.Copy\n";
-		const string share = "share_tx: [{ node: b1, share: a_to_b }]\n";
-		(string, string)[] files = Reading(writer, reader, wiring, share, ("b_node.yaml", "name: b\nperiod: 100_000_000\nshare_rx: [{ node: a1, share: a_to_b }]\n"), ("net_svc.yaml", Harness.Services), Harness.Share("a_to_b", "100_000_000", "{ name: Pose, type: Pose }, { name: Pose.Copy, type: f32 }"));
+		const string share = "  - share_tx: { node: b1, share: a_to_b }\n";
+		(string, string)[] files = Reading(writer, reader, wiring, share, ("b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n"), ("net_svc.yaml", Harness.Services), Harness.Share("a_to_b", "100_000_000", "{ name: Pose, type: Pose }, { name: Pose.Copy, type: f32 }"));
 		GeneratorResult result = Harness.Clean(files);
 		Node a = result.Model.Find("a1");
 		Assert.AreEqual("Pose.Height", a.Calcs.Single(i => i.Name == "W").Inputs[0][0].Field.Name + "." + a.Calcs.Single(i => i.Name == "W").Inputs[0][0].Member);

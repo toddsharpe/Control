@@ -3,11 +3,8 @@ name: fc_ctrl
 imports:
   - rocket_const
 period: 1_000_000
-share_rx:
-  - { node: fc, share: fc_to_fc_ctrl }
-share_tx:
-  - { node: fc, share: fc_ctrl_to_fc }
 dispatch:
+  - share_rx: { node: fc, share: fc_to_fc_ctrl }
   # A PID loop per axis, each flying while guidance runs and centring its gimbal otherwise.
   - calc: Pid
     name: PitchPid
@@ -31,3 +28,4 @@ dispatch:
       Measurement: fc_gnc1.nav.angle.yaw
       Rate: fc_gnc1.nav.rate.yaw
       Command: gnc.gimbal.yaw
+  - share_tx: { node: fc, share: fc_ctrl_to_fc }

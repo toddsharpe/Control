@@ -16,52 +16,6 @@
       ],
       "description": "How long each cycle is, in nanoseconds, as 1_000_000 for 1000 a second, which whatever runs it, a timer's interrupt or a thread, keeps."
     },
-    "share_tx": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "a share entry",
-        "properties": {
-          "node": {
-            "type": "string",
-            "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
-          },
-          "share": {
-            "type": "string",
-            "description": "The share, by name."
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "node",
-          "share"
-        ]
-      },
-      "description": "The shares it puts in a triple buffer for its node, which each names by its file's name."
-    },
-    "share_rx": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "description": "a share entry",
-        "properties": {
-          "node": {
-            "type": "string",
-            "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
-          },
-          "share": {
-            "type": "string",
-            "description": "The share, by name."
-          }
-        },
-        "additionalProperties": false,
-        "required": [
-          "node",
-          "share"
-        ]
-      },
-      "description": "The shares it takes from a triple buffer its node fills, which each names by its file's name."
-    },
     "enums": {
       "type": "array",
       "items": {
@@ -109,11 +63,63 @@
             "type": "object",
             "additionalProperties": {},
             "description": "Each port wired to a field, a list input to a list of them, and each param set to a value."
+          },
+          "telemetry": {
+            "type": "string",
+            "description": "A telemetry the node sends here on the cycles it is due, by name."
+          },
+          "share_tx": {
+            "type": "object",
+            "description": "A share the node sends here on the cycles it is due, to the node or nodes on the other end.",
+            "properties": {
+              "node": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                ],
+                "description": "The node it goes to, or a list of them for one frame to several: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+              },
+              "share": {
+                "type": "string",
+                "description": "The share, by name."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "node",
+              "share"
+            ]
+          },
+          "share_rx": {
+            "type": "object",
+            "description": "A share the node takes here, the newest of what came from the node on the other end since it last took one.",
+            "properties": {
+              "node": {
+                "type": "string",
+                "description": "The node it comes from: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+              },
+              "share": {
+                "type": "string",
+                "description": "The share, by name."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "node",
+              "share"
+            ]
           }
         },
         "additionalProperties": false
       },
-      "description": "The machines and calc instances it runs, in the order each cycle runs them."
+      "description": "The machines and calc instances it runs and the shares it puts in a triple buffer for its node and takes from one its node fills, each naming its node by its file's name, in the order each cycle runs them."
     },
     "imports": {
       "type": "array",

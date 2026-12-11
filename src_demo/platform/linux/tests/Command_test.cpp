@@ -33,7 +33,8 @@ void CommandTests()
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
 	const check::alpha1::Views views{ state, in };
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Accepted);
+	check::alpha1::Inbox inbox{};
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
 	AssertEqual(in.cmd.gain, 2.5f);
 	AssertEqual(in.rx.commands.valid, 1u);
 
@@ -41,13 +42,13 @@ void CommandTests()
 	 * Step 3: Refuse a type the sender disagrees on, a float that is not a number and a name nobody declared.
 	 */
 	frame[20] = 10;
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	frame[20] = 9;
 	const float nan = std::nanf("");
 	memcpy(&frame[24], &nan, sizeof(nan));
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	frame[16] ^= 1;
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.cmd.gain, 2.5f);
 	AssertEqual(in.rx.commands.invalid, 3u);
 
@@ -56,17 +57,17 @@ void CommandTests()
 	 */
 	Control::PackCommand<check::alpha1::Command::cmd_go>(frame, true, 0);
 	frame[1] = 'b';
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Ignored);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Ignored);
 	AssertEqual(in.rx.commands.invalid, 3u);
 	frame[1] = 'a';
-	Assert(check::alpha1::Receive(frame, sizeof(frame) - 1, check::Service::Commands, views, 0) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame) - 1, check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.rx.rejected, 1u);
 	Assert(!in.cmd.go);
 
 	/*
 	 * Step 5: Count a command that comes in on a service other than the node's commands, whose handler takes none.
 	 */
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, views, 0) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.rx.rejected, 2u);
 	Assert(!in.cmd.go);
 
@@ -78,7 +79,8 @@ void CommandTests()
 	check::beta1::State beta_state{};
 	check::beta1::Inputs beta{};
 	const check::beta1::Views beta_views{ beta_state, beta };
-	Assert(check::beta1::Receive(frame, sizeof(frame), check::Service::Commands, beta_views, 0) == Control::rx_e::Rejected);
+	check::beta1::Inbox beta_inbox{};
+	Assert(check::beta1::Receive(frame, sizeof(frame), check::Service::Commands, beta_inbox, beta_views) == Control::rx_e::Rejected);
 	AssertEqual(beta.rx.rejected, 1u);
 
 	/*
@@ -86,7 +88,7 @@ void CommandTests()
 	 */
 	Control::PackCommand<check::alpha1::Command::cmd_offset>(frame, -300, 0);
 	AssertEqual(frame[20], 6);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Accepted);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
 	AssertEqual(in.cmd.offset, -300);
 
 	/*
@@ -96,11 +98,11 @@ void CommandTests()
 	Control::PackCommand<check::alpha1::Command::cmd_band>(frame, check::band::High, 0);
 	AssertEqual(frame[20], 3);
 	AssertEqual(frame[24], 2);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Accepted);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
 	Assert(in.cmd.band == check::band::High);
 	frame[24] = 3;
 	const uint32_t invalid = in.rx.commands.invalid;
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, views, 0) == Control::rx_e::Rejected);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	Assert(in.cmd.band == check::band::High);
 	AssertEqual(in.rx.commands.invalid, invalid + 1);
 	AssertEqual(std::string(check::to_str(check::band::Low)), std::string("Low"));

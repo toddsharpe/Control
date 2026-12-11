@@ -13,10 +13,10 @@ public class ListTest
 	private static (string, string)[] Rollup(int motors, string flags = null, string all = All, string share = "{ name: Ok, type: bool }") => new[]
 	{
 		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: f\n" + string.Concat(Enumerable.Repeat("  - node: m\n", motors))),
-		("f_node.yaml", $"name: f\nperiod: 100_000_000\nshare_rx: [{string.Join(", ", Enumerable.Range(1, motors).Select(i => $"{{ node: m{i}, share: m_to_f }}"))}]\ndispatch:\n  - calc: Early\n  - calc: All\n    bind:\n      Flags: {flags ?? "[" + string.Join(", ", Enumerable.Range(1, motors).Select(i => $"m{i}.Ok")) + "]"}\n      Result: Healthy\n  - calc: Late\n"),
+		("f_node.yaml", $"name: f\nperiod: 100_000_000\ndispatch:\n{string.Concat(Enumerable.Range(1, motors).Select(i => $"  - share_rx: {{ node: m{i}, share: m_to_f }}\n"))}  - calc: Early\n  - calc: All\n    bind:\n      Flags: {flags ?? "[" + string.Join(", ", Enumerable.Range(1, motors).Select(i => $"m{i}.Ok")) + "]"}\n      Result: Healthy\n  - calc: Late\n"),
 		("Early_calc.yaml", "name: Early\noutputs: [{ name: Early.Ok, type: bool }]\n"),
 		("Late_calc.yaml", "name: Late\noutputs: [{ name: Late.Ok, type: bool }]\n"),
-		("m_node.yaml", "name: m\nperiod: 100_000_000\nshare_tx: [{ node: f1, share: m_to_f }]\ndispatch: [{ calc: Health }]\n"),
+		("m_node.yaml", "name: m\nperiod: 100_000_000\ndispatch: [{ calc: Health }, { share_tx: { node: f1, share: m_to_f } }]\n"),
 		("All_calc.yaml", all),
 		("Health_calc.yaml", "name: Health\noutputs:\n  - { name: Ok, type: bool }\n  - { name: Level, type: u8 }\n"),
 		Harness.Share("m_to_f", "100_000_000", share),
@@ -55,12 +55,13 @@ public class ListTest
 	[TestMethod]
 	public void PeersOfOneNodeNameEachOtherInTheManifestEachReadingItsOwnFieldBesideTheOthers()
 	{
-		const string first = "  - node: m\n    share_tx: [{ node: m2, share: m_to_m }]\n    share_rx: [{ node: m2, share: m_to_m }]\n";
-		const string second = "  - node: m\n    share_tx: [{ node: m1, share: m_to_m }]\n    share_rx: [{ node: m1, share: m_to_m }]\n    overrides: { All: { Flags: [m1.Ok, Ok] } }\n";
+		//Each entry takes its peer's share, reads it beside its own field, then shares its own, after the node's dispatch.
+		const string first = "  - node: m\n    dispatch: [{ share_rx: { node: m2, share: m_to_m } }, { calc: All, bind: { Flags: [Ok, m2.Ok], Result: Healthy } }, { share_tx: { node: m2, share: m_to_m } }]\n";
+		const string second = "  - node: m\n    dispatch: [{ share_rx: { node: m1, share: m_to_m } }, { calc: All, bind: { Flags: [m1.Ok, Ok], Result: Healthy } }, { share_tx: { node: m1, share: m_to_m } }]\n";
 		(string, string)[] files =
 		{
 			("Test_manifest.yaml", "vehicle: Test\nnodes:\n" + first + second),
-			("m_node.yaml", "name: m\nperiod: 100_000_000\ndispatch:\n  - calc: Health\n  - calc: All\n    bind:\n      Flags: [Ok, m2.Ok]\n      Result: Healthy\n"),
+			("m_node.yaml", "name: m\nperiod: 100_000_000\ndispatch: [{ calc: Health }]\n"),
 			("All_calc.yaml", All),
 			("Health_calc.yaml", "name: Health\noutputs: [{ name: Ok, type: bool }]\n"),
 			Harness.Share("m_to_m", "100_000_000", "{ name: Ok, type: bool }"),
@@ -70,8 +71,8 @@ public class ListTest
 		StringAssert.Contains(result.Files["t/m1/Calcs.h"], "list_All_Flags{ &state.Ok, &in.m2.Ok },");
 		StringAssert.Contains(result.Files["t/m2/Calcs.h"], "list_All_Flags{ &in.m1.Ok, &state.Ok },");
 
-		Harness.Fails("calc 'All' reads 'm2.Ok', which is not a field of m2", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace("    overrides: { All: { Flags: [m1.Ok, Ok] } }\n", "")) : i).ToArray());
-		Harness.Fails("m2's share_tx names m2 itself", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("share_tx: [{ node: m1", "share_tx: [{ node: m2"))) : i).ToArray());
+		Harness.Fails("calc 'All' reads 'm2.Ok', which is not a field of m2", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("Flags: [m1.Ok, Ok]", "Flags: [Ok, m2.Ok]"))) : i).ToArray());
+		Harness.Fails("m2's share_tx names m2 itself", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("share_tx: { node: m1", "share_tx: { node: m2"))) : i).ToArray());
 	}
 
 	[TestMethod]

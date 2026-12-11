@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Ctrlgen.Tests;
 
-//A node's dispatch lists its calc instances and machines in the order each cycle runs them, so a machine runs wherever its node puts it, and an input reads with prev exactly what its dispatch runs later.
+//A node's dispatch lists its calc instances, machines, telemetry and shares in the order each cycle runs them, so a machine runs wherever its node puts it, a message is taken or sent where its step stands, and an input reads with prev exactly what its dispatch runs later.
 [TestClass]
 public class DispatchTest
 {
@@ -46,12 +46,62 @@ public class DispatchTest
 		CollectionAssert.AreEqual(new[] { "A", "M", "Extra" }, result.Model.Find("a1").Dispatch.Select(i => i.Name).ToArray());
 	}
 
+	//A share from a to b carrying a's Count, sent and taken where the given dispatches list it, with any more files, the last given winning.
+	private static (string, string)[] Sharing(string a, string b, params (string, string)[] more) =>
+		Harness.Model(new[] { ("a_node.yaml", $"name: a\nperiod: 10_000_000\ndispatch: [{a}]\n"), ("b_node.yaml", $"name: b\nperiod: 20_000_000\ndispatch: [{b}]\n"), Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }") }.Concat(more).ToArray());
+
+	private const string Tx = "{ share_tx: { node: b1, share: a_to_b } }";
+	private const string Rx = "{ share_rx: { node: a1, share: a_to_b } }";
+
+	[TestMethod]
+	public void AMessageIsTakenAndSentWhereItsStepStands()
+	{
+		GeneratorResult result = Harness.Clean(Sharing($"{{ calc: A }}, {Tx}", $"{Rx}, {{ calc: Copied }}", ("Copied_calc.yaml", "name: Copied\ninputs: [{ name: a1.Count, type: u8 }]\noutputs: [{ name: Copy, type: u8 }]\n")));
+		Node a = result.Model.Find("a1"), b = result.Model.Find("b1");
+		CollectionAssert.AreEqual(new[] { "A", "a_to_b" }, a.Dispatch.Select(i => i.Name).ToArray());
+		Assert.IsTrue(a.Dispatch.Last() is MessageStep { Sends: true });
+		Assert.IsTrue(b.Dispatch.First() is MessageStep { Sends: false });
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::Senda_to_b(transport, count, now, views);");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "::t::b1::Takea1_a_to_b(inbox, views, now);\n\t\t\t::t::b1::RunCopied(views, memory, cycle);");
+		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"dispatch\": \\[\\s*\\{\\s*\"kind\": \"share_rx\",\\s*\"name\": \"a1.a_to_b\"\\s*\\},\\s*\\{\\s*\"kind\": \"calc\",\\s*\"name\": \"Copied\""));
+
+		//A calc before the step taking a copy reads last cycle's, so it says so with prev.
+		const string prev = "name: Copied\ninputs: [{ name: a1.Count, type: u8, prev: true }]\noutputs: [{ name: Copy, type: u8 }]\n";
+		Harness.Clean(Sharing($"{{ calc: A }}, {Tx}", $"{{ calc: Copied }}, {Rx}", ("Copied_calc.yaml", prev)));
+		Harness.Fails("calc 'Copied' reads 'a1.Count', which the share_rx step taking a1.a_to_b writes later in b1's cycle; read it with prev", Sharing($"{{ calc: A }}, {Tx}", $"{{ calc: Copied }}, {Rx}", ("Copied_calc.yaml", prev.Replace(", prev: true", ""))));
+		Harness.Fails("calc 'Copied' reads 'rx.a1.a_to_b.count' with prev, but on b1 it is written before Copied runs", Sharing($"{{ calc: A }}, {Tx}", $"{Rx}, {{ calc: Copied }}", ("Copied_calc.yaml", prev.Replace("a1.Count, type: u8", "rx.a1.a_to_b.count, type: u32"))));
+	}
+
+	[TestMethod]
+	public void AStepSendsNothingALaterStepWrites()
+	{
+		Harness.Fails("a1.a_to_b sends 'Count', which calc A writes later in a1's cycle; send it after", Sharing($"{Tx}, {{ calc: A }}", Rx));
+		Harness.Fails("a1.At sends 'Count', which calc A writes later in a1's cycle; send it after", Sharing("{ telemetry: At }, { calc: A }", Rx, Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("b1.b_to_a goes only while 'Seen', which calc B writes later in b1's cycle; send it after",
+			Sharing($"{{ calc: A }}, {Tx}, {{ share_rx: {{ node: b1, share: b_to_a }} }}", $"{Rx}, {{ share_tx: {{ node: a1, share: b_to_a }} }}, {{ calc: B }}", Harness.Share("b_to_a", "20_000_000", "{ name: Count, type: u8 }", more: "gates: [Seen]\n"), ("B_calc.yaml", "name: B\noutputs: [{ name: Seen, type: bool }, { name: Count, type: u8 }]\n")));
+	}
+
+	[TestMethod]
+	public void AShareStepSendsOnceToEveryNodeItNamesAndTakesFromOne()
+	{
+		(string, string)[] three = { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n  - node: b\n    count: 2\n") };
+		GeneratorResult result = Harness.Clean(Sharing("{ calc: A }, { share_tx: { node: [b1, b2], share: a_to_b } }", Rx, three));
+		CollectionAssert.AreEqual(new[] { "b1", "b2" }, result.Model.Messages.Single().Receivers.Select(i => i.Name).ToArray());
+		Assert.AreEqual(1, result.Files["t/a1/Node.h"].Split("Senda_to_b(transport").Length - 1);
+
+		Harness.Fails("a1 sends share 'a_to_b' in two steps; one step sends it to every node it goes to, as { node: [b1, b2], share: a_to_b }", Sharing($"{{ calc: A }}, {Tx}, {{ share_tx: {{ node: b2, share: a_to_b }} }}", Rx, three));
+		Harness.Fails("a1 sends telemetry 'At' in two steps; one step sends it", Sharing("{ calc: A }, { telemetry: At }, { telemetry: At }", "", Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("a share_rx step takes a_to_b from one node, so it names one; take it from another in a step of its own", Sharing($"{{ calc: A }}, {Tx}", "{ share_rx: { node: [a1, a2], share: a_to_b } }"));
+		Harness.Fails("a share_tx step sends a_to_b to a node at least, so it names one or a list of them", Sharing("{ calc: A }, { share_tx: { node: [], share: a_to_b } }", Rx));
+		Harness.Fails("a dispatch's step does one thing, so a telemetry step names telemetry alone, not with calc", Sharing("{ calc: A, telemetry: At }", Rx, Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")));
+	}
+
 	[TestMethod]
 	public void EachStepIsAMachineOrACalcInstanceAndTheNodeListsNothingElse()
 	{
-		Harness.Fails("a dispatch's step is a machine or a calc instance, so it names a machine alone, not with calc", Harness.Model("dispatch: [{ machine: M, calc: A }]\n", ("M_sm.yaml", Machine)));
-		Harness.Fails("a dispatch's step is machine: <Machine> or calc: <Calc>, with the calc instance's name and bind", Harness.Model("dispatch: [{ name: Q }]\n"));
-		Harness.Fails("'calcs' is not one of a node's properties: name, period, console, isolated, commands, tasks, telemetry, share_tx, share_rx, enums, dispatch", ("a_node.yaml", "name: a\nperiod: 100_000_000\ncalcs: [{ calc: A }]\n"), ("A_calc.yaml", "name: A\n"));
+		Harness.Fails("a dispatch's step does one thing, so a machine step names machine alone, not with calc", Harness.Model("dispatch: [{ machine: M, calc: A }]\n", ("M_sm.yaml", Machine)));
+		Harness.Fails("a dispatch's step is machine: <Machine>, calc: <Calc> with the instance's name and bind, telemetry: <Telemetry>, share_tx: { node, share } or share_rx: { node, share }", Harness.Model("dispatch: [{ name: Q }]\n"));
+		Harness.Fails("'calcs' is not one of a node's properties: name, period, console, isolated, commands, tasks, enums, dispatch", ("a_node.yaml", "name: a\nperiod: 100_000_000\ncalcs: [{ calc: A }]\n"), ("A_calc.yaml", "name: A\n"));
 		Harness.Fails("'machines' is not one of a node's properties", Harness.Model("machines: [M]\n", ("M_sm.yaml", Machine)));
 		Harness.Fails("'after' is not one of a machine's properties: name, trace, outputs, triggers, states, phases", Harness.Model(("M_sm.yaml", "name: M\nafter: true\nstates: [{ name: S }]\n")));
 		Harness.Fails("a1 has two machines named 'M'", Harness.Model("dispatch: [{ machine: M }, { machine: M }]\n", ("M_sm.yaml", Machine)));

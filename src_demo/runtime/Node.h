@@ -35,9 +35,9 @@ namespace Control
 	inline NoLinks NO_LINKS;
 
 	/**
-	 * A generated node as it runs: its fields and the views its calcs and messages read and write them through, static so the views are bound as the program compiles, what its calcs keep, its link, the triple buffers it shares with any tasks beside it, and its cycle count; nodes of one type share their fields and views, so a program runs one at a time.
+	 * A generated node as it runs: its fields and the views its calcs and messages read and write them through, static so the views are bound as the program compiles, what its calcs keep, the frames it holds until its dispatch takes them, its link, the triple buffers it shares with any tasks beside it, and its cycle count; nodes of one type share their fields and views, so a program runs one at a time.
 	 *
-	 * @tparam T_node The node's generated Node, which supplies its types, period, Init, Receive, Expect, Run and Send, and Take and Publish when it runs tasks.
+	 * @tparam T_node The node's generated Node, which supplies its types, period, whether it runs tasks, Init, Receive and Run.
 	 * @tparam T_transport The node's link.
 	 * @tparam T_links Its Links on the platform's triple buffer when it runs tasks, which they hold too, else NoLinks.
 	 */
@@ -49,11 +49,12 @@ namespace Control
 		using inputs_t = typename T_node::inputs_t;
 		using memory_t = typename T_node::memory_t;
 		using views_t = typename T_node::views_t;
+		using inbox_t = typename T_node::inbox_t;
 
 		/**
 		 * Whether the node runs tasks beside it, so takes from and publishes to their triple buffers each cycle.
 		 */
-		static constexpr bool HOSTS = requires(NoLinks& links, const views_t& views, const nano_t now) { T_node::Take(links, views, now); };
+		static constexpr bool HOSTS = T_node::HOSTS;
 		static_assert(HOSTS != std::same_as<T_links, NoLinks>, "a node running tasks shares with them through its Links, and one running none through none");
 
 		/**
@@ -74,6 +75,7 @@ namespace Control
 		 */
 		explicit Node(T_transport& transport, T_links& links = NO_LINKS) :
 			memory(),
+			inbox(),
 			transport(transport),
 			links(links),
 			cycle()
@@ -89,7 +91,7 @@ namespace Control
 		Node(const Node&) = delete;
 
 		/**
-		 * Runs one cycle: stamps it with its time and counts the periods skipped since the last, takes in every waiting frame through the handler of the service it came in on and the newest of what each task shared, clears the connected of each message whose frame was due and did not come, runs the machines and calcs, then sends what is due and publishes what its tasks take on its cycles.
+		 * Runs one cycle: stamps it with its time and counts the periods skipped since the last, takes in every waiting frame through the handler of the service it came in on, a command at once and a message's held until its step, then runs its dispatch, each machine, calc instance, telemetry and share in the order it lists them, a share it takes from a frame held or its task's triple buffer and one it sends or publishes on the cycles it is due, then its console.
 		 *
 		 * @param now The cycle's time.
 		 */
@@ -104,15 +106,9 @@ namespace Control
 			size_t length;
 			size_t service;
 			while ((length = transport.Receive(frame, sizeof(frame), service)) != 0)
-				T_node::Receive(frame, length, service, views, now);
-			if constexpr (HOSTS)
-				T_node::Take(links, views, now);
-			T_node::Expect(views, now);
+				T_node::Receive(frame, length, service, inbox, views);
 
-			T_node::Run(views, memory, now);
-			T_node::Send(transport, cycle, now, views);
-			if constexpr (HOSTS)
-				T_node::Publish(links, cycle, now, views);
+			T_node::Run(transport, links, inbox, views, memory, cycle, now);
 			cycle++;
 		}
 
@@ -163,6 +159,7 @@ namespace Control
 		static inline constinit inputs_t inputs{};
 		static inline constinit const views_t views{ state, inputs };
 		memory_t memory;
+		inbox_t inbox;
 		T_transport& transport;
 		T_links& links;
 		uint64_t cycle;

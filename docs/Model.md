@@ -4,7 +4,7 @@ A model is a directory of YAML files, its configs, which the demo keeps in `src_
 holds, and is one YAML document: a mapping of named properties. A property its kind does not take is an error, and
 so is one it needs and lacks. A `#` starts a comment.
 - **A scalar** holds an expression, a type or a field's name, as `period: TelemetryPeriod / 2`.
-- **A list of entries**, such as a node's `telemetry` or a file's `imports`, goes one entry per line, `- fc_telemetry`.
+- **A list of entries**, such as a node's `tasks` or a file's `imports`, goes one entry per line, `- fc_ctrl`.
   A value that is a list, a struct's members or an array's elements, stays on its field's line, as
   `default: [0, 0, G]`. ctrlgen reads either form either way.
 - **A type with extents** is quoted inside braces, where YAML would read its brackets as a list:
@@ -40,8 +40,8 @@ VS Code's YAML extension:
 
 ctrlgen never looks through a directory. It starts from one file and reads only what that file names, and what
 those files name in turn:
-- **The vehicle's manifest** is the root of a whole build. It names its nodes, each node's file names the commands,
-  telemetry and shares it has, the tasks it runs beside it and the calcs and machines its dispatch runs, a telemetry
+- **The vehicle's manifest** is the root of a whole build. It names its nodes, each node's file names the commands
+  it takes, the tasks it runs beside it and the calcs, machines, telemetry and shares its dispatch runs, a telemetry
   or share the device lists it includes, and each of those names the files it imports.
 - **A name fixes where to look.** The manifest sits at the top of the configs, the demo's `src_demo/`. A file no one
   node owns is in its kind's folder there, `<kind>/<name>_<kind>.yaml`, as `calc/Pid_calc.yaml` is, or else in
@@ -120,8 +120,8 @@ they name, may.
 | `type/<name>_type.yaml` | typedefs, any number ([Structs and typedefs](#structs-and-typedefs)) | imports |
 | `struct/<Name>_struct.yaml` | one struct of the model's ([Structs and typedefs](#structs-and-typedefs)) | imports |
 | `calc/<Name>_calc.yaml` | one calc | a node's `dispatch` |
-| `telem/<Name>_telem.yaml` | one telemetry | a node's `telemetry` |
-| `share/<Name>_share.yaml` | one share | a node's `share_tx` and `share_rx` |
+| `telem/<Name>_telem.yaml` | one telemetry | a node's `dispatch`, `telemetry: <Name>` |
+| `share/<Name>_share.yaml` | one share | a node's `dispatch`, `share_tx` and `share_rx` |
 | `cmd/<Name>_cmd.yaml` | one commands block, which each node naming it takes | a node's `commands` |
 | `sm/<Name>_sm.yaml` | one state machine, which each node listing it runs | a node's `dispatch` |
 | `svc/<name>_svc.yaml` | the services | imports |
@@ -232,7 +232,7 @@ dispatch:
     `BoardWrite` drives its board's hardware and writes no field.
   - `inputs` are fields it reads: another instance's output, a peer's copy, a receipt, a command or a machine's
     field, of the type the port says. An input takes no default, since the field's writer gives it one.
-  - `prev: true` marks an input whose writer runs later in the cycle, a calc or machine later in the dispatch, so it
+  - `prev: true` marks an input whose writer runs later in the cycle, a calc, machine or `share_rx` later in the dispatch, so it
     holds last cycle's value. An input on such a field without it is an error, and so is `prev` on one written
     earlier. The code is the same either way: as with Orion's `#prev`, it is a checked claim about the order.
   - An input may be a list, `bool[]`, which each instance wires to as many fields as it names ([Lists](#lists)).
@@ -277,11 +277,14 @@ dispatch:
   - **A wire is checked:** each field must exist on the node with the port's type, so a rename or retype that
     misses a wire fails at the wire's line, or at the port's line when it is wired by name.
 - **A node** has a `period`, how long each of its cycles is in nanoseconds, `10_000_000` for 100 a second, and its physical nodes have names of at
-  most seven characters, which every frame's header carries. Its `dispatch` lists its calc instances and machines
-  in the order it runs them. It declares no fields: its fields are its instances' outputs. A task's `period` and
+  most seven characters, which every frame's header carries. Its `dispatch` lists its calc instances, machines,
+  telemetry and shares in the order it runs them. It declares no fields: its fields are its instances' outputs. A task's `period` and
   `dispatch` are a node's ([Tasks](#tasks)).
-- **Each cycle** a node runs its dispatch in order: each machine, `- machine: flight`, and each calc instance, one
-  a machine's phase names only while that phase is current ([Machines](#machines)).
+- **Each cycle** a node runs its dispatch in order: each machine, `- machine: flight`; each calc instance, one
+  a machine's phase names only while that phase is current ([Machines](#machines)); each share it takes,
+  `- share_rx: { node: pyro1, share: pyro_to_fc }`; and each telemetry and share it sends,
+  `- telemetry: fc_telemetry` and `- share_tx: { node: pyro1, share: fc_to_pyro }`, on the cycles it is due
+  ([Telemetry and shares](#telemetry-and-shares)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
   `state.Baro.Altitude`.
 - **Types** are `bool`, `u8` to `u64`, `i8` to `i64`, `f32` and `f64`, an enum ([Enums](#enums)), a typedef or
@@ -467,18 +470,15 @@ the model's.
 # src_demo/nodes/motor/motor_node.yaml
 name: motor
 period: 10_000_000
-telemetry:
-  - motor_telemetry
-share_tx:
-  - { node: fc1, share: motor_to_fc }
-share_rx:
-  - { node: fc1, share: fc_to_motor }
 dispatch:
+  - share_rx: { node: fc1, share: fc_to_motor }
   - machine: drive
   - calc: Actuator
     bind:
       Home: drive.enabled.home
       Position: axis.position
+  - telemetry: motor_telemetry
+  - share_tx: { node: fc1, share: motor_to_fc }
 
 # src_demo/rocket_manifest.yaml, the vehicle's root
 imports:
@@ -513,16 +513,15 @@ nodes:
 A node is a definition, never an instance: its file says what a node of it is, and the vehicle's manifest says how
 many of it the vehicle has.
 - **A node,** a `_node.yaml` file's `name` and `period`, points at every config the node has: the commands block it
-  takes (`commands: pad_commands`), the telemetry it sends, the shares it sends and receives (`share_tx` and
-  `share_rx`, each entry naming the node on the other end), and its `dispatch`, the machines and calc instances it runs in the order it runs them, with its
-  enums. Each physical node of it gets all of them.
+  takes (`commands: pad_commands`), its enums, and its `dispatch`, the machines and calc instances it runs, the
+  shares it takes (`share_rx`) and the telemetry and shares it sends (`telemetry` and `share_tx`), each share step
+  naming the node on the other end, in the order it runs them. Each physical node of it gets all of them.
 - **The manifest,** a `_manifest.yaml` file at the top of the configs and the root ctrlgen starts from, names the
   `vehicle` and lists its physical nodes as its `nodes`, each a `node` and an optional `count`. An entry's `overrides`,
   `<Instance>: { <local>: <value> }`, replace the node file's binding for that port or param of that calc instance,
-  or add one; any `telemetry`, `share_tx` or `share_rx` the entry lists are that entry's own, as two motors sharing
-  with each other name each other there, and any calc instances
-  its `dispatch` lists run after its node's dispatch. An entry's dispatch lists no machine, since a node's machines
-  share its enums.
+  or add one. The entry's own `dispatch` runs after its node's: calc instances, telemetry and shares of its own, as
+  two motors sharing with each other name each other there. An entry's dispatch lists no machine, since a node's
+  machines share its enums.
 - **An entry's `services`**, `<Name>: <service>`, name the service a telemetry or share its physical nodes send, or
   the commands block they take, goes on for them, in place of the file's, as each motor sends `motor_to_fc` on a
   group of its own. A file with no `service` needs every sender's or taker's entry to name one. A name the node
@@ -554,14 +553,12 @@ name: fc_ctrl
 imports:
   - rocket_const
 period: 1_000_000
-share_rx:
-  - { node: fc, share: fc_to_fc_ctrl }
-share_tx:
-  - { node: fc, share: fc_ctrl_to_fc }
 dispatch:
+  - share_rx: { node: fc, share: fc_to_fc_ctrl }
   - calc: Pid
     name: PitchPid
     bind: ...
+  - share_tx: { node: fc, share: fc_ctrl_to_fc }
 
 # src_demo/nodes/fc/share/fc_to_fc_ctrl_share.yaml, every cycle of fc's
 name: fc_to_fc_ctrl
@@ -584,24 +581,25 @@ devices:
 # src_demo/nodes/fc/fc_node.yaml
 tasks:
   - fc_ctrl
-share_tx:
-  - { node: fc_ctrl, share: fc_to_fc_ctrl }
-share_rx:
-  - { node: fc_ctrl, share: fc_ctrl_to_fc }
+dispatch:
+  - share_rx: { node: fc_ctrl, share: fc_ctrl_to_fc }
+  ...
+  - share_tx: { node: fc_ctrl, share: fc_to_fc_ctrl }
 ```
 
-- **A task** is a `_task.yaml` file: its `name`, a `period`, its own `enums`, its `dispatch`, and the shares it takes
-  and gives, `share_rx` and `share_tx`. It takes no telemetry, commands or console, and a machine it runs may not
-  trace, since a task may run in an interrupt where nothing prints.
+- **A task** is a `_task.yaml` file: its `name`, a `period`, its own `enums` and its `dispatch`, the shares it takes
+  and gives, `share_rx` and `share_tx`, among its steps. It sends no telemetry and takes no commands or console, and
+  a machine it runs may not trace, since a task may run in an interrupt where nothing prints.
 - **A node lists it** in `tasks`, and each of the node's physical nodes runs one beside it, as `fc1.fc_ctrl`. No
   manifest lists a task and no exe is built for one: the platform drives it a cycle at a time
   ([Platforms.md](Platforms.md)). A task runs beside one node.
-- **A share between them** is one whose entries name each other by their files' names, `{ node: fc_ctrl, ... }` in
+- **A share between them** is one whose steps name each other by their files' names, `{ node: fc_ctrl, ... }` in
   fc's file and `{ node: fc, ... }` in fc_ctrl's, since each physical node runs its own task beside it. It has a
-  `period`, and any `phase` and `gates`, of its own, but no service. On each of its sender's cycles it is
-  due, every whole number of them as a frame is, it fills its triple buffer's back slot and publishes it whole, so
-  it need not go at the sender's full rate; each cycle its reader runs, it takes the newest slot published, never
-  one half written, and keeps its copies as they were when nothing newer came. The reader counts each take in a
+  `period`, and any `phase` and `gates`, of its own, but no service. At its sender's `share_tx` step, on each of the
+  sender's cycles it is due, every whole number of them as a frame is, it fills its triple buffer's back slot and
+  publishes it whole, so it need not go at the sender's full rate; at its reader's `share_rx` step, each cycle the
+  reader runs, it takes the newest slot published, never one half written, and keeps its copies as they were when
+  nothing newer came. The reader counts each take in a
   receipt, as a frame's receiver does, calling a task by its file's name and a node by its physical node's:
   fc1's `rx.fc_ctrl.fc_ctrl_to_fc` and fc_ctrl's `rx.fc1.fc_to_fc_ctrl`, each `.count`, `.time`, when it was taken,
   `.stamp`, when it was published, and `.connected`, whether the slot due by this cycle came. A task naming any node but its own,
@@ -671,12 +669,13 @@ manifest line may name in its place, optional `gates` and its `devices`.
 - **A telemetry** goes to no node of the model: it goes out on its service for whatever listens outside it, a ground
   station or a log, which reads it by the schema its frame carries, as `tools/decode.py` does. A node that is to
   hear another takes a share, as the pad takes fc1's `fc_radio` over the radio.
-- **A share** goes from each physical node whose file lists it in `share_tx` to exactly the nodes those entries
-  name, each `{ node: <physical node>, share: <name> }`, and each of them must list it back in its `share_rx`,
-  naming the sender. Nothing is inferred: the name is only a name, though the demo's say their route, `fc_to_pyro`,
-  and a node's name, `motor`, names no physical node, so a third motor is a third entry. An entry naming no physical
-  node or the node itself, the same entry twice, and an entry the other side does not list back are each an
-  error.
+- **A share** goes from each physical node whose dispatch sends it in a `share_tx` step to exactly the nodes that
+  step names, `{ node: pyro1, share: fc_to_pyro }`, or one frame to several, `{ node: [motor1, motor2], share:
+  fc_to_motor }`, and each of them must take it back in a `share_rx` step of its own naming the sender, one per
+  sender. Nothing is inferred: the name is only a name, though the demo's say their route, `fc_to_pyro`, and a
+  node's name, `motor`, names no physical node, so a third motor is a third name. A step naming no physical node or
+  the node itself, the same node twice, a share sent in two steps, and a step the other side does not take back
+  are each an error.
 - **The period** is a time in nanoseconds, `20_000_000` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles and
   of each receiving node's, so its rate is a harmonic of each node's, never faster: a 10 Hz node sends or takes one at 10, 5
   or 2 Hz, never 7 or 20. A share between a node and its task goes through a triple buffer on its period, on no service ([Tasks](#tasks)).
@@ -714,25 +713,32 @@ manifest line may name in its place, optional `gates` and its `devices`.
 - **No two of a sender's frames may carry the same devices**, since a frame names only its sender and its schema's
   hash.
 
-A physical node sends what its node's file lists, so `fc_node.yaml` holds every telemetry and share fc1 sends, and
-every share it receives:
+A physical node sends and takes what its node's dispatch lists, where it lists it, so `fc_node.yaml` holds every
+telemetry and share fc1 sends and every share it takes, each a step of its cycle:
 
 ```yaml
 name: fc
 period: 10_000_000
-telemetry:
-  - fc_telemetry
-  - fc_log
-share_tx:
-  - { node: motor1, share: fc_to_motor }
-  - { node: motor2, share: fc_to_motor }
-  - { node: pyro1, share: fc_to_pyro }
-  - { node: pad1, share: fc_radio }
-share_rx:
-  - { node: pyro1, share: pyro_to_fc }
-  - { node: motor1, share: motor_to_fc }
-  - { node: motor2, share: motor_to_fc }
+dispatch:
+  - share_rx: { node: pyro1, share: pyro_to_fc }
+  - share_rx: { node: motor1, share: motor_to_fc }
+  - share_rx: { node: motor2, share: motor_to_fc }
+  - machine: flight
+  - calc: Vehicle
+  ...
+  - telemetry: fc_telemetry
+  - telemetry: fc_log
+  - share_tx: { node: [motor1, motor2], share: fc_to_motor }
+  - share_tx: { node: pyro1, share: fc_to_pyro }
+  - share_tx: { node: pad1, share: fc_radio }
 ```
+
+- **A step runs where it stands.** A `share_rx` step takes the newest valid frame of the share that came from its
+  sender since the step last took one, held from the cycle's start, or the newest slot of its triple buffer, into
+  the node's copies, so a calc before it reads last cycle's copy and must say so with `prev`. A `telemetry` or
+  `share_tx` step sends on the cycles the message is due, from the node's fields as they stand then, so a step
+  sending a field, or reading a gate, that a later step writes is an error: send it after its writer. The demo's
+  nodes take first and send last.
 
 - **Every definition is sent by some node.** A telemetry listed by several, such as a health telemetry, is each
   one's own message, the frame its file defines, sent from that node's fields.
@@ -740,14 +746,14 @@ share_rx:
   file gives, a typedef's name included, so a rename or retype on the node fails at the file's line.
 - **The message takes the definition's name** under its sender: `fc1.fc_to_pyro`.
 - **A receiver keeps a copy** of each device under the sender's name, `in.fc1.Flight.current_state`, with the
-  sender's type and default. Two of one sender's frames carrying the same field fill the one copy, the newer frame's
+  sender's type and default. Two of one sender's frames carrying the same field fill the one copy, the later step's
   value standing. It also gets a receipt
   per message, which tells the frames apart, as the pad's countdown checks `rx.fc1.fc_radio` alone:
-  - `in.rx.fc1.fc_to_pyro.count`
-  - `.time`, when it came
+  - `in.rx.fc1.fc_to_pyro.count`, how many its step has taken, the newest of any that came since the last
+  - `.time`, when its step took it
   - `.stamp`, when it was sent
-  - `.connected`, whether the frame due by this cycle came, valid: its hash matched. A frame sets it as it is
-    counted in, and the receiver's cycle one was due on, a period after the last, clears it when none came, so it
+  - `.connected`, whether the frame due by this cycle came, valid: its hash matched. Its step sets it as it takes
+    one, and clears it on the receiver's cycle one was due on, a period after the last, when none came, so it
     holds through the cycles between a slower message's frames and is false until the first. A frame its gates
     keep back is one that did not come.
 

@@ -5,25 +5,13 @@ imports:
 period: 10_000_000
 tasks:
   - fc_ctrl
-telemetry:
-  - fc_telemetry
-  - fc_log
-share_tx:
-  - { node: motor1, share: fc_to_motor }
-  - { node: motor2, share: fc_to_motor }
-  - { node: pyro1, share: fc_to_pyro }
-  - { node: fc_ctrl, share: fc_to_fc_ctrl }
-  - { node: fc_gnc1, share: fc_to_fc_gnc }
-  - { node: pad1, share: fc_to_pad }
-  - { node: pad1, share: fc_radio }
-share_rx:
-  - { node: pyro1, share: pyro_to_fc }
-  - { node: motor1, share: motor_to_fc }
-  - { node: motor2, share: motor_to_fc }
-  - { node: fc_ctrl, share: fc_ctrl_to_fc }
-  - { node: fc_gnc1, share: fc_gnc_to_fc }
-  - { node: pad1, share: pad_to_fc }
 dispatch:
+  - share_rx: { node: pyro1, share: pyro_to_fc }
+  - share_rx: { node: motor1, share: motor_to_fc }
+  - share_rx: { node: motor2, share: motor_to_fc }
+  - share_rx: { node: fc_ctrl, share: fc_ctrl_to_fc }
+  - share_rx: { node: fc_gnc1, share: fc_gnc_to_fc }
+  - share_rx: { node: pad1, share: pad_to_fc }
   # The pad's link, heard within the last second or not, which gates the pad's arm and its word to light the engine.
   - calc: Fresh
     name: PadLink
@@ -49,3 +37,11 @@ dispatch:
     bind:
       Flags: [motor1.axis.is_healthy, motor2.axis.is_healthy]
       Result: health.motors_healthy
+  - telemetry: fc_telemetry
+  - telemetry: fc_log
+  - share_tx: { node: [motor1, motor2], share: fc_to_motor }
+  - share_tx: { node: pyro1, share: fc_to_pyro }
+  - share_tx: { node: fc_ctrl, share: fc_to_fc_ctrl }
+  - share_tx: { node: fc_gnc1, share: fc_to_fc_gnc }
+  - share_tx: { node: pad1, share: fc_to_pad }
+  - share_tx: { node: pad1, share: fc_radio }

@@ -153,12 +153,14 @@ void NodeTests()
 	check::alpha1::State echo_state{};
 	check::alpha1::Inputs echo{};
 	const check::alpha1::Views echo_views{ echo_state, echo };
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, echo_views, 0) == Control::rx_e::Ignored);
+	check::alpha1::Inbox echo_inbox{};
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, echo_inbox, echo_views) == Control::rx_e::Ignored);
 	AssertEqual(echo.rx.rejected, 0u);
 	check::ground1::State elsewhere_state{};
 	check::ground1::Inputs elsewhere{};
 	const check::ground1::Views elsewhere_views{ elsewhere_state, elsewhere };
-	Assert(check::ground1::Receive(frame, sizeof(frame), check::Service::Links, elsewhere_views, 0) == Control::rx_e::Rejected);
+	check::ground1::Inbox elsewhere_inbox{};
+	Assert(check::ground1::Receive(frame, sizeof(frame), check::Service::Links, elsewhere_inbox, elsewhere_views) == Control::rx_e::Rejected);
 	AssertEqual(elsewhere.rx.rejected, 1u);
 
 	/*
@@ -226,13 +228,15 @@ void NodeTests()
 			check::ground1::State ground_state{};
 			check::ground1::Inputs ground_in{};
 			const check::ground1::Views ground_views{ ground_state, ground_in };
+			check::ground1::Inbox ground_inbox{};
 			AssertEqual(service, check::Service::Telemetry);
-			Assert(check::ground1::Receive(taken, length, service, ground_views, 0) == Control::rx_e::Ignored);
+			Assert(check::ground1::Receive(taken, length, service, ground_inbox, ground_views) == Control::rx_e::Ignored);
 			AssertEqual(ground_in.rx.rejected, 0u);
 			check::beta1::State beta_state{};
 			check::beta1::Inputs beta_in{};
 			const check::beta1::Views beta_views{ beta_state, beta_in };
-			Assert(check::beta1::Receive(taken, length, service, beta_views, 0) == Control::rx_e::Rejected);
+			check::beta1::Inbox beta_inbox{};
+			Assert(check::beta1::Receive(taken, length, service, beta_inbox, beta_views) == Control::rx_e::Rejected);
 		}
 		AssertEqual(consoles, 1);
 	}

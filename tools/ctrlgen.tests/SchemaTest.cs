@@ -12,7 +12,7 @@ public class SchemaTest
 	[TestMethod]
 	public void TheSchemaDeclaresEnumsFirstThenTypeColonNamePerField()
 	{
-		GeneratorResult result = Harness.Clean(("a_node.yaml", "name: a\nperiod: 10_000_000\nshare_tx: [{ node: b1, share: a_to_b }]\nenums: [{ name: Mode, members: [Idle, Run] }]\ndispatch: [{ calc: S }]\n"), ("b_node.yaml", "name: b\nperiod: 100_000_000\nshare_rx: [{ node: a1, share: a_to_b }]\n"),
+		GeneratorResult result = Harness.Clean(("a_node.yaml", "name: a\nperiod: 10_000_000\nenums: [{ name: Mode, members: [Idle, Run] }]\ndispatch: [{ calc: S }, { share_tx: { node: b1, share: a_to_b } }]\n"), ("b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n"),
 			("S_calc.yaml", "name: S\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"), ("net_svc.yaml", Harness.Services),
 			("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\nservice: S\ndevices:\n  - { name: Mode, type: a.Mode }\n  - { name: Imu.Accel, type: \"f32[3]\" }\n"));
 

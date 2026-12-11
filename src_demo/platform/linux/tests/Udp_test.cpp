@@ -58,18 +58,21 @@ void UdpTests()
 	check::beta1::State taken_state{};
 	check::beta1::Inputs taken{};
 	const check::beta1::Views taken_views{ taken_state, taken };
+	check::beta1::Inbox taken_inbox{};
 	const size_t length = await(beta, buffer, sizeof(buffer), service);
 	AssertEqual(length, sizeof(frame));
 	AssertEqual(service, check::Service::Links);
-	Assert(check::beta1::Receive(buffer, length, service, taken_views, 0) == Control::rx_e::Accepted);
+	Assert(check::beta1::Receive(buffer, length, service, taken_inbox, taken_views) == Control::rx_e::Accepted);
+	check::beta1::Takealpha1_alpha_to_beta(taken_inbox, taken_views, 0);
 	AssertEqual(taken.alpha1.all.u32, 4242u);
 
 	check::alpha1::State heard_state{};
 	check::alpha1::Inputs heard{};
 	const check::alpha1::Views heard_views{ heard_state, heard };
+	check::alpha1::Inbox heard_inbox{};
 	const size_t echo = await(alpha, buffer, sizeof(buffer), service);
 	AssertEqual(echo, sizeof(frame));
-	Assert(check::alpha1::Receive(buffer, echo, service, heard_views, 0) == Control::rx_e::Ignored);
+	Assert(check::alpha1::Receive(buffer, echo, service, heard_inbox, heard_views) == Control::rx_e::Ignored);
 
 	/*
 	 * Step 3: Send a command from the ground to the unicast Commands service, which only alpha binds, and which alpha's link says it came in on; beta, which sends on no socket of Commands, cannot.
@@ -81,7 +84,7 @@ void UdpTests()
 	const size_t got = await(alpha, buffer, sizeof(buffer), service);
 	AssertEqual(got, sizeof(command));
 	AssertEqual(service, check::Service::Commands);
-	Assert(check::alpha1::Receive(buffer, got, service, heard_views, 0) == Control::rx_e::Accepted);
+	Assert(check::alpha1::Receive(buffer, got, service, heard_inbox, heard_views) == Control::rx_e::Accepted);
 	AssertEqual(heard.cmd.gain, 3.0f);
 
 	/*

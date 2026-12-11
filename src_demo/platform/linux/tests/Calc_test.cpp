@@ -1,8 +1,28 @@
 #include "Asserts.h"
 #include "check/Model.h"
+#include "runtime/Node.h"
 #include <cstdio>
 #include <iterator>
 #include <type_traits>
+
+namespace
+{
+	/**
+	 * A link that drops what a node sends and brings it nothing, for a test running a node's dispatch on its own.
+	 */
+	struct Dropped
+	{
+		bool Send(const size_t, const uint8_t* const, const size_t)
+		{
+			return true;
+		}
+
+		size_t Receive(uint8_t* const, const size_t, size_t&)
+		{
+			return 0;
+		}
+	};
+}
 
 void CalcTests()
 {
@@ -36,17 +56,19 @@ void CalcTests()
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
 	check::alpha1::Memory memory{};
+	check::alpha1::Inbox inbox{};
 	const check::alpha1::Views views(state, in);
+	Dropped link;
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");
 	for (int i = 0; i < 8; i++)
-		check::alpha1::Node::Run(views, memory, i * 10 * Control::MILLISECOND);
+		check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, i, i * 10 * Control::MILLISECOND);
 	const bool before = in.seq.enabled.Trim;
 	const uint32_t idle = state.trim.count;
-	check::alpha1::Node::Run(views, memory, 80 * Control::MILLISECOND);
+	check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, 8, 80 * Control::MILLISECOND);
 	const uint32_t first = state.trim.count;
 	const uint32_t first_lag = state.lag;
-	check::alpha1::Node::Run(views, memory, 90 * Control::MILLISECOND);
+	check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, 9, 90 * Control::MILLISECOND);
 	fclose(stdout);
 	stdout = console;
 
