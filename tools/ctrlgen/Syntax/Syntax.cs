@@ -82,8 +82,8 @@ public sealed record CommandsDecl(string Name, string Service, IReadOnlyList<Fie
 //A field a calc reads, Prev when its writer runs later in the cycle so it holds last cycle's value.
 public sealed record InputDecl(TypeRef Type, string Name, bool Prev, Location Location);
 
-//A calc as its file defines it: whether it has an Init, the params its instances set, the ports each wires and what it keeps between cycles.
-public sealed record CalcDecl(string Name, bool Init, IReadOnlyList<FieldDecl> Params, IReadOnlyList<InputDecl> Inputs, IReadOnlyList<FieldDecl> Outputs, IReadOnlyList<FieldDecl> State, Location Location);
+//A calc as its file defines it: the params its instances set, the ports each wires and what it keeps between cycles.
+public sealed record CalcDecl(string Name, IReadOnlyList<FieldDecl> Params, IReadOnlyList<InputDecl> Inputs, IReadOnlyList<FieldDecl> Outputs, IReadOnlyList<FieldDecl> State, Location Location);
 
 //One line of a calc instance's bind, or of a manifest entry's overrides: a local name, then the field it wires, perhaps one element of it, or a value; a sequence's items are a list input's lines, Value null when one of them names an element.
 public sealed record BindDecl(string Local, string Path, IReadOnlyList<int> Indices, ValueRef Value, Location Location, IReadOnlyList<BindDecl> Items = null);

@@ -1,6 +1,14 @@
 #include "demo/calc/Pid.h"
 #include <algorithm>
 
+template <demo::Calc::Pid::Params>
+void demo::Calc::Pid::Init(const Inputs&, const Outputs&, State&)
+{
+	/*
+	 * Step 1: Start from the defaults, no command and no integral until the loop is first active.
+	 */
+}
+
 template <demo::Calc::Pid::Params param>
 void demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {

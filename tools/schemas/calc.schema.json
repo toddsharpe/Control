@@ -8,10 +8,6 @@
       "type": "string",
       "description": "The calc's name."
     },
-    "init": {
-      "type": "boolean",
-      "description": "Whether it has an Init, run once before the first cycle."
-    },
     "params": {
       "type": "array",
       "items": {

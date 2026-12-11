@@ -500,12 +500,11 @@ public sealed class Reader
 			events.Add(new EventDecl(time, null, null, Text(timeout, "the command the timeout raises"), At(timeout)));
 	}
 
-	//A calc: its name, whether it has an Init, and its params, inputs, outputs and state.
+	//A calc: its name, and its params, inputs, outputs and state.
 	private void Calc(YamlNode root)
 	{
 		Dictionary<string, YamlNode> p = Properties(root, Shapes.Calc);
 		string name = Named(Need(p, "name", root, "a calc"), "the calc's name");
-		bool init = p.TryGetValue("init", out YamlNode initNode) && Flag(initNode, "init");
 		List<FieldDecl> parameters = Fields(p, "params", "its params", "a calc's params");
 		List<InputDecl> inputs = new();
 		if (p.TryGetValue("inputs", out YamlNode inputsNode))
@@ -515,7 +514,7 @@ public sealed class Reader
 		}
 		List<FieldDecl> outputs = Fields(p, "outputs", "its outputs", "a calc's outputs");
 		List<FieldDecl> state = Fields(p, "state", "its state", "a calc's state");
-		Declarations.Calcs.Add(new CalcDecl(name, init, parameters, inputs, outputs, state, At(root)));
+		Declarations.Calcs.Add(new CalcDecl(name, parameters, inputs, outputs, state, At(root)));
 	}
 
 	//name, type and prev: a field a calc reads, which takes no default, since its writer gives it one.

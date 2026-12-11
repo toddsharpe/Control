@@ -66,7 +66,6 @@ outputs:
 name: BoardWrite
 imports:
   - board_outputs_struct
-init: true
 inputs:
   - { name: Arm, type: bool }
   - { name: Fire, type: bool }
@@ -171,6 +170,8 @@ struct Latch
 		} igniter;
 	};
 
+	static void Init(const Inputs& in, const Outputs& out);
+
 	static void Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle);
 };
 ```
@@ -252,7 +253,7 @@ inline void RunBoardWrite(const Views& views, [[maybe_unused]] Memory& memory, c
 
 ## Init and dispatch: `pyro1/Node.h`
 
-`Init` calls each calc with `init: true`. `Run` follows the dispatch's order:
+`Init` starts each calc instance and `Run` runs each, both in the dispatch's order:
 
 ```cpp
 struct Node
@@ -273,6 +274,8 @@ struct Node
 
 	static void Init(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory)
 	{
+		::demo::pyro1::InitBoardRead(views, memory);
+		::demo::pyro1::InitLatch(views, memory);
 		::demo::pyro1::InitBoardWrite(views, memory);
 	}
 

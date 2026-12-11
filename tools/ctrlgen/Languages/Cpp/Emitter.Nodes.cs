@@ -509,7 +509,6 @@ internal sealed partial class Emitter
 				return parts;
 			}
 
-			if (calc.Init)
 			{
 				Param views = ViewsParam(ns, node, CalcViewsDoc(node)), memory = MemoryParam(ns, node);
 				Stmt init = new Line($"{ns.Names.Calc(calc, "Init")}{values}({string.Join(", ", Parts(views, memory))});");
@@ -676,13 +675,13 @@ internal sealed partial class Emitter
 		type.Add(type.Constant("double", "RATE", $"static_cast<double>({type.Header.Second}) / PERIOD"));
 	}
 
-	//A node's or task's Init: each calc instance's that has one, in its dispatch's order.
+	//A node's or task's Init: each calc instance's, in its dispatch's order.
 	private static FunctionDecl Init(Scope s, Node node)
 	{
 		Param views = ViewsParam(s, node, CalcViewsDoc(node)), memory = MemoryParam(s, node);
 		return s.Function("void", "Init", new[] { views, memory },
-			node.Calcs.Where(i => i.Calc.Init).Select(i => (Stmt)new Line($"{s.Names.Of(node, $"Init{i.Name}")}({views}, {memory});")).ToList(),
-			$"Starts each calc instance that has an Init, in the {Kind(node)}'s order, before its first cycle.");
+			node.Calcs.Select(i => (Stmt)new Line($"{s.Names.Of(node, $"Init{i.Name}")}({views}, {memory});")).ToList(),
+			$"Starts each calc instance, in the {Kind(node)}'s order, before its first cycle.");
 	}
 
 	//A node's or task's Run: each machine and calc instance in its dispatch's order, an instance only while its gate's phase enables it.

@@ -2,7 +2,6 @@
 name: Counter
 imports:
   - pair_struct
-init: true
 params:
   - { name: Step, type: u32, default: 1 }
   - { name: Mark, type: pair, default: [1, -3] }

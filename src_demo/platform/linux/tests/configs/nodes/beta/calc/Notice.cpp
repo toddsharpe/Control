@@ -1,5 +1,12 @@
 #include "check/calc/Notice.h"
 
+void check::Calc::Notice::Init(const Inputs&, const Outputs&)
+{
+	/*
+	 * Step 1: Start from the defaults, nothing seen until the first cycle reads beta1's receipt.
+	 */
+}
+
 void check::Calc::Notice::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*

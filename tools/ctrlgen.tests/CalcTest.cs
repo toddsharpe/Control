@@ -45,7 +45,7 @@ public class CalcTest
 		Harness.Fails("'A' is not its file's name; D_calc.yaml defines D, since a file is found by the name it defines", Harness.Model("dispatch: [{ calc: D }]\n", ("D_calc.yaml", "name: A\noutputs: [{ name: X, type: bool }]\n")));
 		Harness.Fails("a1 has two calc instances named 'A', the first at node/a_node.yaml:3; give this one a name of its own", Harness.Model("dispatch: [{ calc: A }]\n"));
 		Harness.Fails("calc 'Run' takes a name its own header declares inside it", Harness.Model("dispatch: [{ calc: Run }]\n", ("Run_calc.yaml", "name: Run\n")));
-		Harness.Fails("'take' is not one of a calc's properties: name, init, params, inputs, outputs, state, imports", Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ntake: [{ name: Count, type: u8 }]\n")));
+		Harness.Fails("'take' is not one of a calc's properties: name, params, inputs, outputs, state, imports", Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ntake: [{ name: Count, type: u8 }]\n")));
 		Harness.Fails("'Count' is read from the field another writer owns, so an input takes no default", Harness.Model("dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: Count, type: u8, default: 1 }]\n")));
 	}
 
@@ -131,7 +131,7 @@ public class CalcTest
 	public void ACalcsParamsAreItsInitsAndRunsTemplateArgumentAndEachSetIsInstancedOnce()
 	{
 		const string roll = "  - calc: Pid\n    name: Roll\n    bind:\n      Kp: 2\n      Setpoint: Target[0]\n      Measurement: Angle[1]\n      Command: Out.Roll\n";
-		GeneratorResult result = Harness.Clean(Flying(Loops + roll, Pid + "init: true\n"));
+		GeneratorResult result = Harness.Clean(Flying(Loops + roll, Pid));
 		string header = result.Files["t/calc/Pid.h"];
 		StringAssert.Contains(header, "template <Params param>\n\t\tstatic void Init(const Inputs& in, const Outputs& out, State& self);");
 		StringAssert.Contains(header, "template <Params param>\n\t\tstatic void Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle);");
@@ -151,7 +151,16 @@ public class CalcTest
 
 		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
 		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");
-		Harness.Fails("init is true or false, not 'yes'", Flying(Loops, Pid + "init: yes\n"));
+	}
+
+	[TestMethod]
+	public void EveryCalcHasAnInitWhichEachInstanceRunsBeforeItsFirstCycle()
+	{
+		GeneratorResult result = Harness.Clean(Harness.Model());
+		StringAssert.Contains(result.Files["t/calc/A.h"], "\t\tstatic void Init(const Outputs& out);");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "::t::Calc::A::Init(views.A_out);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::InitA(views, memory);");
+		Harness.Fails("'init' is not one of a calc's properties: name, params, inputs, outputs, state, imports", Harness.Model(("A_calc.yaml", "name: A\ninit: true\noutputs: [{ name: Count, type: u8 }]\n")));
 	}
 
 	[TestMethod]

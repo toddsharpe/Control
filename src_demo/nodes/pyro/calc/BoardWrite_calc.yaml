@@ -2,7 +2,6 @@
 name: BoardWrite
 imports:
   - board_outputs_struct
-init: true
 inputs:
   - { name: Arm, type: bool }
   - { name: Fire, type: bool }

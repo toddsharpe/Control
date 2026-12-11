@@ -62,6 +62,13 @@ namespace
 	}
 }
 
+void demo::Calc::Vehicle::Init(const Inputs&, const Outputs&, State&)
+{
+	/*
+	 * Step 1: Start from the defaults, the rocket at rest on the pad and unlit, its sensors reading as their defaults say.
+	 */
+}
+
 void demo::Calc::Vehicle::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();

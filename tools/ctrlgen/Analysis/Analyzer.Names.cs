@@ -98,8 +98,7 @@ public sealed partial class Analyzer
 		foreach (CalcUse c in node.Calcs)
 		{
 			Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
-			if (c.Calc.Init)
-				Claim($"Init{c.Name}", $"calc instance {c.Name}", c.Location);
+			Claim($"Init{c.Name}", $"calc instance {c.Name}", c.Location);
 		}
 	}
 

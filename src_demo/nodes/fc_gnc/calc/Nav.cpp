@@ -1,6 +1,13 @@
 #include "demo/calc/Nav.h"
 #include <algorithm>
 
+void demo::Calc::Nav::Init(const Inputs&, const Outputs&)
+{
+	/*
+	 * Step 1: Start from the defaults, navigation at rest until the first cycle reads the sensors.
+	 */
+}
+
 void demo::Calc::Nav::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();
