@@ -137,7 +137,8 @@ services:
   - { name: fc1_to_motor2, address: 239.255.48.2, port: 47301 }
   - { name: motor1_to_fc1, address: 239.255.48.3, port: 47302 }
   - { name: motor2_to_fc1, address: 239.255.48.4, port: 47303 }
-  - { name: fc1_to_pad1, address: 239.255.47.4, port: 47203, max: 223, limit: show }
+  - { name: fc1_to_pad1, address: 239.255.48.8, port: 47307 }
+  - { name: fc1_to_pad1_radio, address: 239.255.47.4, port: 47203, max: 223, limit: 9600 }
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
   - { name: fc1_to_fc_gnc1, shared: true }
@@ -164,15 +165,17 @@ A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or 
 - **`limit`** asks for the service's link budget, which `ctrlgen --budget` and the vehicle's build work out
   ([Generator.md](Generator.md#link-budgets)): `limit: show` reports what it carries each second, and a number,
   `limit: 10000000` for 10 Mbit/s, is the bits per second it carries at most, which a budget past it fails. The demo
-  shows the telemetry, the log and fc1's link to the pad, its radio, whose packet holds 223 bytes.
+  shows the telemetry and the log, and holds fc1's radio to the pad, whose packet holds 223 bytes, to 9600 bit/s.
 
 A telemetry or commands block names the `service` it goes on in its file, the same for every node sending or taking
 it; the file naming a service imports the services file declaring it. A share names none: it goes from its sender to
 each receiver on the service named for the two, `<sender>_to_<receiver>`, a physical node by its name and a task by
 its file's, as `fc1_to_motor1`, `motor1_to_fc1` and `fc1_to_fc_ctrl`, which the model's services must declare. So
 fc1 sends `fc_to_motor` on `fc1_to_motor1` and `fc1_to_motor2`, a frame each, and takes `motor_to_fc` from each
-motor on its own; and every share between two nodes, as fc1's `fc_to_pad` and `fc_radio`, goes on the one service
-between them. The demo gives every commanded node a group of its own.
+motor on its own; and every share between two nodes goes on the one service between them, but for a share whose
+file names a `link`, which goes on that link's, `<sender>_to_<receiver>_<link>`: fc1's `fc_to_pad` goes on
+`fc1_to_pad1`, and its `fc_radio`, `link: radio`, on `fc1_to_pad1_radio`. The demo gives every commanded node a
+group of its own.
 
 Each node listens on every service that carries a frame for it: the services of the messages it receives and of its
 commands, each on a socket of its own. A frame is handled by the service it came in on: that service's handler takes
@@ -637,6 +640,7 @@ devices:
 
 # src_demo/imports/fc_radio_share.yaml
 name: fc_radio
+link: radio
 imports:
   - rocket_const
   - units_type
@@ -656,7 +660,7 @@ devices:
 
 Each telemetry and each share is defined once, in a `_telem.yaml` or `_share.yaml` file of its own, and the two
 take the same properties, its `name`, `period`, an optional `phase`, optional `gates` and its `devices`, but for the
-`service` a telemetry goes on, which a share has none of.
+`service` a telemetry goes on, which a share has none of, and the `link` a share may go over.
 - **A telemetry** goes to no node of the model: it goes out on its service for whatever listens outside it, a ground
   station or a log, which reads it by the schema its frame carries, as `tools/decode.py` does. A node that is to
   hear another takes a share, as the pad takes fc1's `fc_radio`.
@@ -668,6 +672,9 @@ take the same properties, its `name`, `period`, an optional `phase`, optional `g
   `motor`, names no physical node, so a third motor is a third step. A step naming no physical node or the node
   itself, a list of nodes, the same node twice, a step the other side does not take back, and a route whose service
   the model lacks are each an error.
+- **The link**, `link: radio`, is for a share that goes between two nodes another way than their other shares, as
+  fc1's radio to the pad beside its link: every route of the share goes on the service named for the two and the
+  link, `fc1_to_pad1_radio`, which the model's services must declare as they do any other.
 - **The period** is a time in nanoseconds, `20_000_000` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles and
   of each receiving node's, so its rate is a harmonic of each node's, never faster: a 10 Hz node sends or takes one at 10, 5
   or 2 Hz, never 7 or 20. A share between a node and its task goes through a triple buffer on its period ([Tasks](#tasks)).

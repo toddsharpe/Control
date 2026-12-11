@@ -8,7 +8,8 @@ services:
   - { name: motor2_to_fc1, address: 239.255.48.4, port: 47303 }
   - { name: fc1_to_pyro1, address: 239.255.48.5, port: 47304 }
   - { name: pyro1_to_fc1, address: 239.255.48.6, port: 47305 }
-  - { name: fc1_to_pad1, address: 239.255.47.4, port: 47203, max: 223, limit: show }
+  - { name: fc1_to_pad1, address: 239.255.48.8, port: 47307 }
+  - { name: fc1_to_pad1_radio, address: 239.255.47.4, port: 47203, max: 223, limit: 9600 }
   - { name: pad1_to_fc1, address: 239.255.48.7, port: 47306 }
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }

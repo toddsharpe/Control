@@ -349,7 +349,7 @@ public sealed class Reader
 		return new BindDecl(local, null, new List<int>(), values, location, items);
 	}
 
-	//A telemetry or share, whose files are alike: its name, period and optional phase, the service it goes on, the gates it goes only while and the devices it carries.
+	//A telemetry or share, whose files are alike: its name, period and optional phase, the service a telemetry goes on or the link a share goes over, the gates it goes only while and the devices it carries.
 	private void Message(YamlNode root, bool telemetry)
 	{
 		string what = telemetry ? "a telemetry" : "a share";
@@ -358,9 +358,10 @@ public sealed class Reader
 		Expr period = Expression(Need(p, "period", root, what), "its period");
 		Expr phase = p.TryGetValue("phase", out YamlNode phaseNode) ? Expression(phaseNode, "its phase") : null;
 		string service = telemetry ? Text(Need(p, "service", root, what), "the service it goes on") : null;
+		string link = p.TryGetValue("link", out YamlNode linkNode) ? Text(linkNode, "the link it goes over") : null;
 		List<string> gates = p.TryGetValue("gates", out YamlNode gatesNode) ? Items(gatesNode, "its gates").Select(i => Text(i, "a gate, a bool field of its sender")).ToList() : new List<string>();
 		List<DeviceDecl> devices = p.TryGetValue("devices", out YamlNode devicesNode) ? Devices(devicesNode) : new List<DeviceDecl>();
-		Declarations.Messages.Add(new MessageDecl(name, telemetry, period, phase, service, gates, devices, At(root)));
+		Declarations.Messages.Add(new MessageDecl(name, telemetry, period, phase, service, gates, devices, At(root), link));
 	}
 
 	//A device list: its name and devices, which go wherever a telemetry, share or list includes it.

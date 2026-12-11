@@ -30,6 +30,21 @@ public class ServiceTest
 	}
 
 	[TestMethod]
+	public void AShareNamingALinkGoesOnTheServiceNamedForItsRouteAndLink()
+	{
+		const string a = "dispatch: [{ share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b1, share: a_to_b_Radio } }]\n", b = "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a1, share: a_to_b_Radio } }]\n";
+		(string, string) share = Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"), radio = Harness.Share("a_to_b_Radio", "100_000_000", "{ name: Baro.Altitude, type: f32 }", "link: radio\n");
+		Harness.Fails("share 'a_to_b_Radio' goes from a1 to b1 over its link, radio, on the service named for the three, 'a1_to_b1_radio', which the model has not; add it to a _svc.yaml file", Harness.Model(a, b, share, radio));
+
+		GeneratorResult result = Harness.Clean(Harness.Model(a, b, share, radio, ("radio_svc.yaml", "services: [{ name: a1_to_b1_radio, address: 239.255.3.1, port: 42000, max: 223 }]\n")));
+		Node b1 = result.Model.Find("b1");
+		Assert.AreEqual("a1_to_b1", result.Model.Messages.Single(i => i.FullName == "a1.a_to_b").ServiceTo(b1).Name);
+		Assert.AreEqual("a1_to_b1_radio", result.Model.Messages.Single(i => i.FullName == "a1.a_to_b_Radio").ServiceTo(b1).Name);
+		CollectionAssert.AreEqual(new[] { "a1_to_b1", "a1_to_b1_radio" }, b1.Listens.Select(i => i.Name).ToArray());
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::Senda_to_b_Radio(transport, ::t::Service::a1_to_b1_radio, count, now, views);");
+	}
+
+	[TestMethod]
 	public void AUnicastServiceHasOneListener()
 	{
 		const string commands = "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }]\n";

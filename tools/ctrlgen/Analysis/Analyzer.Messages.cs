@@ -85,8 +85,11 @@ public sealed partial class Analyzer
 				Phase = Phase(m, period),
 				Gates = m.Gates,
 				Service = m.Service,
+				LinkName = m.Link,
 				Location = m.Location
 			};
+			if (m.Link != null)
+				CheckIdentifier(m.Link, m.Location, "link name");
 			List<DeviceDecl> devices = Spliced(m.Devices, lists, new List<string>());
 			foreach (DeviceDecl d in devices)
 				AddDevice(definition, d, kind);
@@ -414,13 +417,15 @@ public sealed partial class Analyzer
 	//What a node's entries call another: its file's name between a node and its task, else its physical node's name.
 	private static string NameFrom(Node node, Node other) => other.Host == node || node.Host == other ? other.Definition.Name : other.Name;
 
-	//The service a share goes on from one node to another, named for the two, <sender>_to_<receiver>, a task by its file's name; null after saying the model has none.
+	//The service a share goes on from one node to another, named for the two, <sender>_to_<receiver>, a task by its file's name, and then its link when its file names one, as _radio; null after saying the model has none.
 	private Service RouteService(MessageDefinition m, Node sender, Node receiver, Location location)
 	{
-		string name = $"{sender.Callsign}_to_{receiver.Callsign}";
+		string name = m.LinkName == null ? $"{sender.Callsign}_to_{receiver.Callsign}" : $"{sender.Callsign}_to_{receiver.Callsign}_{m.LinkName}";
 		Service service = _model.Services.FirstOrDefault(i => i.Name == name);
 		if (service == null)
-			_d.Error(location, $"share '{m.Name}' goes from {sender.Name} to {receiver.Name} on the service named for the two, '{name}', which the model has not; add it to a _svc.yaml file");
+			_d.Error(location, m.LinkName == null
+				? $"share '{m.Name}' goes from {sender.Name} to {receiver.Name} on the service named for the two, '{name}', which the model has not; add it to a _svc.yaml file"
+				: $"share '{m.Name}' goes from {sender.Name} to {receiver.Name} over its link, {m.LinkName}, on the service named for the three, '{name}', which the model has not; add it to a _svc.yaml file");
 		return service;
 	}
 

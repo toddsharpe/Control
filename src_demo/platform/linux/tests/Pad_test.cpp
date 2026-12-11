@@ -11,7 +11,7 @@ void PadTests()
 	using launch_t = demo::pad::launch_State;
 
 	/*
-	 * Step 1: Run the demo's pad alone at its 10 Hz, the test standing in for fc1: its link every cycle while it is heard, and its radio too while it says it is armed and the radio is up.
+	 * Step 1: Run the demo's pad alone at its 10 Hz, the test standing in for fc1: its link every cycle while it is heard, and its radio while it says it is armed and the radio is up.
 	 */
 	static bus_t bus;
 	bus_t::Port pad_port = bus.Attach(demo::pad1::INDEX, demo::pad1::LISTENS);
@@ -34,11 +34,11 @@ void PadTests()
 				demo::fc1::Packfc_to_pad(frame, fc_views.fc_to_pad_in, now, sequence);
 				outside.Send(demo::Service::fc1_to_pad1, frame, sizeof(frame));
 			}
-			if (link && radio && fc_in.flight.armed)
+			if (radio && fc_in.flight.armed)
 			{
 				uint8_t packet[demo::fc1::fc_radio::SIZE];
 				demo::fc1::Packfc_radio(packet, fc_views.fc_radio_in, now, sequence);
-				outside.Send(demo::Service::fc1_to_pad1, packet, sizeof(packet));
+				outside.Send(demo::Service::fc1_to_pad1_radio, packet, sizeof(packet));
 			}
 			sequence++;
 			pad1.Cycle(now);
@@ -92,7 +92,7 @@ void PadTests()
 	Assert(launch().current_state == launch_t::Armed && !launch().abort);
 
 	/*
-	 * Step 5: Abort a count on fc1's link gone quiet too, radio and all.
+	 * Step 5: Abort a count on fc1's link gone quiet too, though its radio is still heard.
 	 */
 	arm(true);
 	radio = true;
@@ -101,7 +101,7 @@ void PadTests()
 	Assert(launch().current_state == launch_t::Countdown);
 	link = false;
 	run(1300 * Control::MILLISECOND);
-	Assert(launch().current_state == launch_t::Aborted && !pad1.State().comms.fc);
+	Assert(launch().current_state == launch_t::Aborted && !pad1.State().comms.fc && pad1.State().comms.radio);
 
 	/*
 	 * Step 6: Run a whole count once comms are back: five seconds, then fc1 told to light the engine for a second, then Cooldown until launch is let go.

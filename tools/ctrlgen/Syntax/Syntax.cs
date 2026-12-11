@@ -73,8 +73,8 @@ public sealed record DeviceDecl(TypeRef Type, string Name, Location Location, st
 //A device list as its file defines it: devices a telemetry, share or list includes in place.
 public sealed record DeviceListDecl(string Name, IReadOnlyList<DeviceDecl> Devices, Location Location);
 
-//A telemetry or share as its file defines it: its period and phase, each an expression that must come to a time, the service a telemetry goes on, null for a share, its gates and its devices.
-public sealed record MessageDecl(string Name, bool Telemetry, Expr Period, Expr Phase, string Service, IReadOnlyList<string> Gates, IReadOnlyList<DeviceDecl> Devices, Location Location);
+//A telemetry or share as its file defines it: its period and phase, each an expression that must come to a time, the service a telemetry goes on, null for a share, its gates, its devices and the link a share goes over, null for the usual one.
+public sealed record MessageDecl(string Name, bool Telemetry, Expr Period, Expr Phase, string Service, IReadOnlyList<string> Gates, IReadOnlyList<DeviceDecl> Devices, Location Location, string Link = null);
 
 //A commands block as its file defines it: the service the operator sends them on and each command.
 public sealed record CommandsDecl(string Name, string Service, IReadOnlyList<FieldDecl> Commands, Location Location);

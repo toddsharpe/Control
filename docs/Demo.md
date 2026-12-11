@@ -21,8 +21,8 @@
 | `fc_to_pyro` | fc | pyro | `fc1_to_pyro1` | 20 ms | the flight's phase |
 | `pyro_to_fc` | pyro | fc | `pyro1_to_fc1` | 20 ms | the sequence's state, and whether the igniter fired |
 | `fc_telemetry`, `motor_telemetry`, `pyro_telemetry` | every flight node | no node, for whatever listens | `telem_general` | 100 ms | each node's view of the flight, and its cycle figures |
-| `fc_radio` | fc | pad | `fc1_to_pad1`, the radio | 100 ms, 50 ms in, once armed | the flight's state, altitude and climb, and each angle as a member of `nav.angle`, in a radio packet's 223 bytes; the pad's countdown checks it hears it |
-| `fc_to_pad` | fc | pad | `fc1_to_pad1`, the radio | 100 ms | whether fc is ready for launch, which the pad arms on, and whether it is armed, which the count checks |
+| `fc_radio` | fc | pad | `fc1_to_pad1_radio`, the radio | 100 ms, 50 ms in, once armed | the flight's state, altitude and climb, and each angle as a member of `nav.angle`, in a radio packet's 223 bytes; the pad's countdown checks it hears it |
+| `fc_to_pad` | fc | pad | `fc1_to_pad1` | 100 ms | whether fc is ready for launch, which the pad arms on, and whether it is armed, which the count checks |
 | `pad_to_fc` | pad | fc | `pad1_to_fc1` | 100 ms | the pad armed, counting, telling fc to light the engine, or aborted |
 | `fc_log` | fc | no node, for whatever listens | `telem_log` | 20 ms, 10 ms in, from ignition | navigation, guidance, the gimbal and the raw sensors, for the flight computer's log |
 | `fc_to_fc_gnc` | fc | fc_gnc1 | `fc1_to_fc_gnc1`, shared memory | 10 ms | whether guidance runs, and the barometer's altitude and the gyro |
@@ -102,9 +102,11 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
   - **A service per route,** named for its sender and receiver, carries the shares between two nodes:
     **fc1_to_motor1** and **fc1_to_motor2** (239.255.48.1 and .2, ports 47300 and 47301) fc1's to each motor,
     **motor1_to_fc1** and **motor2_to_fc1** (.3 and .4, 47302 and 47303) each motor's back, **fc1_to_pyro1** and
-    **pyro1_to_fc1** (.5 and .6, 47304 and 47305), and **pad1_to_fc1** (.7, 47306).
-  - **fc1_to_pad1** (239.255.47.4:47203) is the radio, whose packet holds 223 bytes: it carries both of fc1's shares
-    to the pad, `fc_to_pad` and `fc_radio`, whose countdown checks it hears each.
+    **pyro1_to_fc1** (.5 and .6, 47304 and 47305), and **pad1_to_fc1** and **fc1_to_pad1** (.7 and .8, 47306 and
+    47307), the pad's link.
+  - **fc1_to_pad1_radio** (239.255.47.4:47203) is fc1's radio to the pad, whose packet holds 223 bytes, held to
+    9600 bit/s: it carries `fc_radio`, whose file names `link: radio`, beside `fc_to_pad` on the link, and the
+    pad's countdown checks it hears each.
   - **fc1_to_fc_gnc1** and **fc_gnc1_to_fc1** are shared memory between fc1 and fc_gnc1, the flight computer's two
     cores, and **fc1_to_fc_ctrl** and **fc_ctrl_to_fc1** name the triple buffers fc1 shares with its fc_ctrl task.
   - **cmd_pad** (239.255.49.1:47400) and **cmd_pyro** (239.255.49.2:47401) carry the operator's commands, a group
