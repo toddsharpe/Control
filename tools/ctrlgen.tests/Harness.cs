@@ -11,19 +11,32 @@ internal static class Harness
 	//The base nodes a test adds to, each in a file of its own: a and b, each running a calc, whose physical nodes are a1 and b1, with the properties a test adds to each.
 	internal static (string, string)[] Nodes(string a = "", string b = "") => new[] { ("a_node.yaml", Node("a", "10_000_000", "A", a)), ("b_node.yaml", Node("b", "20_000_000", "B", b)) };
 
-	//A node's file: its name and period, the properties a test adds in YAML, and its own calc, which its dispatch runs after any steps those list.
+	//A node's file: its name and period, the properties a test adds in YAML, and its own calc, which its dispatch runs after any steps those list but before the first telemetry or share it sends.
 	internal static string Node(string name, string period, string calc, string more = "")
 	{
 		string own = $"{{ calc: {calc} }}";
 		string text = $"name: {name}\nperiod: {period}\n{more}";
 		Match block = Regex.Match(text, @"(?m)^dispatch:\n((?:[ \t].*\n?)*)");
 		if (block.Success)
-			return text.Insert(block.Index + block.Length, (text[block.Index + block.Length - 1] == '\n' ? "" : "\n") + $"  - {own}\n");
+		{
+			Match send = Regex.Match(block.Groups[1].Value, @"(?m)^  - (telemetry|share_tx):");
+			int at = send.Success ? block.Groups[1].Index + send.Index : block.Index + block.Length;
+			return text.Insert(at, (text[at - 1] == '\n' ? "" : "\n") + $"  - {own}\n");
+		}
 		Match inline = Regex.Match(text, @"(?m)^dispatch: \[(.*)\]$");
 		if (inline.Success)
-			return text.Remove(inline.Index, inline.Length).Insert(inline.Index, $"dispatch: [{inline.Groups[1].Value}, {own}]");
+		{
+			string steps = inline.Groups[1].Value;
+			Match send = Regex.Match(steps, @"\{ (telemetry|share_tx):");
+			steps = send.Success ? steps.Insert(send.Index, $"{own}, ") : $"{steps}, {own}";
+			return text.Remove(inline.Index, inline.Length).Insert(inline.Index, $"dispatch: [{steps}]");
+		}
 		return text + $"dispatch: [{own}]\n";
 	}
+
+	//A node's properties with a step first in their dispatch, which they are given when they list none.
+	internal static string First(string more, string step) =>
+		Regex.IsMatch(more, @"(?m)^dispatch: \[") ? Regex.Replace(more, @"(?m)^dispatch: \[", $"dispatch: [{step}, ") : more + $"dispatch: [{step}]\n";
 
 	//The base nodes' calcs: a's writes Baro.Altitude and Count, and b's writes Seen.
 	internal static readonly (string, string)[] Calcs =

@@ -84,11 +84,17 @@ public sealed partial class Analyzer
 		{
 			Claim(m.Name, $"message {m.Name}", m.Location);
 			Claim($"Pack{m.Name}", $"message {m.Name}", m.Location);
+			Claim($"Send{m.Name}", $"message {m.Name}", m.Location);
 		}
 		foreach (MessageDefinition m in node.Receives.Select(i => i.Definition).Distinct())
 			Claim($"Unpack{m.Name}", $"message {m.Name}", m.Location);
+		foreach (Message m in node.Receives.Concat(node.Takes))
+			Claim($"Take{m.From}_{m.Name}", $"message {m}", m.Location);
 		foreach (Message m in node.Publishes)
+		{
 			Claim(m.Name, $"share {m.Name}", m.Location);
+			Claim($"Publish{m.Name}", $"share {m.Name}", m.Location);
+		}
 		foreach (Machine m in node.Machines)
 			Claim(m.Name, $"machine {m.Name}", m.Location);
 		foreach (Node task in node.Tasks)

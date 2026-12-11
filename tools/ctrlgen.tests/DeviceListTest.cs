@@ -12,7 +12,7 @@ public class DeviceListTest
 
 	//The base model with a sending telemetry At, carrying the devices given, and the lists given.
 	private static (string, string)[] Sending(string devices, params (string, string)[] lists) =>
-		Harness.Model("telemetry: [At]\n", lists.Prepend(Harness.Telem("At", "100_000_000", devices)).ToArray());
+		Harness.Model("dispatch: [{ telemetry: At }]\n", lists.Prepend(Harness.Telem("At", "100_000_000", devices)).ToArray());
 
 	[TestMethod]
 	public void AFrameCarriesAListsDevicesWhereItIncludesIt()
@@ -36,7 +36,7 @@ public class DeviceListTest
 	public void AListsTypesAreTheOnesItsOwnFileImports()
 	{
 		//At imports the services alone, which import nothing, so it sees Band only if Levels' imports reach At.
-		(string, string)[] Level(string imports) => Harness.Model("telemetry: [At]\ndispatch: [{ calc: V }]\n",
+		(string, string)[] Level(string imports) => Harness.Model("dispatch: [{ calc: V }, { telemetry: At }]\n",
 			("V_calc.yaml", "name: V\noutputs: [{ name: Level, type: Band }]\n"), ("Band_enum.yaml", "name: Band\nmembers: [Low, High]\n"),
 			Harness.Telem("At", "100_000_000", "{ include: Levels }", more: "imports: [net_svc]\n"), ("Levels_devices.yaml", $"name: Levels\nimports: [{imports}]\ndevices: [{{ name: Level, type: Band }}]\n"))
 			.Select(i => i.Item1 == "net_svc.yaml" ? (i.Item1, i.Item2 + "imports: []\n") : i).ToArray();

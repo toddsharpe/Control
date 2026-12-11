@@ -97,7 +97,17 @@ public static class ModelJson
 
 	private static JsonArray Calcs(Node node) => Array(node.Calcs, use => new JsonObject { ["name"] = use.Name, ["calc"] = use.Calc.Name, ["gate"] = use.Gate?.Name });
 
-	private static JsonArray Dispatch(Node node) => Array(node.Dispatch, step => new JsonObject { ["kind"] = step is Machine ? "machine" : "calc", ["name"] = step.Name });
+	private static JsonArray Dispatch(Node node) => Array(node.Dispatch, step => new JsonObject { ["kind"] = StepKind(step), ["name"] = step is MessageStep m ? m.Message.FullName : step.Name });
+
+	//What a dispatch's step does, as its node's file names it.
+	private static string StepKind(IStep step) => step switch
+	{
+		Machine => "machine",
+		CalcUse => "calc",
+		MessageStep { Sends: false } => "share_rx",
+		MessageStep { Message.Telemetry: true } => "telemetry",
+		_ => "share_tx"
+	};
 
 	private static JsonArray Machines(Node node) => Array(node.Machines, machine => new JsonObject { ["name"] = machine.Name, ["states"] = Strings(machine.States.Members) });
 

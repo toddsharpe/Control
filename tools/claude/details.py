@@ -88,6 +88,7 @@ def page(name, parts):
 
 def state_machine():
     machine = block(gen("pyro1/Machines.h"), "struct seq")
+    run = block(gen("pyro1/Node.h"), "static void Run(")
     page("StateMachine.md", [
         "# A state machine",
         f"This page shows pyro1's `seq` machine, from its YAML to the C++ ctrlgen writes for it. {INTRO} [StateMachines.md](../StateMachines.md) has the rules.",
@@ -107,7 +108,7 @@ def state_machine():
         fence("cpp", [line(gen("pyro1/Calcs.h"), "seq_in{"), line(gen("pyro1/Calcs.h"), "seq_out{")]),
         "## Running: `pyro1/Node.h`",
         "The machine runs where the node's dispatch lists it:",
-        fence("cpp", block(gen("pyro1/Node.h"), "static void Run(")[:4] + ["\t// …", "}"]),
+        fence("cpp", run[:2] + ["\t// …", next(i for i in run if "seq::Run(" in i), "\t// …", "}"]),
         "## The drawing: `pyro1/seq.dot`",
         fence("dot", gen("pyro1/seq.dot")),
     ])
@@ -121,7 +122,7 @@ def telemetry():
     message += ["", "\t// … Payload, for whatever reads the frame", ""] + ["\t" + i for i in block(header, "struct Inputs")] + ["", "\t// … Outputs, for a node that receives it", "};"]
     specs = gen("pyro1/Specs.h")
     messages = gen("pyro1/Messages.h")
-    send = [line(messages, "template <Control::Transport T_transport>")] + without(block(messages, "void Send("), "if (cycle % pyro_to_fc::DIVIDER", "pyro_to_fc, the same way, every cycle")
+    send = [line(messages, "template <Control::Transport T_transport>")] + block(messages, "void Sendpyro_telemetry(")
     node = gen("pyro1/Node.h")
     page("Telemetry.md", [
         "# A telemetry sender",
@@ -130,7 +131,7 @@ def telemetry():
         fence("yaml", yaml("src_demo/nodes/pyro/telem/pyro_telemetry_telem.yaml")),
         fence("yaml", ["# src_demo/imports/rocket_const.yaml", "constants:", "  # …", "  " + line(read("src_demo/imports/rocket_const.yaml"), "TelemetryPeriod:")]),
         fence("yaml", ["# src_demo/svc/services_svc.yaml", "services:", "  " + line(read("src_demo/svc/services_svc.yaml"), "- { name: telem_general,")]),
-        fence("yaml", ["# src_demo/nodes/pyro/pyro_node.yaml", line(read("src_demo/nodes/pyro/pyro_node.yaml"), "period:"), "telemetry:", "  - pyro_telemetry"]),
+        fence("yaml", ["# src_demo/nodes/pyro/pyro_node.yaml", line(read("src_demo/nodes/pyro/pyro_node.yaml"), "period:"), "dispatch:", "  # …", "  " + line(read("src_demo/nodes/pyro/pyro_node.yaml"), "- telemetry: pyro_telemetry")]),
         "## The message: `message/pyro_telemetry.h`",
         "This header is the same whichever node sends the message:",
         fence("cpp", message),
@@ -144,7 +145,8 @@ def telemetry():
         "The payload starts after the 52-byte header:",
         fence("cpp", [i.strip() for i in messages if i.strip().startswith("static_assert")] + [""] + block(messages, "inline void Packpyro_telemetry(") + [""] + send),
         "## Sending: `pyro1/Node.h`",
-        fence("cpp", [line(node, "template <Control::Transport T_transport>")] + block(node, "static void Send(")),
+        "The send is a step of pyro1's dispatch, where its file lists it:",
+        fence("cpp", [line(node, "template <Control::Transport T_transport, typename T_links>")] + block(node, "static void Run(")),
     ])
 
 
@@ -160,13 +162,14 @@ def node():
     functions = []
     for start in ("inline void RunBoardRead(", "inline void RunLatch(", "inline void InitBoardWrite(", "inline void RunBoardWrite("):
         functions += [""] + block(calcs, start)
+    messages = gen("pyro1/Messages.h")
     struct = block(gen("pyro1/Node.h"), "struct Node")
-    struct = without(without(struct, "static Control::rx_e Receive(", "Receive"), "static void Send(", "Send")
+    struct = without(struct, "static Control::rx_e Receive(", "Receive")
     struct = [l for i, l in enumerate(struct) if not (l.strip() == "" and i + 1 < len(struct) and struct[i + 1].strip() == "};")]
     runtime = read("src_demo/runtime/Node.h")
     constructor = block(runtime, "explicit Node(")
     statics = [line(runtime, f"static inline constinit {i}") for i in ("state_t state", "inputs_t inputs", "const views_t views")]
-    cycle = ["void Cycle(const nano_t now)", "{", "\t// … cycle figures, then each waiting frame through T_node::Receive", "\t" + line(runtime, "T_node::Run("), "\t" + line(runtime, "T_node::Send("), "\t// …", "\tcycle++;", "}"]
+    cycle = ["void Cycle(const nano_t now)", "{", "\t// … cycle figures, then each waiting frame through T_node::Receive", "\t" + line(runtime, "T_node::Run("), "\tcycle++;", "}"]
     page("Node.md", [
         "# A node's init and dispatch",
         f"This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++ ctrlgen writes for it. {INTRO} [Runtime.md](../Runtime.md) has the cycle.",
@@ -187,8 +190,11 @@ def node():
         "`Views` wires each port to a field of pyro1. A port with no `bind` takes the field of its own name, as `Latch_in`'s `seq.igniter.fire` does:",
         fence("cpp", block(calcs, "struct Memory") + [""] + views + functions),
         "## Init and dispatch: `pyro1/Node.h`",
-        "`Init` starts each calc instance and `Run` runs each, both in the dispatch's order:",
+        "`Init` starts each calc instance. `Run` runs the dispatch in its order, taking `fc_to_pyro` first and sending last:",
         fence("cpp", struct),
+        "## Taking a share: `pyro1/Messages.h`",
+        "A frame that comes is held in the `Inbox` until the step taking it copies it into pyro1's fields:",
+        fence("cpp", block(messages, "struct Inbox") + [""] + block(messages, "inline void Unpackfc_to_pyro(") + [""] + block(messages, "inline void Takefc1_fc_to_pyro(")),
         "## Where they run: `src_demo/runtime/Node.h`",
         "This part is hand-written, not generated. `Control::Node<demo::pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:",
         fence("cpp", constructor + [""] + cycle + [""] + statics),

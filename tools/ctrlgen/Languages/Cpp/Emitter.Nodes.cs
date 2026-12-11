@@ -171,7 +171,7 @@ internal sealed partial class Emitter
 		$"The {link.Name} share {node.Name} publishes for {link.Receivers[0].Name} through a triple buffer, every {link.Period} ns{Schedule(link.Definition.Phase, link.Gates.Select(i => i.Path).ToList())}.",
 		spec => Sent(spec, link), ns.Names.Message(link.Name))).ToList();
 
-	//--- Messages.h: packing and sending each frame, unpacking and receiving each, and taking commands ---
+	//--- Messages.h: packing and sending each frame, holding each that comes, taking each held and taking commands ---
 
 	private Header Messages(Node node)
 	{
@@ -187,26 +187,32 @@ internal sealed partial class Emitter
 		foreach (IGrouping<string, DataType> type in packed.GroupBy(i => i.Schema).OrderBy(i => i.Key, StringComparer.Ordinal))
 			ns.Add(h.WireSize(ns.Names.Type(type.First()), type.First().Size));
 
+		ns.Add(ns.Struct("Inbox", $"The newest valid frame of each message {node.Name} takes, held from when it came until the step of its dispatch taking it.",
+			type => type.Add(node.Receives.Select(i => (Decl)new LineDecl($"{h.Held(ns.Names.Message(i.Name, "Payload"))} {i.From}_{i.Name}")).ToList())));
 		foreach (Message message in node.Sends)
+		{
 			ns.Add(Pack(ns, node, message));
-		ns.Add(Send(ns, node));
+			ns.Add(SendMessage(ns, node, message));
+		}
 		foreach (MessageDefinition definition in node.Receives.Select(i => i.Definition).Distinct())
 			ns.Add(Unpack(ns, node, definition));
+		foreach (Message message in node.Receives)
+			ns.Add(TakeFrame(ns, node, message));
 		if (node.Commands.Count > 0)
 			ns.Add(ReceiveCommand(ns, node));
 
-		Param frame = FrameParam(), length = LengthParam(h), service = ServiceParam(h), views = ViewsParam(ns, node, ReceiveViewsDoc(node)), now = NowParam(h, "The time it arrived.");
+		Param frame = FrameParam(), length = LengthParam(h), service = ServiceParam(h), inbox = InboxParam(ns, node), views = ViewsParam(ns, node, ReceiveViewsDoc(node));
 		List<Case> routes = new();
 		foreach (Handler handler in node.Handlers)
 		{
 			ns.Add(Receive(ns, node, handler));
-			routes.Add(new Case(ns.Names.Service(handler.Service), new Return($"{ns.Names.Of(node, $"Receive_{handler.Service.Name}")}({frame}, {length}, {views}, {now})")));
+			routes.Add(new Case(ns.Names.Service(handler.Service), new Return($"{ns.Names.Of(node, $"Receive_{handler.Service.Name}")}({frame}, {length}, {inbox}, {views})")));
 		}
 
 		List<Stmt> route = new() { new Switch(service, routes, true) };
 		route.AddRange(Reject(h, views));
-		ns.Add(ns.Function(h.RxResult, "Receive", new[] { frame, length, service, views, now }, route,
-			$"Takes one frame into {node.Name}'s fields through its views and the handler of the service it came in on, counting one on a service {node.Name} does not listen on.", RxDoc));
+		ns.Add(ns.Function(h.RxResult, "Receive", new[] { frame, length, service, inbox, views }, route,
+			$"Takes one frame through the handler of the service it came in on, a command into {node.Name}'s fields through its views and a message's held until the step taking it, counting one on a service {node.Name} does not listen on.", RxDoc));
 		return h;
 	}
 
@@ -224,31 +230,20 @@ internal sealed partial class Emitter
 		return s.Function("void", $"Pack{message.Name}", new[] { frame, view, now, sequence }, body, $"Packs a {message.Name} frame from {node.Name}'s fields.");
 	}
 
-	private FunctionDecl Send(Scope s, Node node)
+	//Sends a message to its service on the cycles it is due, while its gates hold, which carries it to its receivers.
+	private FunctionDecl SendMessage(Scope s, Node node, Message message)
 	{
 		Header h = s.Header;
 		Param transport = TransportParam(), cycle = Param.Of("const uint64_t", "cycle", $"{node.Name}'s cycle count."), now = NowParam(h), views = ViewsParam(s, node, SendViewsDoc(node));
-		List<Stmt> body = new();
-		foreach (Message message in node.Sends)
-		{
-			if (body.Count > 0)
-				body.Add(new Gap());
-			string spec = s.Names.Of(node, message.Name);
-			string view = $"{views}.{message.SendView}";
-			body.Add(new If(Due(message, spec, cycle, view),
-				new Line($"uint8_t frame[{spec}::SIZE];"),
-				new Line($"{s.Names.Of(node, $"Pack{message.Name}")}(frame, {view}, {now}, {cycle} / {spec}::DIVIDER);"),
-				new Line(h.Send(transport, $"{spec}::SERVICE", "frame", "sizeof(frame)") + ";")));
-		}
-		if (node.ConsoleService != null)
-		{
-			if (body.Count > 0)
-				body.Add(new Gap());
-			body.Add(new Line(h.Console($"SendConsole<{s.Names.Of(node, "Console")}>", transport, now) + ";"));
-		}
-		string console = node.ConsoleService == null ? "" : ", then a console frame of what its console took";
-		return s.Function("void", "Send", new[] { transport, cycle, now, views }, body,
-			$"Sends each message due on a cycle to its service, which carries it to its receivers{console}.", typeParams: new[] { TransportType(h) });
+		string spec = s.Names.Of(node, message.Name);
+		string view = $"{views}.{message.SendView}";
+		Stmt due = new If(Due(message, spec, cycle, view),
+			new Line($"uint8_t frame[{spec}::SIZE];"),
+			new Line($"{s.Names.Of(node, $"Pack{message.Name}")}(frame, {view}, {now}, {cycle} / {spec}::DIVIDER);"),
+			new Line(h.Send(transport, $"{spec}::SERVICE", "frame", "sizeof(frame)") + ";"));
+		string gates = message.Gates.Count == 0 ? "" : ", while its gates hold";
+		return s.Function("void", $"Send{message.Name}", new[] { transport, cycle, now, views }, new[] { due },
+			$"Sends {message.Name} to its service on the cycles it is due{gates}, which carries it to its receivers.", typeParams: new[] { TransportType(h) });
 	}
 
 	//Whether a message goes on a cycle: in its slot, and while each of its gates holds, read through its sender's view.
@@ -258,11 +253,31 @@ internal sealed partial class Emitter
 	private FunctionDecl Unpack(Scope s, Node node, MessageDefinition definition)
 	{
 		Header h = s.Header;
-		Param frame = FrameParam(), now = NowParam(h, "The time it arrived.");
-		Param view = Param.Of($"const {s.Names.Message(definition.Name, "Outputs")}&", "out", $"The fields of {node.Name}'s it fills, and the receipt counting it in.", Param.InOut);
-		List<Stmt> body = definition.Parts(false).Select(i => (Stmt)new Line(h.Wire("Get", $"&{frame}[{i.Offset}]", $"{view}.{i.Name}") + ";")).ToList();
-		body.Add(new Line(h.Frame("Received", frame, $"{view}.{MessageDefinition.Receipt}", now) + ";"));
-		return s.Function("void", $"Unpack{definition.Name}", new[] { frame, view, now }, body, $"Unpacks a {definition.Name} frame into {node.Name}'s fields and counts it in.");
+		Param frame = FrameParam();
+		Param held = Param.Of($"{h.Held(s.Names.Message(definition.Name, "Payload"))}&", "held", $"Where {node.Name} holds it until the step taking it.", Param.InOut);
+		List<Stmt> body = definition.Parts(false).Select(i => (Stmt)new Line(h.Wire("Get", $"&{frame}[{i.Offset}]", $"{held}.payload.{i.Name}") + ";")).ToList();
+		body.Add(new Line(h.Frame("Hold", frame, held) + ";"));
+		return s.Function("void", $"Unpack{definition.Name}", new[] { frame, held }, body, $"Unpacks a {definition.Name} frame and holds it until {node.Name}'s step taking it, in place of any it held.");
+	}
+
+	//Takes the newest frame of a message a node holds into its copies through the message's view, then clears its receipt's connected when one was due and did not come.
+	private FunctionDecl TakeFrame(Scope s, Node node, Message message)
+	{
+		Header h = s.Header;
+		Param inbox = InboxParam(s, node), views = ViewsParam(s, node, $"The views {node.Name} takes what it receives into its fields through."), now = NowParam(h, "The cycle's time, when it takes it.");
+		string held = $"{inbox}.{message.From}_{message.Name}";
+		return s.Function("void", $"Take{message.From}_{message.Name}", new[] { inbox, views, now }, Taking(s, message, h.Receipt("Take", held), new List<Stmt>(), held, $"{views}.{message.TakeView}", now),
+			$"Takes the newest {message} frame {node.Name} holds, when one came since it last took one, into its copies and counts it in, the copies staying as they were when none came, then clears its receipt's connected when one was due and did not come.");
+	}
+
+	//What taking a message does: when one came, copies each part from where it is held into the receiver's copies through its view and counts it in, then clears the receipt's connected when one was due by this cycle and did not come.
+	private static Stmt[] Taking(Scope s, Message message, string came, List<Stmt> first, string slot, string view, string now)
+	{
+		Header h = s.Header;
+		List<Stmt> copy = new(first);
+		copy.AddRange(message.Definition.Parts(false).Select(i => new Line(h.Receipt("Copy", $"{view}.{i.Name}", $"{slot}.payload.{i.Name}") + ";")));
+		copy.Add(new Line(h.Receipt("Taken", slot, $"{view}.{MessageDefinition.Receipt}", now) + ";"));
+		return new Stmt[] { new If(came, copy), new Line(h.Receipt("Expect", $"{view}.{MessageDefinition.Receipt}", now, s.Names.Message(message.Name, "PERIOD")) + ";") };
 	}
 
 	private FunctionDecl ReceiveCommand(Scope s, Node node)
@@ -290,7 +305,7 @@ internal sealed partial class Emitter
 	private FunctionDecl Receive(Scope s, Node node, Handler handler)
 	{
 		Header h = s.Header;
-		Param frame = FrameParam(), length = LengthParam(h), views = ViewsParam(s, node, ReceiveViewsDoc(node)), now = NowParam(h, "The time it arrived.");
+		Param frame = FrameParam(), length = LengthParam(h), inbox = InboxParam(s, node), views = ViewsParam(s, node, ReceiveViewsDoc(node));
 		int step = 1;
 		Note Step(string text) => new($"Step {step++}: {text}");
 		string From(Node sender) => h.Command("IsFor", frame, s.Names.Of(sender, "NODE_NAME"));
@@ -318,9 +333,9 @@ internal sealed partial class Emitter
 		}
 
 		if (handler.Taken.Count > 0)
-			body.Add(Step("Take each message this node receives on it."));
+			body.Add(Step("Hold each message this node receives on it until the step taking it."));
 		foreach (Message message in handler.Taken)
-			body.Add(new If(Matches(message), new Line($"{s.Names.Of(node, $"Unpack{message.Name}")}({frame}, {views}.{message.TakeView}, {now});"), new Return(h.Rx("Accepted"))));
+			body.Add(new If(Matches(message), new Line($"{s.Names.Of(node, $"Unpack{message.Name}")}({frame}, {inbox}.{message.From}_{message.Name});"), new Return(h.Rx("Accepted"))));
 
 		if (handler.Left.Count > 0)
 		{
@@ -334,8 +349,8 @@ internal sealed partial class Emitter
 			body.Add(new Gap());
 		body.Add(Step("Count anything else, which no node of this model sends here."));
 		body.AddRange(Reject(h, views));
-		return s.Function(h.RxResult, $"Receive_{handler.Service.Name}", new[] { frame, length, views, now }, body,
-			$"Takes one frame that came in on {handler.Service.Name} into {node.Name}'s fields through its views.", RxDoc);
+		return s.Function(h.RxResult, $"Receive_{handler.Service.Name}", new[] { frame, length, inbox, views }, body,
+			$"Takes one frame that came in on {handler.Service.Name}, a command into {node.Name}'s fields through its views and a message's held until the step taking it.", RxDoc);
 	}
 
 	//Counts a frame nothing in the model sends, through the node's own view, and says so.
@@ -611,42 +626,38 @@ internal sealed partial class Emitter
 		h.Include(ModelPath("Services"));
 		foreach (Message link in node.Publishes.Concat(node.Takes))
 			h.Include(MessagePath(link.Name));
+		foreach (Message link in node.Takes)
+			ns.Add(TakeLink(ns, node, link));
+		foreach (Message link in node.Publishes)
+			ns.Add(PublishLink(ns, node, link));
 
 		string tasks = node.Tasks.Count == 0 ? "" : $", beside {string.Join(" and ", node.Tasks.Select(i => i.Name))}";
 		ns.Add(ns.Struct("Node", $"{node.Name} as Control::Node runs it{tasks}.", type =>
 		{
 			Speller names = type.Names;
 			Runs(type, node);
+			type.Add(type.Alias("inbox_t", names.Of(node, "Inbox")));
 			type.Add(type.Constant("const char*", "NAME", Speller.Quote(node.Name)));
 			type.Add(type.Constant(h.Size, "INDEX", names.Of(node, "INDEX")));
 			Clock(type, node);
 			type.Add(type.Constant("bool", "CONSOLE", node.ConsoleService != null ? "true" : "false"));
 			type.Add(type.Constant("bool", "ISOLATED", node.Definition.Isolated ? "true" : "false"));
+			type.Add(type.Constant("bool", "HOSTS", node.Tasks.Count > 0 ? "true" : "false"));
 			type.Add(type.Constant(h.Span(h.Service), "SERVICES", names.Model("SERVICES")));
 			type.Add(type.Constant(h.Span(h.Size), "LISTENS", names.Of(node, "LISTENS")));
 			type.Add(type.Constant(h.Span(h.Size), "SENDS", names.Of(node, "SENDS")));
 			type.Add(Init(type, node));
 			{
-				Param frame = FrameParam(), length = LengthParam(h), service = ServiceParam(h), views = ViewsParam(type, node, ReceiveViewsDoc(node)), now = NowParam(h, "The time it arrived.");
-				type.Add(type.Function(h.RxResult, "Receive", new[] { frame, length, service, views, now }, new[] { new Return($"{names.Of(node, "Receive")}({frame}, {length}, {service}, {views}, {now})") },
-					$"Takes one frame that came in on a service into {node.Name}'s fields through its views.", RxDoc));
+				Param frame = FrameParam(), length = LengthParam(h), service = ServiceParam(h), inbox = InboxParam(type, node), views = ViewsParam(type, node, ReceiveViewsDoc(node));
+				type.Add(type.Function(h.RxResult, "Receive", new[] { frame, length, service, inbox, views }, new[] { new Return($"{names.Of(node, "Receive")}({frame}, {length}, {service}, {inbox}, {views})") },
+					$"Takes one frame that came in on a service, a command into {node.Name}'s fields through its views and a message's held until the step taking it.", RxDoc));
 			}
-			if (node.Tasks.Count > 0)
-				type.Add(Take(type, node));
-			type.Add(Expect(type, node));
 			type.Add(Run(type, node));
-			{
-				Param transport = TransportParam(), cycle = Param.Of("const uint64_t", "cycle", "The node's cycle count."), now = NowParam(h), views = ViewsParam(type, node, SendViewsDoc(node));
-				type.Add(type.Function("void", "Send", new[] { transport, cycle, now, views }, new[] { new Line($"{names.Of(node, "Send")}({transport}, {cycle}, {now}, {views});") },
-					"Sends each message due on a cycle.", typeParams: new[] { TransportType(h) }));
-			}
-			if (node.Tasks.Count > 0)
-				type.Add(Publish(type, node));
 		}));
 		return h;
 	}
 
-	//A task as Control::Task runs it: its types, rate and period, its Init and Run, and what it takes from and puts in the triple buffers it shares with its host through.
+	//A task as Control::Task runs it: its types, rate and period, its Init and its Run, which takes from and puts in the triple buffers it shares with its host through where its dispatch lists them.
 	private Header TaskHeader(Node task)
 	{
 		Scope ns = NodeUnit(task, "Task");
@@ -655,6 +666,10 @@ internal sealed partial class Emitter
 			h.Include(NodePath(task, unit));
 		foreach (Message link in task.Publishes.Concat(task.Takes))
 			h.Include(MessagePath(link.Name));
+		foreach (Message link in task.Takes)
+			ns.Add(TakeLink(ns, task, link));
+		foreach (Message link in task.Publishes)
+			ns.Add(PublishLink(ns, task, link));
 
 		ns.Add(ns.Struct("Task", $"{task.Name} as Control::Task runs it, a cycle at a time on whatever drives it, a timer's interrupt or a thread, sharing with {task.Host.Name} only through triple buffers.", type =>
 		{
@@ -662,10 +677,7 @@ internal sealed partial class Emitter
 			type.Add(type.Constant("const char*", "NAME", Speller.Quote(task.Name)));
 			Clock(type, task);
 			type.Add(Init(type, task));
-			type.Add(Take(type, task));
-			type.Add(Expect(type, task));
 			type.Add(Run(type, task));
-			type.Add(Publish(type, task));
 		}));
 		return h;
 	}
@@ -695,77 +707,66 @@ internal sealed partial class Emitter
 			$"Starts each calc instance, in the {Kind(node)}'s order, before its first cycle.");
 	}
 
-	//A node's or task's Run: each machine and calc instance in its dispatch's order, an instance only while its gate's phase enables it.
+	//A node's or task's Run: its dispatch, each step in the order it lists them, an instance only while its gate's phase enables it, a message taken from where it is held and one sent on the cycles it is due; then a node's console.
 	private static FunctionDecl Run(Scope s, Node node)
 	{
-		Param views = ViewsParam(s, node, $"The views everything generated for {node.Name} reads and writes its fields through."), memory = MemoryParam(s, node), now = NowParam(s.Header);
+		Header h = s.Header;
+		bool task = node.Host != null;
+		Param transport = TransportParam(), links = LinksParam(), inbox = InboxParam(s, node), memory = MemoryParam(s, node), now = NowParam(h);
+		Param views = ViewsParam(s, node, $"The views everything generated for {node.Name} reads and writes its fields through.");
+		Param count = Param.Of("const uint64_t", "count", $"The {Kind(node)}'s cycle count, which says what is due.");
 		List<Stmt> body = new();
 		if (node.Calcs.Count > 0)
-			body.Add(new Line($"{s.Header.Cycle} cycle = {{ {now}, PERIOD }};"));
+			body.Add(new Line($"{h.Cycle} cycle = {{ {now}, PERIOD }};"));
 		foreach (IStep step in node.Dispatch)
 		{
-			if (step is Machine machine)
+			switch (step)
 			{
-				string reads = machine.Reads().Count > 0 ? $"{views}.{machine.ReadView}, " : "";
-				body.Add(new Line($"{s.Names.Of(node, $"{machine.Name}::Run")}({reads}{views}.{machine.WriteView}, {now});"));
-				continue;
+				case Machine machine:
+					string reads = machine.Reads().Count > 0 ? $"{views}.{machine.ReadView}, " : "";
+					body.Add(new Line($"{s.Names.Of(node, $"{machine.Name}::Run")}({reads}{views}.{machine.WriteView}, {now});"));
+					break;
+				case CalcUse use:
+					Line call = new($"{s.Names.Of(node, $"Run{use.Name}")}({views}, {memory}, cycle);");
+					body.Add(use.Flag == null ? call : new If($"{views}.{use.Gate.WriteView}.enabled.{use.Gate.Blocks.First(i => i.Flag == use.Flag).Block}", call));
+					break;
+				case MessageStep { Sends: false } taken:
+					body.Add(new Line($"{s.Names.Of(node, $"Take{taken.Message.From}_{taken.Name}")}({(taken.Message.Link ? links : inbox)}, {views}, {now});"));
+					break;
+				case MessageStep sent:
+					body.Add(new Line($"{s.Names.Of(node, $"{(sent.Message.Link ? "Publish" : "Send")}{sent.Name}")}({(sent.Message.Link ? links : transport)}, {count}, {now}, {views});"));
+					break;
 			}
-			CalcUse use = (CalcUse)step;
-			Line call = new($"{s.Names.Of(node, $"Run{use.Name}")}({views}, {memory}, cycle);");
-			body.Add(use.Flag == null ? call : new If($"{views}.{use.Gate.WriteView}.enabled.{use.Gate.Blocks.First(i => i.Flag == use.Flag).Block}", call));
 		}
-		return s.Function("void", "Run", new[] { views, memory, now }, body,
-			$"Runs each machine and calc instance in the order the {Kind(node)}'s dispatch lists them, an instance only while its gate's phase enables it, reading the gate through its machine's outputs.");
+		if (!task && node.ConsoleService != null)
+			body.Add(new Line(h.Console($"SendConsole<{s.Names.Of(node, "Console")}>", transport, now) + ";"));
+
+		string console = !task && node.ConsoleService != null ? ", then a console frame of what its console took" : "";
+		return s.Function("void", "Run", task ? new[] { links, views, memory, count, now } : new[] { transport, links, inbox, views, memory, count, now }, body,
+			$"Runs the {Kind(node)}'s dispatch, each machine, calc instance, telemetry and share in the order it lists them: an instance only while its gate's phase enables it, reading the gate through its machine's outputs, a message taken the newest of what came, and one sent on the cycles it is due{console}.",
+			typeParams: task ? new[] { LinksType } : new[] { TransportType(h), LinksType });
 	}
 
-	//Takes the newest of what each share between a node and its tasks put in a triple buffer for it, copying each field it carries into the reader's copy of it through the share's view, and counts it in.
-	private static FunctionDecl Take(Scope s, Node node)
+	//Takes the newest slot of a share between a node and its task, when one was published since it last took one, into its copies through the share's view, then clears its receipt's connected when one was due and did not come.
+	private static FunctionDecl TakeLink(Scope s, Node node, Message link)
 	{
-		Header h = s.Header;
-		Param links = LinksParam(), views = ViewsParam(s, node, $"The views each message {node.Name} takes writes its fields through."), now = NowParam(h, "The cycle's time, when it takes them.");
-		List<Stmt> body = new();
-		foreach (Message link in node.Takes)
-		{
-			string view = $"{views}.{link.TakeView}";
-			List<Stmt> copy = new() { new Line($"const {Stamped(s, link)}& slot = {links}.{link.Name}.Front();") };
-			copy.AddRange(link.Definition.Parts(false).Select(i => new Line(h.Buffer("Copy", $"{view}.{i.Name}", $"slot.payload.{i.Name}") + ";")));
-			copy.Add(new Line(h.Buffer("Taken", "slot", $"{view}.{MessageDefinition.Receipt}", now) + ";"));
-			body.Add(new If($"{links}.{link.Name}.Take()", copy));
-		}
-		string from = node.Host == null ? "each of its tasks" : node.Host.Name;
-		return s.Function("void", "Take", new[] { links, views, now }, body,
-			$"Takes into {node.Name}'s inputs the newest of what {from} put in a triple buffer for it, counting each in, each copy staying as it was when nothing newer came.", typeParams: new[] { LinksType });
+		Param links = LinksParam(), views = ViewsParam(s, node, $"The views {node.Name} takes what it is shared into its fields through."), now = NowParam(s.Header, "The cycle's time, when it takes it.");
+		List<Stmt> first = new() { new Line($"const {Stamped(s, link)}& slot = {links}.{link.Name}.Front();") };
+		return s.Function("void", $"Take{link.From}_{link.Name}", new[] { links, views, now }, Taking(s, link, $"{links}.{link.Name}.Take()", first, "slot", $"{views}.{link.TakeView}", now),
+			$"Takes the newest slot of {link} published in its triple buffer, when one came since {node.Name} last took one, into its copies and counts it in, the copies staying as they were when none came, then clears its receipt's connected when one was due and did not come.", typeParams: new[] { LinksType });
 	}
 
-	//Clears the connected of each message a node or task takes, by frame or triple buffer, once its period has passed since the last it counted in, so each says whether the one due by this cycle came.
-	private static FunctionDecl Expect(Scope s, Node node)
+	//On a share's cycles, while its gates hold, puts the fields it carries in its triple buffer between a node and its task, stamped with the time, then publishes it, so the reader takes one cycle's whole.
+	private static FunctionDecl PublishLink(Scope s, Node node, Message link)
 	{
 		Header h = s.Header;
-		Param views = ViewsParam(s, node, $"The views each message {node.Name} takes counts it in through."), now = NowParam(h, "The cycle's time, after it took in what came.");
-		List<Stmt> body = node.Receives.Concat(node.Takes).Select(i => (Stmt)new Line(h.Receipt("Expect", $"{views}.{i.TakeView}.{MessageDefinition.Receipt}", now, s.Names.Message(i.Name, "PERIOD")) + ";")).ToList();
-		return s.Function("void", "Expect", new[] { views, now }, body,
-			$"Clears the connected of each message {node.Name} takes whose frame or slot was due by this cycle and did not come, a valid one setting it as it is counted in.");
-	}
-
-	//On each share's cycles, while its gates hold, puts the fields it carries in its triple buffer between a node and its tasks, then publishes it, so the reader takes one cycle's whole.
-	private static FunctionDecl Publish(Scope s, Node node)
-	{
-		Header h = s.Header;
-		Param links = LinksParam(), cycle = Param.Of("const uint64_t", "cycle", $"{node.Name}'s cycle count."), now = NowParam(h, "The cycle's time, which stamps each share published."), views = ViewsParam(s, node, SendViewsDoc(node));
-		List<Stmt> body = new();
-		foreach (Message link in node.Publishes)
-		{
-			if (body.Count > 0)
-				body.Add(new Gap());
-			string view = $"{views}.{link.SendView}";
-			List<Stmt> due = new() { new Line($"{Stamped(s, link)}& slot = {links}.{link.Name}.Back();"), new Line($"slot.stamp = {now};") };
-			due.AddRange(link.Definition.Parts(true).Select(i => new Line(h.Buffer("Copy", $"slot.payload.{i.Name}", $"{view}.{i.Name}") + ";")));
-			due.Add(new Line($"{links}.{link.Name}.Publish();"));
-			body.Add(new If(Due(link, s.Names.Of(node, link.Name), cycle, view), due));
-		}
-		string to = node.Host == null ? "each of its tasks" : node.Host.Name;
-		return s.Function("void", "Publish", new[] { links, cycle, now, views }, body,
-			$"Puts the fields {node.Name} shares with {to} in a triple buffer for it through each share's view on its cycles, stamped with the time, then publishes it, so the reader takes one cycle's whole.", typeParams: new[] { LinksType });
+		Param links = LinksParam(), cycle = Param.Of("const uint64_t", "cycle", $"{node.Name}'s cycle count."), now = NowParam(h, "The cycle's time, which stamps the share published."), views = ViewsParam(s, node, SendViewsDoc(node));
+		string view = $"{views}.{link.SendView}";
+		List<Stmt> due = new() { new Line($"{Stamped(s, link)}& slot = {links}.{link.Name}.Back();"), new Line($"slot.stamp = {now};") };
+		due.AddRange(link.Definition.Parts(true).Select(i => new Line(h.Receipt("Copy", $"slot.payload.{i.Name}", $"{view}.{i.Name}") + ";")));
+		due.Add(new Line($"{links}.{link.Name}.Publish();"));
+		return s.Function("void", $"Publish{link.Name}", new[] { links, cycle, now, views }, new Stmt[] { new If(Due(link, s.Names.Of(node, link.Name), cycle, view), due) },
+			$"Puts the fields {link.Name} carries in its triple buffer for {link.Receivers[0].Name} on its cycles, stamped with the time, then publishes it, so the reader takes one cycle's whole.", typeParams: new[] { LinksType });
 	}
 
 	//The slot of a triple buffer between a node and its task: the share's devices and when they were published.
@@ -822,6 +823,8 @@ internal sealed partial class Emitter
 	private static Param TransportParam() => Param.Of("T_transport&", "transport", "The link the frames go out on.");
 
 	private static Param LinksParam() => Param.Of("T_links&", "links", "The triple buffers a node and its tasks share through.", Param.InOut);
+
+	private static Param InboxParam(Scope s, Node node) => Param.Of($"{s.Names.Of(node, "Inbox")}&", "inbox", $"The frames {node.Name} holds until the steps taking them.", Param.InOut);
 
 	private static Param FrameParam() => Param.Of("const uint8_t* const", "frame", "The frame.");
 

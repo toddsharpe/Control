@@ -9,7 +9,7 @@ public class ModelTest
 	[TestMethod]
 	public void AReceiverGetsTheSendersFieldsUnderItsNameAndACountPerMessage()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Harness.Share("a_to_b", "100_000_000", "{ name: Baro.Altitude, type: f32 }, { name: Count, type: u8 }")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", "{ name: Baro.Altitude, type: f32 }, { name: Count, type: u8 }")));
 		Node b = result.Model.Find("b1");
 		Field copy = b.Find("a1.Count");
 		Assert.AreEqual(FieldKind.Mirror, copy.Kind);
@@ -22,7 +22,7 @@ public class ModelTest
 	[TestMethod]
 	public void ATelemetryCarriesTheFieldsItNamesInOrderOwnAndReceivedAlike()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\nshare_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\nshare_rx: [{ node: a1, share: a_to_b }]\n",
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }, { telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_tx: { node: a1, share: b_to_a } }]\n",
 			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: b1.Seen, type: bool }, { name: rx.b1.b_to_a.count, type: u32 }"),
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
@@ -47,7 +47,7 @@ public class ModelTest
 	public void EachPhysicalNodeKeepsItsCycleFiguresWhichTheRuntimeWritesThroughAViewOfItsOwn()
 	{
 		string[] figures = { "cycle.control_time", "cycle.skipped_cycles", "cycle.max_cycle_time" };
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\n", Harness.Telem("At", "100_000_000", "{ name: cycle.control_time, type: i64 }, { name: cycle.skipped_cycles, type: u32 }, { name: cycle.max_cycle_time, type: i64 }")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: At }]\n", Harness.Telem("At", "100_000_000", "{ name: cycle.control_time, type: i64 }, { name: cycle.skipped_cycles, type: u32 }, { name: cycle.max_cycle_time, type: i64 }")));
 		Node a = result.Model.Find("a1");
 		CollectionAssert.AreEqual(figures, a.Inputs.Where(i => i.Kind == FieldKind.Cycle).Select(i => i.Name).ToArray());
 		CollectionAssert.AreEqual(new[] { "i64", "u32", "i64" }, figures.Select(i => a.Find(i).Type.Schema).ToArray());
@@ -61,7 +61,7 @@ public class ModelTest
 	[TestMethod]
 	public void AForwardedFieldSettlesWhateverOrderTheMessagesAreIn()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [At]\nshare_rx: [{ node: b1, share: b_to_a }]\n", "share_tx: [{ node: a1, share: b_to_a }]\n",
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }, { telemetry: At }]\n", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n",
 			Harness.Telem("At", "100_000_000", "{ name: b1.Seen, type: bool }"),
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		CollectionAssert.AreEqual(new[] { "b1.Seen" }, result.Model.Messages.Single(i => i.Name == "At").Fields.Select(i => i.Path).ToArray());

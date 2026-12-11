@@ -12,13 +12,8 @@ imports:
 period: 20_000_000
 console: telem_general
 commands: pyro_commands
-telemetry:
-  - pyro_telemetry
-share_tx:
-  - { node: fc1, share: pyro_to_fc }
-share_rx:
-  - { node: fc1, share: fc_to_pyro }
 dispatch:
+  - share_rx: { node: fc1, share: fc_to_pyro }
   - machine: seq
   # The board's hardware: read first each cycle, latched, then driven with what the seq machine decided.
   - calc: BoardRead
@@ -29,6 +24,8 @@ dispatch:
     bind:
       Arm: seq.igniter.arm
       Fire: seq.igniter.fire
+  - telemetry: pyro_telemetry
+  - share_tx: { node: fc1, share: pyro_to_fc }
 ```
 
 ```yaml
@@ -254,7 +251,7 @@ inline void RunBoardWrite(const Views& views, [[maybe_unused]] Memory& memory, c
 
 ## Init and dispatch: `pyro1/Node.h`
 
-`Init` starts each calc instance and `Run` runs each, both in the dispatch's order:
+`Init` starts each calc instance. `Run` runs the dispatch in its order, taking `fc_to_pyro` first and sending last:
 
 ```cpp
 struct Node
@@ -263,12 +260,14 @@ struct Node
 	using inputs_t = ::demo::pyro1::Inputs;
 	using memory_t = ::demo::pyro1::Memory;
 	using views_t = ::demo::pyro1::Views;
+	using inbox_t = ::demo::pyro1::Inbox;
 	static constexpr const char* NAME = "pyro1";
 	static constexpr size_t INDEX = ::demo::pyro1::INDEX;
 	static constexpr Control::nano_t PERIOD = 20000000;
 	static constexpr double RATE = static_cast<double>(Control::SECOND) / PERIOD;
 	static constexpr bool CONSOLE = true;
 	static constexpr bool ISOLATED = false;
+	static constexpr bool HOSTS = false;
 	static constexpr std::span<const Control::service_t> SERVICES = ::demo::SERVICES;
 	static constexpr std::span<const size_t> LISTENS = ::demo::pyro1::LISTENS;
 	static constexpr std::span<const size_t> SENDS = ::demo::pyro1::SENDS;
@@ -281,22 +280,47 @@ struct Node
 	}
 
 	// … Receive
-	static void Expect(const ::demo::pyro1::Views& views, const Control::nano_t now)
-	{
-		Control::Expect(views.fc1_fc_to_pyro_out.Receipt, now, ::demo::Message::fc_to_pyro::PERIOD);
-	}
-
-	static void Run(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const Control::nano_t now)
+	template <Control::Transport T_transport, typename T_links>
+	static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo::pyro1::Inbox& inbox, const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const uint64_t count, const Control::nano_t now)
 	{
 		Control::cycle_t cycle = { now, PERIOD };
+		::demo::pyro1::Takefc1_fc_to_pyro(inbox, views, now);
 		::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
 		::demo::pyro1::RunBoardRead(views, memory, cycle);
 		::demo::pyro1::RunLatch(views, memory, cycle);
 		::demo::pyro1::RunBoardWrite(views, memory, cycle);
+		::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
+		::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
+		Control::SendConsole<::demo::pyro1::Console>(transport, now);
 	}
-
-	// … Send
 };
+```
+
+## Taking a share: `pyro1/Messages.h`
+
+A frame that comes is held in the `Inbox` until the step taking it copies it into pyro1's fields:
+
+```cpp
+struct Inbox
+{
+	Control::held_t<::demo::Message::fc_to_pyro::Payload> fc1_fc_to_pyro;
+};
+
+inline void Unpackfc_to_pyro(const uint8_t* const frame, Control::held_t<::demo::Message::fc_to_pyro::Payload>& held)
+{
+	Control::Get(&frame[52], held.payload.flight.current_state);
+	Control::Hold(frame, held);
+}
+
+inline void Takefc1_fc_to_pyro(Inbox& inbox, const Views& views, const Control::nano_t now)
+{
+	if (Control::Take(inbox.fc1_fc_to_pyro))
+	{
+		Control::Copy(views.fc1_fc_to_pyro_out.flight.current_state, inbox.fc1_fc_to_pyro.payload.flight.current_state);
+		Control::Taken(inbox.fc1_fc_to_pyro, views.fc1_fc_to_pyro_out.Receipt, now);
+	}
+	Control::Expect(views.fc1_fc_to_pyro_out.Receipt, now, ::demo::Message::fc_to_pyro::PERIOD);
+}
 ```
 
 ## Where they run: `src_demo/runtime/Node.h`
@@ -306,6 +330,7 @@ This part is hand-written, not generated. `Control::Node<demo::pyro1::Node, …>
 ```cpp
 explicit Node(T_transport& transport, T_links& links = NO_LINKS) :
 	memory(),
+	inbox(),
 	transport(transport),
 	links(links),
 	cycle()
@@ -318,9 +343,7 @@ explicit Node(T_transport& transport, T_links& links = NO_LINKS) :
 void Cycle(const nano_t now)
 {
 	// … cycle figures, then each waiting frame through T_node::Receive
-	T_node::Run(views, memory, now);
-	T_node::Send(transport, cycle, now, views);
-	// …
+	T_node::Run(transport, links, inbox, views, memory, cycle, now);
 	cycle++;
 }
 

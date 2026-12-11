@@ -1,11 +1,8 @@
 # The flight computer's second core, a node of its own beside fc1 on one machine: it navigates and guides on what fc1 shares with it through shared memory, and shares both back the same way.
 name: fc_gnc
 period: 10_000_000
-share_tx:
-  - { node: fc1, share: fc_gnc_to_fc }
-share_rx:
-  - { node: fc1, share: fc_to_fc_gnc }
 dispatch:
+  - share_rx: { node: fc1, share: fc_to_fc_gnc }
   - calc: Nav
     bind:
       baro.altitude: fc1.baro.altitude
@@ -14,3 +11,4 @@ dispatch:
   - calc: Guide
     bind:
       Active: fc1.flight.enabled.Guide
+  - share_tx: { node: fc1, share: fc_gnc_to_fc }

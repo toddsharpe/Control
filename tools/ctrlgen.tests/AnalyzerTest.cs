@@ -7,7 +7,7 @@ namespace Ctrlgen.Tests;
 public class AnalyzerTest
 {
 	//A share from a to b of the fields given, which a's and b's files list.
-	private static (string, string)[] Sharing(string period, string devices) => Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Harness.Share("a_to_b", period, devices));
+	private static (string, string)[] Sharing(string period, string devices) => Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", period, devices));
 
 	[TestMethod]
 	public void ANodeNameFitsTheHeader()
@@ -74,7 +74,7 @@ public class AnalyzerTest
 	{
 		Harness.Clean(Sharing("100_000_000", "{ name: Count, type: u8 }"));
 		Harness.Fails("a1.a_to_b is sent every 15000000 ns, which is not a whole number of a1's 10000000 ns cycles", Sharing("15_000_000", "{ name: Count, type: u8 }"));
-		Harness.Fails("a1's share_tx names a1 itself", Harness.Model("share_tx: [{ node: a1, share: a_to_a }]\nshare_rx: [{ node: a1, share: a_to_a }]\n", Harness.Share("a_to_a", "100_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("a1's share_tx names a1 itself", Harness.Model("dispatch: [{ share_rx: { node: a1, share: a_to_a } }, { share_tx: { node: a1, share: a_to_a } }]\n", Harness.Share("a_to_a", "100_000_000", "{ name: Count, type: u8 }")));
 	}
 
 	[TestMethod]
@@ -84,7 +84,7 @@ public class AnalyzerTest
 		Harness.Clean(Sharing("60_000_000", "{ name: Count, type: u8 }"));
 		Harness.Fails("b1 takes a1.a_to_b every 10000000 ns, which is not a whole number of b1's 20000000 ns cycles", Sharing("10_000_000", "{ name: Count, type: u8 }"));
 		Harness.Fails("b1 takes a1.a_to_b every 30000000 ns, which is not a whole number of b1's 20000000 ns cycles", Sharing("30_000_000", "{ name: Count, type: u8 }"));
-		Harness.Fails("a1.At is sent every 5000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("telemetry: [At]\n", Harness.Telem("At", "5_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("a1.At is sent every 5000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("dispatch: [{ telemetry: At }]\n", Harness.Telem("At", "5_000_000", "{ name: Count, type: u8 }")));
 	}
 
 	[TestMethod]
@@ -97,15 +97,15 @@ public class AnalyzerTest
 	[TestMethod]
 	public void OneSendersFramesCarryingAFieldFeedTheReceiversOneCopy()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("share_tx: [{ node: b1, share: a_to_b }, { node: b1, share: a_to_b_Two }]\n", "share_rx: [{ node: a1, share: a_to_b }, { node: a1, share: a_to_b_Two }]\n",
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b1, share: a_to_b_Two } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a1, share: a_to_b_Two } }]\n",
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"), Harness.Share("a_to_b_Two", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }")));
 		Node b1 = result.Model.Find("b1");
 		Assert.AreEqual(1, b1.Fields.Count(i => i.Name == "a1.Count"));
 		Assert.IsNotNull(b1.Find("rx.a1.a_to_b.count"));
 		Assert.IsNotNull(b1.Find("rx.a1.a_to_b_Two.count"));
 		string messages = result.Files["t/b1/Messages.h"];
-		Assert.AreEqual(2, messages.Split("Control::Get(&frame[52], out.Count);").Length - 1);
-		StringAssert.Contains(messages, "Control::Get(&frame[52], out.Count);\n\t\tControl::Get(&frame[53], out.Baro.Altitude);");
+		Assert.AreEqual(2, messages.Split("Control::Get(&frame[52], held.payload.Count);").Length - 1);
+		StringAssert.Contains(messages, "Control::Get(&frame[52], held.payload.Count);\n\t\tControl::Get(&frame[53], held.payload.Baro.Altitude);");
 		string calcs = result.Files["t/b1/Calcs.h"];
 		StringAssert.Contains(calcs, "a1_a_to_b_out{ in.a1.Count, ");
 		StringAssert.Contains(calcs, "a1_a_to_b_Two_out{ in.a1.Count, ");
@@ -114,7 +114,7 @@ public class AnalyzerTest
 	[TestMethod]
 	public void AMemberOneFrameCarriesFillsTheWholeFieldAnotherBrings()
 	{
-		(string, string)[] files = Harness.Model("dispatch: [{ calc: Pc }]\nshare_tx: [{ node: b1, share: a_to_b }, { node: b1, share: a_to_b_Two }]\n", "share_rx: [{ node: a1, share: a_to_b }, { node: a1, share: a_to_b_Two }]\n",
+		(string, string)[] files = Harness.Model("dispatch: [{ calc: Pc }, { share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b1, share: a_to_b_Two } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a1, share: a_to_b_Two } }]\n",
 			("P_struct.yaml", "name: P\nmembers:\n  - { name: x, type: f32 }\n  - { name: y, type: f32 }\n"),
 			("Pc_calc.yaml", "name: Pc\noutputs: [{ name: Pose, type: P }]\n"),
 			Harness.Share("a_to_b", "100_000_000", "{ name: Pose, type: P }"), Harness.Share("a_to_b_Two", "100_000_000", "{ name: Pose.x, type: f32 }"));
@@ -122,21 +122,21 @@ public class AnalyzerTest
 		Node b1 = result.Model.Find("b1");
 		Assert.IsNotNull(b1.Find("a1.Pose"));
 		Assert.IsNull(b1.Find("a1.Pose.x"));
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::Get(&frame[52], out.Pose.x);");
+		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::Get(&frame[52], held.payload.Pose.x);");
 		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_Two_out{ { in.a1.Pose.x }, ");
 	}
 
 	[TestMethod]
 	public void TwoMessagesFromOneSenderWithTheSameFieldsAreRefused()
 	{
-		Harness.Fails("a1.At and a1.a_to_b carry the same fields, so no node can tell their frames apart", Harness.Model("telemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n",
+		Harness.Fails("a1.At and a1.a_to_b carry the same fields, so no node can tell their frames apart", Harness.Model("dispatch: [{ telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
 			Harness.Telem("At", "100_000_000", "{ name: Baro.Altitude, type: f32 }"), Harness.Share("a_to_b", "20_000_000", "{ name: Baro.Altitude, type: f32 }")));
 	}
 
 	[TestMethod]
 	public void AFrameFitsADatagram()
 	{
-		Harness.Fails("past the 1472 bytes a datagram carries", Harness.Lone("outputs: [{ name: Big, type: \"f64[200]\" }]\n", "telemetry: [Bt]\n").Append(("net_svc.yaml", Harness.Services)).Append(Harness.Telem("Bt", "100_000_000", "{ name: Big, type: \"f64[200]\" }")).ToArray());
+		Harness.Fails("past the 1472 bytes a datagram carries", Harness.Lone("outputs: [{ name: Big, type: \"f64[200]\" }]\n", "dispatch: [{ telemetry: Bt }]\n").Append(("net_svc.yaml", Harness.Services)).Append(Harness.Telem("Bt", "100_000_000", "{ name: Big, type: \"f64[200]\" }")).ToArray());
 	}
 
 	[TestMethod]

@@ -141,8 +141,10 @@ internal sealed partial class Emitter
 			body.Add(new Line($"{names.Of(receiver, "State")} out_state{{}};"));
 			body.Add(new Line($"{names.Of(receiver, "Inputs")} out{{}};"));
 			body.Add(new Line($"{names.Of(receiver, "Views")} out_views = {{ out_state, out }};"));
+			body.Add(new Line($"{names.Of(receiver, "Inbox")} inbox{{}};"));
 			body.Add(new Line("int failures = 0;"));
-			body.Add(Fail($"{names.Of(receiver, "Receive")}(frame, sizeof(frame), {names.Service(message.Service)}, out_views, {RoundTrips.Arrived}) != {h.Rx("Accepted")}"));
+			body.Add(Fail($"{names.Of(receiver, "Receive")}(frame, sizeof(frame), {names.Service(message.Service)}, inbox, out_views) != {h.Rx("Accepted")}"));
+			body.Add(new Line($"{names.Of(receiver, $"Take{message.From}_{message.Name}")}(inbox, out_views, {RoundTrips.Arrived});"));
 			foreach (Wire field in message.Fields)
 			{
 				//A struct is compared as its own type, since either side may be a struct deriving from it to hold fields beside its members.
@@ -150,7 +152,7 @@ internal sealed partial class Emitter
 				body.Add(Fail($"!{h.Wire(compared, $"out.{sender.Name}.{field.Path}", Wired(field))}"));
 			}
 			string receipt = $"out.{message.Receipt}";
-			body.Add(Fail($"{receipt}.count != 1 || {receipt}.time != {RoundTrips.Arrived} || {receipt}.stamp != {RoundTrips.Sent}"));
+			body.Add(Fail($"{receipt}.count != 1 || {receipt}.time != {RoundTrips.Arrived} || {receipt}.stamp != {RoundTrips.Sent} || !{receipt}.connected"));
 			body.AddRange(Report(h, $"RoundTrip: {message} to {receiver.Name}: "));
 			ns.Add(ns.Function("int", name, Array.Empty<Param>(), body, $"Packs {message} from values unlike every default and checks {receiver.Name} receives each one.", TripDoc));
 		}
@@ -171,8 +173,9 @@ internal sealed partial class Emitter
 				new Line($"{names.Of(node, "State")} state{{}};"),
 				new Line($"{names.Of(node, "Inputs")} in{{}};"),
 				new Line($"{names.Of(node, "Views")} views = {{ state, in }};"),
+				new Line($"{names.Of(node, "Inbox")} inbox{{}};"),
 				new Line("int failures = 0;"),
-				Fail($"{names.Of(node, "Receive")}(frame, sizeof(frame), {names.Service(node.CommandService)}, views, {RoundTrips.Arrived}) != {h.Rx("Accepted")}"),
+				Fail($"{names.Of(node, "Receive")}(frame, sizeof(frame), {names.Service(node.CommandService)}, inbox, views) != {h.Rx("Accepted")}"),
 				Fail($"{Access(command)} != value || in.{Node.CommandReceipt}.valid != 1")
 			};
 			body.AddRange(Report(h, $"RoundTrip: {node.Name}'s {command.Name}: "));

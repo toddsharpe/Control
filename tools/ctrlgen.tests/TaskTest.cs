@@ -7,11 +7,11 @@ namespace Ctrlgen.Tests;
 public class TaskTest
 {
 	//What a lists to run Fast beside it and share with it.
-	private const string Lists = "tasks: [Fast]\nshare_tx: [{ node: Fast, share: a_to_Fast }]\nshare_rx: [{ node: Fast, share: Fast_to_a }]\n";
+	private const string Lists = "tasks: [Fast]\ndispatch: [{ share_rx: { node: Fast, share: Fast_to_a } }, { share_tx: { node: Fast, share: a_to_Fast } }]\n";
 
-	//A task Fast running Tc then the steps given on what a shares with it, sharing Tc's output back and any more shares given, and with any more properties.
+	//A task Fast taking what a shares with it, running the steps given then Tc on it, sharing Tc's output back, then any more steps given, and with any more properties.
 	private static (string, string) Task(string steps = "", string tx = "", string more = "") =>
-		("Fast_task.yaml", $"name: Fast\nperiod: 1_000_000\nshare_rx: [{{ node: a, share: a_to_Fast }}]\nshare_tx: [{{ node: a, share: Fast_to_a }}{tx}]\n{more}dispatch: [{steps}{{ calc: Tc }}]\n");
+		("Fast_task.yaml", $"name: Fast\nperiod: 1_000_000\n{more}dispatch: [{{ share_rx: {{ node: a, share: a_to_Fast }} }}, {steps}{{ calc: Tc }}, {{ share_tx: {{ node: a, share: Fast_to_a }} }}{tx}]\n");
 
 	//A calc reading a's altitude and writing Out.
 	private static readonly (string, string) Tc = ("Tc_calc.yaml", "name: Tc\ninputs: [{ name: Baro.Altitude, type: f32 }]\noutputs: [{ name: Out, type: f32 }]\n");
@@ -66,10 +66,14 @@ public class TaskTest
 
 		//Each side publishes from its share's inputs and takes into its outputs, as a calc reads and writes, never the fields themselves.
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "static void Take(T_links& links, const ::t::a1::Views& views, const Control::nano_t now)");
-		StringAssert.Contains(node, "if (links.Fast_to_a.Take())\n\t\t\t{\n\t\t\t\tconst Control::stamped_t<::t::Message::Fast_to_a::Payload>& slot = links.Fast_to_a.Front();\n\t\t\t\tControl::Copy(views.Fast_Fast_to_a_out.Out, slot.payload.Out);\n\t\t\t\tControl::Taken(slot, views.Fast_Fast_to_a_out.Receipt, now);\n\t\t\t}");
-		StringAssert.Contains(node, "static void Publish(T_links& links, const uint64_t cycle, const Control::nano_t now, const ::t::a1::Views& views)");
-		StringAssert.Contains(node, "Control::stamped_t<::t::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\t\tslot.stamp = now;\n\t\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\t\tlinks.a_to_Fast.Publish();");
+		StringAssert.Contains(node, "void TakeFast_Fast_to_a(T_links& links, const Views& views, const Control::nano_t now)");
+		StringAssert.Contains(node, "if (links.Fast_to_a.Take())\n\t\t{\n\t\t\tconst Control::stamped_t<::t::Message::Fast_to_a::Payload>& slot = links.Fast_to_a.Front();\n\t\t\tControl::Copy(views.Fast_Fast_to_a_out.Out, slot.payload.Out);\n\t\t\tControl::Taken(slot, views.Fast_Fast_to_a_out.Receipt, now);\n\t\t}");
+		StringAssert.Contains(node, "void Publisha_to_Fast(T_links& links, const uint64_t cycle, const Control::nano_t now, const Views& views)");
+		StringAssert.Contains(node, "Control::stamped_t<::t::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\tslot.stamp = now;\n\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\tlinks.a_to_Fast.Publish();");
+
+		//Each takes and publishes where its dispatch lists the share, a's before its calc and after, Fast's around Tc.
+		StringAssert.Contains(node, "::t::a1::TakeFast_Fast_to_a(links, views, now);\n\t\t\t::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::Publisha_to_Fast(links, count, now, views);");
+		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "::t::a1::Fast::Takea1_a_to_Fast(links, views, now);\n\t\t\t::t::a1::Fast::RunTc(views, memory, cycle);\n\t\t\t::t::a1::Fast::PublishFast_to_a(links, count, now, views);");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Copy(slot.payload.Out, views.Fast_to_a_in.Out);");
 		StringAssert.Contains(node, "Control::Expect(views.Fast_Fast_to_a_out.Receipt, now, ::t::Message::Fast_to_a::PERIOD);");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Expect(views.a1_a_to_Fast_out.Receipt, now, ::t::Message::a_to_Fast::PERIOD);");
@@ -86,8 +90,8 @@ public class TaskTest
 		Assert.IsTrue(result.Model.Find("a1").Publishes.Single().Link);
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct a_to_Fast : ::t::Message::a_to_Fast\n\t{\n\t\tstatic constexpr const char* NAME = \"a1.a_to_Fast\";\n\t\tstatic constexpr uint64_t DIVIDER = 1;");
 		StringAssert.Contains(result.Files["t/a1/Fast/Specs.h"], "static constexpr uint64_t DIVIDER = 10;");
-		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "if (cycle % ::t::a1::Fast::Fast_to_a::DIVIDER == ::t::a1::Fast::Fast_to_a::SLOT)");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "static void Publish(T_links& links, const uint64_t cycle,");
+		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "if (cycle % Fast_to_a::DIVIDER == Fast_to_a::SLOT)");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "void Publisha_to_Fast(T_links& links, const uint64_t cycle,");
 
 		Harness.Fails("a1.Fast.Fast_to_a is sent every 1500000 ns, which is not a whole number of a1.Fast's 1000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "1_500_000")));
 		Harness.Fails("a1 takes a1.Fast.Fast_to_a every 2000000 ns, which is not a whole number of a1's 10000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "2_000_000")));
@@ -99,18 +103,18 @@ public class TaskTest
 	public void ATaskRunsBesideOneNodeAndSharesWithItAlone()
 	{
 		Harness.Fails("task 'Fast' runs beside a already; a task runs beside one node", Files(Harness.Nodes(Lists, "tasks: [Fast]\n")[1]));
-		Harness.Fails("'Fast' is a task of a, which shares only with the node it runs beside", Files(Harness.Nodes(Lists, "share_tx: [{ node: Fast, share: b_to_Fast }]\n")[1], Link("b_to_Fast", "{ name: Seen, type: bool }")));
-		Harness.Fails("task Fast's share_tx names 'Fast', but a task shares only with the node it runs beside, which it names by its file's name, a", Files(Task(tx: ", { node: Fast, share: Fast_to_Fast }"), Link("Fast_to_Fast", "{ name: Out, type: f32 }")));
-		Harness.Fails("task Fast's share_tx names 'a1', but a task shares only with the node it runs beside, which it names by its file's name, a", Files(Task(tx: ", { node: a1, share: Fast_to_a1 }"), Link("Fast_to_a1", "{ name: Out, type: f32 }")));
-		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, so it goes to no other node; give a1's to b1 a share of its own", Files(Harness.Nodes(Lists.Replace("share_tx: [{ node: Fast, share: a_to_Fast }]", "share_tx: [{ node: Fast, share: a_to_Fast }, { node: b1, share: a_to_Fast }]"), "share_rx: [{ node: a1, share: a_to_Fast }]\n")));
+		Harness.Fails("'Fast' is a task of a, which shares only with the node it runs beside", Files(Harness.Nodes(Lists, "dispatch: [{ share_tx: { node: Fast, share: b_to_Fast } }]\n")[1], Link("b_to_Fast", "{ name: Seen, type: bool }")));
+		Harness.Fails("task Fast's share_tx names 'Fast', but a task shares only with the node it runs beside, which it names by its file's name, a", Files(Task(tx: ", { share_tx: { node: Fast, share: Fast_to_Fast } }"), Link("Fast_to_Fast", "{ name: Out, type: f32 }")));
+		Harness.Fails("task Fast's share_tx names 'a1', but a task shares only with the node it runs beside, which it names by its file's name, a", Files(Task(tx: ", { share_tx: { node: a1, share: Fast_to_a1 } }"), Link("Fast_to_a1", "{ name: Out, type: f32 }")));
+		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, so it goes to no other node; give a1's to b1 a share of its own", Files(Harness.Nodes(Lists.Replace("{ share_tx: { node: Fast, share: a_to_Fast } }", "{ share_tx: { node: [Fast, b1], share: a_to_Fast } }"), "dispatch: [{ share_rx: { node: a1, share: a_to_Fast } }]\n")));
 		Harness.Fails("task 'Fast' is listed by no node; add it to the tasks of the node it runs beside", Harness.Model(Task(), Tc));
-		Harness.Fails("a lists task 'Fast' twice", Files(Harness.Nodes("tasks: [Fast, Fast]\nshare_tx: [{ node: Fast, share: a_to_Fast }]\nshare_rx: [{ node: Fast, share: Fast_to_a }]\n")[0]));
+		Harness.Fails("a lists task 'Fast' twice", Files(Harness.Nodes("tasks: [Fast, Fast]\ndispatch: [{ share_rx: { node: Fast, share: Fast_to_a } }, { share_tx: { node: Fast, share: a_to_Fast } }]\n")[0]));
 	}
 
 	[TestMethod]
 	public void ATaskComputesAndNothingElse()
 	{
-		Harness.Fails("'telemetry' is not one of a task's properties: name, period, share_tx, share_rx, enums, dispatch", Files(Task(more: "telemetry: [Up]\n")));
+		Harness.Fails("task Fast sends telemetry 'Up', but a task puts nothing on a service; it shares with the node it runs beside alone", Files(Task(tx: ", { telemetry: Up }")));
 		Harness.Fails("machine 'M' traces, printing each cycle, but a1.Fast is a task, which may run in an interrupt where nothing prints; trace it on a node", Files(Task("{ machine: M }, "), ("M_sm.yaml", "name: M\ntrace: true\nstates: [{ name: S }]\n")));
 	}
 

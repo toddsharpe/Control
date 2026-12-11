@@ -28,7 +28,8 @@ Where each mistake is caught:
 | Two senders writing one received field, as two tasks sending their node the same field | ctrlgen |
 | A field renamed or retyped without its readers | ctrlgen, at each wire's line; at a calc's `Run` the C++ compiler |
 | An instance wiring a port its calc lacks, an output to an element, or an input to an element out of range | ctrlgen, with the nearest port's name |
-| A calc reading a field its dispatch writes later in the cycle without `prev`, or `prev` on one written earlier | ctrlgen, as Orion checks `#prev` |
+| A calc reading a field its dispatch writes later in the cycle without `prev`, a copy a later `share_rx` step takes among them, or `prev` on one written earlier | ctrlgen, as Orion checks `#prev` |
+| A `telemetry` or `share_tx` step sending a field, or reading a gate, that a later step writes | ctrlgen, at the step's line |
 | A list input wired to no field | ctrlgen, at the wire's line |
 | A phase naming no calc instance and no flag anything reads | ctrlgen, with the nearest instance's name |
 | A manifest listing a node no file defines, or an override of a calc the node lacks | ctrlgen, with the nearest name |
@@ -40,7 +41,7 @@ Where each mistake is caught:
 | Two names that collide once dots become underscores | ctrlgen |
 | A telemetry, share or commands block on no service the model has, two services on one port, or a unicast service two nodes listen on | ctrlgen |
 | A telemetry or share no node sends, one listed but never defined, or two in one file | ctrlgen |
-| A share entry naming no physical node, a node's name, as `motor`, or a node that does not list it back | ctrlgen, at the entry's line |
+| A share step naming no physical node, a node's name, as `motor`, or a node that does not take it back, or a share sent in two steps | ctrlgen, at the step's line |
 | A field a telemetry or share names that a node sending it lacks, or holds as another type | ctrlgen, at the file's line |
 | A period that is not a whole number of the sender's cycles, or of a receiver's | ctrlgen |
 | A service carrying more bits per second than its `limit` | `ctrlgen --budget`, which the vehicle's build runs once every node has built |

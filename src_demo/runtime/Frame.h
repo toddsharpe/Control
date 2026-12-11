@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/Receipt.h"
 #include "runtime/Time.h"
 #include "runtime/Wire.h"
 #include <array>
@@ -158,19 +159,16 @@ namespace Control
 	}
 
 	/**
-	 * Counts a message's valid frame in: one more received, when it arrived and when it was sent, and connected.
+	 * Holds a message's valid frame, its devices unpacked into the held frame already, until the step taking it: when it was sent, and that one waits, a newer frame standing in an older's place.
 	 *
-	 * @tparam T_receipt The generated receipt, with Count, Time, Stamp and Connected.
+	 * @tparam T The message's devices.
 	 * @param frame The frame.
-	 * @param[in,out] receipt The receipt.
-	 * @param now The time it arrived.
+	 * @param[in,out] held The held frame.
 	 */
-	template <typename T_receipt>
-	inline void Received(const uint8_t* const frame, T_receipt& receipt, const nano_t now)
+	template <typename T>
+	inline void Hold(const uint8_t* const frame, held_t<T>& held)
 	{
-		receipt.count++;
-		receipt.time = now;
-		receipt.stamp = GetStamp(frame);
-		receipt.connected = true;
+		held.stamp = GetStamp(frame);
+		held.waiting = true;
 	}
 }

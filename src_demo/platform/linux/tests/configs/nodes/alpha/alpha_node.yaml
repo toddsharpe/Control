@@ -7,15 +7,6 @@ period: 10_000_000
 isolated: true
 console: true
 commands: alpha_commands
-telemetry:
-  - alpha_telemetry
-  - health
-  - alpha_log
-share_tx:
-  - { node: beta1, share: alpha_to_beta }
-  - { node: ground1, share: alpha_to_ground }
-share_rx:
-  - { node: beta1, share: beta_to_alpha }
 enums:
   - name: Mode
     members:
@@ -23,6 +14,7 @@ enums:
       - Run
       - Halt
 dispatch:
+  - share_rx: { node: beta1, share: beta_to_alpha }
   - machine: seq
   - calc: Descend
     bind:
@@ -42,3 +34,8 @@ dispatch:
     bind:
       Step: 2
       Count: all.pose.tally
+  - telemetry: alpha_telemetry
+  - telemetry: health
+  - telemetry: alpha_log
+  - share_tx: { node: beta1, share: alpha_to_beta }
+  - share_tx: { node: ground1, share: alpha_to_ground }

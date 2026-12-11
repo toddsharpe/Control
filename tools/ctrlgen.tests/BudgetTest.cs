@@ -15,7 +15,7 @@ public class BudgetTest
 	private static readonly (string, string) Share = Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }");
 
 	//Two physical nodes of a, each sending a_to_b on S, which is limited as given.
-	private static (string, string)[] TwoSenders(string limit) => Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }, { node: a2, share: a_to_b }]\n", Services(limit), Share,
+	private static (string, string)[] TwoSenders(string limit) => Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a2, share: a_to_b } }]\n", Services(limit), Share,
 		("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    count: 2\n  - node: b\n"));
 
 	//The budget of a model, from a manifest or from one file, and what it found past a limit.
@@ -42,7 +42,7 @@ public class BudgetTest
 	{
 		(string, string) services = ("net_svc.yaml", "services:\n  - { name: S, address: 239.255.1.1, port: 40000, limit: show }\n  - { name: Telemetry, address: 239.255.1.2, port: 40001, limit: show }\n  - { name: C, address: 239.255.1.3, port: 40002 }\n");
 		(string, string) gated = Harness.Telem("Bt", "100_000_000", "{ name: Seen, type: bool }", more: "gates: [Seen]\n");
-		(string text, _) = Report(Harness.Clean(Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\ntelemetry: [Bt]\n", services, Share, gated)).Model, true);
+		(string text, _) = Report(Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { telemetry: Bt }]\n", services, Share, gated)).Model, true);
 		StringAssert.Contains(text, "  a1.a_to_b  every 20 ms       53 B     50/s   32.4 kbit/s\n");
 		StringAssert.Contains(text, "  b1.Bt      every 100 ms      53 B     10/s    6.5 kbit/s  while Seen\n");
 	}

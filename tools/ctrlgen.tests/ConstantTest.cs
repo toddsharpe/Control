@@ -17,7 +17,7 @@ public class ConstantTest
 
 	//A share from a to b every period the expression gives, with a _const.yaml file's constants.
 	private static (string, string)[] Every(string period, string constants = "") =>
-		Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Constants(constants).Prepend(Harness.Share("a_to_b", period, "{ name: Count, type: u8 }")).ToArray());
+		Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Constants(constants).Prepend(Harness.Share("a_to_b", period, "{ name: Count, type: u8 }")).ToArray());
 
 	[TestMethod]
 	public void AConstantIsNamedByAnyExpressionAndTakesTheTypeOfWhereItIsUsed()

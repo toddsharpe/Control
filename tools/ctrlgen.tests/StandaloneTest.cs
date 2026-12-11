@@ -8,7 +8,7 @@ namespace Ctrlgen.Tests;
 public class StandaloneTest
 {
 	//A model whose a1 sends a telemetry and a share, takes a commands block and runs a machine and a calc, each naming a typedef, a constant or a's enums.
-	private static readonly (string, string)[] Model = Harness.Model("enums: [{ name: Mode, members: [Idle, Run] }]\ncommands: a\ntelemetry: [At]\nshare_tx: [{ node: b1, share: a_to_b }]\ndispatch: [{ machine: Seq }, { calc: P }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n",
+	private static readonly (string, string)[] Model = Harness.Model("enums: [{ name: Mode, members: [Idle, Run] }]\ncommands: a\ndispatch: [{ machine: Seq }, { calc: P }, { telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
 		("units_type.yaml", "types:\n  Meters: f32\n"),
 		("k_const.yaml", "constants:\n  Every: 20_000_000\n"),
 		("Seq_sm.yaml", "name: Seq\nstates: [{ name: Go }]\n"),
@@ -22,12 +22,12 @@ public class StandaloneTest
 
 	//The base model with a1 sending b1 a share of the devices given, and more files.
 	private static (string, string)[] Sharing(string devices, params (string, string)[] more) =>
-		Harness.Model("share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", more.Prepend(Harness.Share("a_to_b", "20_000_000", devices)).ToArray());
+		Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", more.Prepend(Harness.Share("a_to_b", "20_000_000", devices)).ToArray());
 
 	[TestMethod]
 	public void EachDeviceIsTypedSoAFrameIsItsFilesWhicheverNodeSendsIt()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("telemetry: [Health]\n", "telemetry: [Health]\n", Harness.Telem("Health", "100_000_000", "{ name: rx.rejected, type: u32 }")));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: Health }]\n", "dispatch: [{ telemetry: Health }]\n", Harness.Telem("Health", "100_000_000", "{ name: rx.rejected, type: u32 }")));
 		MessageDefinition health = result.Model.MessageDefinitions.Single();
 		Assert.IsTrue(result.Model.Messages.All(i => i.Definition == health));
 		Assert.AreEqual("u32:rx.rejected", health.Schema);
@@ -45,7 +45,7 @@ public class StandaloneTest
 	{
 		Harness.Fails("a_to_b carries 'Count' as a f32, but a1's is a u8", Sharing("{ name: Count, type: f32 }"));
 		Harness.Fails("a_to_b carries 'Baro.Altitude' as a Meters, but a1's is a f32", Sharing("{ name: Baro.Altitude, type: Meters }", ("units_type.yaml", "types:\n  Meters: f32\n")));
-		Harness.Fails("T carries 'Count' as a u8, but b1's is a u16", Harness.Model("telemetry: [T]\n", "telemetry: [T]\ndispatch: [{ calc: K }]\n", ("K_calc.yaml", "name: K\noutputs: [{ name: Count, type: u16 }]\n"), Harness.Telem("T", "100_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("T carries 'Count' as a u8, but b1's is a u16", Harness.Model("dispatch: [{ telemetry: T }]\n", "dispatch: [{ calc: K }, { telemetry: T }]\n", ("K_calc.yaml", "name: K\noutputs: [{ name: Count, type: u16 }]\n"), Harness.Telem("T", "100_000_000", "{ name: Count, type: u8 }")));
 	}
 
 	[TestMethod]
@@ -55,7 +55,7 @@ public class StandaloneTest
 		Harness.Clean(Harness.Model(mode, ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Mode, type: a.Mode }]\n")));
 		Harness.Fails("'Mode' is not a type", Harness.Model(mode, ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Mode, type: Mode }]\n")));
 		Harness.Fails("'a1.Mode': a commands block names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode, ("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Mode, type: a1.Mode }]\n")));
-		Harness.Fails("'a1.Mode': a share names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode + "share_tx: [{ node: b1, share: a_to_b }]\n", "share_rx: [{ node: a1, share: a_to_b }]\n", Harness.Share("a_to_b", "20_000_000", "{ name: Mode, type: a1.Mode }")));
+		Harness.Fails("'a1.Mode': a share names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode + "dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "20_000_000", "{ name: Mode, type: a1.Mode }")));
 		Harness.Fails("'a1.Mode': a calc names a node's enum by its node, as a.Mode, so it stands alone", Harness.Model(mode + "dispatch: [{ calc: P }]\n", ("P_calc.yaml", "name: P\noutputs: [{ name: Mode, type: a1.Mode }]\n")));
 	}
 
@@ -63,9 +63,9 @@ public class StandaloneTest
 	public void AFileThatStandsAloneHasNamesItsHeaderCanHold()
 	{
 		Harness.Fails("device 'Each.Count' starts with Each, which its header names the function walking the devices", Sharing("{ name: Each.Count, type: u8 }"));
-		Harness.Fails("telemetry 'Payload' takes the name its header gives the struct of its devices", Harness.Model("telemetry: [Payload]\n", Harness.Telem("Payload", "20_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("telemetry 'Payload' takes the name its header gives the struct of its devices", Harness.Model("dispatch: [{ telemetry: Payload }]\n", Harness.Telem("Payload", "20_000_000", "{ name: Count, type: u8 }")));
 		Harness.Fails("device 'Receipt.count' starts with Receipt, which its header's Outputs names the receipt a receiver counts it in by", Sharing("{ name: Receipt.count, type: u8 }"));
-		Harness.Fails("telemetry 'Inputs' takes the name its header gives a view of it", Harness.Model("telemetry: [Inputs]\n", Harness.Telem("Inputs", "20_000_000", "{ name: Count, type: u8 }")));
+		Harness.Fails("telemetry 'Inputs' takes the name its header gives a view of it", Harness.Model("dispatch: [{ telemetry: Inputs }]\n", Harness.Telem("Inputs", "20_000_000", "{ name: Count, type: u8 }")));
 		Harness.Fails("a_to_b carries 'Baro' and 'Baro.Altitude', so one is a field and also the group holding the other", Sharing("{ name: Baro.Altitude, type: f32 }, { name: Baro, type: f32 }"));
 		Harness.Fails("commands 'a' list 'Cmd.Go' twice", Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }, { name: Cmd.Go, type: bool }]\n")));
 		Harness.Fails("'Cmd_Go' and 'Cmd.Go' both flatten to Cmd_Go, which names a command's tag", Harness.Model(("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Cmd.Go, type: bool }, { name: Cmd_Go, type: bool }]\n")));

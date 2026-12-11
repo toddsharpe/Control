@@ -17,7 +17,7 @@ public sealed partial class Analyzer
 	//The names every node's generated code already holds, which no message, machine or calc instance's function may take.
 	private static readonly HashSet<string> NodeReserved = new()
 	{
-		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Send", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
+		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Inbox", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
 		"COMMANDS_JSON", "Field", "Command", "Console", "to_str", "Control", "Receiver", "Views"
 	};
 
@@ -43,11 +43,17 @@ public sealed partial class Analyzer
 
 		public List<StepDecl> Dispatch { get; } = new();
 
-		public List<NameRef> Telemetry { get; } = new();
+		//The telemetry its dispatch sends, by name, in its order.
+		public IEnumerable<NameRef> Telemetry => Dispatch.Select(i => i.Telemetry).Where(i => i != null);
 
-		public List<ShareDecl> ShareTx { get; } = new();
+		//The entries of the shares its dispatch sends, one per node each goes to, in its order.
+		public IEnumerable<ShareDecl> ShareTx => Dispatch.Where(i => i.ShareTx != null).SelectMany(i => i.ShareTx);
 
-		public List<ShareDecl> ShareRx { get; } = new();
+		//The shares its dispatch takes, in its order.
+		public IEnumerable<ShareDecl> ShareRx => Dispatch.Select(i => i.ShareRx).Where(i => i != null);
+
+		//Where a step's telemetry or share entry runs in the dispatch.
+		public int Order(object entry) => Dispatch.FindIndex(i => ReferenceEquals(i.Telemetry, entry) || ReferenceEquals(i.ShareRx, entry) || (i.ShareTx != null && i.ShareTx.Any(j => ReferenceEquals(j, entry))));
 
 		//A manifest entry's services, each the service one of the node's frames, or its commands, goes on in place of its file's.
 		public List<ServiceChoice> Services { get; } = new();

@@ -95,25 +95,19 @@ public sealed record InstanceDecl(string Calc, string Name, IReadOnlyList<BindDe
 	public string Called => Name ?? Calc;
 }
 
-//One step of a dispatch: a calc instance, or a machine by name.
-public sealed record StepDecl(InstanceDecl Instance, NameRef Machine);
+//One step of a dispatch: a calc instance, a machine by name, a telemetry it sends by name, a share it sends, an entry per node it goes to, or a share it takes.
+public sealed record StepDecl(InstanceDecl Instance, NameRef Machine, NameRef Telemetry = null, IReadOnlyList<ShareDecl> ShareTx = null, ShareDecl ShareRx = null);
 
-//One share entry: the share by name, and the node on the other end, a physical node's name, as pad1, or between a node and its task the other's file's name.
+//A share step's entry: the share by name, and one node on the other end, a physical node's name, as pad1, or between a node and its task the other's file's name.
 public sealed record ShareDecl(string Share, string Node, Location Location);
 
 //console: true or <Service> in a node's file: the service its console frames go on, null for the one named Telemetry.
 public sealed record ConsoleDecl(string Service, Location Location);
 
-//What a node's file, a task's file and a manifest's entry may each list: a dispatch, telemetry and shares.
+//What a node's file, a task's file and a manifest's entry may each list: a dispatch, the telemetry and shares among its steps.
 public abstract class ListsDecl
 {
 	public List<StepDecl> Dispatch { get; } = new();
-
-	public List<NameRef> Telemetry { get; } = new();
-
-	public List<ShareDecl> ShareTx { get; } = new();
-
-	public List<ShareDecl> ShareRx { get; } = new();
 
 	public Location Location { get; init; }
 
