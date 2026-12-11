@@ -271,26 +271,24 @@ public sealed class Reader
 		return names;
 	}
 
-	//A share step's entries, one per node on the other end: the one it comes from, or each one a share it sends goes to, and the share, which is also a file a load reads.
-	private List<ShareDecl> Shares(YamlNode node, string way)
+	//A share step: the one node on the other end, the one it comes from or goes to, and the share, which is also a file a load reads.
+	private ShareDecl Share(YamlNode node, string way)
 	{
 		string key = way == "to" ? "share_tx" : "share_rx";
 		if (node is YamlScalarNode scalar)
 			Fail(node, $"'{scalar.Value}': a {key} step names the node it goes {way} and the share, as {key}: {{ node: pad1, share: {scalar.Value} }}");
-		Dictionary<string, YamlNode> p = Properties(node, way == "to" ? Shapes.ShareTx : Shapes.Share);
-		YamlNode peers = Need(p, "node", node, $"a {key} step");
+		Dictionary<string, YamlNode> p = Properties(node, Shapes.ShareStep);
+		YamlNode peer = Need(p, "node", node, $"a {key} step");
 		string share = Text(Need(p, "share", node, $"a {key} step"), "a share's name");
 		Refer(Kinds.Share, share, At(node));
-		if (peers is not YamlSequenceNode list)
-			return new List<ShareDecl> { new(share, Text(peers, $"the node a share goes {way}"), At(peers)) };
-		if (way != "to")
-			Fail(peers, $"a share_rx step takes {share} from one node, so it names one; take it from another in a step of its own");
-		if (list.Children.Count == 0)
-			Fail(peers, $"a share_tx step sends {share} to a node at least, so it names one or a list of them");
-		return list.Children.Select(i => new ShareDecl(share, Text(i, $"the node a share goes {way}"), At(i))).ToList();
+		if (peer is YamlSequenceNode)
+			Fail(peer, way == "to"
+				? $"a share_tx step sends {share} to one node, so it names one; send it to another in a step of its own"
+				: $"a share_rx step takes {share} from one node, so it names one; take it from another in a step of its own");
+		return new ShareDecl(share, Text(peer, $"the node a share goes {way}"), At(peer));
 	}
 
-	//One step of a dispatch: machine, a machine the node runs by name; calc, a calc instance with an optional name and bind; telemetry, one the node sends by name; share_tx, a share it sends to the node or nodes on the other end; or share_rx, one it takes from the node on the other end.
+	//One step of a dispatch: machine, a machine the node runs by name; calc, a calc instance with an optional name and bind; telemetry, one the node sends by name; share_tx, a share it sends to the node on the other end; or share_rx, one it takes from the node on the other end.
 	private StepDecl Step(YamlNode item, bool entry)
 	{
 		Dictionary<string, YamlNode> p = Properties(item, Shapes.Step);
@@ -301,9 +299,9 @@ public sealed class Reader
 			if (p.Count > 1)
 				Fail(item, $"a dispatch's step does one thing, so a {kind} step names {kind} alone, not with {string.Join(" and ", p.Keys.Where(i => i != kind))}");
 			if (kind == "share_tx")
-				return new StepDecl(null, null, ShareTx: Shares(value, "to"));
+				return new StepDecl(null, null, ShareTx: Share(value, "to"));
 			if (kind == "share_rx")
-				return new StepDecl(null, null, ShareRx: Shares(value, "from")[0]);
+				return new StepDecl(null, null, ShareRx: Share(value, "from"));
 			NameRef telemetry = new(Text(value, "the telemetry's name"), At(value));
 			Refer(Kinds.Telemetry, telemetry.Name, telemetry.Location);
 			return new StepDecl(null, null, Telemetry: telemetry);
@@ -355,11 +353,11 @@ public sealed class Reader
 	private void Message(YamlNode root, bool telemetry)
 	{
 		string what = telemetry ? "a telemetry" : "a share";
-		Dictionary<string, YamlNode> p = Properties(root, Shapes.Message, what);
+		Dictionary<string, YamlNode> p = Properties(root, telemetry ? Shapes.Telemetry : Shapes.Share, what);
 		string name = Named(Need(p, "name", root, what), "its name");
 		Expr period = Expression(Need(p, "period", root, what), "its period");
 		Expr phase = p.TryGetValue("phase", out YamlNode phaseNode) ? Expression(phaseNode, "its phase") : null;
-		string service = Text(Need(p, "service", root, what), "the service it goes on");
+		string service = telemetry ? Text(Need(p, "service", root, what), "the service it goes on") : null;
 		List<string> gates = p.TryGetValue("gates", out YamlNode gatesNode) ? Items(gatesNode, "its gates").Select(i => Text(i, "a gate, a bool field of its sender")).ToList() : new List<string>();
 		List<DeviceDecl> devices = p.TryGetValue("devices", out YamlNode devicesNode) ? Devices(devicesNode) : new List<DeviceDecl>();
 		Declarations.Messages.Add(new MessageDecl(name, telemetry, period, phase, service, gates, devices, At(root)));

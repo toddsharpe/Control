@@ -132,18 +132,18 @@ they name, may.
 # src_demo/svc/services_svc.yaml
 services:
   - { name: telem_general, address: 239.255.47.2, port: 47201, limit: show }
-  - { name: radio, address: 239.255.47.4, port: 47203, max: 223, limit: 9600 }
   - { name: telem_log, address: 239.255.47.5, port: 47204, limit: show }
-  - { name: share_fc_to_motor, address: 239.255.48.1, port: 47300 }
-  - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
-  - { name: share_motor_to_fc, address: 239.255.48.3, port: 47302 }
-  - { name: share_pyro_to_fc, address: 239.255.48.4, port: 47303 }
+  - { name: fc1_to_motor1, address: 239.255.48.1, port: 47300 }
+  - { name: fc1_to_motor2, address: 239.255.48.2, port: 47301 }
+  - { name: motor1_to_fc1, address: 239.255.48.3, port: 47302 }
+  - { name: motor2_to_fc1, address: 239.255.48.4, port: 47303 }
+  - { name: fc1_to_pad1, address: 239.255.47.4, port: 47203, max: 223, limit: show }
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
-  - { name: shm_fc_to_gnc, shared: true }
-  - { name: shm_gnc_to_fc, shared: true }
-  - { name: shm_fc_to_fc_ctrl, shared: true }
-  - { name: shm_fc_ctrl_to_fc, shared: true }
+  - { name: fc1_to_fc_gnc1, shared: true }
+  - { name: fc_gnc1_to_fc1, shared: true }
+  - { name: fc1_to_fc_ctrl, shared: true }
+  - { name: fc_ctrl_to_fc1, shared: true }
 ```
 
 A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or `shared: true` with neither.
@@ -159,21 +159,25 @@ A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or 
   node to one other, and no telemetry or commands, which a buffer keeping only the newest frame could
   lose. Frames on it are the frames a socket carries, header and all, so a node's code is the same whichever its
   peer is, and moving the peer to another board changes only the service. The demo's fc1 and fc_gnc1 share
-  through two, one each way. A share between a node and its task names one too, as if the task were another node,
+  through two, one each way. A share between a node and its task goes on one too, as if the task were another node,
   though its triple buffer sits in the node's own memory ([Tasks](#tasks)).
 - **`limit`** asks for the service's link budget, which `ctrlgen --budget` and the vehicle's build work out
   ([Generator.md](Generator.md#link-budgets)): `limit: show` reports what it carries each second, and a number,
   `limit: 10000000` for 10 Mbit/s, is the bits per second it carries at most, which a budget past it fails. The demo
-  shows the telemetry and the log, and limits the radio to 9600 bit/s.
+  shows the telemetry, the log and fc1's link to the pad, its radio, whose packet holds 223 bytes.
 
-A telemetry, share or commands block names the `service` it goes on in its file, the same for every node sending or
-taking it; the file naming a service imports the services file declaring it. The demo gives every share a group of its own, so both motors send
-`motor_to_fc` on one, and fc1 tells their frames apart by their senders, and every commanded node a group of its own.
+A telemetry or commands block names the `service` it goes on in its file, the same for every node sending or taking
+it; the file naming a service imports the services file declaring it. A share names none: it goes from its sender to
+each receiver on the service named for the two, `<sender>_to_<receiver>`, a physical node by its name and a task by
+its file's, as `fc1_to_motor1`, `motor1_to_fc1` and `fc1_to_fc_ctrl`, which the model's services must declare. So
+fc1 sends `fc_to_motor` on `fc1_to_motor1` and `fc1_to_motor2`, a frame each, and takes `motor_to_fc` from each
+motor on its own; and every share between two nodes, as fc1's `fc_to_pad` and `fc_radio`, goes on the one service
+between them. The demo gives every commanded node a group of its own.
 
 Each node listens on every service that carries a frame for it: the services of the messages it receives and of its
 commands, each on a socket of its own. A frame is handled by the service it came in on: that service's handler takes
-the commands addressed to the node when it is the node's commands service, and the messages it receives there. A frame on it meant for another node, its own
-echo among them, is ignored and not counted; anything else, a command on another service among them, is counted
+the commands addressed to the node when it is the node's commands service, and the messages it receives there. A frame on it meant for another node, as a
+command addressed to another or a telemetry another sends there, is ignored and not counted; anything else, a command on another service among them, is counted
 in `rx.rejected`.
 
 ## Calcs and nodes
@@ -584,9 +588,9 @@ dispatch:
   ([Platforms.md](Platforms.md)). A task runs beside one node.
 - **A share between them** is one whose steps name each other by their files' names, `{ node: fc_ctrl, ... }` in
   fc's file and `{ node: fc, ... }` in fc_ctrl's, since each physical node runs its own task beside it. It has a
-  `period`, and any `phase` and `gates`, of its own, and names a shared-memory `service`, as one between two nodes
-  of one machine does, `service: shm_fc_to_fc_ctrl`, though its triple buffer is the node's own, in its `Links`, so
-  each physical node of a node keeps its own on the one service. At its sender's `share_tx` step, on each of the
+  `period`, and any `phase` and `gates`, of its own, and goes on the shared-memory service named for the two, as one
+  between two nodes of one machine does, `fc1_to_fc_ctrl` and `fc_ctrl_to_fc1`, though its triple buffer is the
+  node's own, in its `Links`. At its sender's `share_tx` step, on each of the
   sender's cycles it is due, every whole number of them as a frame is, it fills its triple buffer's back slot and
   publishes it whole, so it need not go at the sender's full rate; at its reader's `share_rx` step, each cycle the
   reader runs, it takes the newest slot published, never one half written, and keeps its copies as they were when
@@ -626,24 +630,20 @@ devices:
 # src_demo/imports/fc_to_pyro_share.yaml
 name: fc_to_pyro
 imports:
-  - services_svc
   - fc_node
 period: 20_000_000
-service: share_fc_to_pyro
 devices:
   - { name: flight.current_state, type: fc.flight_State }
 
 # src_demo/imports/fc_radio_share.yaml
 name: fc_radio
 imports:
-  - services_svc
   - rocket_const
   - units_type
   - fc_node
   - pyro_node
 period: TelemetryPeriod
 phase: TelemetryPeriod / 2
-service: radio
 gates:
   - flight.radio.enabled
 devices:
@@ -655,18 +655,19 @@ devices:
 ```
 
 Each telemetry and each share is defined once, in a `_telem.yaml` or `_share.yaml` file of its own, and the two
-take the same properties: its `name`, `period`, an optional `phase`, the `service` it goes on, optional `gates` and
-its `devices`.
+take the same properties, its `name`, `period`, an optional `phase`, optional `gates` and its `devices`, but for the
+`service` a telemetry goes on, which a share has none of.
 - **A telemetry** goes to no node of the model: it goes out on its service for whatever listens outside it, a ground
   station or a log, which reads it by the schema its frame carries, as `tools/decode.py` does. A node that is to
-  hear another takes a share, as the pad takes fc1's `fc_radio` over the radio.
-- **A share** goes from each physical node whose dispatch sends it in a `share_tx` step to exactly the nodes that
-  step names, `{ node: pyro1, share: fc_to_pyro }`, or one frame to several, `{ node: [motor1, motor2], share:
-  fc_to_motor }`, and each of them must take it back in a `share_rx` step of its own naming the sender, one per
-  sender. Nothing is inferred: the name is only a name, though the demo's say their route, `fc_to_pyro`, and a
-  node's name, `motor`, names no physical node, so a third motor is a third name. A step naming no physical node or
-  the node itself, the same node twice, a share sent in two steps, and a step the other side does not take back
-  are each an error.
+  hear another takes a share, as the pad takes fc1's `fc_radio`.
+- **A share** goes from each physical node whose dispatch sends it in a `share_tx` step to the one node that step
+  names, `{ node: pyro1, share: fc_to_pyro }`, on the service named for the two, `fc1_to_pyro1`; a share to two
+  nodes is two steps, `{ node: motor1, share: fc_to_motor }` and `{ node: motor2, share: fc_to_motor }`, a frame
+  each on a service of its own. Each receiver takes it back in a `share_rx` step of its own naming the sender, one
+  per sender. The share's name is only a name, though the demo's say their route, `fc_to_pyro`, and a node's name,
+  `motor`, names no physical node, so a third motor is a third step. A step naming no physical node or the node
+  itself, a list of nodes, the same node twice, a step the other side does not take back, and a route whose service
+  the model lacks are each an error.
 - **The period** is a time in nanoseconds, `20_000_000` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles and
   of each receiving node's, so its rate is a harmonic of each node's, never faster: a 10 Hz node sends or takes one at 10, 5
   or 2 Hz, never 7 or 20. A share between a node and its task goes through a triple buffer on its period ([Tasks](#tasks)).
@@ -717,7 +718,8 @@ dispatch:
   - machine: flight
   - calc: Vehicle
   ...
-  - share_tx: { node: [motor1, motor2], share: fc_to_motor }
+  - share_tx: { node: motor1, share: fc_to_motor }
+  - share_tx: { node: motor2, share: fc_to_motor }
   - share_tx: { node: pyro1, share: fc_to_pyro }
   - share_tx: { node: pad1, share: fc_radio }
   - telemetry: fc_telemetry

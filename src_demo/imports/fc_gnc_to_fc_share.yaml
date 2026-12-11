@@ -1,11 +1,9 @@
 # Navigation and guidance from fc_gnc1 to fc1.
 name: fc_gnc_to_fc
 imports:
-  - services_svc
   - units_type
   - axes_struct
 period: 10_000_000 # 100Hz
-service: shm_gnc_to_fc
 devices:
   - { name: nav.altitude, type: meters }
   - { name: nav.velocity, type: f32 }

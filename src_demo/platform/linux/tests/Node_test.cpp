@@ -26,13 +26,13 @@ void NodeTests()
 	static_assert(Sim::Gcd<10 * Control::MILLISECOND, 20 * Control::MILLISECOND, 100 * Control::MILLISECOND>() == 10 * Control::MILLISECOND);
 
 	/*
-	 * Step 2: Listen on each service carrying a frame for the node: alpha on Links for beta_to_alpha and Commands for its commands, beta on Links, the ground on Telemetry for the shares it takes there.
+	 * Step 2: Listen on each service carrying a frame for the node, each share's named for its sender and receiver: alpha on beta1_to_alpha1 for beta_to_alpha and Commands for its commands, beta on alpha1_to_beta1, the ground on alpha1_to_ground1 and beta1_to_ground1 for the shares it takes.
 	 */
-	static_assert(check::alpha1::LISTENS.size() == 2 && check::alpha1::LISTENS[0] == check::Service::Links && check::alpha1::LISTENS[1] == check::Service::Commands);
-	static_assert(check::beta1::LISTENS.size() == 1 && check::beta1::LISTENS[0] == check::Service::Links);
-	static_assert(check::ground1::LISTENS.size() == 1 && check::ground1::LISTENS[0] == check::Service::Telemetry);
-	static_assert(check::SERVICES[check::Service::Links].IsMulticast() && !check::SERVICES[check::Service::Commands].IsMulticast());
-	static_assert(check::alpha1::alpha_to_beta::SERVICE == check::Service::Links && check::alpha1::Command::cmd_go::SERVICE == check::Service::Commands);
+	static_assert(check::alpha1::LISTENS.size() == 2 && check::alpha1::LISTENS[0] == check::Service::beta1_to_alpha1 && check::alpha1::LISTENS[1] == check::Service::Commands);
+	static_assert(check::beta1::LISTENS.size() == 1 && check::beta1::LISTENS[0] == check::Service::alpha1_to_beta1);
+	static_assert(check::ground1::LISTENS.size() == 2 && check::ground1::LISTENS[0] == check::Service::alpha1_to_ground1 && check::ground1::LISTENS[1] == check::Service::beta1_to_ground1);
+	static_assert(check::SERVICES[check::Service::alpha1_to_beta1].IsMulticast() && !check::SERVICES[check::Service::Commands].IsMulticast());
+	static_assert(check::alpha1::Command::cmd_go::SERVICE == check::Service::Commands);
 
 	/*
 	 * Step 3: Run the three nodes on one bus for a second, beta on the links its doubler would share, which this test leaves out, and an operator setting alpha's Go a fifth of the way in, who hears the telemetry on Telemetry as a tool outside the model would.
@@ -136,7 +136,7 @@ void NodeTests()
 	uint8_t frame[check::alpha1::alpha_to_beta::SIZE];
 	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0, 0);
 	frame[Control::HASH_OFFSET] ^= 0xff;
-	operator_port.Send(check::Service::Links, frame, sizeof(frame));
+	operator_port.Send(check::Service::alpha1_to_beta1, frame, sizeof(frame));
 	beta.Cycle(Control::SECOND);
 	AssertEqual(beta.Inputs().rx.rejected, 1u);
 	AssertEqual(beta.Inputs().alpha1.all.u32, 106u);
@@ -144,20 +144,14 @@ void NodeTests()
 	Assert(!beta.Inputs().rx.alpha1.alpha_to_beta.connected);
 
 	/*
-	 * Step 9: Leave a frame the model sends to someone else on a shared service, a node's own echo among them, without counting it, and count one on a service the node does not listen on.
+	 * Step 9: Count a frame on a service the node does not listen on, as alpha1_to_beta1 is to the ground.
 	 */
 	frame[Control::HASH_OFFSET] ^= 0xff;
-	check::alpha1::State echo_state{};
-	check::alpha1::Inputs echo{};
-	const check::alpha1::Views echo_views{ echo_state, echo };
-	check::alpha1::Inbox echo_inbox{};
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Links, echo_inbox, echo_views) == Control::rx_e::Ignored);
-	AssertEqual(echo.rx.rejected, 0u);
 	check::ground1::State elsewhere_state{};
 	check::ground1::Inputs elsewhere{};
 	const check::ground1::Views elsewhere_views{ elsewhere_state, elsewhere };
 	check::ground1::Inbox elsewhere_inbox{};
-	Assert(check::ground1::Receive(frame, sizeof(frame), check::Service::Links, elsewhere_inbox, elsewhere_views) == Control::rx_e::Rejected);
+	Assert(check::ground1::Receive(frame, sizeof(frame), check::Service::alpha1_to_beta1, elsewhere_inbox, elsewhere_views) == Control::rx_e::Rejected);
 	AssertEqual(elsewhere.rx.rejected, 1u);
 
 	/*

@@ -1,9 +1,7 @@
 # The flight's phase, from fc1 to the pyro board.
 name: fc_to_pyro
 imports:
-  - services_svc
   - fc_node
 period: 20_000_000 # 50Hz
-service: share_fc_to_pyro
 devices:
   - { name: flight.current_state, type: fc.flight_State }

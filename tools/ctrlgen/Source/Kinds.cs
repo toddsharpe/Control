@@ -23,8 +23,8 @@ public static class Kinds
 	public static readonly FileKind Struct = new("struct", "struct", true, Shapes.Struct);
 	public static readonly FileKind Node = new("node", "node", true, Shapes.Node);
 	public static readonly FileKind Task = new("task", "task", true, Shapes.Task);
-	public static readonly FileKind Telemetry = new("telem", "telemetry", false, Shapes.Message);
-	public static readonly FileKind Share = new("share", "share", false, Shapes.Message);
+	public static readonly FileKind Telemetry = new("telem", "telemetry", false, Shapes.Telemetry);
+	public static readonly FileKind Share = new("share", "share", false, Shapes.Share);
 	public static readonly FileKind Devices = new("devices", "device list", false, Shapes.DeviceList);
 	public static readonly FileKind Commands = new("cmd", "commands", false, Shapes.Commands);
 	public static readonly FileKind Machine = new("sm", "machine", false, Shapes.Machine);

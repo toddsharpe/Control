@@ -177,7 +177,7 @@ public sealed partial class Analyzer
 		return (long)phase;
 	}
 
-	//Makes a message for each telemetry and share step of a node's dispatch, each sending its definition's devices from the node's own fields at its step, a share to every node its step names; then has each receiver take it at its share_rx step, and works out the copies and receipts each receiver keeps.
+	//Makes a message for each telemetry step of a node's dispatch, sent from the node's own fields on its file's service, and one for each share its share_tx steps send, a route to the one node each step names on the service named for the two; then has each receiver take it at its share_rx step, and works out the copies and receipts each receiver keeps.
 	private void Messages()
 	{
 		Routes();
@@ -188,34 +188,48 @@ public sealed partial class Analyzer
 			if (node == null)
 				continue;
 
-			foreach (StepDecl step in w.Dispatch.Where(i => i.Telemetry != null || i.ShareTx != null))
+			foreach (NameRef step in w.Telemetry)
 			{
-				if (w.Task && step.Telemetry != null)
+				if (w.Task)
 				{
-					_d.Error(step.Telemetry.Location, $"task {w.Definition.Name} sends telemetry '{step.Telemetry.Name}', but a task puts nothing on a service; it shares with the node it runs beside alone");
+					_d.Error(step.Location, $"task {w.Definition.Name} sends telemetry '{step.Name}', but a task puts nothing on a service; it shares with the node it runs beside alone");
 					continue;
 				}
-				string name = step.Telemetry?.Name ?? step.ShareTx[0].Share;
-				Location location = step.Telemetry?.Location ?? step.ShareTx[0].Location;
-				List<Node> peers = step.ShareTx == null ? null : Peers(node, step.ShareTx, "share_tx");
-				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == name && i.Telemetry == (peers == null));
+				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == step.Name && i.Telemetry);
 				if (definition == null)
 					continue;
-
 				listed.Add(definition.Name);
-				if (node.MessageSteps.Any(i => i.Sends && i.Name == name))
+				if (node.MessageSteps.Any(i => i.Sends && i.Name == step.Name))
 				{
-					_d.Error(location, peers == null
-						? $"{node.Name} sends telemetry '{name}' in two steps; one step sends it"
-						: $"{node.Name} sends share '{name}' in two steps; one step sends it to every node it goes to, as {{ node: [{string.Join(", ", w.ShareTx.Where(i => i.Share == name).Select(i => i.Node).Distinct())}], share: {name} }}");
+					_d.Error(step.Location, $"{node.Name} sends telemetry '{step.Name}' in two steps; one step sends it");
 					continue;
 				}
 
-				Message message = definition.Link ? Link(definition, node, peers, location) : Sent(definition, node, peers);
+				Message message = Sent(definition, node);
 				if (message == null)
 					continue;
+				node.MessageSteps.Add(new MessageStep { Message = message, Route = message.Routes[0], Sends = true, Order = w.Order(step), Location = step.Location });
+				node.Sends.Add(message);
+				_model.Messages.Add(message);
+			}
 
-				node.MessageSteps.Add(new MessageStep { Message = message, Sends = true, Order = w.Order(step.Telemetry ?? (object)step.ShareTx[0]), Location = location });
+			foreach (IGrouping<string, ShareDecl> entries in w.ShareTx.GroupBy(i => i.Share))
+			{
+				List<(ShareDecl Entry, Node Peer)> peers = Peers(node, entries, "share_tx");
+				MessageDefinition definition = _model.MessageDefinitions.FirstOrDefault(i => i.Name == entries.Key && !i.Telemetry);
+				if (definition == null)
+					continue;
+				listed.Add(definition.Name);
+
+				Message message = definition.Link ? Link(definition, node, peers) : Routed(definition, node, peers);
+				if (message == null)
+					continue;
+				foreach ((ShareDecl entry, Node peer) in peers)
+				{
+					Route route = message.Routes.FirstOrDefault(i => i.Receiver == peer);
+					if (route != null)
+						node.MessageSteps.Add(new MessageStep { Message = message, Route = route, Sends = true, Order = w.Order(entry), Location = entry.Location });
+				}
 				if (message.Link)
 				{
 					node.Publishes.Add(message);
@@ -367,21 +381,21 @@ public sealed partial class Analyzer
 		return null;
 	}
 
-	//The nodes a node's entries for one share name, each once, every one of them listing the share back from it.
-	private List<Node> Peers(Node node, IEnumerable<ShareDecl> entries, string list)
+	//The nodes a node's entries for one share name, each once with its entry, every one of them listing the share back from it.
+	private List<(ShareDecl Entry, Node Peer)> Peers(Node node, IEnumerable<ShareDecl> entries, string list)
 	{
-		List<Node> peers = new();
+		List<(ShareDecl Entry, Node Peer)> peers = new();
 		foreach (ShareDecl entry in entries)
 		{
 			Node peer = Peer(node, entry, list);
 			if (peer == null)
 				continue;
-			if (peers.Contains(peer))
+			if (peers.Any(i => i.Peer == peer))
 			{
 				_d.Error(entry.Location, $"{node.Name}'s {list} names {{ node: {entry.Node}, share: {entry.Share} }} twice");
 				continue;
 			}
-			peers.Add(peer);
+			peers.Add((entry, peer));
 			if (!ListsBack(peer, list == "share_tx" ? "share_rx" : "share_tx", entry.Share, node))
 				_d.Error(entry.Location, list == "share_tx"
 					? $"{node.Name} sends '{entry.Share}' to {peer.Name}, whose dispatch has no share_rx: {{ node: {NameFrom(peer, node)}, share: {entry.Share} }}"
@@ -400,45 +414,64 @@ public sealed partial class Analyzer
 	//What a node's entries call another: its file's name between a node and its task, else its physical node's name.
 	private static string NameFrom(Node node, Node other) => other.Host == node || node.Host == other ? other.Definition.Name : other.Name;
 
-	//A share between a node and one of its tasks as its sender puts it in a triple buffer on its schedule, for the one node its entry names, on the shared-memory service its file names.
-	private Message Link(MessageDefinition m, Node sender, List<Node> peers, Location listed)
+	//The service a share goes on from one node to another, named for the two, <sender>_to_<receiver>, a task by its file's name; null after saying the model has none.
+	private Service RouteService(MessageDefinition m, Node sender, Node receiver, Location location)
 	{
-		Service service = FindService(m.Service, m.Location, m.Name);
+		string name = $"{sender.Callsign}_to_{receiver.Callsign}";
+		Service service = _model.Services.FirstOrDefault(i => i.Name == name);
 		if (service == null)
-			return null;
-		if (!service.Shared)
+			_d.Error(location, $"share '{m.Name}' goes from {sender.Name} to {receiver.Name} on the service named for the two, '{name}', which the model has not; add it to a _svc.yaml file");
+		return service;
+	}
+
+	//A share between a node and one of its tasks as its sender puts it in a triple buffer on its schedule, for the one node its entry names, on the shared-memory service named for the two.
+	private Message Link(MessageDefinition m, Node sender, List<(ShareDecl Entry, Node Peer)> peers)
+	{
+		(ShareDecl Entry, Node Peer) other = peers.FirstOrDefault(i => i.Peer.Host != sender && sender.Host != i.Peer);
+		if (other.Peer != null)
 		{
-			_d.Error(m.Location, $"share '{m.Name}' goes between a node and its task through a triple buffer, but '{service.Name}' is a socket; name a shared-memory service, one with shared: true");
-			return null;
-		}
-		Node other = peers.FirstOrDefault(i => i.Host != sender && sender.Host != i);
-		if (other != null)
-		{
-			_d.Error(listed, $"share '{m.Name}' goes between a node and its task through a triple buffer, so it goes to no other node; give {sender.Name}'s to {other.Name} a share of its own");
+			_d.Error(other.Entry.Location, $"share '{m.Name}' goes between a node and its task through a triple buffer, so it goes to no other node; give {sender.Name}'s to {other.Peer.Name} a share of its own");
 			return null;
 		}
 		if (peers.Count != 1)
 			return null;
-		return Scheduled(m, sender, peers) ? new Message { Definition = m, Sender = sender, Receivers = new List<Node> { peers[0] }, Service = service } : null;
+		Service service = RouteService(m, sender, peers[0].Peer, peers[0].Entry.Location);
+		if (service == null)
+			return null;
+		if (!service.Shared)
+		{
+			_d.Error(peers[0].Entry.Location, $"share '{m.Name}' goes between a node and its task through a triple buffer, but its service, '{service.Name}', is a socket; declare it shared: true");
+			return null;
+		}
+		return Scheduled(m, sender, new List<Node> { peers[0].Peer }) ? new Message { Definition = m, Sender = sender, Routes = { new Route(peers[0].Peer, service) } } : null;
 	}
 
-	//A telemetry or share as the node listing it sends it in a frame, on the service its file names, a share to the peers its entries name.
-	private Message Sent(MessageDefinition m, Node sender, List<Node> peers)
+	//A telemetry as the node listing it sends it in a frame on its file's service, to whatever outside the model listens, so no node takes it.
+	private Message Sent(MessageDefinition m, Node sender)
 	{
 		Service service = FindService(m.Service, m.Location, m.Name);
 		if (service == null)
 			return null;
+		return Scheduled(m, sender, new List<Node>()) ? new Message { Definition = m, Sender = sender, Routes = { new Route(null, service) } } : null;
+	}
 
-		//Telemetry goes to whatever outside the model listens, so no node takes it; a share goes to the peers that list it.
-		List<Node> receivers = new();
-		if (!m.Telemetry)
+	//A share as the node sends it in a frame to each peer its share_tx steps name, each on the service named for the two.
+	private Message Routed(MessageDefinition m, Node sender, List<(ShareDecl Entry, Node Peer)> peers)
+	{
+		Message message = new() { Definition = m, Sender = sender };
+		foreach ((ShareDecl entry, Node peer) in peers)
 		{
-			if (peers.Count == 0)
-				return null;
-			receivers.AddRange(peers);
+			Service service = RouteService(m, sender, peer, entry.Location);
+			if (service == null)
+				continue;
+			if (service.Max > 0 && m.FrameSize > service.Max)
+			{
+				_d.Error(entry.Location, $"{m.Name} is a {m.FrameSize}-byte frame, past the {service.Max} bytes '{service.Name}' carries");
+				continue;
+			}
+			message.Routes.Add(new Route(peer, service));
 		}
-
-		return Scheduled(m, sender, receivers) ? new Message { Definition = m, Sender = sender, Receivers = receivers, Service = service } : null;
+		return message.Routes.Count > 0 && Scheduled(m, sender, message.Receivers.ToList()) ? message : null;
 	}
 
 	//Checks a telemetry or share goes every whole number of its sender's cycles, at a phase that is one too, and every whole number of each receiver's, so its rate is a harmonic of every node's it passes between, none faster.
@@ -585,12 +618,12 @@ public sealed partial class Analyzer
 		return field;
 	}
 
-	//A frame says only its sender and its schema's hash, so no two of a sender's frames may carry the same devices.
+	//A frame says only its sender and its schema's hash, so no two of a sender's frames on one service may carry the same devices.
 	private void DistinctFrames()
 	{
-		foreach (IGrouping<string, Message> group in _model.Messages.GroupBy(i => $"{i.Sender.Name}:{Convert.ToHexString(i.Hash)}"))
+		foreach (IGrouping<string, Message> group in _model.Messages.SelectMany(m => m.Routes.Select(r => (Message: m, r.Service)).Distinct()).GroupBy(i => $"{i.Service.Name}:{i.Message.Sender.Name}:{Convert.ToHexString(i.Message.Hash)}", i => i.Message))
 		{
-			List<Message> same = group.ToList();
+			List<Message> same = group.Distinct().ToList();
 			if (same.Count > 1)
 				_d.Error(same[1].Location, $"{same[0]} and {same[1]} carry the same fields, so no node can tell their frames apart");
 		}
@@ -601,17 +634,11 @@ public sealed partial class Analyzer
 	{
 		foreach (Service service in _model.Services.Where(i => i.Shared))
 		{
-			List<Message> carried = _model.Messages.Where(i => i.Service == service).ToList();
+			List<Message> carried = _model.Messages.Concat(_model.Links).Where(i => i.Routes.Any(r => r.Service == service)).ToList();
 			foreach (Message message in carried.Where(i => i.Telemetry))
 				_d.Error(message.Location, $"telemetry '{message.Name}' goes on '{service.Name}', shared memory between two nodes of one machine; telemetry goes out on a socket, to whatever outside the model listens");
-			foreach (Message message in carried.Where(i => !i.Telemetry && i.Receivers.Count != 1))
-				_d.Error(message.Location, $"'{service.Name}' is shared memory, a triple buffer with one reader, but {message} goes to {string.Join(" and ", message.Receivers.Select(i => i.Name))}; give each receiver a share of its own, on a service of its own");
-
-			//A share between a node and its task is a triple buffer in the node's own memory, so each physical node of one file keeps its own on the service.
-			List<Message> links = _model.Links.Where(i => i.Service == service).ToList();
-			List<Message> clash = carried.Count > 0 ? carried.Concat(links).Take(2).ToList() : links.GroupBy(i => i.Sender.Host ?? i.Sender).Select(i => i.ToList()).FirstOrDefault(i => i.Count > 1) ?? new List<Message>();
-			if (clash.Count > 1)
-				_d.Error(service.Location, $"'{service.Name}' is shared memory, a triple buffer with one writer and one reader, but carries both {clash[0]} and {clash[1]}; give each a service of its own");
+			if (carried.Count > 1)
+				_d.Error(service.Location, $"'{service.Name}' is shared memory, a triple buffer with one writer and one reader, but carries both {carried[0]} and {carried[1]}; shared memory carries one share each way between two nodes");
 			foreach (Node node in _model.Nodes.Where(i => i.CommandService == service))
 				_d.Error(service.Location, $"{node.Name}'s commands go on '{service.Name}', shared memory, which keeps only the newest frame, so one could be lost; commands go on a socket");
 		}

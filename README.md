@@ -59,9 +59,9 @@ imports what declares the names it uses.
 # svc/services_svc.yaml
 services:
   - { name: telem_general, address: 239.255.47.2, port: 47201, limit: show }   # report its link budget
-  - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
+  - { name: fc1_to_pyro1, address: 239.255.48.5, port: 47304 }   # every share from fc1 to pyro1, named for the two
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
-  - { name: shm_gnc_to_fc, shared: true }   # shared memory between two nodes on one machine, as a dual-core part's
+  - { name: fc_gnc1_to_fc1, shared: true }   # shared memory between two nodes on one machine, as a dual-core part's
 
 # calc/Pid_calc.yaml: a recipe, its ports by its own names, which any node may instance
 name: Pid
@@ -138,35 +138,29 @@ devices:
   - { name: gnc.gimbal.pitch, type: f32 }
   - { name: pyro1.seq.current_state, type: pyro.seq_State }
 
-# nodes/fc/share/fc_to_fc_ctrl_share.yaml: from fc to its task fc_ctrl, on shared memory as if fc_ctrl were another node, so through a triple buffer, every 10 ms
+# nodes/fc/share/fc_to_fc_ctrl_share.yaml: from fc to its task fc_ctrl, on fc1_to_fc_ctrl, shared memory as if fc_ctrl were another node, so through a triple buffer, every 10 ms
 name: fc_to_fc_ctrl
 imports:
-  - services_svc
   - axes_struct
 period: 10_000_000
-service: shm_fc_to_fc_ctrl
 devices:
   - { name: flight.enabled.Guide, type: bool }
   - { name: fc_gnc1.nav.angle, type: axes }
 
-# imports/fc_gnc_to_fc_share.yaml: from fc_gnc to fc, two cores of one machine, through shared memory
+# imports/fc_gnc_to_fc_share.yaml: from fc_gnc to fc, two cores of one machine, through shared memory, fc_gnc1_to_fc1
 name: fc_gnc_to_fc
 imports:
-  - services_svc
   - axes_struct
 period: 10_000_000
-service: shm_gnc_to_fc
 devices:
   - { name: nav.angle, type: axes }
   - { name: gnc.target, type: axes }
 
-# imports/fc_to_pyro_share.yaml: every 20 ms, from fc to pyro as its name says
+# imports/fc_to_pyro_share.yaml: every 20 ms, from fc to pyro as its name says, on the service named for the two, fc1_to_pyro1
 name: fc_to_pyro
 imports:
-  - services_svc
   - fc_node
 period: 20_000_000
-service: share_fc_to_pyro
 devices:
   - { name: flight.current_state, type: fc.flight_State }
 
@@ -324,13 +318,13 @@ inline void Packfc_telemetry(uint8_t (&frame)[fc_telemetry::SIZE], const ::demo:
 }
 
 template <Control::Transport T_transport>
-void Send(T_transport& transport, const uint64_t cycle, const Control::nano_t now, const Views& views)
+void Sendfc_telemetry(T_transport& transport, const size_t service, const uint64_t cycle, const Control::nano_t now, const Views& views)
 {
 	if (cycle % fc_telemetry::DIVIDER == fc_telemetry::SLOT)
 	{
 		uint8_t frame[fc_telemetry::SIZE];
 		Packfc_telemetry(frame, views.fc_telemetry_in, now, cycle / fc_telemetry::DIVIDER);
-		transport.Send(fc_telemetry::SERVICE, frame, sizeof(frame));
+		transport.Send(service, frame, sizeof(frame));
 	}
 	...
 }

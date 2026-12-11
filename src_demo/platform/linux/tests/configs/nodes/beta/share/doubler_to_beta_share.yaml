@@ -1,8 +1,5 @@
 # The doubled total, from doubler to beta.
 name: doubler_to_beta
-imports:
-  - services_svc
 period: 20_000_000 # 50Hz
-service: shm_doubler_to_beta
 devices:
   - { name: doubled, type: u32 }

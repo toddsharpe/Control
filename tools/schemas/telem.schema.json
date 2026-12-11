@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "ctrlgen telemetry file, <name>_telem.yaml",
   "type": "object",
-  "description": "a telemetry or share",
+  "description": "a telemetry",
   "properties": {
     "name": {
       "type": "string",
@@ -26,7 +26,7 @@
     },
     "service": {
       "type": "string",
-      "description": "The service it goes on; a share between a node and its task goes on a shared-memory one, a triple buffer."
+      "description": "The service it goes on."
     },
     "gates": {
       "type": "array",

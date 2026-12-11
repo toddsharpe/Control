@@ -1,14 +1,12 @@
 # The flight's state and position, radioed from fc1 to the pad.
 name: fc_radio
 imports:
-  - services_svc
   - rocket_const
   - units_type
   - fc_node
   - pyro_node
 period: TelemetryPeriod # 10Hz
 phase: TelemetryPeriod / 2
-service: radio
 gates:
   - flight.radio.enabled
 devices:

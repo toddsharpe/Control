@@ -150,6 +150,9 @@ public sealed class Node
 	//The folder the node's generated files go in: its name, and a task's its task's name in its host's, as fc1/fc_ctrl.
 	public string Path => Host == null ? Name : $"{Host.Name}/{Definition.Name}";
 
+	//What another node's entries call it, and a share's service names it by: a physical node its own name, a task its file's, as fc_ctrl.
+	public string Callsign => Host == null ? Name : Definition.Name;
+
 	//A physical node's place in name order, which a transport addresses it by.
 	public int Index { get; set; }
 
@@ -365,6 +368,9 @@ public sealed class MessageStep : IStep
 	//Whether the step sends the message, rather than takes it.
 	public bool Sends { get; init; }
 
+	//The way a step sending it sends it: to the one node it names, or a telemetry's to none.
+	public Route Route { get; init; }
+
 	public string Name => Message.Name;
 
 	public int Order { get; init; }
@@ -454,7 +460,7 @@ public sealed class MessageDefinition
 	//The sender's bool fields it goes only while all are true, by name, which each sender resolves.
 	public IReadOnlyList<string> Gates { get; init; }
 
-	//The service it goes on, by name.
+	//The service a telemetry goes on, by name, or null for a share, which goes to each receiver on the service named for its sender and that receiver.
 	public string Service { get; init; }
 
 	public Location Location { get; init; }
@@ -540,7 +546,13 @@ public sealed class Message
 
 	public Node Sender { get; init; }
 
-	public List<Node> Receivers { get; init; }
+	//Where it goes and on what: a share to each node its sender's share_tx steps name, each on the service named for the two; a telemetry to no node, on its file's service.
+	public List<Route> Routes { get; init; } = new();
+
+	public IReadOnlyList<Node> Receivers => Routes.Where(i => i.Receiver != null).Select(i => i.Receiver).ToList();
+
+	//The service it goes to a receiver on.
+	public Service ServiceTo(Node receiver) => Routes.First(i => i.Receiver == receiver).Service;
 
 	//The time between sends, in nanoseconds, a whole number of the sender's cycles.
 	public long Period => Definition.Period;
@@ -549,8 +561,6 @@ public sealed class Message
 
 	//Whether it goes between a node and one of its tasks through a triple buffer in the node's memory, which its shared-memory service names.
 	public bool Link => Definition.Link;
-
-	public Service Service { get; init; }
 
 	public Location Location => Definition.Location;
 
@@ -577,7 +587,7 @@ public sealed class Message
 	public string FullName => $"{Sender.Name}.{Name}";
 
 	//What a receiver calls the sender: a physical node by its own name, a task as the entries name it, as fc_ctrl.
-	public string From => Sender.Host == null ? Sender.Name : Sender.Definition.Name;
+	public string From => Sender.Callsign;
 
 	//Where each receiver counts it in: one more received, when it arrived and when it was sent, and whether the one due by this cycle came.
 	public string Receipt => $"rx.{From}.{Name}";
@@ -589,6 +599,9 @@ public sealed class Message
 
 	public override string ToString() => FullName;
 }
+
+//One way a message goes: to a node, or to none for a telemetry, on a service.
+public sealed record Route(Node Receiver, Service Service);
 
 //A command a commands block defines: its name and type, the value it starts at, and the CRC-32 of its name, which a command frame carries in its place.
 public sealed record Command(string Name, DataType Type, Value Default, uint Hash, Location Location)

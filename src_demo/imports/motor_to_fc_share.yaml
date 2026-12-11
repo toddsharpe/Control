@@ -1,10 +1,8 @@
 # Each motor's state, position, current and health, to fc1.
 name: motor_to_fc
 imports:
-  - services_svc
   - motor_node
 period: 10_000_000 # 100Hz
-service: share_motor_to_fc
 devices:
   - { name: drive.current_state, type: motor.drive_State }
   - { name: axis.position, type: f32 }

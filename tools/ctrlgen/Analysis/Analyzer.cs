@@ -44,13 +44,13 @@ public sealed partial class Analyzer
 		public IEnumerable<NameRef> Telemetry => Dispatch.Select(i => i.Telemetry).Where(i => i != null);
 
 		//The entries of the shares its dispatch sends, one per node each goes to, in its order.
-		public IEnumerable<ShareDecl> ShareTx => Dispatch.Where(i => i.ShareTx != null).SelectMany(i => i.ShareTx);
+		public IEnumerable<ShareDecl> ShareTx => Dispatch.Select(i => i.ShareTx).Where(i => i != null);
 
 		//The shares its dispatch takes, in its order.
 		public IEnumerable<ShareDecl> ShareRx => Dispatch.Select(i => i.ShareRx).Where(i => i != null);
 
 		//Where a step's telemetry or share entry runs in the dispatch.
-		public int Order(object entry) => Dispatch.FindIndex(i => ReferenceEquals(i.Telemetry, entry) || ReferenceEquals(i.ShareRx, entry) || (i.ShareTx != null && i.ShareTx.Any(j => ReferenceEquals(j, entry))));
+		public int Order(object entry) => Dispatch.FindIndex(i => ReferenceEquals(i.Telemetry, entry) || ReferenceEquals(i.ShareRx, entry) || ReferenceEquals(i.ShareTx, entry));
 
 	}
 

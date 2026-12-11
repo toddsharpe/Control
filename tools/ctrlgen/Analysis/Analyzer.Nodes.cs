@@ -172,14 +172,14 @@ public sealed partial class Analyzer
 	{
 		foreach (Node node in _model.Nodes)
 		{
-			IEnumerable<Service> carrying = node.Receives.Select(i => i.Service).Append(node.CommandService).Where(i => i != null);
+			IEnumerable<Service> carrying = node.Receives.Select(i => i.ServiceTo(node)).Append(node.CommandService).Where(i => i != null);
 			node.Listens.AddRange(carrying.Distinct().OrderBy(i => i.Index));
-			node.SendsOn.AddRange(node.Sends.Select(i => i.Service).Distinct().OrderBy(i => i.Index));
+			node.SendsOn.AddRange(node.Sends.SelectMany(i => i.Routes).Select(i => i.Service).Distinct().OrderBy(i => i.Index));
 		}
 
 		foreach (Service service in _model.Services)
 		{
-			IEnumerable<int> frames = _model.Messages.Where(i => i.Service == service).Select(i => i.FrameSize);
+			IEnumerable<int> frames = _model.Messages.Where(i => i.Routes.Any(r => r.Service == service)).Select(i => i.FrameSize);
 			if (_model.Nodes.Any(i => i.CommandService == service))
 				frames = frames.Append(Frame.CommandSize);
 			service.Longest = frames.DefaultIfEmpty(0).Max();
@@ -206,8 +206,8 @@ public sealed partial class Analyzer
 					CarriesCommands = _model.Nodes.Any(i => i.CommandService == service),
 					TakesCommands = service == node.CommandService && node.Commands.Count > 0
 				};
-				handler.Taken.AddRange(node.Receives.Where(i => i.Service == service));
-				handler.Left.AddRange(_model.Messages.Where(i => i.Service == service && !node.Receives.Contains(i)));
+				handler.Taken.AddRange(node.Receives.Where(i => i.ServiceTo(node) == service));
+				handler.Left.AddRange(_model.Messages.Where(i => i.Routes.Any(r => r.Service == service) && !handler.Taken.Contains(i)));
 				node.Handlers.Add(handler);
 			}
 		}

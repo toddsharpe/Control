@@ -1,9 +1,6 @@
 # Beta's total and alpha's ramp, from beta to doubler.
 name: beta_to_doubler
-imports:
-  - services_svc
 period: 20_000_000 # 50Hz
-service: shm_beta_to_doubler
 devices:
   - { name: total, type: u32 }
   - { name: alpha1.ramp, type: "u16[4]" }

@@ -70,8 +70,8 @@ public class DeliveryTest
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "The Log frame a1 sends to whatever outside the model listens on Flash, every 100000000 ns.");
 		Assert.IsFalse(result.Files["t/model.json"].Contains("\"sink\""));
 
-		//A share may go on the service a telemetry goes on, and a lone node may send one.
-		Harness.Clean(Harness.Model("dispatch: [{ telemetry: Log }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Telem("Log", "100_000_000", "{ name: Count, type: u8 }", "Flash"), Harness.Share("a_to_b", "100_000_000", "{ name: Baro.Altitude, type: f32 }", "Flash"), Flash));
+		//A telemetry may go on the service a share goes on, and a lone node may send one.
+		Harness.Clean(Harness.Model("dispatch: [{ telemetry: Log }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Telem("Log", "100_000_000", "{ name: Count, type: u8 }", "a1_to_b1"), Harness.Share("a_to_b", "100_000_000", "{ name: Baro.Altitude, type: f32 }")));
 		Harness.Clean(Harness.Lone("outputs: [{ name: X, type: u8 }]\n", "dispatch: [{ telemetry: Log }]\n").Append(Flash).Append(Harness.Telem("Log", "100_000_000", "{ name: X, type: u8 }", "Flash")).ToArray());
 		Harness.Fails("'sink' is not one of a service's properties", Harness.Model(("s_svc.yaml", "services: [{ name: Log, address: 239.255.1.9, port: 40009, sink: true }]\n")));
 		Harness.Fails("'ground' is not one of a node's properties", Harness.Model("ground: true\n"));
@@ -80,14 +80,15 @@ public class DeliveryTest
 	[TestMethod]
 	public void AServicesLimitHoldsEveryFrameOnIt()
 	{
-		const string small = "services: [{ name: Small, address: 239.255.1.9, port: 40009, max: 56 }]\n";
-		(string Name, string Text) share = Harness.Share("a_to_b", "20_000_000", "{ name: Baro.Altitude, type: f32 }, { name: Count, type: u8 }", "Small");
-		Harness.Fails("a_to_b is a 57-byte frame, past the 56 bytes 'Small' carries", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", share, ("s_svc.yaml", small)));
-		Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", share, ("s_svc.yaml", small.Replace("56", "57"))));
+		const string devices = "{ name: Baro.Altitude, type: f32 }, { name: Count, type: u8 }";
+		(string, string) share = Harness.Share("a_to_b", "20_000_000", devices);
+		Harness.Fails("a_to_b is a 57-byte frame, past the 56 bytes 'a1_to_b1' carries", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", share, ("net_svc.yaml", Harness.ServicesWith("a1_to_b1", "address: 239.255.2.1, port: 41001, max: 56"))));
+		Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", share, ("net_svc.yaml", Harness.ServicesWith("a1_to_b1", "address: 239.255.2.1, port: 41001, max: 57"))));
 		Harness.Fails("a frame of 40 bytes at most: a service's frames hold the 52-byte header", ("s_svc.yaml", "services: [{ name: Tiny, address: 239.255.1.9, port: 40009, max: 40 }]\n"));
 
-		(_, Diagnostics alone) = Harness.Render(share.Name, ("s_svc.yaml", small), share);
-		Assert.IsTrue(alone.Errors.Any(i => i.Message == "a_to_b is a 57-byte frame, past the 56 bytes 'Small' carries"), string.Join("\n", alone.Errors));
+		(string Name, string Text) big = Harness.Telem("Big", "20_000_000", devices, "Small");
+		(_, Diagnostics alone) = Harness.Render(big.Name, ("s_svc.yaml", "services: [{ name: Small, address: 239.255.1.9, port: 40009, max: 56 }]\n"), big);
+		Assert.IsTrue(alone.Errors.Any(i => i.Message == "Big is a 57-byte frame, past the 56 bytes 'Small' carries"), string.Join("\n", alone.Errors));
 	}
 
 	[TestMethod]

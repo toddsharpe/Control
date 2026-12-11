@@ -122,12 +122,8 @@ public static class Shapes
 		P("name", Name, "The enum's name.", true),
 		P("members", Names, "Its members, in ordinal order."));
 
-	public static readonly Shape Share = new("a share step",
-		P("node", Name, "The node it comes from: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
-		P("share", Name, "The share, by name.", true));
-
-	public static readonly Shape ShareTx = new("a share step",
-		P("node", new ChoiceForm(Name, Names), "The node it goes to, or a list of them for one frame to several: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
+	public static readonly Shape ShareStep = new("a share step",
+		P("node", Name, "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl.", true),
 		P("share", Name, "The share, by name.", true));
 
 	public static readonly Shape Step = new("a dispatch's step",
@@ -136,8 +132,8 @@ public static class Shapes
 		P("name", Name, "The instance's name, needed to instance a calc twice."),
 		P("bind", new MapForm(Any), "Each port wired to a field, a list input to a list of them, and each param set to a value."),
 		P("telemetry", Name, "A telemetry the node sends here on the cycles it is due, by name."),
-		P("share_tx", new ShapeForm(ShareTx), "A share the node sends here on the cycles it is due, to the node or nodes on the other end."),
-		P("share_rx", new ShapeForm(Share), "A share the node takes here, the newest of what came from the node on the other end since it last took one."));
+		P("share_tx", new ShapeForm(ShareStep), "A share the node sends here on the cycles it is due, to the node on the other end, on the service named for the two, <sender>_to_<receiver>."),
+		P("share_rx", new ShapeForm(ShareStep), "A share the node takes here, the newest of what came from the node on the other end since it last took one."));
 
 	public static readonly Shape ManifestNode = new("a manifest's node",
 		P("node", Name, "The node the physical node is, by name.", true),
@@ -188,11 +184,18 @@ public static class Shapes
 		P("name", Name, "Its name.", true),
 		P("devices", Devices, "The fields it carries, in frame order, which go wherever a telemetry, share or list includes it.", true));
 
-	public static readonly Shape Message = new("a telemetry or share",
+	public static readonly Shape Telemetry = new("a telemetry",
 		P("name", Name, "Its name.", true),
 		P("period", Expression, "How often it goes, in nanoseconds, as 20_000_000.", true),
 		P("phase", Expression, "How far into each period it goes, in nanoseconds."),
-		P("service", Name, "The service it goes on; a share between a node and its task goes on a shared-memory one, a triple buffer.", true),
+		P("service", Name, "The service it goes on.", true),
+		P("gates", Names, "Bool fields of the sender it goes only while all are true."),
+		P("devices", Devices, "The fields it carries, in frame order, a device list's going where it is included."));
+
+	public static readonly Shape Share = new("a share",
+		P("name", Name, "Its name.", true),
+		P("period", Expression, "How often it goes, in nanoseconds, as 20_000_000.", true),
+		P("phase", Expression, "How far into each period it goes, in nanoseconds."),
 		P("gates", Names, "Bool fields of the sender it goes only while all are true."),
 		P("devices", Devices, "The fields it carries, in frame order, a device list's going where it is included."));
 

@@ -20,7 +20,7 @@ public class ListTest
 		("All_calc.yaml", all),
 		("Health_calc.yaml", "name: Health\noutputs:\n  - { name: Ok, type: bool }\n  - { name: Level, type: u8 }\n"),
 		Harness.Share("m_to_f", "100_000_000", share),
-		("net_svc.yaml", Harness.Services)
+		("net_svc.yaml", Harness.Services + string.Concat(Enumerable.Range(1, motors).Select(i => $"  - {{ name: m{i}_to_f1, address: 239.255.2.1, port: {42000 + i} }}\n")))
 	};
 
 	[TestMethod]
@@ -65,7 +65,7 @@ public class ListTest
 			("All_calc.yaml", All),
 			("Health_calc.yaml", "name: Health\noutputs: [{ name: Ok, type: bool }]\n"),
 			Harness.Share("m_to_m", "100_000_000", "{ name: Ok, type: bool }"),
-			("net_svc.yaml", Harness.Services)
+			("net_svc.yaml", Harness.Services + Harness.Routes(42000, "m1", "m2"))
 		};
 		GeneratorResult result = Harness.Clean(files);
 		StringAssert.Contains(result.Files["t/m1/Calcs.h"], "list_All_Flags{ &state.Ok, &in.m2.Ok },");

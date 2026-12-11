@@ -1,9 +1,6 @@
 # Whether fc1 is ready for launch and armed, to the pad.
 name: fc_to_pad
-imports:
-  - services_svc
 period: 100_000_000 # 10Hz
-service: share_fc_to_pad
 devices:
   - { name: flight.ready_for_launch, type: bool }
   - { name: flight.armed, type: bool }
