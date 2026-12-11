@@ -203,7 +203,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 
 | File | Holds |
 |---|---|
-| `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes. Also a table of each one's fields, and a tag per field |
+| `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes, and a tag per field |
+| `Fields.h` | `STATE_FIELDS` and `INPUT_FIELDS`, a table of each record's fields by name, type and offset, of `sim/Field.h`'s rows, which only a simulation and the tests walk, so no node's own code includes it |
 | `Specs.h` | the node's index, header name, `LISTENS` and `SENDS`, the services it puts a frame on, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its phase in cycles), service and `SPEC`, a spec per share it publishes for its tasks, adding its name, `DIVIDER` and `SLOT`, a tag per command, deriving from its commands block's and adding its service and the node's name, and with a console a `Console` tag naming its service |
 | `Messages.h` | a `static_assert` per type it packs, `Pack<Message>` per message it sends, from the message's `Inputs`; `Send`, which sends each message in its slot while its gates hold, reading both through the message's view in `Views`, then a console frame; `Unpack<Message>` per message it takes, into the message's `Outputs`, counting it in; `Receive_<Service>` per service the node listens on, which takes the messages, each into its sender's view in `Views`, and commands, and shows the consoles that come to it there; `Receive`, which hands a frame to the handler of the service it came in on, counting what nothing in the model sends through `Receiver_out`; and `ReceiveCommand`, which takes a command through the block's `Outputs` and counts it in, valid or not |
 | `Machines.h` | a struct per machine, as a calc's header is: its `Inputs`, what its triggers compare, its `Outputs`, its state, pending command, tick, entry time, phase, block flags and outputs by its own names, and `Run` on them |
@@ -213,7 +214,7 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 | `Links.h` | when it runs tasks, `Links`, a template over the platform's triple buffer holding one per share between it and its tasks, each a `Control::stamped_t` of the share's `Payload` and when it was published |
 
 And per task beside a physical node, in `<node>/<Task>/` and the namespace `<Namespace>::<Node>::<Task>`, as
-`demo/fc1/fc_ctrl/`: its own `State.h`, `Machines.h` and `Calcs.h`, as a node's, `Specs.h`, a spec per share it
+`demo/fc1/fc_ctrl/`: its own `State.h`, `Fields.h`, `Machines.h` and `Calcs.h`, as a node's, `Specs.h`, a spec per share it
 publishes for its node, with its `DIVIDER` and `SLOT`, and `Task.h`, `Task`, which
 `Control::Task` runs: its types, period and rate, `Init`, `Take`, `Expect`, `Run` and `Publish`.
 
@@ -255,7 +256,7 @@ And per telemetry and share, `message/<Name>.h`, in the namespace `<Namespace>::
 And per commands block, `command/<Name>.h`, in the namespace `<Namespace>::Command::<Name>`: a tag per command,
 its `type`, `NAME` and `HASH`.
 
-And per model: `Services.h` (an index per service and the `SERVICES` table, which says which are shared memory and how long each one's longest frame is), `Model.h` (every node, `NODE_COUNT`, `NODE_NAMES`, and `Nodes`, every node as one type), `RoundTrip.h`, `model.json`, and a `.dot`
+And per model: `Services.h` (an index per service and the `SERVICES` table, which says which are shared memory and how long each one's longest frame is), `Model.h` (every node, `NODE_COUNT` and `NODE_NAMES`), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).
 
 `RoundTrip.h` holds a check per message and receiver and per command. Each packs values unlike every default,

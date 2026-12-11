@@ -9,20 +9,18 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 |---|---|
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
-| `cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
+| `Cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
 | `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received`, which counts a valid frame in |
 | `Receipt.h` | `Expect`, which clears a receipt's `connected` once its message's period has passed since the last frame or slot it counted in |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Console.h` | the console frame, `PackConsole`, `IsConsole` and `SendConsole`, which sends what the platform's console took |
-| `Field.h` | `field_t`, which the field tables are made of, an enum field's naming its ordinal through `OrdinalName` and the enum's `to_str`, and `Format`, which prints a field by its table entry |
 | `Print.h` | `Print` and `PrintText`, which a machine's trace uses, a struct as `{a,b}` |
 | `Platform.h` | what a platform defines: `Init`, `Write`, `ReadConsole`, which gives what the console took since last asked or nothing where it is a terminal, `GetTime`, `SleepUntil`, `SpinUntil`, which waits without yielding the core, and `Stopping` |
 | `Service.h` | `service_t`, a service's name, address and port, whether it is shared memory and its longest frame, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
 | `Split.h` | `Split`, a `Transport` that sends each frame through one of two links as its service says, shared memory or sockets, and takes frames from both |
 | `Node.h` | the `Runner` concept, and `Node<T_node, T_transport, T_links>`, which runs a generated node on a link and, when it runs tasks, their links, starting its calc instances' `Init`s when it is made; and `NoLinks`, the links of a node running none |
-| `NodeList.h` | `NodeList`, a model's nodes as one type, which code generic over every node can walk |
 | `TripleBuffer.h` | the `TripleBuffer` concept, which each platform's triple buffer meets, `Copy`, which copies a field into or out of a slot, an array element by element, `stamped_t`, a share's slot, its devices and when they were published, and `Taken`, which counts a slot in |
 | `Task.h` | `Task<t_task, T_links>`, which runs a generated task a cycle at a time on its node's links, and `TaskList`, a node's tasks as one type, which a platform's `main` walks |
 | `Run.h` | `Pace`: one node or task on the platform's clock from a start until the platform stops it, each cycle at its wakeup quantized to the period, spinning until it for an isolated node and sleeping for any other, skipping the periods an overrun ran into, and telling a node how long each cycle took; and `Run`, which starts the platform and paces one node from now |
@@ -54,6 +52,8 @@ simulated time, so a run repeats exactly. Nothing a node runs on a board include
 |---|---|
 | `Bus.h` | `Bus`, every node's inbox in one process: a frame sent to a service lands in each inbox subscribed to it, and each `Bus::Port` is a `Transport` |
 | `Sim.h` | `Simulate`, which cycles nodes on simulated time, each on its period, and `Gcd`, which finds the step from their periods |
+| `Main.cpp` | `main` for a simulation: it runs the program header's `Simulate` for the seconds given, or for its `SIM_DURATION` |
+| `Field.h`, `Field.cpp` | `field_t`, the rows of the tables ctrlgen writes in each node's `Fields.h`, an enum field's naming its ordinal through `OrdinalName` and the enum's `to_str`, and `Format`, which prints a field by its row, as the flight's end does |
 
 `Simulate(duration, tick, nodes...)` takes its nodes as a pack. It finds the step from their periods when it
 compiles, and cycles them in the order given.

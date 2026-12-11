@@ -51,6 +51,7 @@ internal sealed partial class Emitter
 		foreach (Node node in model.Nodes)
 		{
 			headers.Add(e.State(node));
+			headers.Add(e.Fields(node));
 			headers.Add(e.Specs(node));
 			headers.Add(e.Messages(node));
 			headers.Add(e.Machines(node));
@@ -62,6 +63,7 @@ internal sealed partial class Emitter
 			foreach (Node task in node.Tasks)
 			{
 				headers.Add(e.State(task));
+				headers.Add(e.Fields(task));
 				headers.Add(e.Specs(task));
 				headers.Add(e.Machines(task));
 				headers.Add(e.Calcs(task));

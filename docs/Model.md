@@ -539,7 +539,7 @@ many of it the vehicle has.
   reported at that line, once for all its physical nodes unless it names the one it is about. A node in no
   manifest is an error.
 - **An exe per physical node:** ctrlgen writes each a `<namespace>/<node>/Program.h` naming it as the program's
-  node. The demo's Makefile reads the vehicle's nodes from `model.json` and compiles each one's `NodeMain.cpp` naming that
+  node. The demo's Makefile reads the vehicle's nodes from `model.json` and compiles `platform/linux/Main.cpp` for each, naming that
   header, so a build builds an exe per physical node the manifest lists, each knowing which it is when it compiles.
 
 ## Tasks
@@ -778,7 +778,7 @@ A node whose file says `console: true` sends what its console is written, a mach
   `console: false`, or none, sends nothing.
 - **Each cycle** the node's text since the last cycle goes as one 1423-byte frame, and a cycle with none sends none.
 - **The platform decides** what its console keeps: Linux's writes to the terminal, and keeps a copy for frames only
-  in a node's own exe, which `NodeMain` asks for when the node has a console. A whole flight in one process keeps
+  in a node's own exe, whose `main` asks for it when the node has a console. A whole flight in one process keeps
   none, so its transcript is the terminal's alone.
 
 ## Isolated nodes

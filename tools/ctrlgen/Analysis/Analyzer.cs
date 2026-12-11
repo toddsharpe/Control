@@ -28,7 +28,7 @@ public sealed partial class Analyzer
 	private static readonly HashSet<string> MachineReserved = new() { "current_state", "previous_state", "state_entry_time", "current_phase", "enabled", "tick", "pending" };
 
 	//The names the model's own generated code holds, which no enum, typedef or struct of the model's may take.
-	private static readonly HashSet<string> ModelReserved = new() { "to_str", "NODE_COUNT", "NODE_NAMES", "Nodes", "SERVICES", "RoundTrip", "Service", "Calc", "Message", "Command" };
+	private static readonly HashSet<string> ModelReserved = new() { "to_str", "NODE_COUNT", "NODE_NAMES", "SERVICES", "RoundTrip", "Service", "Calc", "Message", "Command" };
 
 	//A physical node, or a task beside one, as if its file were written out for it alone: its node's dispatch with its manifest entry's overrides and additions, and everything it sends and receives.
 	private sealed class Written
