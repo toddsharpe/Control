@@ -54,8 +54,8 @@ namespace Control
 		/**
 		 * Whether the node runs tasks beside it, so takes from and publishes to their triple buffers each cycle.
 		 */
-		static constexpr bool HOSTS = T_node::HOSTS;
-		static_assert(HOSTS != std::same_as<T_links, NoLinks>, "a node running tasks shares with them through its Links, and one running none through none");
+		static constexpr bool HAS_TASKS = T_node::HAS_TASKS;
+		static_assert(HAS_TASKS != std::same_as<T_links, NoLinks>, "a node running tasks shares with them through its Links, and one running none through none");
 
 		/**
 		 * The time between cycles, which the loop running the node schedules it by.
