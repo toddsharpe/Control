@@ -1,4 +1,4 @@
-# Two multicast services, a unicast one, which only alpha listens on, a log's, whose frames hold 100 bytes at most, and shared memory each way between beta and its doubler task.
+# Every service the test model's frames travel on.
 services:
   - { name: Links, address: 239.255.48.1, port: 47210 }
   - { name: Telemetry, address: 239.255.48.2, port: 47211 }

@@ -12,7 +12,7 @@ imports:
   - rocket_const
   - fc_node
   - pyro_node
-period: TelemetryPeriod
+period: TelemetryPeriod # 10Hz
 service: telem_general
 devices:
   - { name: seq.current_state, type: pyro.seq_State }
@@ -47,7 +47,7 @@ services:
 
 ```yaml
 # src_demo/nodes/pyro/pyro_node.yaml
-period: 20_000_000
+period: 20_000_000 # 50Hz
 dispatch:
   # …
   - telemetry: pyro_telemetry

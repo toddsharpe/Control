@@ -1,4 +1,4 @@
-# What the flight computer radios the pad once it is armed: the flight's state and where it is, in a radio packet's 223 bytes, half a period after its telemetry; the pad checks it is heard on every cycle of the count.
+# The flight's state and position, radioed from fc1 to the pad.
 name: fc_radio
 imports:
   - services_svc
@@ -6,7 +6,7 @@ imports:
   - units_type
   - fc_node
   - pyro_node
-period: TelemetryPeriod
+period: TelemetryPeriod # 10Hz
 phase: TelemetryPeriod / 2
 service: radio
 gates:

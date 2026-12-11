@@ -1,4 +1,4 @@
-# What the pyro board's hardware is driven to each cycle, which the board's own Write takes: the arming relay and the igniter's switch.
+# What the pyro board's hardware is driven to.
 name: board_outputs
 members:
   - { name: arm, type: bool }

@@ -1,4 +1,4 @@
-# Orion's lander supervisor, with phases and a trace: every feature a machine has, in one.
+# A machine using every feature a machine has.
 name: seq
 imports:
   - pair_struct

@@ -1,4 +1,4 @@
-# Apogee: navigation's climb turns negative.
+# Apogee: the climb turns negative.
 name: ApogeeDetect
 inputs:
   - { name: nav.velocity, type: f32 }

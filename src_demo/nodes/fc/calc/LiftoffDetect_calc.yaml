@@ -1,4 +1,4 @@
-# Liftoff: the accelerometer feels more than one and a half g.
+# Liftoff: over one and a half g.
 name: LiftoffDetect
 inputs:
   - { name: imu.accel, type: "f32[3]" }

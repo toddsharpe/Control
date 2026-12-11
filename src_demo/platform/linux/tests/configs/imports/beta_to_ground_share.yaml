@@ -1,9 +1,9 @@
-# What beta heard from alpha, forwarded on to ground1: alpha's machine state as beta holds it.
+# Alpha's machine state as beta holds it, to ground1.
 name: beta_to_ground
 imports:
   - services_svc
   - alpha_node
-period: 100_000_000
+period: 100_000_000 # 10Hz
 service: Telemetry
 devices:
   - { name: alpha1.seq.current_state, type: alpha.seq_State }

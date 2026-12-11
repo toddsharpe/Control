@@ -1,4 +1,4 @@
-# What the flight computer reports, ten times a second, to whatever listens outside the model.
+# The flight computer's telemetry.
 name: fc_telemetry
 imports:
   - services_svc
@@ -8,7 +8,7 @@ imports:
   - fc_node
   - motor_node
   - pyro_node
-period: TelemetryPeriod
+period: TelemetryPeriod # 10Hz
 service: telem_general
 devices:
   - { name: flight.current_state, type: fc.flight_State }

@@ -1,4 +1,4 @@
-# Adds up the counts it reads, as many as each instance wires to it.
+# Adds up the counts it reads.
 name: Sum
 inputs:
   - { name: Counts, type: "u32[]" }

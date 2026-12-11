@@ -1,9 +1,10 @@
+# Beta's telemetry.
 name: beta_telemetry
 imports:
   - services_svc
   - alpha_node
   - beta_node
-period: 100_000_000
+period: 100_000_000 # 10Hz
 service: Telemetry
 devices:
   - include: receipts

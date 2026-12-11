@@ -1,4 +1,4 @@
-# Navigation: altitude and climb from the barometer, pitch and yaw from the gyros, and the highest altitude so far.
+# Navigation from the barometer and gyros.
 name: Nav
 imports:
   - units_type

@@ -1,8 +1,8 @@
-# The pad's word to fc1, every cycle of its own: armed, counting down, light the engine, or a countdown aborted.
+# The pad's countdown state, to fc1.
 name: pad_to_fc
 imports:
   - services_svc
-period: 100_000_000
+period: 100_000_000 # 10Hz
 service: share_pad_to_fc
 devices:
   - { name: launch.armed, type: bool }

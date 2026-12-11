@@ -1,3 +1,4 @@
+# Alpha's telemetry.
 name: alpha_telemetry
 imports:
   - services_svc
@@ -5,7 +6,7 @@ imports:
   - pair_struct
   - pose_struct
   - alpha_node
-period: 100_000_000
+period: 100_000_000 # 10Hz
 service: Telemetry
 devices:
   - include: receipts

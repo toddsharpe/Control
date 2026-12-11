@@ -1,4 +1,4 @@
-# Copies how many alpha_to_beta frames beta1 has taken, and notes once any has.
+# Notes how many alpha_to_beta frames beta1 has taken.
 name: Notice
 imports:
   - units_type

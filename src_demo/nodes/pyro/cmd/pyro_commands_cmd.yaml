@@ -1,4 +1,4 @@
-# What the operator can set on the pyro board.
+# The operator's commands to the pyro board.
 name: pyro_commands
 imports:
   - services_svc

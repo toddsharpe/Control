@@ -1,11 +1,11 @@
-# What each motor controller reports, ten times a second, to whatever listens outside the model.
+# A motor controller's telemetry.
 name: motor_telemetry
 imports:
   - services_svc
   - rocket_const
   - fc_node
   - motor_node
-period: TelemetryPeriod
+period: TelemetryPeriod # 10Hz
 service: telem_general
 devices:
   - { name: drive.current_state, type: motor.drive_State }

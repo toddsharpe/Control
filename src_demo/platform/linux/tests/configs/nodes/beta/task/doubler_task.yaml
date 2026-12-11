@@ -1,10 +1,12 @@
-# Doubles what beta1 adds up, four times for each of beta1's cycles, beside it.
+# Beta's task, which doubles its total.
 name: doubler
-period: 5_000_000
+period: 5_000_000 # 200Hz
 dispatch:
+  # beta -> doubler
   - share_rx: { node: beta, share: beta_to_doubler }
   - calc: Double
     bind:
       Total: total
       Doubled: doubled
+  # doubler -> beta
   - share_tx: { node: beta, share: doubler_to_beta }

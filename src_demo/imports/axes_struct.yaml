@@ -1,4 +1,4 @@
-# A pitch and a yaw: navigation's angles and rates and guidance's targets are each one.
+# A pitch and a yaw.
 name: axes
 members:
   - { name: pitch, type: f32 }

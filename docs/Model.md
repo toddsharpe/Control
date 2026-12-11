@@ -138,12 +138,12 @@ services:
   - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
   - { name: share_motor_to_fc, address: 239.255.48.3, port: 47302 }
   - { name: share_pyro_to_fc, address: 239.255.48.4, port: 47303 }
+  - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
+  - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
   - { name: shm_fc_to_gnc, shared: true }
   - { name: shm_gnc_to_fc, shared: true }
   - { name: shm_fc_to_fc_ctrl, shared: true }
   - { name: shm_fc_ctrl_to_fc, shared: true }
-  - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
-  - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
 ```
 
 A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or `shared: true` with neither.

@@ -1,4 +1,4 @@
-# Reads the board's hardware into the node's fields through the board's own Read; a node runs it first, so each calc after it sees this cycle's reading.
+# Reads the pyro board's hardware.
 name: BoardRead
 imports:
   - board_inputs_struct

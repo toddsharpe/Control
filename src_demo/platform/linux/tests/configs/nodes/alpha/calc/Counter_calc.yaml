@@ -1,4 +1,4 @@
-# Counts the cycles it runs, Step at a time, each instance keeping its own count, and notes what its Init was started with, a struct and an array among its params.
+# Counts its cycles, Step at a time.
 name: Counter
 imports:
   - pair_struct

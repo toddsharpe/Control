@@ -1,13 +1,14 @@
-# The pad: its launch machine counts down and tells the flight computer to light the engine, checking on every cycle of the count that it hears fc1 on its link and on its radio.
+# The launch pad, which counts down and lights the engine.
 name: pad
 imports:
   - rocket_const
-period: 100_000_000
+period: 100_000_000 # 10Hz
 commands: pad_commands
 dispatch:
+  # fc1 -> pad
   - share_rx: { node: fc1, share: fc_to_pad }
+  # fc1 -> pad
   - share_rx: { node: fc1, share: fc_radio }
-  # fc1's link and its radio, each heard within the last second or not, which the countdown checks every cycle.
   - calc: Fresh
     name: FcLink
     bind:
@@ -23,4 +24,5 @@ dispatch:
       Time: rx.fc1.fc_radio.time
       Fresh: comms.radio
   - machine: launch
+  # pad -> fc1
   - share_tx: { node: fc1, share: pad_to_fc }
