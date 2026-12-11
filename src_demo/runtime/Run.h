@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/Board.h"
 #include "runtime/Node.h"
 #include "runtime/Platform.h"
 #include "runtime/Time.h"
@@ -8,7 +9,13 @@
 namespace Control
 {
 	/**
-	 * Runs a node or task at its period on the platform's clock from a start until the platform asks it to stop or the duration passes: each cycle runs at its wakeup quantized to the period, so every runner on a host shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late; an isolated node spins until each cycle is due and any other runner sleeps; a node is told how long each cycle took from its wakeup, and a thread a platform gives a task runs one.
+	 * A runner that is a node, which runs on its board, rather than a task beside one: only a node says whether it has tasks.
+	 */
+	template <typename T>
+	concept OnBoard = requires { T::HAS_TASKS; };
+
+	/**
+	 * Runs a node or task at its period on the platform's clock from a start until the platform asks it to stop or the duration passes: each cycle runs at its wakeup quantized to the period, so every runner on a host shares one grid, and a cycle that overruns skips the periods it ran into rather than running them late; a node's board readies before each of its cycles and finishes after; an isolated node spins until each cycle is due and any other runner sleeps; a node is told how long each cycle took from its wakeup, and a thread a platform gives a task runs one.
 	 *
 	 * @param runner The node or task.
 	 * @param start When to wake first, its first cycle running at the period that falls in.
@@ -36,7 +43,11 @@ namespace Control
 			if (duration > 0 && now - start >= duration)
 				break;
 
+			if constexpr (OnBoard<T_runner>)
+				Board::PreCycle();
 			runner.Cycle(now);
+			if constexpr (OnBoard<T_runner>)
+				Board::PostCycle();
 			if constexpr (requires { runner.Took(woke); })
 				runner.Took(Platform::GetTime() - woke);
 			next = now + T_runner::PERIOD;
