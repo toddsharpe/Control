@@ -69,11 +69,11 @@ endif
 $(OUT)/budget/%.txt: $(GEN)/demo.stamp
 	$(SCRIPTS)/budget.sh $(abspath $(MANIFEST))
 
-# Sources: the portable runtime and the Linux platform beneath every program, then each program's own.
-BASE := $(wildcard runtime/*.cpp) $(addprefix platform/linux/,Platform.cpp Udp.cpp Shared.cpp)
+# Sources: the Linux platform beneath every program, the portable runtime being headers alone, then each program's own, the simulation's in sim/.
+BASE := $(addprefix platform/linux/,Platform.cpp Udp.cpp Shared.cpp)
 CALCS := $(wildcard calc/*.cpp nodes/*/calc/*.cpp platform/linux/boards/pyro/*.cpp)
-DEMO := $(BASE) $(CALCS) $(wildcard sim/*.cpp) platform/linux/Main.cpp
-TESTS := $(BASE) $(wildcard platform/linux/tests/*.cpp platform/linux/tests/configs/nodes/*/calc/*.cpp) calc/Fresh.cpp
+DEMO := $(BASE) $(CALCS) $(wildcard sim/*.cpp)
+TESTS := $(BASE) $(wildcard platform/linux/tests/*.cpp platform/linux/tests/configs/nodes/*/calc/*.cpp) calc/Fresh.cpp sim/Field.cpp
 NODE := $(BASE) $(CALCS)
 
 objects = $(patsubst %.cpp,$(OBJ)/$(1)/%.o,$(2))
@@ -81,13 +81,13 @@ DEMO_OBJS := $(call objects,Demo,$(DEMO))
 TESTS_OBJS := $(call objects,Tests,$(TESTS))
 NODE_OBJS := $(call objects,$(VEHICLE),$(NODE))
 NODE_EXES := $(foreach node,$(NODES),$(EXE)/$(VEHICLE)/$(node)/$(node))
-VEHICLE_OBJS := $(DEMO_OBJS) $(NODE_OBJS) $(NODES:%=$(OBJ)/$(VEHICLE)/%/NodeMain.o)
+VEHICLE_OBJS := $(DEMO_OBJS) $(NODE_OBJS) $(NODES:%=$(OBJ)/$(VEHICLE)/%/Main.o)
 OBJS := $(VEHICLE_OBJS) $(TESTS_OBJS)
 
 # Each node's exe shares every calc and the pyro board, which the linker drops where the node runs none of it, and names its own program.
 $(OBJ)/Demo/%.o: DEFINES = -DCONTROL_PROGRAM=\"sim/Program.h\"
 $(OBJ)/$(VEHICLE)/%.o: CXXFLAGS += -ffunction-sections -fdata-sections
-$(OBJ)/$(VEHICLE)/%/NodeMain.o: DEFINES = -DCONTROL_PROGRAM=\"$(NAMESPACE)/$*/Program.h\"
+$(OBJ)/$(VEHICLE)/%/Main.o: DEFINES = -DCONTROL_PROGRAM=\"$(NAMESPACE)/$*/Program.h\"
 
 all: $(NODE_EXES)
 
@@ -99,7 +99,7 @@ $(EXE)/Tests/Tests: $(TESTS_OBJS)
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $^ -o $@ -lz
 
-$(NODE_EXES): $(NODE_OBJS) $(OBJ)/$(VEHICLE)/$$(@F)/NodeMain.o
+$(NODE_EXES): $(NODE_OBJS) $(OBJ)/$(VEHICLE)/$$(@F)/Main.o
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) $^ -o $@ -Wl,--gc-sections
 
@@ -121,7 +121,7 @@ $(OBJ)/Tests/%.o: %.cpp
 $(OBJ)/$(VEHICLE)/%.o: %.cpp
 	$(build)
 
-$(OBJ)/$(VEHICLE)/%/NodeMain.o: platform/linux/NodeMain.cpp
+$(OBJ)/$(VEHICLE)/%/Main.o: platform/linux/Main.cpp
 	$(build)
 
 # Every source a goal compiles, and any the tests compiled before, for an editor.

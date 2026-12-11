@@ -100,7 +100,7 @@ internal sealed partial class Emitter
 		return h;
 	}
 
-	//--- Model.h: every node, by count, by name and as one type ---
+	//--- Model.h: every node, by count and by name ---
 
 	private Header Index()
 	{
@@ -110,7 +110,6 @@ internal sealed partial class Emitter
 			h.Include(NodePath(node, "Node"));
 		ns.Add(ns.Constant(h.Size, "NODE_COUNT", _model.Nodes.Count.ToString(), "How many nodes the model has, which sizes a bus."));
 		ns.Add(ns.Constant("const char*", "NODE_NAMES[]", Speller.Braces(_model.Nodes.Select(i => Speller.Quote(i.Name))), "Every node's name, by index."));
-		ns.Add(ns.Alias("Nodes", h.NodeList(_model.Nodes.Select(i => ns.Names.Of(i, "Node"))), "Every node as one type, from which a platform's main picks the node it runs."));
 		return h;
 	}
 

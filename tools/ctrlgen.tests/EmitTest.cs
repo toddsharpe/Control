@@ -22,11 +22,11 @@ public class EmitTest
 	};
 
 	[TestMethod]
-	public void EachPhysicalNodeWritesSevenHeadersEachNodeOneTheModelFourEachDefinitionOneAndEachCalcWithParamsItsInstances()
+	public void EachPhysicalNodeWritesEightHeadersEachNodeOneTheModelFourEachDefinitionOneAndEachCalcWithParamsItsInstances()
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		(string Path, string Text)[] headers = new CppLanguage().Vehicle(result.Model).ToArray();
-		Assert.AreEqual(2 * 7 + 2 + 4 + 3 + 2 + 1 + 1, headers.Length);
+		Assert.AreEqual(2 * 8 + 2 + 4 + 3 + 2 + 1 + 1, headers.Length);
 		CollectionAssert.AreEqual(headers.Select(i => i.Path).ToArray(), headers.Select(i => i.Path).Distinct().ToArray());
 
 		string specs = headers.Single(i => i.Path == "t/a1/Specs.h").Text;
@@ -40,7 +40,7 @@ public class EmitTest
 	public void TheFilesAreEveryNodesHeadersThenTheModelsIndexRoundTripsAndJson()
 	{
 		GeneratorResult result = Harness.Clean(Model);
-		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/message/At.h", "t/message/a_to_b.h", "t/command/a.h", "t/model.json" }, result.Files.Keys.ToArray());
+		CollectionAssert.IsSubsetOf(new[] { "t/a/Types.h", "t/a1/State.h", "t/a1/Fields.h", "t/a1/Specs.h", "t/a1/Messages.h", "t/a1/Machines.h", "t/a1/Calcs.h", "t/a1/Node.h", "t/Services.h", "t/Model.h", "t/RoundTrip.h", "t/calc/Fuse.h", "t/calc/Sense.h", "t/message/At.h", "t/message/a_to_b.h", "t/command/a.h", "t/model.json" }, result.Files.Keys.ToArray());
 	}
 
 	[TestMethod]
@@ -49,7 +49,12 @@ public class EmitTest
 		string state = Harness.Clean(Model).Files["t/a1/State.h"];
 		StringAssert.Contains(state, "::t::a::Mode Mode = ::t::a::Mode::Run;");
 		StringAssert.Contains(state, "float Accel[3] = { 0.0f, 0.0f, 0.0f };");
-		StringAssert.Contains(state, "{ \"Imu.Accel\", Control::type_code_t::F32, 3, offsetof(State, Imu.Accel), nullptr },");
+		Assert.IsFalse(state.Contains("_FIELDS") || state.Contains("sim/Field.h"));
+
+		//Only a simulation walks a record's fields by name, so their tables are apart, in a header no node's own code includes.
+		string fields = Harness.Clean(Model).Files["t/a1/Fields.h"];
+		StringAssert.Contains(fields, "#include \"sim/Field.h\"");
+		StringAssert.Contains(fields, "{ \"Imu.Accel\", Control::type_code_t::F32, 3, offsetof(State, Imu.Accel), nullptr },");
 	}
 
 	[TestMethod]
@@ -125,11 +130,12 @@ public class EmitTest
 	}
 
 	[TestMethod]
-	public void TheModelListsItsNodesForAPlatformsMainToPickFrom()
+	public void TheModelListsItsNodesByCountAndName()
 	{
 		string model = Harness.Clean(Model).Files["t/Model.h"];
-		StringAssert.Contains(model, "using Nodes = Control::NodeList<::t::a1::Node, ::t::b1::Node>;");
-		StringAssert.Contains(model, "#include \"runtime/NodeList.h\"");
+		StringAssert.Contains(model, "inline constexpr size_t NODE_COUNT = 2;");
+		StringAssert.Contains(model, "inline constexpr const char* NODE_NAMES[] = { \"a1\", \"b1\" };");
+		Assert.IsFalse(model.Contains("Nodes"));
 	}
 
 	[TestMethod]

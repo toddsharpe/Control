@@ -31,7 +31,7 @@ public class EnumTest
 		StringAssert.Contains(result.Files["t/Types.h"], "enum class Band : uint32_t");
 		StringAssert.Contains(result.Files["t/Types.h"], "constexpr const char* to_str(const Band value)\n\t{\n\t\tconstexpr const char* NAMES[] = { \"Low\", \"Mid\", \"High\" };\n\t\tconst uint32_t ordinal = static_cast<uint32_t>(value);\n\t\treturn ordinal < 3 ? NAMES[ordinal] : \"?\";\n\t}");
 		Assert.IsFalse(result.Files["t/Types.h"].Contains("Band_NAMES"));
-		StringAssert.Contains(result.Files["t/a1/State.h"], "offsetof(State, Level), Control::OrdinalName<::t::Band> }");
+		StringAssert.Contains(result.Files["t/a1/Fields.h"], "offsetof(State, Level), Control::OrdinalName<::t::Band> }");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band& Level;");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band Start = ::t::Band::Mid;");
 		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::t::Calc::C::Run<::t::Calc::C::Params{ ::t::Band::Low }>(");
@@ -42,7 +42,7 @@ public class EnumTest
 	public void AModelEnumIsDefinedOnceAndHiddenByNoNodesEnum()
 	{
 		Harness.Fails("'Band' is not its file's name; Two_enum.yaml defines Two, since a file is found by the name it defines", Model(("Two_enum.yaml", "name: Band\nmembers: [A, B]\n")));
-		Harness.Fails("enum 'Nodes' takes a name the model's namespace already holds", Model(("Nodes_enum.yaml", "name: Nodes\nmembers: [A, B]\n")));
+		Harness.Fails("enum 'SERVICES' takes a name the model's namespace already holds", Model(("SERVICES_enum.yaml", "name: SERVICES\nmembers: [A, B]\n")));
 		Harness.Fails("enum 'to_str' takes a name the model's namespace already holds", Model(("to_str_enum.yaml", "name: to_str\nmembers: [A, B]\n")));
 		Harness.Fails("enum 'b' takes a name the model's namespace already holds", Model(("b_enum.yaml", "name: b\nmembers: [X, Y]\n")));
 		Harness.Fails("a's enum 'Band' would hide the model's, at enum/Band_enum.yaml:1, wherever a names it alone", Model("enums: [{ name: Band, members: [X, Y] }]\n", ""));

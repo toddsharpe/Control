@@ -72,7 +72,7 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 | [src_demo/nodes/pad](../src_demo/nodes/pad) | the pad: its commands, `launch` machine, and `FcLink` and `RadioLink`, two instances of `Fresh` |
 | [src_demo/runtime](../src_demo/runtime) | the portable runtime ([Runtime.md](Runtime.md)) |
 | [src_demo/platform](../src_demo/platform) | each platform and its boards: `linux`, whose `boards/pyro` simulates the pyro board, and `stm32h7`, whose `boards/pyro` waits for the board's drivers ([Platforms.md](Platforms.md)) |
-| [src_demo/sim](../src_demo/sim) | the in-process flight, the program header, the simulation's bus and time, and the transcript |
+| [src_demo/sim](../src_demo/sim) | the in-process flight, its `main` and program header, the simulation's bus and time, the field tables' rows its printout walks, and the transcript |
 
 ## In one process
 
@@ -80,7 +80,7 @@ than its slew allows and reports where it is, and fc's simulated rocket turns by
 build/exe/Linux/Demo/Demo [seconds]
 ```
 
-`demo::Fly` runs the flight. It is portable code, which the Linux platform's `main` calls through the demo's
+`demo::Fly` runs the flight. It is portable code, which the simulation's `main`, [src_demo/sim/Main.cpp](../src_demo/sim/Main.cpp), calls through the demo's
 program header, [src_demo/sim/Program.h](../src_demo/sim/Program.h).
 - **Frames:** a `Sim::Bus` carries every frame, and the operator is a port that only sends.
 - **Printout:** the run prints a line on each of the pad's cycles that the countdown or any node's state moved, and

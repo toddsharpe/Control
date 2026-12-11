@@ -9,7 +9,7 @@ internal sealed partial class Emitter
 {
 	private const string RxDoc = "Accepted when a message or command took it, Ignored when it was for another node, Rejected when nothing in the model sends it there.";
 
-	//--- State.h: the node's fields, a table of each record's, and a tag per field ---
+	//--- State.h: the node's fields, and a tag per field ---
 
 	private Header State(Node node)
 	{
@@ -17,8 +17,6 @@ internal sealed partial class Emitter
 		IncludeTypes(ns.Header, node.Fields.Select(i => i.Type));
 		ns.Add(ns.Struct("State", $"The fields {node.Name}'s calcs write, each one's outputs and no other's.", type => type.Add(type.Record(node.Own.Select(AsSlot)))));
 		ns.Add(ns.Struct("Inputs", $"The fields generated code writes for {node.Name}: commands, machines, what peers send and receive counts{(node.Host == null ? "; and its cycle figures, which the runtime writes" : "")}.", type => type.Add(type.Record(node.Inputs.Select(AsSlot)))));
-		ns.Add(FieldTable(ns, "STATE_FIELDS", "State", node.Own, "Every field of State, for code that walks them by name."));
-		ns.Add(FieldTable(ns, "INPUT_FIELDS", "Inputs", node.Inputs, "Every field of Inputs, for code that walks them by name."));
 		ns.Add(ns.Namespace("Field", "A tag per field, naming it and reaching it, for code generic over fields.", tags =>
 		{
 			foreach (Field field in node.Fields)
@@ -42,6 +40,17 @@ internal sealed partial class Emitter
 
 	//A field as a slot of its record, at its default.
 	private static Slot AsSlot(Field field) => new(field.Name, field.Type, field.Default);
+
+	//--- Fields.h: a table of each record's fields, which only a simulation walks, so a node's own code never includes it ---
+
+	private Header Fields(Node node)
+	{
+		Scope ns = NodeUnit(node, "Fields");
+		ns.Header.Include(NodePath(node, "State"));
+		ns.Add(FieldTable(ns, "STATE_FIELDS", "State", node.Own, "Every field of State, for code that walks them by name."));
+		ns.Add(FieldTable(ns, "INPUT_FIELDS", "Inputs", node.Inputs, "Every field of Inputs, for code that walks them by name."));
+		return ns.Header;
+	}
 
 	//A table describing a record's fields by name, type and place, a struct's a row per member.
 	private static IEnumerable<Decl> FieldTable(Scope s, string name, string holder, IReadOnlyList<Field> fields, string doc)

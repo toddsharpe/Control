@@ -51,7 +51,7 @@ public class StructTest
 		StringAssert.Contains(types, "static constexpr void Each(T_self& self, T_function&& function)\n\t\t{\n\t\t\tfunction(self.At);\n\t\t\tfunction(self.Height);");
 		Assert.IsTrue(types.IndexOf("struct Vec") < types.IndexOf("struct Pose") && types.IndexOf("using Meters") < types.IndexOf("struct Pose"));
 		StringAssert.Contains(result.Files["t/a1/State.h"], "::t::Vec Path[2] = { { 5.0f, 6.0f }, { 7.0f, 8.0f } };");
-		StringAssert.Contains(result.Files["t/a1/State.h"], "{ \"Path[1].Y\", Control::type_code_t::F32, 1, offsetof(State, Path[1].Y), nullptr }");
+		StringAssert.Contains(result.Files["t/a1/Fields.h"], "{ \"Path[1].Y\", Control::type_code_t::F32, 1, offsetof(State, Path[1].Y), nullptr }");
 		StringAssert.Contains(result.Files["t/a1/State.h"], "#include \"t/Types.h\"");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"structs\": \\[\\s*\\{\\s*\"name\": \"Vec\",\\s*\"members\": \\[\\s*\\{\\s*\"name\": \"X\",\\s*\"type\": \"f32\""));
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"types\": \\[\\s*\\{\\s*\"name\": \"Meters\",\\s*\"type\": \"f32\""));
@@ -121,10 +121,11 @@ public class StructTest
 		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "struct Pose_t\n\t\t\t{\n\t\t\t\tconst ::t::Vec& At;\n\t\t\t\tconst ::t::Meters& Height;");
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Pose.At);\n\t\tControl::Put(&frame[60], in.Pose.Height);");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_to_b_in{ { state.Pose.At, state.Pose.Height, ");
-		StringAssert.Contains(state, "#pragma GCC diagnostic push\n\t#pragma GCC diagnostic ignored \"-Winvalid-offsetof\"");
-		StringAssert.Contains(state, "offsetof(State, Pose.Height), nullptr },");
-		StringAssert.Contains(state, "offsetof(State, Pose.Copy), nullptr },\n\t} };\n\n\t#pragma GCC diagnostic pop");
-		Assert.IsFalse(Harness.Clean(Reading(writer, reader, "Height: Pose.Height\n")).Files["t/a1/State.h"].Contains("#pragma GCC"));
+		string fields = result.Files["t/a1/Fields.h"];
+		StringAssert.Contains(fields, "#pragma GCC diagnostic push\n\t#pragma GCC diagnostic ignored \"-Winvalid-offsetof\"");
+		StringAssert.Contains(fields, "offsetof(State, Pose.Height), nullptr },");
+		StringAssert.Contains(fields, "offsetof(State, Pose.Copy), nullptr },\n\t} };\n\n\t#pragma GCC diagnostic pop");
+		Assert.IsFalse(Harness.Clean(Reading(writer, reader, "Height: Pose.Height\n")).Files["t/a1/Fields.h"].Contains("#pragma GCC"));
 
 		Harness.Fails("'Pose' is a field and also the group holding 'Pose.Height', whose struct Pose has a member 'Height' already", Reading(writer, "outputs: [{ name: Copy, type: f32 }]\n", "Copy: Pose.Height\n"));
 		Harness.Fails("'Pose' is a field and also the group holding 'Pose.At.Z', whose struct Pose has a member 'At' already", Reading(writer, "outputs: [{ name: Copy, type: f32 }]\n", "Copy: Pose.At.Z\n"));

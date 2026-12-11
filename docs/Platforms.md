@@ -21,7 +21,7 @@ The platform owns `main`; a program owns only its model, its nodes' code, and a 
 ## The program header
 
 A build names the program's header with `-D CONTROL_PROGRAM="<header>"`,
-and the platform's `main` includes it. There are two kinds:
+and the `main` it builds with includes it, the platform's for a node and [src_demo/sim/Main.cpp](../src_demo/sim/Main.cpp) for a simulation. There are two kinds:
 
 | Header | Gives namespace `program` | Run by |
 |---|---|---|
@@ -42,8 +42,7 @@ Linux's `main` gives each a thread of its own, and a board's would give each a t
 | `Udp.h`, `Udp.cpp` | a nonblocking socket per service the node sends on and per service it listens on, joining each multicast group, a listening one holding two of its service's longest frames; `Receive` says which service's socket a frame came in on; it leaves shared-memory services alone |
 | `Shared.h`, `Shared.cpp` | `Shared`, a POSIX shared memory object per shared service, `/control.<service>`, holding a `TripleBuffer` of its newest frame, which two processes map; the first to open one starts it under a lock, and the objects stay for the next run |
 | `TripleBuffer.h` | `TripleBuffer`, three slots its writer and reader trade through one `std::atomic` exchange each |
-| `NodeMain.cpp` | `main` for one node: its exe's program names the node, its link is `Udp` and `Shared` under `Split`, and each task it runs beside it gets a thread, paced on the same clock from the node's start |
-| `Main.cpp` | `main` for a simulation |
+| `Main.cpp` | `main` for one node: its exe's program names the node, its link is `Udp` and `Shared` under `Split`, and each task it runs beside it gets a thread, paced on the same clock from the node's start |
 | `boards/pyro/Board.cpp` | the pyro board, simulated: the bus sags while the igniter draws, and the bridge wire burns through after 100 ms |
 | `tests/` | the host tests, and in `tests/configs` the model they generate |
 
@@ -69,9 +68,9 @@ build/exe/Linux/Demo/Demo [seconds]              every node in one process, on s
 - **TTL:** `CONTROL_MULTICAST_TTL` (0 when unset). So by default every frame stays on the host, and nodes on
   several hosts need both set.
 
-The demo's [Makefile](../src_demo/Makefile) follows the same split: `BASE` is the portable runtime and the platform, and each program
+The demo's [Makefile](../src_demo/Makefile) follows the same split: `BASE` is the platform, the portable runtime being headers alone, and each program
 adds its own sources and names its program header with `CONTROL_PROGRAM`. A vehicle's nodes share every calc body,
-which the linker trims to the calcs each node runs, and each compiles `NodeMain.cpp` naming its own program. The
+which the linker trims to the calcs each node runs, and each compiles `Main.cpp` naming its own program. The
 nodes come from the `model.json` ctrlgen writes, so the build makes an exe for each node the manifest lists. Whenever
 the model changes, it runs [tools/scripts/budget.sh](../tools/scripts/budget.sh), which fails the build when a service
 is past its `limit` ([Generator.md](Generator.md#link-budgets)).

@@ -60,9 +60,9 @@ internal sealed class Header
 	public string NoLinks => From("\"runtime/Node.h\"", "Control::NoLinks");
 
 	//A row of a table of a record's fields, and the code it gives a field's type.
-	public string FieldRow => From("\"runtime/Field.h\"", "Control::field_t");
+	public string FieldRow => From("\"sim/Field.h\"", "Control::field_t");
 
-	public string TypeCode(string type) => From("\"runtime/Field.h\"", $"Control::type_code_t::{type}");
+	public string TypeCode(string type) => From("\"sim/Field.h\"", $"Control::type_code_t::{type}");
 
 	public string Stamped(string payload) => From("\"runtime/TripleBuffer.h\"", $"Control::stamped_t<{payload}>");
 
@@ -72,7 +72,6 @@ internal sealed class Header
 
 	public string Span(string element) => From("<span>", $"std::span<const {element}>");
 
-	public string NodeList(IEnumerable<string> nodes) => From("\"runtime/NodeList.h\"", $"Control::NodeList<{string.Join(", ", nodes)}>");
 
 	public string TaskList(IEnumerable<string> tasks) => From("\"runtime/Task.h\"", $"Control::TaskList<{string.Join(", ", tasks)}>");
 
