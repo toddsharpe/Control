@@ -50,7 +50,7 @@ Where each mistake is caught:
 | A broken state machine: an unreachable state, a command no state acts on | ctrlgen, as Orion checks one |
 | A calc's code misspelling a field or using it as the wrong type | the C++ compiler |
 | A calc's code writing a field it only reads, or any it does not declare | the C++ compiler: its inputs are `const` references and it sees no other field |
-| A calc no node's sources define | the linker |
+| A calc no node's sources define, or whose sources leave out its `Init` or `Run` | the linker, or the C++ compiler for a calc with params |
 | The generator and the runtime disagreeing on a type's size | the C++ compiler, by a `static_assert` per type |
 | Two nodes built from different models | the receiver, which refuses the frame by its schema's hash and counts it |
 | A frame for another node on a service several share | the receiver, which ignores it without counting |

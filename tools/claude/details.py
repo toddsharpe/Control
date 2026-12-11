@@ -187,7 +187,7 @@ def node():
         "`Views` wires each port to a field of pyro1. A port with no `bind` takes the field of its own name, as `Latch_in`'s `seq.igniter.fire` does:",
         fence("cpp", block(calcs, "struct Memory") + [""] + views + functions),
         "## Init and dispatch: `pyro1/Node.h`",
-        "`Init` calls each calc with `init: true`. `Run` follows the dispatch's order:",
+        "`Init` starts each calc instance and `Run` runs each, both in the dispatch's order:",
         fence("cpp", struct),
         "## Where they run: `src_demo/runtime/Node.h`",
         "This part is hand-written, not generated. `Control::Node<demo::pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:",

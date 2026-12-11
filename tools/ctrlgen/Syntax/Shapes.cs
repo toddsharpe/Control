@@ -231,7 +231,6 @@ public static class Shapes
 
 	public static readonly Shape Calc = new("a calc",
 		P("name", Name, "The calc's name.", true),
-		P("init", Flag, "Whether it has an Init, run once before the first cycle."),
 		P("params", ListOf(Field), "The values each instance sets."),
 		P("inputs", ListOf(Input), "The fields it reads."),
 		P("outputs", ListOf(Field), "The fields it writes, which only it writes."),

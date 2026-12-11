@@ -1,5 +1,12 @@
 #include "check/calc/Descend.h"
 
+void check::Calc::Descend::Init(const Inputs&, const Outputs&)
+{
+	/*
+	 * Step 1: Start from the defaults, each output as its file writes it until the first cycle.
+	 */
+}
+
 void check::Calc::Descend::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*

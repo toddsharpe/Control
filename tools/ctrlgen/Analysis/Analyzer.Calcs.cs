@@ -26,7 +26,7 @@ public sealed partial class Analyzer
 				continue;
 			}
 
-			Calc calc = new() { Name = c.Name, Location = c.Location, Init = c.Init };
+			Calc calc = new() { Name = c.Name, Location = c.Location };
 			foreach (FieldDecl f in c.Params)
 				AddPort(calc, PortRole.Param, f.Type, f.Name, f.Default, false, f.Location);
 			foreach (InputDecl i in c.Inputs)

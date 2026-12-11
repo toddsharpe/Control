@@ -41,6 +41,14 @@ namespace
 }
 
 template <demo::Calc::Actuator::Params>
+void demo::Calc::Actuator::Init(const Inputs&, const Outputs&)
+{
+	/*
+	 * Step 1: Start from the defaults, the gimbal at its Start, its position's default, and not yet homed.
+	 */
+}
+
+template <demo::Calc::Actuator::Params>
 void demo::Calc::Actuator::Run(const Inputs& in, const Outputs& out, const Control::cycle_t& cycle)
 {
 	const float dt = cycle.Dt();

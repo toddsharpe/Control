@@ -13,6 +13,13 @@ namespace
 	constexpr float PITCH_OVER = 3.0f;
 }
 
+void demo::Calc::Guide::Init(const Inputs&, const Outputs&, State&)
+{
+	/*
+	 * Step 1: Start from the defaults, the targets straight up and no boost flown until guidance first runs.
+	 */
+}
+
 void demo::Calc::Guide::Run(const Inputs& in, const Outputs& out, State& self, const Control::cycle_t& cycle)
 {
 	if (!in.Active)

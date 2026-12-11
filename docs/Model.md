@@ -59,7 +59,7 @@ those files name in turn:
 - **What is shared stays at the top:** every share between nodes, which two nodes name, any file several nodes use or a shared
   file imports, such as the services and a telemetry several nodes send, and a calc any node may run, such as
   `Pid`, however many run it now. A file only one node will use goes in its folder, where no other node looks.
-- **A calc's code sits beside it:** each calc's `<Name>.cpp`, its `Run` and any `Init`, is next to its
+- **A calc's code sits beside it:** each calc's `<Name>.cpp`, its `Init` and `Run`, is next to its
   `<Name>_calc.yaml`, as `nodes/fc_gnc/calc/Nav.cpp` beside `Nav_calc.yaml`. ctrlgen never reads it; the build does.
 - **A file's `name` is its file's**, `name: fc_to_pyro` in `fc_to_pyro_share.yaml`, since the name is how it is
   found.
@@ -239,10 +239,10 @@ dispatch:
   - `state` is what it keeps between cycles, apart for each instance.
   - `params` are values each instance sets or leaves at their defaults. An output may start at a param, as the
     demo's `Actuator` does with `{ name: Position, type: f32, default: Start }`.
-  - `init: true` gives the calc an `Init`, which each instance runs once before its node's first cycle, in the
-    node's order, as the demo's `BoardWrite` drives its board safe.
-- **Its code** is C++ the calc's sources define: `Run`, and `Init` with `init`, each taking only the parts the calc
-  has. A calc with params takes them as its functions' template argument, an instance's own values constant where
+- **Its code** is C++ the calc's sources define: `Init`, which each instance runs once before its node's first cycle,
+  in the node's order, as the demo's `BoardWrite` drives its board safe, and `Run`, each taking only the parts the
+  calc has, `Init` all but the cycle. Every calc has both and its file says nothing of either: a calc whose sources
+  leave one out fails to link, or with params to compile. A calc with params takes them as its functions' template argument, an instance's own values constant where
   it compiles, so `if constexpr (param.Ki != 0.0f)` leaves out what an instance never does:
 
   ```cpp
@@ -273,7 +273,7 @@ dispatch:
   - **A param** is given a value of its type ([Constants and expressions](#constants-and-expressions)).
   - **The name** is the calc's when left out, and must be given to instance a calc twice. Each instance gets a
     generated function, `RunPitchPid`, which calls the calc's `Run` with its params on views bound to its wiring
-    once, before its first cycle, and with `init` an `InitPitchPid`, and keeps its own state.
+    once, before its first cycle, and an `InitPitchPid`, which calls its `Init` alike, and keeps its own state.
   - **A wire is checked:** each field must exist on the node with the port's type, so a rename or retype that
     misses a wire fails at the wire's line, or at the port's line when it is wired by name.
 - **A node** has a `period`, how long each of its cycles is in nanoseconds, `10_000_000` for 100 a second, and its physical nodes have names of at

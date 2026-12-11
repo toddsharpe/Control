@@ -9,6 +9,13 @@ namespace
 	constexpr float CONTINUITY = 1.0f;
 }
 
+void demo::Calc::Latch::Init(const Inputs&, const Outputs&)
+{
+	/*
+	 * Step 1: Start from the defaults, neither continuity nor fired until the first cycle reads the igniter.
+	 */
+}
+
 void demo::Calc::Latch::Run(const Inputs& in, const Outputs& out, const Control::cycle_t&)
 {
 	/*

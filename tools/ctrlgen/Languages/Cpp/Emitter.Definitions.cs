@@ -6,7 +6,7 @@ namespace Ctrlgen.Cpp;
 //The header of each file that stands alone, from the file alone: a calc's, a telemetry's or share's, and a commands block's, the same whichever node uses it.
 internal sealed partial class Emitter
 {
-	//A calc's header: views of the fields it reads and writes, what it keeps, its params, and the Run and any Init its sources define, each a template on an instance's params when it has any.
+	//A calc's header: views of the fields it reads and writes, what it keeps, its params, and the Init and Run its sources define, each a template on an instance's params when it has any.
 	private Header CalcHeader(Calc calc)
 	{
 		Scope ns = Unit(CalcPath(calc), Speller.Calcs);
@@ -42,8 +42,7 @@ internal sealed partial class Emitter
 				values = new[] { new TypeParam("Params param", "param", "The values its instance set, constant where it compiles.") };
 				defined = $"as a template on its params and instances by including calc/instances/{calc.Name}.h after it";
 			}
-			if (calc.Init)
-				type.Add(type.Declared("void", "Init", init, $"Starts one instance of {calc.Name} before its first cycle, which its sources define {defined}.", values));
+			type.Add(type.Declared("void", "Init", init, $"Starts one instance of {calc.Name} before its first cycle, which its sources define {defined}.", values));
 			run.Add(CycleParam(type.Header));
 			type.Add(type.Declared("void", "Run", run, $"Runs one instance of {calc.Name} one cycle, which its sources define {defined}.", values));
 		}));
@@ -67,8 +66,7 @@ internal sealed partial class Emitter
 		foreach (CalcUse use in calc.DistinctParams())
 		{
 			string values = ParamsValue(names, use);
-			if (calc.Init)
-				ns.Add(new LineDecl($"template void {names.Calc(calc, "Init")}<{values}>({string.Join(", ", parts)})"));
+			ns.Add(new LineDecl($"template void {names.Calc(calc, "Init")}<{values}>({string.Join(", ", parts)})"));
 			ns.Add(new LineDecl($"template void {names.Calc(calc, "Run")}<{values}>({string.Join(", ", parts.Append($"const {ns.Header.Cycle}&"))})"));
 		}
 		return ns.Header;
