@@ -86,6 +86,6 @@ public class DefinitionTest
 		Harness.Fails("a_to_b's period is '2.5', which is not a whole number of nanoseconds", Every("2.5"));
 		Harness.Fails("a_to_b's period is 0 ns; a period is positive", Every("0"));
 		Assert.AreEqual(20_000_000L, Harness.Clean(Every("20_000_000")).Model.Messages[0].Period);
-		Assert.AreEqual(30_000_000L, Harness.Clean(Every("3 * tick", ("rates_const.yaml", "constants:\n  tick: 10_000_000\n"))).Model.Messages[0].Period);
+		Assert.AreEqual(60_000_000L, Harness.Clean(Every("3 * tick", ("rates_const.yaml", "constants:\n  tick: 20_000_000\n"))).Model.Messages[0].Period);
 	}
 }

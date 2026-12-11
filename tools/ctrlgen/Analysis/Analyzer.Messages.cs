@@ -368,7 +368,7 @@ public sealed partial class Analyzer
 		}
 		if (peers.Count != 1)
 			return null;
-		return Scheduled(m, sender) ? new Message { Definition = m, Sender = sender, Receivers = new List<Node> { peers[0] } } : null;
+		return Scheduled(m, sender, peers) ? new Message { Definition = m, Sender = sender, Receivers = new List<Node> { peers[0] } } : null;
 	}
 
 	//A telemetry or share as the node listing it sends it in a frame, on the service its manifest line chooses for it or else its file's, a share to the peers its entries name.
@@ -404,11 +404,11 @@ public sealed partial class Analyzer
 			receivers.AddRange(peers);
 		}
 
-		return Scheduled(m, sender) ? new Message { Definition = m, Sender = sender, Receivers = receivers, Service = service } : null;
+		return Scheduled(m, sender, receivers) ? new Message { Definition = m, Sender = sender, Receivers = receivers, Service = service } : null;
 	}
 
-	//Checks a telemetry or share goes every whole number of its sender's cycles, at a phase that is one too.
-	private bool Scheduled(MessageDefinition m, Node sender)
+	//Checks a telemetry or share goes every whole number of its sender's cycles, at a phase that is one too, and every whole number of each receiver's, so its rate is a harmonic of every node's it passes between, none faster.
+	private bool Scheduled(MessageDefinition m, Node sender, List<Node> receivers)
 	{
 		string full = $"{sender.Name}.{m.Name}";
 		if (m.Period % sender.Period != 0)
@@ -421,6 +421,9 @@ public sealed partial class Analyzer
 			_d.Error(m.Location, $"{full}'s phase is {m.Phase} ns, which is not a whole number of {sender.Name}'s {sender.Period} ns cycles");
 			return false;
 		}
+		//A receiver too slow for it still keeps its copies, so nothing reading them is reported missing.
+		foreach (Node receiver in receivers.Where(i => m.Period % i.Period != 0))
+			_d.Error(m.Location, $"{receiver.Name} takes {full} every {m.Period} ns, which is not a whole number of {receiver.Name}'s {receiver.Period} ns cycles");
 		return true;
 	}
 

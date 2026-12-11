@@ -29,7 +29,7 @@
 | `fc_to_fc_gnc` | fc | fc_gnc1 | `shm_fc_to_gnc`, shared memory | 10 ms | whether guidance runs, and the barometer's altitude and the gyro |
 | `fc_gnc_to_fc` | fc_gnc1 | fc | `shm_gnc_to_fc`, shared memory | 10 ms | where navigation says the rocket is, its apogee, and guidance's targets |
 | `fc_to_fc_ctrl` | fc | its fc_ctrl task | a triple buffer | 10 ms, each fc cycle | whether guidance runs, and each axis's target, angle and rate as fc_gnc1 last sent them |
-| `fc_ctrl_to_fc` | its fc_ctrl task | fc | a triple buffer | 5 ms, every fifth fc_ctrl cycle | each axis's gimbal command, which fc sends on to the motors and in its telemetry |
+| `fc_ctrl_to_fc` | its fc_ctrl task | fc | a triple buffer | 10 ms, every tenth fc_ctrl cycle | each axis's gimbal command, which fc sends on to the motors and in its telemetry |
 
 The attitude loop closes across four nodes and fc's task. fc_gnc1 navigates on fc's sensors, fc_ctrl commands each gimbal from what fc last shared, each motor moves its axis no faster
 than its slew allows and reports where it is, and fc's simulated rocket turns by the positions the motors report.

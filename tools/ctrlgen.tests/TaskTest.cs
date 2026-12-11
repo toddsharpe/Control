@@ -19,13 +19,13 @@ public class TaskTest
 	//A share on no service carrying the devices given, each { name, type }, every period given, and any more properties.
 	private static (string, string) Link(string name, string devices, string period = "10_000_000", string more = "") => ($"{name}_share.yaml", $"name: {name}\nperiod: {period}\n{more}devices: [{devices}]\n");
 
-	//The files of a running Fast, a's altitude going to it each of a's cycles and its Out coming back every second of Fast's, with any more files, the last given winning.
+	//The files of a running Fast, a's altitude going to it each of a's cycles and its Out coming back every tenth of Fast's, once each of a's, with any more files, the last given winning.
 	private static (string, string)[] Files(params (string, string)[] more) => Harness.Model(Lists, new[]
 	{
 		Task(),
 		Tc,
 		Link("a_to_Fast", "{ name: Baro.Altitude, type: f32 }"),
-		Link("Fast_to_a", "{ name: Out, type: f32 }", "2_000_000")
+		Link("Fast_to_a", "{ name: Out, type: f32 }")
 	}.Concat(more).ToArray());
 
 	[TestMethod]
@@ -83,11 +83,12 @@ public class TaskTest
 		GeneratorResult result = Harness.Clean(Files());
 		Assert.IsTrue(result.Model.Find("a1").Publishes.Single().Link);
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct a_to_Fast : ::t::Message::a_to_Fast\n\t{\n\t\tstatic constexpr const char* NAME = \"a1.a_to_Fast\";\n\t\tstatic constexpr uint64_t DIVIDER = 1;");
-		StringAssert.Contains(result.Files["t/a1/Fast/Specs.h"], "static constexpr uint64_t DIVIDER = 2;");
+		StringAssert.Contains(result.Files["t/a1/Fast/Specs.h"], "static constexpr uint64_t DIVIDER = 10;");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "if (cycle % ::t::a1::Fast::Fast_to_a::DIVIDER == ::t::a1::Fast::Fast_to_a::SLOT)");
 		StringAssert.Contains(result.Files["t/a1/Node.h"], "static void Publish(T_links& links, const uint64_t cycle,");
 
 		Harness.Fails("a1.Fast.Fast_to_a is sent every 1500000 ns, which is not a whole number of a1.Fast's 1000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "1_500_000")));
+		Harness.Fails("a1 takes a1.Fast.Fast_to_a every 2000000 ns, which is not a whole number of a1's 10000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "2_000_000")));
 		Harness.Fails("share 'a_to_Fast' goes between a node and its task through a triple buffer, so it names no service", Files(Link("a_to_Fast", "{ name: Baro.Altitude, type: f32 }", more: "service: S\n")));
 		Harness.Fails("'a_to_Fast' goes between a1 and its task through a triple buffer, so it has no service to choose", Files(("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    services:\n      a_to_Fast: S\n  - node: b\n")));
 	}

@@ -146,9 +146,10 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
   once and in full, of the type the file gives it, a typedef's name included, and a misspelling gets the nearest
   name. No frame carries a field and a member of it.
 - **Definitions:** every telemetry and share is alone in its file, defined once, sent by some node, and sent every
-  whole number of that node's cycles, at a phase within its period that is a whole number of them too, and only
-  while its gates, bool fields of the sender, are all true. A share goes to the physical nodes its sender's `share_tx`
-  entries name, each naming the sender back in its `share_rx`, and a node's name stands for none of them.
+  whole number of that node's cycles and taken every whole number of each receiver's, at a phase within its period
+  that is a whole number of the sender's cycles too, and only while its gates, bool fields of the sender, are all
+  true. A share goes to the physical nodes its sender's `share_tx` entries name, each naming the sender back in its
+  `share_rx`, and a node's name stands for none of them.
 - **Services:** every frame fits its service's `max`, a console's 1423 bytes among them. A shared-memory service has no address or port and carries one share, from one
   physical node to one other, and no telemetry, commands or console.
 - **Consoles:** a node has one at most, in its node file, on a service the model has, for whatever listens outside

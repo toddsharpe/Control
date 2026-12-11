@@ -1,5 +1,5 @@
-# Twice what beta1 added up, as doubler last took it, on every second of doubler's cycles.
+# Twice what beta1 added up, as doubler last took it, on every fourth of doubler's cycles, once each of beta1's.
 name: doubler_to_beta
-period: 10_000_000
+period: 20_000_000
 devices:
   - { name: doubled, type: u32 }

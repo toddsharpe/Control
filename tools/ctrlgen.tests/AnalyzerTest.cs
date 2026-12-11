@@ -78,6 +78,16 @@ public class AnalyzerTest
 	}
 
 	[TestMethod]
+	public void AMessagesRateIsAHarmonicOfEachNodesItPassesBetweenAndNoFaster()
+	{
+		Harness.Clean(Sharing("20_000_000", "{ name: Count, type: u8 }"));
+		Harness.Clean(Sharing("60_000_000", "{ name: Count, type: u8 }"));
+		Harness.Fails("b1 takes a1.a_to_b every 10000000 ns, which is not a whole number of b1's 20000000 ns cycles", Sharing("10_000_000", "{ name: Count, type: u8 }"));
+		Harness.Fails("b1 takes a1.a_to_b every 30000000 ns, which is not a whole number of b1's 20000000 ns cycles", Sharing("30_000_000", "{ name: Count, type: u8 }"));
+		Harness.Fails("a1.At is sent every 5000000 ns, which is not a whole number of a1's 10000000 ns cycles", Harness.Model("telemetry: [At]\n", Harness.Telem("At", "5_000_000", "{ name: Count, type: u8 }")));
+	}
+
+	[TestMethod]
 	public void AFieldIsNamedExactlyAndAMisspellingIsSuggested()
 	{
 		Harness.Fails("'Baro.Altitde' is not a field of a1, or a member of one, which sends a_to_b (did you mean 'Baro.Altitude'?)", Sharing("100_000_000", "{ name: Baro.Altitde, type: f32 }"));
