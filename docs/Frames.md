@@ -40,8 +40,8 @@ unicast one, and by default listens on the demo's `telem_general` service.
 
 ## Where frames go
 
-Each frame goes to the service its telemetry, share or commands block names, or for a console to the service named
-`Telemetry` unless it names another, from the model's `_svc.yaml` file ([Model.md](Model.md)).
+Each frame goes to the service its telemetry, share or commands block names, from the model's `_svc.yaml` file
+([Model.md](Model.md)).
 - **Sending:** a message goes on its sender's cycles in its slot, `cycle % DIVIDER == SLOT`, its phase in cycles,
   and only while each of its gates is true.
 - **Delivery:** a share goes to the nodes listening on its service that take it, and a telemetry to none of the
@@ -49,27 +49,11 @@ Each frame goes to the service its telemetry, share or commands block names, or 
 - **Size:** every frame fits the MTU and its service's `max`, which ctrlgen checks.
 
 Each receiver hears a service on a socket of its own, and sorts what comes in on it with that service's handler:
-- **taken:** a message it receives there, a console it shows there, or a command addressed to it on its commands
+- **taken:** a message it receives there, or a command addressed to it on its commands
   service
 - **ignored:** a frame the model sends to someone else there, its own echo among them
 - **rejected and counted:** anything else, a command on another service and a frame no node of this model sends
   among them
-
-## The console frame
-
-| Offset | Size | |
-|---|---|---|
-| 0 | 1 | type, 1 |
-| 1 | 7 | the sender's name, zero-padded |
-| 8 | 8 | the sender's time |
-| 16 | 2 | the frame's sequence number among the sender's console frames |
-| 18 | 2 | zero |
-| 20 | 16 | the file name, `console`, zero-padded |
-| 36 | 1387 | the text, zero-padded to the frame's end |
-
-A console frame is always 1423 bytes, whatever its text, so a node sends what its console took in a cycle
-as one frame and a receiver trims the padding. [tools/decode.py](../tools/decode.py) prints each one it hears as
-`console pyro1: ...`; no node of the model takes it.
 
 ## The command frame
 

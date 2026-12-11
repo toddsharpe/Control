@@ -1,25 +1,13 @@
 #pragma once
 
-#include "runtime/Platform.h"
 #include "runtime/Wire.h"
 #include <cstdio>
-#include <cstring>
 #include <type_traits>
 
 namespace Control
 {
 	/**
-	 * Prints text as it is, to the platform's console.
-	 *
-	 * @param text The text.
-	 */
-	inline void PrintText(const char* const text)
-	{
-		Platform::Write(text, strlen(text));
-	}
-
-	/**
-	 * Prints a value: a bool as true or false, an enum by the name its to_str gives it, an array as [a,b,c], a struct as {a,b,c}.
+	 * Prints a value to stdout: a bool as true or false, an enum by the name its to_str gives it, an array as [a,b,c], a struct as {a,b,c}.
 	 *
 	 * @param value The value.
 	 */
@@ -28,43 +16,38 @@ namespace Control
 	{
 		if constexpr (std::is_array_v<T>)
 		{
-			PrintText("[");
+			printf("[");
 			bool first = true;
 			for (const auto& element : value)
 			{
 				if (!first)
-					PrintText(",");
+					printf(",");
 				Print(element);
 				first = false;
 			}
-			PrintText("]");
+			printf("]");
 		}
 		else if constexpr (Record<T>)
 		{
-			PrintText("{");
+			printf("{");
 			bool first = true;
 			T::Each(value, [&first](const auto& member) {
 				if (!first)
-					PrintText(",");
+					printf(",");
 				Print(member);
 				first = false;
 			});
-			PrintText("}");
+			printf("}");
 		}
 		else if constexpr (std::is_enum_v<T>)
-			PrintText(to_str(value));
+			printf("%s", to_str(value));
 		else if constexpr (std::is_same_v<T, bool>)
-			PrintText(value ? "true" : "false");
+			printf("%s", value ? "true" : "false");
+		else if constexpr (std::is_floating_point_v<T>)
+			printf("%g", static_cast<double>(value));
+		else if constexpr (std::is_signed_v<T>)
+			printf("%lld", static_cast<long long>(value));
 		else
-		{
-			char text[32];
-			if constexpr (std::is_floating_point_v<T>)
-				snprintf(text, sizeof(text), "%g", static_cast<double>(value));
-			else if constexpr (std::is_signed_v<T>)
-				snprintf(text, sizeof(text), "%lld", static_cast<long long>(value));
-			else
-				snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(value));
-			PrintText(text);
-		}
+			printf("%llu", static_cast<unsigned long long>(value));
 	}
 }

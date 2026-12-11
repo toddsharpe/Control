@@ -108,7 +108,7 @@ public class ScopeTest
 		Assert.IsFalse(ns.Function("int", "F", new[] { now }, new Stmt[] { new Switch("kind", new[] { new Case(now) }, true) }, null).Signature.Contains("maybe_unused"));
 
 		//A comment that mentions a parameter's name reads nothing, and neither does a string.
-		Assert.IsTrue(ns.Function("void", "F", new[] { now }, new Stmt[] { new Note("Stamp it with now."), new Line("Control::PrintText(\"now\");") }, null).Signature.Contains("[[maybe_unused]] const Control::nano_t now"));
+		Assert.IsTrue(ns.Function("void", "F", new[] { now }, new Stmt[] { new Note("Stamp it with now."), new Line("std::printf(\"now\");") }, null).Signature.Contains("[[maybe_unused]] const Control::nano_t now"));
 
 		//A constructor's parameters are read by its initializers.
 		ConstructorDecl binds = ns.Constructor("Views", new[] { frame, now }, new[] { $"At_in{{ {now}.Count }}" }, "Binds each view.");

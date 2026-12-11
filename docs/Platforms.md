@@ -10,7 +10,7 @@ linking nothing.
 
 | | |
 |---|---|
-| `runtime/Platform.h` | its definitions of `Init`, `Write` (the console a machine's trace lands on), `ReadConsole` (what the console took, for a node's console frames; nothing where it is a terminal), `GetTime`, `SleepUntil`, `SpinUntil` (polling the clock without yielding the core, for an isolated node) and `Stopping` |
+| `runtime/Platform.h` | its definitions of `Init`, `GetTime`, `SleepUntil`, `SpinUntil` (polling the clock without yielding the core, for an isolated node) and `Stopping` |
 | a `Transport` | a link to the model's services: Linux's is `Udp`, beside `Shared` for its shared-memory services, the two joined by `Control::Split` |
 | a triple buffer | a template on what it holds meeting `Control::TripleBuffer`, which a node and its tasks share through: Linux's trades slots by atomic exchange between threads, the STM32H7's with interrupts masked for its two instructions |
 | `main` | the program's entry: one that runs a node on the platform's link and drives each task beside it, and one that runs a simulation |
@@ -37,8 +37,7 @@ Linux's `main` gives each a thread of its own, and a board's would give each a t
 
 | File | |
 |---|---|
-| `Platform.cpp` | the monotonic clock, `clock_nanosleep` and a spin on the clock with the CPU's pause instruction, stdout, and Ctrl-C and SIGTERM asking a run to stop |
-| `Console.h` | `KeepConsole`, which has stdout keep a copy for a node's console frames, as a board without a terminal sends its console; a node's exe asks for it when its node lists a console |
+| `Platform.cpp` | the monotonic clock, `clock_nanosleep` and a spin on the clock with the CPU's pause instruction, and Ctrl-C and SIGTERM asking a run to stop |
 | `Udp.h`, `Udp.cpp` | a nonblocking socket per service the node sends on and per service it listens on, joining each multicast group, a listening one holding two of its service's longest frames; `Receive` says which service's socket a frame came in on; it leaves shared-memory services alone |
 | `Shared.h`, `Shared.cpp` | `Shared`, a POSIX shared memory object per shared service, `/control.<service>`, holding a `TripleBuffer` of its newest frame, which two processes map; the first to open one starts it under a lock, and the objects stay for the next run |
 | `TripleBuffer.h` | `TripleBuffer`, three slots its writer and reader trade through one `std::atomic` exchange each |

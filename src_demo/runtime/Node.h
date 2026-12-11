@@ -91,7 +91,7 @@ namespace Control
 		Node(const Node&) = delete;
 
 		/**
-		 * Runs one cycle: stamps it with its time and counts the periods skipped since the last, takes in every waiting frame through the handler of the service it came in on, a command at once and a message's held until its step, then runs its dispatch, each machine, calc instance, telemetry and share in the order it lists them, a share it takes from a frame held or its task's triple buffer and one it sends or publishes on the cycles it is due, then its console.
+		 * Runs one cycle: stamps it with its time and counts the periods skipped since the last, takes in every waiting frame through the handler of the service it came in on, a command at once and a message's held until its step, then runs its dispatch, each machine, calc instance, telemetry and share in the order it lists them, a share it takes from a frame held or its task's triple buffer and one it sends or publishes on the cycles it is due.
 		 *
 		 * @param now The cycle's time.
 		 */

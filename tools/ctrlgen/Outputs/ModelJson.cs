@@ -41,7 +41,6 @@ public static class ModelJson
 				["isolated"] = node.Definition.Isolated,
 				["listens"] = Strings(node.Listens.Select(i => i.Name)),
 				["command_service"] = node.CommandService?.Name,
-				["console_service"] = node.ConsoleService?.Name,
 				["fields"] = Fields(node),
 				["calcs"] = Calcs(node),
 				["dispatch"] = Dispatch(node),

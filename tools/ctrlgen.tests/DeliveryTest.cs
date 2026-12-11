@@ -4,7 +4,7 @@ using System.Numerics;
 
 namespace Ctrlgen.Tests;
 
-//Where and when a frame goes: a struct's members as devices of their own, a phase into each period and gates, a telemetry's own service, which no node of the model hears, a service's frame limit, and a node's console as console frames.
+//Where and when a frame goes: a struct's members as devices of their own, a phase into each period and gates, a telemetry's own service, which no node of the model hears, and a service's frame limit; a node has no console.
 [TestClass]
 public class DeliveryTest
 {
@@ -91,24 +91,9 @@ public class DeliveryTest
 	}
 
 	[TestMethod]
-	public void ANodesConsoleGoesOutAsAConsoleFrameToNoNodeOfTheModel()
+	public void ANodeHasNoConsole()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("console: true\n"));
-		Node a1 = result.Model.Find("a1");
-		Assert.AreEqual("Telemetry", a1.ConsoleService.Name);
-		Assert.IsFalse(result.Model.Nodes.Any(i => i.Listens.Any(j => j.Name == "Telemetry")));
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct Console\n\t{\n\t\tstatic constexpr size_t SERVICE = ::t::Service::Telemetry;");
-		StringAssert.Contains(result.Files["t/a1/Specs.h"], "to whatever outside the model listens on Telemetry.");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::SendConsole<::t::a1::Console>(transport, now);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr bool CONSOLE = true;");
-		StringAssert.Contains(result.Files["t/b1/Node.h"], "static constexpr bool CONSOLE = false;");
-
-		GeneratorResult heard = Harness.Clean(Harness.Model("console: true\ndispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }", "Telemetry")));
-		StringAssert.Contains(heard.Files["t/b1/Messages.h"], "if (Control::IsFor(frame, ::t::a1::NODE_NAME))\n\t\t\t\treturn Control::rx_e::Ignored;");
-
-		Assert.AreEqual("Flash", Harness.Clean(Harness.Model("console: Flash\n", Flash)).Model.Find("a1").ConsoleService.Name);
-		Assert.IsNull(Harness.Clean(Harness.Model("console: false\n")).Model.Find("a1").ConsoleService);
-		Harness.Fails("a console frame is 1423 bytes, past the 223 bytes 'Radio' carries", Harness.Model("console: Radio\n", ("r_svc.yaml", "services: [{ name: Radio, address: 239.255.1.9, port: 40009, max: 223 }]\n")));
+		Harness.Fails("'console' is not one of a node's properties", Harness.Model("console: true\n"));
 		Harness.Fails("'console' is not one of a manifest's node's properties", Harness.Model(("t_manifest.yaml", "vehicle: T\nnodes:\n  - { node: a, name: a1, console: true }\n  - node: b\n    name: b1\n")));
 	}
 }

@@ -19,15 +19,6 @@ schema alone, listening on a unicast address or a multicast group. Frame layout,
     36  16 bytes  one fragment of the DEFLATE'd schema text
     52            the payload: every device end to end, in schema order
 
-A node's console text comes as a console frame, type 1, 1423 bytes whatever its text, which this prints as it arrives:
-
-    0   u8        frame type, 1
-    1   7 bytes   the sending node's name, zero-padded
-    8   i64       the sender's timestamp
-    16  u16       sequence number, then a reserved u16
-    20  16 bytes  the file name, console, zero-padded
-    36            the text, zero-padded to the frame's end
-
 Schema text, entries separated by ';', declarations before the devices that use them:
 
     e:[Init|Warmup|Run|Fault]:AppState      an enum and its members
@@ -48,7 +39,6 @@ FRAG_LEN = 16
 HASH_OFF = 20
 FRAG_OFF = 36
 NODE_OFF, NODE_LEN, TIMESTAMP_OFF, IDX_OFF = 1, 7, 8, 16
-CONSOLE_TYPE, CONSOLE_LEN, CONSOLE_TEXT_OFF = 1, 1423, 36
 
 # What each primitive occupies on the wire, and how to read it back.
 SIZE = {"bool": 1, "i8": 1, "u8": 1, "i16": 2, "u16": 2, "i32": 4, "u32": 4,
@@ -210,14 +200,6 @@ def collect(group, port, wanted, only_node=None):
             data, peer = sock.recvfrom(65535)
         except socket.timeout:
             sys.exit("no frames for 15s; is the demo running and pointed here?")
-
-        # A console frame is text for whoever is watching, from any node, printed as it comes.
-        if len(data) == CONSOLE_LEN and data[0] == CONSOLE_TYPE:
-            node = data[NODE_OFF:NODE_OFF + NODE_LEN].rstrip(b"\0").decode("ascii", "replace")
-            text = data[CONSOLE_TEXT_OFF:].split(b"\0", 1)[0].decode("ascii", "replace")
-            for line in text.splitlines():
-                print("console %s: %s" % (node, line), flush=True)
-            continue
 
         if len(data) < HEADER_LEN or data[0] != 0:
             foreign += 1

@@ -6,7 +6,7 @@
 #
 # The nodes are the ones the rocket manifest lists, each built by make as build/exe/Linux/rocket/<node>/<node>.
 #
-# With --decode, decode.py joins the telem_general group, which no node of the model hears, and prints fc1's telemetry from its schema alone, and any console frame it hears, as pyro1's igniter fired.
+# With --decode, decode.py joins the telem_general group, which no node of the model hears, and prints fc1's telemetry from its schema alone.
 
 set -euo pipefail
 

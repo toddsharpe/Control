@@ -91,9 +91,10 @@ internal sealed class Header
 
 	public string Command(string function, params string[] args) => Call("\"runtime/Command.h\"", function, args);
 
-	public string Console(string function, params string[] args) => Call("\"runtime/Console.h\"", function, args);
-
 	public string Print(string function, params string[] args) => Call("\"runtime/Print.h\"", function, args);
+
+	//Prints text as it is, through printf, its percent signs doubled.
+	public string Printf(string text) => From("<cstdio>", $"std::printf({Speller.Quote(text.Replace("%", "%%"))})");
 
 	public string Receipt(string function, params string[] args) => Call("\"runtime/Receipt.h\"", function, args);
 

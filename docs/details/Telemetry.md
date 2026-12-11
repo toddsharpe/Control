@@ -219,6 +219,5 @@ static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo:
 	::demo::pyro1::RunBoardWrite(views, memory, cycle);
 	::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
 	::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
-	Control::SendConsole<::demo::pyro1::Console>(transport, now);
 }
 ```

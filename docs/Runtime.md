@@ -14,9 +14,8 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Hold`, which holds a valid frame until the step taking it |
 | `Receipt.h` | `held_t`, a message's newest valid frame held until the step taking it, `Take`, which takes one once, `Copy`, which copies a field out of a held frame or into or out of a triple buffer's slot, an array element by element, `Taken`, which counts a frame or slot in, and `Expect`, which clears a receipt's `connected` once its message's period has passed since the last it counted in |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
-| `Console.h` | the console frame, `PackConsole`, `IsConsole` and `SendConsole`, which sends what the platform's console took |
-| `Print.h` | `Print` and `PrintText`, which a machine's trace uses, a struct as `{a,b}` |
-| `Platform.h` | what a platform defines: `Init`, `Write`, `ReadConsole`, which gives what the console took since last asked or nothing where it is a terminal, `GetTime`, `SleepUntil`, `SpinUntil`, which waits without yielding the core, and `Stopping` |
+| `Print.h` | `Print`, which a machine's trace prints each value to stdout with, a struct as `{a,b}`; its text it prints with `printf` |
+| `Platform.h` | what a platform defines: `Init`, `GetTime`, `SleepUntil`, `SpinUntil`, which waits without yielding the core, and `Stopping` |
 | `Service.h` | `service_t`, a service's name, address and port, whether it is shared memory and its longest frame, which the generated `SERVICES` table holds |
 | `Transport.h` | the `Transport` concept: send a frame to a service's index, take the next frame waiting |
 | `Split.h` | `Split`, a `Transport` that sends each frame through one of two links as its service says, shared memory or sockets, and takes frames from both |
@@ -84,7 +83,6 @@ type shares them, so a program runs one node of a type at a time, and none is co
    slot a task published into the node's copies, counts it in and clears the receipt's `connected` when one was due
    and did not come; and a `telemetry` or `share_tx`, which sends the message, or puts a task's share in its triple
    buffer and publishes it, on the cycles its divider meets
-4. sends a console frame of what the cycle printed, when the node has a console
 
 An instance runs through a generated `Run<Instance>`, which calls the calc's `Run` on the instance's views. Its
 views are bound to the fields the instance is wired to once, as the program compiles, and are references, a list

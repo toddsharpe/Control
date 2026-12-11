@@ -152,11 +152,11 @@ A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or 
 - **A unicast address** can have one node listening, which binds it.
 - **Ports:** each service has a port of its own, since a socket bound to a port hears every group joined on it.
 - **`max`** limits every frame on the service, in bytes, its header included, as a radio's packet does: a
-  telemetry, share or console frame past it is an error. Every frame also fits the MTU.
+  telemetry or share frame past it is an error. Every frame also fits the MTU.
 - **`shared: true`** marks shared memory between two nodes of one machine, as a dual-core part's two cores, each
   core a node of its own built as an exe of its own. It keeps the newest frame of the one share it carries in a
   triple buffer, which the sender's node writes and the receiver's reads, so it carries one share, from one physical
-  node to one other, and no telemetry, commands or console, which a buffer keeping only the newest frame could
+  node to one other, and no telemetry or commands, which a buffer keeping only the newest frame could
   lose. Frames on it are the frames a socket carries, header and all, so a node's code is the same whichever its
   peer is, and moving the peer to another board changes only the service. The demo's fc1 and fc_gnc1 share
   through two, one each way. A share between a node and its task names one too, as if the task were another node,
@@ -167,14 +167,12 @@ A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or 
   shows the telemetry and the log, and limits the radio to 9600 bit/s.
 
 A telemetry, share or commands block names the `service` it goes on in its file, the same for every node sending or
-taking it, and a console goes on the service named `Telemetry` unless it names another; the file naming a service
-imports the services file declaring it. The demo gives every share a group of its own, so both motors send
+taking it; the file naming a service imports the services file declaring it. The demo gives every share a group of its own, so both motors send
 `motor_to_fc` on one, and fc1 tells their frames apart by their senders, and every commanded node a group of its own.
 
-Each node listens on every service that carries a frame for it: the services of the messages it receives, of the
-consoles it shows, and of its commands, each on a socket of its own. A frame is handled by the service it came in
-on: that service's handler takes the commands addressed to the node when it is the node's commands service, the
-console frames it shows there and the messages it receives there. A frame on it meant for another node, its own
+Each node listens on every service that carries a frame for it: the services of the messages it receives and of its
+commands, each on a socket of its own. A frame is handled by the service it came in on: that service's handler takes
+the commands addressed to the node when it is the node's commands service, and the messages it receives there. A frame on it meant for another node, its own
 echo among them, is ignored and not counted; anything else, a command on another service among them, is counted
 in `rx.rejected`.
 
@@ -579,7 +577,7 @@ dispatch:
 ```
 
 - **A task** is a `_task.yaml` file: its `name`, a `period`, its own `enums` and its `dispatch`, the shares it takes
-  and gives, `share_rx` and `share_tx`, among its steps. It sends no telemetry and takes no commands or console, and
+  and gives, `share_rx` and `share_tx`, among its steps. It sends no telemetry and takes no commands, and
   a machine it runs may not trace, since a task may run in an interrupt where nothing prints.
 - **A node lists it** in `tasks`, and each of the node's physical nodes runs one beside it, as `fc1.fc_ctrl`. No
   manifest lists a task and no exe is built for one: the platform drives it a cycle at a time
@@ -756,29 +754,6 @@ dispatch:
   ([Runtime.md](Runtime.md#cycle-figures)). The demo's telemetries end with them.
 - **A received field can be sent on**: `pyro1.seq.current_state` in `fc_radio` forwards what pyro1 told fc1, and the
   pad gets it as `fc1.pyro1.seq.current_state`.
-
-## Consoles
-
-```yaml
-# src_demo/nodes/pyro/pyro_node.yaml
-name: pyro
-period: 20_000_000
-imports:
-  - services_svc
-console: true
-```
-
-A node whose file says `console: true` sends what its console is written, a machine's trace or a calc's
-`Control::PrintText`, as a console frame, for whatever listens outside the model, as a board with no terminal sends its printf
-([Frames.md](Frames.md#the-console-frame)).
-- **It goes** on the service named `Telemetry` unless `console: <Service>` names another, as the demo's pyro board
-  names `telem_general`. No node of the model takes it; `tools/decode.py` shows each line after the sender's name,
-  `console pyro1: igniter fired`.
-  `console: false`, or none, sends nothing.
-- **Each cycle** the node's text since the last cycle goes as one 1423-byte frame, and a cycle with none sends none.
-- **The platform decides** what its console keeps: Linux's writes to the terminal, and keeps a copy for frames only
-  in a node's own exe, whose `main` asks for it when the node has a console. A whole flight in one process keeps
-  none, so its transcript is the terminal's alone.
 
 ## Isolated nodes
 

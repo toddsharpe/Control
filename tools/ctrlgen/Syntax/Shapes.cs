@@ -23,7 +23,6 @@ public sealed record ScalarForm(string Kind) : Form
 		"count" => new JsonObject { ["type"] = "integer" },
 		"expression" => new JsonObject { ["type"] = new JsonArray("number", "string", "boolean") },
 		"address" => new JsonObject { ["type"] = "string", ["pattern"] = @"^\d+\.\d+\.\d+\.\d+$" },
-		"console" => new JsonObject { ["type"] = new JsonArray("boolean", "string") },
 		"limit" => new JsonObject { ["type"] = new JsonArray("string", "integer"), ["pattern"] = "^show$", ["minimum"] = 1 },
 		_ => new JsonObject()
 	};
@@ -163,7 +162,6 @@ public static class Shapes
 	public static readonly Shape Node = new("a node",
 		P("name", Name, "The node's name.", true),
 		P("period", Expression, "How long each cycle is, in nanoseconds, as 10_000_000 for 100 a second.", true),
-		P("console", new ScalarForm("console"), "true to send its console on the Telemetry service, or the service it goes on, to whatever outside the model listens."),
 		P("isolated", Flag, "true to spin until each cycle is due, for a node on a core of its own; false, the default, to sleep until then and yield the core."),
 		P("commands", Name, "The commands block it takes, by name."),
 		P("tasks", Names, "The tasks each of its physical nodes runs beside it, each on a clock of its own, sharing with it through triple buffers."),

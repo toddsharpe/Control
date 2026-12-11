@@ -212,13 +212,10 @@ public sealed class Node
 	//The shares the node takes from a triple buffer its host or one of its tasks fills.
 	public List<Message> Takes { get; } = new();
 
-	//The service the node's console frames go on, or null when its console stays on it.
-	public Service ConsoleService { get; set; }
-
 	//Every service carrying a frame for the node, in the model's order, which it listens on.
 	public List<Service> Listens { get; } = new();
 
-	//Every service the node puts a frame on, its messages' and its console's, in the model's order, which it sends on.
+	//Every service the node puts a frame on, in the model's order, which it sends on.
 	public List<Service> SendsOn { get; } = new();
 
 	//What the node does with a frame on each service it listens on, in Listens' order.
@@ -230,7 +227,7 @@ public sealed class Node
 	public override string ToString() => Name;
 }
 
-//What a physical node does with a frame on one service it listens on: takes its own commands and the messages it receives, and leaves the consoles and messages that go to no node of the model or to another.
+//What a physical node does with a frame on one service it listens on: takes its own commands and the messages it receives, and leaves the messages that go to no node of the model or to another.
 public sealed class Handler
 {
 	public Service Service { get; init; }
@@ -240,9 +237,6 @@ public sealed class Handler
 
 	//Whether the node takes its own commands on the service.
 	public bool TakesCommands { get; init; }
-
-	//The nodes whose console frames come on the service, which go to no node of the model, so the node leaves them.
-	public List<Node> Heard { get; } = new();
 
 	//The messages the node receives on the service.
 	public List<Message> Taken { get; } = new();

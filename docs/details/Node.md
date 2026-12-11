@@ -7,10 +7,7 @@ This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++
 ```yaml
 # src_demo/nodes/pyro/pyro_node.yaml
 name: pyro
-imports:
-  - services_svc
 period: 20_000_000 # 50Hz
-console: telem_general
 commands: pyro_commands
 dispatch:
   # fc1 -> pyro
@@ -257,7 +254,6 @@ struct Node
 	static constexpr size_t INDEX = ::demo::pyro1::INDEX;
 	static constexpr Control::nano_t PERIOD = 20000000;
 	static constexpr double RATE = static_cast<double>(Control::SECOND) / PERIOD;
-	static constexpr bool CONSOLE = true;
 	static constexpr bool ISOLATED = false;
 	static constexpr bool HAS_TASKS = false;
 	static constexpr std::span<const Control::service_t> SERVICES = ::demo::SERVICES;
@@ -283,7 +279,6 @@ struct Node
 		::demo::pyro1::RunBoardWrite(views, memory, cycle);
 		::demo::pyro1::Sendpyro_to_fc(transport, count, now, views);
 		::demo::pyro1::Sendpyro_telemetry(transport, count, now, views);
-		Control::SendConsole<::demo::pyro1::Console>(transport, now);
 	}
 };
 ```

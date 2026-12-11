@@ -101,7 +101,7 @@ public class DispatchTest
 	{
 		Harness.Fails("a dispatch's step does one thing, so a machine step names machine alone, not with calc", Harness.Model("dispatch: [{ machine: M, calc: A }]\n", ("M_sm.yaml", Machine)));
 		Harness.Fails("a dispatch's step is machine: <Machine>, calc: <Calc> with the instance's name and bind, telemetry: <Telemetry>, share_tx: { node, share } or share_rx: { node, share }", Harness.Model("dispatch: [{ name: Q }]\n"));
-		Harness.Fails("'calcs' is not one of a node's properties: name, period, console, isolated, commands, tasks, enums, dispatch", ("a_node.yaml", "name: a\nperiod: 100_000_000\ncalcs: [{ calc: A }]\n"), ("A_calc.yaml", "name: A\n"));
+		Harness.Fails("'calcs' is not one of a node's properties: name, period, isolated, commands, tasks, enums, dispatch", ("a_node.yaml", "name: a\nperiod: 100_000_000\ncalcs: [{ calc: A }]\n"), ("A_calc.yaml", "name: A\n"));
 		Harness.Fails("'machines' is not one of a node's properties", Harness.Model("machines: [M]\n", ("M_sm.yaml", Machine)));
 		Harness.Fails("'after' is not one of a machine's properties: name, trace, outputs, triggers, states, phases", Harness.Model(("M_sm.yaml", "name: M\nafter: true\nstates: [{ name: S }]\n")));
 		Harness.Fails("a1 has two machines named 'M'", Harness.Model("dispatch: [{ machine: M }, { machine: M }]\n", ("M_sm.yaml", Machine)));

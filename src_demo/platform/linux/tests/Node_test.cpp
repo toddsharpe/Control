@@ -2,16 +2,13 @@
 #include "check/Model.h"
 #include "check/beta1/Links.h"
 #include "runtime/Command.h"
-#include "runtime/Console.h"
 #include "runtime/Node.h"
-#include "platform/linux/Console.h"
 #include "platform/linux/TripleBuffer.h"
 #include "platform/linux/Udp.h"
 #include "sim/Bus.h"
 #include "sim/Sim.h"
 #include <array>
 #include <cstdio>
-#include <cstring>
 
 void NodeTests()
 {
@@ -194,55 +191,7 @@ void NodeTests()
 	}
 
 	/*
-	 * Step 12: Send what a node's console took, once its exe keeps a copy, as a console frame, for whatever listens outside the model: the ground, which listens on its service for its shares, leaves it, and beta, which does not listen there, counts it.
-	 */
-	{
-		static bus_t heard;
-		bus_t::Port a = heard.Attach(check::alpha1::INDEX, check::alpha1::LISTENS);
-		bus_t::Port listener = heard.Attach(check::ground1::INDEX, check::ground1::LISTENS);
-		auto talker = Control::MakeNode<check::alpha1::Node>(a);
-		FILE* const shown = stdout;
-		stdout = fopen("/dev/null", "w");
-		Control::Platform::KeepConsole(true);
-		talker.Cycle(0);
-		Control::Platform::KeepConsole(false);
-		talker.Cycle(10 * Control::MILLISECOND);
-		fclose(stdout);
-		stdout = shown;
-
-		uint8_t taken[Control::MAX_FRAME];
-		size_t length;
-		size_t service;
-		int consoles = 0;
-		while ((length = listener.Receive(taken, sizeof(taken), service)) != 0)
-		{
-			if (!Control::IsConsole(taken, length))
-				continue;
-			consoles++;
-			AssertEqual(memcmp(&taken[Control::NODE_OFFSET], "alpha1\0", 7), 0);
-			AssertEqual(taken[Control::CONSOLE_SEQUENCE_OFFSET] | taken[Control::CONSOLE_SEQUENCE_OFFSET + 1] << 8, 0);
-			AssertEqual(memcmp(&taken[Control::CONSOLE_FILE_OFFSET], "console\0\0\0\0\0\0\0\0\0", 16), 0);
-			AssertEqual(strncmp(reinterpret_cast<const char*>(&taken[Control::CONSOLE_TEXT_OFFSET]), "seq state=", 10), 0);
-			AssertEqual(taken[Control::CONSOLE_SIZE - 1], 0);
-
-			check::ground1::State ground_state{};
-			check::ground1::Inputs ground_in{};
-			const check::ground1::Views ground_views{ ground_state, ground_in };
-			check::ground1::Inbox ground_inbox{};
-			AssertEqual(service, check::Service::Telemetry);
-			Assert(check::ground1::Receive(taken, length, service, ground_inbox, ground_views) == Control::rx_e::Ignored);
-			AssertEqual(ground_in.rx.rejected, 0u);
-			check::beta1::State beta_state{};
-			check::beta1::Inputs beta_in{};
-			const check::beta1::Views beta_views{ beta_state, beta_in };
-			check::beta1::Inbox beta_inbox{};
-			Assert(check::beta1::Receive(taken, length, service, beta_inbox, beta_views) == Control::rx_e::Rejected);
-		}
-		AssertEqual(consoles, 1);
-	}
-
-	/*
-	 * Step 13: Stamp each cycle with its time, add the periods between it and the last to the skips, and keep the longest a cycle took as the loop measured it, which a simulation never does; a node starting anew skips nothing on its first cycle.
+	 * Step 12: Stamp each cycle with its time, add the periods between it and the last to the skips, and keep the longest a cycle took as the loop measured it, which a simulation never does; a node starting anew skips nothing on its first cycle.
 	 */
 	{
 		static bus_t paced;

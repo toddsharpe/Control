@@ -1,9 +1,9 @@
 #include "runtime/Node.h"
+#include "runtime/Platform.h"
 #include "runtime/Run.h"
 #include "runtime/Split.h"
 #include "runtime/Task.h"
 #include "runtime/Time.h"
-#include "platform/linux/Console.h"
 #include "platform/linux/Shared.h"
 #include "platform/linux/TripleBuffer.h"
 #include "platform/linux/Udp.h"
@@ -44,9 +44,6 @@ int main(int argc, char** argv)
 		return 1;
 	Control::Split link(node_t::SERVICES, udp, shared);
 
-	setvbuf(stdout, nullptr, _IOLBF, 0);
-	if constexpr (node_t::CONSOLE)
-		Control::Platform::KeepConsole(true);
 	links_t links;
 	auto node = Control::MakeNode<node_t>(link, links);
 	fprintf(stderr, "%s: %g Hz, listening on", node_t::NAME, node_t::RATE);
