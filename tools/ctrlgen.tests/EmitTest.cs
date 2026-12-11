@@ -106,7 +106,7 @@ public class EmitTest
 		GeneratorResult result = Harness.Clean(Model);
 		string header = result.Files["t/message/a_to_b.h"];
 		StringAssert.Contains(header, "struct Inputs\n\t\t{\n\t\t\tconst ::t::a::Mode& Mode;\n\t\t\tstruct Imu_t\n\t\t\t{\n\t\t\t\tconst float (&Accel)[3];\n\t\t\t} Imu;\n\t\t};");
-		StringAssert.Contains(header, "struct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& count;\n\t\t\t\tint64_t& time;\n\t\t\t\tint64_t& stamp;\n\t\t\t} Receipt;");
+		StringAssert.Contains(header, "struct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& count;\n\t\t\t\tint64_t& time;\n\t\t\t\tint64_t& stamp;\n\t\t\t\tbool& connected;\n\t\t\t} Receipt;");
 
 		string sender = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(sender, "inline void Packa_to_b(uint8_t (&frame)[a_to_b::SIZE], const ::t::Message::a_to_b::Inputs& in, const Control::nano_t now, const uint64_t sequence)");
@@ -117,7 +117,11 @@ public class EmitTest
 		StringAssert.Contains(receiver, "inline void Unpacka_to_b(const uint8_t* const frame, const ::t::Message::a_to_b::Outputs& out, const Control::nano_t now)\n\t{\n\t\tControl::Get(&frame[52], out.Mode);\n\t\tControl::Get(&frame[56], out.Imu.Accel);\n\t\tControl::Received(frame, out.Receipt, now);\n\t}");
 		StringAssert.Contains(receiver, "Unpacka_to_b(frame, views.a1_a_to_b_out, now);\n\t\t\treturn Control::rx_e::Accepted;");
 		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "constexpr Views(::t::b1::State& state, ::t::b1::Inputs& in) :");
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ in.a1.Mode, { in.a1.Imu.Accel }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp } }");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ in.a1.Mode, { in.a1.Imu.Accel }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp, in.rx.a1.a_to_b.connected } }");
+
+		//Each cycle, once what came is taken in, a receipt whose frame was due and did not come is no longer connected; a node taking nothing clears nothing.
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "static void Expect(const ::t::b1::Views& views, const Control::nano_t now)\n\t\t{\n\t\t\tControl::Expect(views.a1_a_to_b_out.Receipt, now, ::t::Message::a_to_b::PERIOD);\n\t\t}");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "static void Expect([[maybe_unused]] const ::t::a1::Views& views, [[maybe_unused]] const Control::nano_t now)\n\t\t{\n\t\t}");
 	}
 
 	[TestMethod]

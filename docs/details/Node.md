@@ -136,6 +136,7 @@ struct Inputs
 				uint32_t count = 0u;
 				int64_t time = 0LL;
 				int64_t stamp = 0LL;
+				bool connected = false;
 			} fc_to_pyro;
 		} fc1;
 	} rx;
@@ -280,6 +281,11 @@ struct Node
 	}
 
 	// … Receive
+	static void Expect(const ::demo::pyro1::Views& views, const Control::nano_t now)
+	{
+		Control::Expect(views.fc1_fc_to_pyro_out.Receipt, now, ::demo::Message::fc_to_pyro::PERIOD);
+	}
+
 	static void Run(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const Control::nano_t now)
 	{
 		Control::cycle_t cycle = { now, PERIOD };

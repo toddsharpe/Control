@@ -61,7 +61,7 @@ public class TaskTest
 		Assert.AreEqual(FieldKind.Mirror, a.Find("Out").Kind);
 
 		//Each side counts what it takes in, as a frame's receiver does, calling a task as the entries name it.
-		CollectionAssert.AreEqual(new[] { "rx.a1.a_to_Fast.count", "rx.a1.a_to_Fast.time", "rx.a1.a_to_Fast.stamp" }, fast.Fields.Where(i => i.Name.StartsWith("rx.")).Select(i => i.Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "rx.a1.a_to_Fast.count", "rx.a1.a_to_Fast.time", "rx.a1.a_to_Fast.stamp", "rx.a1.a_to_Fast.connected" }, fast.Fields.Where(i => i.Name.StartsWith("rx.")).Select(i => i.Name).ToArray());
 		Assert.AreEqual(FieldKind.Receipt, a.Find("rx.Fast.Fast_to_a.stamp").Kind);
 
 		//Each side publishes from its share's inputs and takes into its outputs, as a calc reads and writes, never the fields themselves.
@@ -71,7 +71,9 @@ public class TaskTest
 		StringAssert.Contains(node, "static void Publish(T_links& links, const uint64_t cycle, const Control::nano_t now, const ::t::a1::Views& views)");
 		StringAssert.Contains(node, "Control::stamped_t<::t::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\t\tslot.stamp = now;\n\t\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\t\tlinks.a_to_Fast.Publish();");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Copy(slot.payload.Out, views.Fast_to_a_in.Out);");
-		StringAssert.Contains(result.Files["t/a1/Fast/Calcs.h"], "a1_a_to_Fast_out{ { in.Baro.Altitude }, { in.rx.a1.a_to_Fast.count, in.rx.a1.a_to_Fast.time, in.rx.a1.a_to_Fast.stamp } }");
+		StringAssert.Contains(node, "Control::Expect(views.Fast_Fast_to_a_out.Receipt, now, ::t::Message::Fast_to_a::PERIOD);");
+		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Expect(views.a1_a_to_Fast_out.Receipt, now, ::t::Message::a_to_Fast::PERIOD);");
+		StringAssert.Contains(result.Files["t/a1/Fast/Calcs.h"], "a1_a_to_Fast_out{ { in.Baro.Altitude }, { in.rx.a1.a_to_Fast.count, in.rx.a1.a_to_Fast.time, in.rx.a1.a_to_Fast.stamp, in.rx.a1.a_to_Fast.connected } }");
 
 		const string echo = "name: Echo\ninputs: [{ name: Baro.Altitude, type: f32 }]\noutputs: [{ name: Copy, type: f32 }]\n";
 		Harness.Fails("message Fast_to_a needs the view Fast_to_a_in in a1.Fast's Views, which is calc instance Fast_to_a's", Files(Task("{ calc: Echo, name: Fast_to_a }, "), ("Echo_calc.yaml", echo)));

@@ -9,7 +9,7 @@ namespace Control
 	/**
 	 * A generated task as it runs beside its node: its fields, what its calcs keep, the views they and its shares read and write its fields through, and the triple buffers it shares with its node through, run a cycle at a time by whatever its platform drives it with, a timer's interrupt or a thread.
 	 *
-	 * @tparam T_task The task's generated Task, which supplies its types, period, Init, Take, Run and Publish.
+	 * @tparam T_task The task's generated Task, which supplies its types, period, Init, Take, Expect, Run and Publish.
 	 * @tparam T_links The node's Links on the platform's triple buffer, which the node holds too.
 	 */
 	template <class T_task, class T_links>
@@ -48,13 +48,14 @@ namespace Control
 		Task(const Task&) = delete;
 
 		/**
-		 * Runs one cycle: takes the newest of what its node shared with it, runs its machines and calcs, then publishes what its node takes from it when its period comes round; the generated code neither waits, prints nor allocates, so an interrupt can run it.
+		 * Runs one cycle: takes the newest of what its node shared with it, clears the connected of each share whose slot was due and did not come, runs its machines and calcs, then publishes what its node takes from it when its period comes round; the generated code neither waits, prints nor allocates, so an interrupt can run it.
 		 *
 		 * @param now The cycle's time.
 		 */
 		void Cycle(const nano_t now)
 		{
 			T_task::Take(links, views, now);
+			T_task::Expect(views, now);
 			T_task::Run(views, memory, now);
 			T_task::Publish(links, cycle, now, views);
 			cycle++;

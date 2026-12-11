@@ -34,7 +34,7 @@ public class DeliveryTest
 		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Signal.Count);");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_to_b_in{ { state.Signal.Count, state.Signal.Low } }");
 		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::Get(&frame[56], out.Signal.Low);");
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ { in.a1.Signal.Count, in.a1.Signal.Low }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp } }");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ { in.a1.Signal.Count, in.a1.Signal.Low }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp, in.rx.a1.a_to_b.connected } }");
 
 		Harness.Fails("'Signal.High' is not a field of a1, or a member of one, which sends a_to_b", Sharing("{ name: Signal.High, type: u8 }"));
 		Harness.Fails("a_to_b carries 'Signal.Low' as a i32, but a1's is a u8", Sharing("{ name: Signal.Low, type: i32 }"));

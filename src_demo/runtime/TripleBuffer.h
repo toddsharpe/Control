@@ -56,10 +56,10 @@ namespace Control
 	};
 
 	/**
-	 * Counts a share's slot in: one more taken, when it was taken and when it was published.
+	 * Counts a share's slot in: one more taken, when it was taken and when it was published, and connected.
 	 *
 	 * @tparam T The share's devices.
-	 * @tparam T_receipt The generated receipt, with Count, Time and Stamp.
+	 * @tparam T_receipt The generated receipt, with Count, Time, Stamp and Connected.
 	 * @param slot The slot taken.
 	 * @param[in,out] receipt The receipt.
 	 * @param now The time it was taken.
@@ -70,5 +70,6 @@ namespace Control
 		receipt.count++;
 		receipt.time = now;
 		receipt.stamp = slot.stamp;
+		receipt.connected = true;
 	}
 }

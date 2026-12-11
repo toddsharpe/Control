@@ -11,7 +11,8 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
 | `cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
 | `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
-| `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received` |
+| `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Received`, which counts a valid frame in |
+| `Receipt.h` | `Expect`, which clears a receipt's `connected` once its message's period has passed since the last frame or slot it counted in |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |
 | `Console.h` | the console frame, `PackConsole`, `IsConsole` and `SendConsole`, which sends what the platform's console took |
 | `Field.h` | `field_t`, which the field tables are made of, an enum field's naming its ordinal through `OrdinalName` and the enum's `to_str`, and `Format`, which prints a field by its table entry |
@@ -76,7 +77,8 @@ type shares them, so a program runs one node of a type at a time, and none is co
 1. stamps the cycle with its time in `cycle.control_time`, and adds the periods between it and the last cycle's to
    `cycle.skipped_cycles`
 2. takes in every waiting frame through the generated `Receive`, which hands it to the handler of the service it
-   came in on, then, when it runs tasks, the newest of what each put in a triple buffer for it
+   came in on, then, when it runs tasks, the newest of what each put in a triple buffer for it, then clears the
+   `connected` of each receipt whose frame or slot was due and did not come through the generated `Expect`
 3. runs each machine and calc instance in the order the node's dispatch lists them, a gated instance only while
    its phase's flag is set
 4. sends each message whose divider the cycle count meets, then puts what its tasks take in their triple buffers
@@ -88,7 +90,7 @@ input's a table of its fields' addresses, so nothing is bound or copied each cyc
 one record its frames are packed from. A message goes the same way: `Send` packs each from its view in `Views`, its
 gates among it, and `Receive` unpacks each into its sender's, the receipt among it, so a frame reads and writes
 only what its view binds. So do its machines, its commands and its count of frames nothing in the model sends, so
-the generated `Run`, `Receive`, `Send`, `Take` and `Publish` take the node's `Views` and never its `State` or
+the generated `Run`, `Receive`, `Expect`, `Send`, `Take` and `Publish` take the node's `Views` and never its `State` or
 `Inputs`, which only the `Views` constructor names.
 
 A message is sent on cycles where `cycle % DIVIDER == 0`, and its fragment index is `(cycle / DIVIDER) %
@@ -116,7 +118,7 @@ since it sends no telemetry of its own.
 
 `Control::Task<demo::fc1::fc_ctrl::Task, T_links>` holds the task's `State`, `Inputs`, `Memory` and `Views` and counts its
 cycles, sharing with its node only through the links both are given: the node's generated `Links`, a triple buffer
-per share between them. Each cycle it takes the newest of what its node published, runs its dispatch, and publishes
+per share between them. Each cycle it takes the newest of what its node published, clears the `connected` of each share whose slot was due and did not come, runs its dispatch, and publishes
 each share its node takes on that share's cycles, each through the share's view in its `Views`, as its node's frames
 go. Nothing in the generated code waits, prints or allocates, so whatever the platform drives it
 with can run it, a thread on Linux or a timer's interrupt on a board:

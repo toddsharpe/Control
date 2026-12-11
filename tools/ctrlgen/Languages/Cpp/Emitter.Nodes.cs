@@ -624,6 +624,7 @@ internal sealed partial class Emitter
 			}
 			if (node.Tasks.Count > 0)
 				type.Add(Take(type, node));
+			type.Add(Expect(type, node));
 			type.Add(Run(type, node));
 			{
 				Param transport = TransportParam(), cycle = Param.Of("const uint64_t", "cycle", "The node's cycle count."), now = NowParam(h), views = ViewsParam(type, node, SendViewsDoc(node));
@@ -653,6 +654,7 @@ internal sealed partial class Emitter
 			Clock(type, task);
 			type.Add(Init(type, task));
 			type.Add(Take(type, task));
+			type.Add(Expect(type, task));
 			type.Add(Run(type, task));
 			type.Add(Publish(type, task));
 		}));
@@ -724,6 +726,16 @@ internal sealed partial class Emitter
 		string from = node.Host == null ? "each of its tasks" : node.Host.Name;
 		return s.Function("void", "Take", new[] { links, views, now }, body,
 			$"Takes into {node.Name}'s inputs the newest of what {from} put in a triple buffer for it, counting each in, each copy staying as it was when nothing newer came.", typeParams: new[] { LinksType });
+	}
+
+	//Clears the connected of each message a node or task takes, by frame or triple buffer, once its period has passed since the last it counted in, so each says whether the one due by this cycle came.
+	private static FunctionDecl Expect(Scope s, Node node)
+	{
+		Header h = s.Header;
+		Param views = ViewsParam(s, node, $"The views each message {node.Name} takes counts it in through."), now = NowParam(h, "The cycle's time, after it took in what came.");
+		List<Stmt> body = node.Receives.Concat(node.Takes).Select(i => (Stmt)new Line(h.Receipt("Expect", $"{views}.{i.TakeView}.{MessageDefinition.Receipt}", now, s.Names.Message(i.Name, "PERIOD")) + ";")).ToList();
+		return s.Function("void", "Expect", new[] { views, now }, body,
+			$"Clears the connected of each message {node.Name} takes whose frame or slot was due by this cycle and did not come, a valid one setting it as it is counted in.");
 	}
 
 	//On each share's cycles, while its gates hold, puts the fields it carries in its triple buffer between a node and its tasks, then publishes it, so the reader takes one cycle's whole.

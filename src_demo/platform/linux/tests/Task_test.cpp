@@ -83,7 +83,7 @@ void TaskTests()
 	AssertEqual(pairs.Front().value, writes);
 
 	/*
-	 * Step 3: Run a node with a task beside it on their links, the task a runner of its own, and a node with none on no links.
+	 * Step 3: Run a node with a task beside it on their links, the task a runner of its own, and a node with none on no links, the task's receipt connected once the run ends.
 	 */
 	static_assert(Control::TripleBuffer<Control::Linux::TripleBuffer<Control::stamped_t<check::Message::beta_to_doubler::Payload>>>);
 	static_assert(Control::Runner<Control::Task<check::beta1::doubler::Task, links_t>>);
@@ -106,6 +106,7 @@ void TaskTests()
 	stdout = console;
 	AssertEqual(beta.Cycles(), 50u);
 	AssertEqual(doubler.Cycles(), 200u);
+	Assert(doubler.Inputs().rx.beta1.beta_to_doubler.connected);
 
 	/*
 	 * Step 4: Take what the node last published on the task's next cycle, and what the task published on the node's, each field keeping its name on either side, each side counting in each take, when it took it and when it was published.
@@ -120,6 +121,7 @@ void TaskTests()
 	AssertEqual(beta.Inputs().doubled, doubler.State().doubled);
 	AssertEqual(beta.Inputs().rx.doubler.doubler_to_beta.time, Control::SECOND);
 	AssertEqual(beta.Inputs().rx.doubler.doubler_to_beta.stamp, Control::SECOND);
+	Assert(beta.Inputs().rx.doubler.doubler_to_beta.connected);
 
 	/*
 	 * Step 5: Copy an array through a triple buffer element by element, keep each copy as it was when nothing newer came, and publish only on a share's cycles: doubler_to_beta on every fourth of doubler's.
@@ -139,4 +141,12 @@ void TaskTests()
 	AssertEqual(doubler.Inputs().alpha1.ramp[2], 77);
 	Assert(links.doubler_to_beta.Take());
 	AssertEqual(links.doubler_to_beta.Front().payload.doubled, 0u);
+
+	/*
+	 * Step 6: Keep a share connected while its period has not passed since the last slot taken, and drop it on the cycle one was due and none came: beta_to_doubler, last taken at 1005 ms, due again by 1025 ms.
+	 */
+	Assert(doubler.Inputs().rx.beta1.beta_to_doubler.connected);
+	doubler.Cycle(Control::SECOND + 25 * Control::MILLISECOND);
+	AssertEqual(doubler.Inputs().rx.beta1.beta_to_doubler.time, Control::SECOND + 5 * Control::MILLISECOND);
+	Assert(!doubler.Inputs().rx.beta1.beta_to_doubler.connected);
 }

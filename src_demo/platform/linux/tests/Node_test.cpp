@@ -90,11 +90,14 @@ void NodeTests()
 	AssertEqual(alpha.Inputs().cycle.max_cycle_time, 0);
 
 	/*
-	 * Step 4: Deliver every frame on its schedule: alpha_to_beta on alpha's even cycles, beta_to_alpha every fifth of beta's, telemetry ten a second to whatever listens.
+	 * Step 4: Deliver every frame on its schedule, each receipt connected: alpha_to_beta on alpha's even cycles, beta_to_alpha every fifth of beta's, still connected on alpha's last cycle at 990 ms though its last frame came at 910 ms, its period not yet passed, telemetry ten a second to whatever listens.
 	 */
 	AssertEqual(beta.Inputs().rx.alpha1.alpha_to_beta.count, 50u);
 	AssertEqual(beta.Inputs().rx.alpha1.alpha_to_beta.stamp, 980 * Control::MILLISECOND);
+	Assert(beta.Inputs().rx.alpha1.alpha_to_beta.connected);
 	AssertEqual(alpha.Inputs().rx.beta1.beta_to_alpha.count, 10u);
+	AssertEqual(alpha.Inputs().rx.beta1.beta_to_alpha.time, 910 * Control::MILLISECOND);
+	Assert(alpha.Inputs().rx.beta1.beta_to_alpha.connected);
 	AssertEqual(heard.alpha, 10u);
 	AssertEqual(heard.beta, 10u);
 
@@ -127,7 +130,7 @@ void NodeTests()
 	Assert(ground.Inputs().beta1.alpha1.seq.current_state != check::alpha::seq_State::Start);
 
 	/*
-	 * Step 8: Refuse a frame from a model whose fields differ, by its hash, leaving the copies as they were.
+	 * Step 8: Refuse a frame from a model whose fields differ, by its hash, leaving the copies as they were, and alpha_to_beta not connected, the frame due on beta's cycle at 1000 ms having come only so.
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
@@ -140,6 +143,8 @@ void NodeTests()
 	beta.Cycle(Control::SECOND);
 	AssertEqual(beta.Inputs().rx.rejected, 1u);
 	AssertEqual(beta.Inputs().alpha1.all.u32, 106u);
+	AssertEqual(beta.Inputs().rx.alpha1.alpha_to_beta.count, 50u);
+	Assert(!beta.Inputs().rx.alpha1.alpha_to_beta.connected);
 
 	/*
 	 * Step 9: Leave a frame the model sends to someone else on a shared service, a node's own echo among them, without counting it, and count one on a service the node does not listen on.
@@ -162,6 +167,7 @@ void NodeTests()
 	static_assert(check::alpha1::alpha_to_ground::DIVIDER == 2 && check::alpha1::alpha_to_ground::SLOT == 1 && check::Message::alpha_to_ground::PHASE == 10 * Control::MILLISECOND);
 	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.count, 39u);
 	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.stamp, 970 * Control::MILLISECOND);
+	Assert(ground.Inputs().rx.alpha1.alpha_to_ground.connected);
 	AssertEqual(ground.Inputs().alpha1.seq.signal.count, alpha.Inputs().seq.signal.count);
 	AssertEqual(ground.Inputs().alpha1.seq.signal.low, alpha.Inputs().seq.signal.low);
 
