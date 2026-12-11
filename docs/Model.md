@@ -136,13 +136,14 @@ services:
   - { name: telem_log, address: 239.255.47.5, port: 47204, limit: show }
   - { name: share_fc_to_motor, address: 239.255.48.1, port: 47300 }
   - { name: share_fc_to_pyro, address: 239.255.48.2, port: 47301 }
-  - { name: share_motor1_to_fc, address: 239.255.48.3, port: 47302 }
-  - { name: share_motor2_to_fc, address: 239.255.48.4, port: 47303 }
-  - { name: share_pyro1_to_fc, address: 239.255.48.5, port: 47304 }
+  - { name: share_motor_to_fc, address: 239.255.48.3, port: 47302 }
+  - { name: share_pyro_to_fc, address: 239.255.48.4, port: 47303 }
   - { name: shm_fc_to_gnc, shared: true }
   - { name: shm_gnc_to_fc, shared: true }
-  - { name: cmd_pad1, address: 239.255.49.1, port: 47400 }
-  - { name: cmd_pyro1, address: 239.255.49.2, port: 47401 }
+  - { name: shm_fc_to_fc_ctrl, shared: true }
+  - { name: shm_fc_ctrl_to_fc, shared: true }
+  - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
+  - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
 ```
 
 A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or `shared: true` with neither.
@@ -158,17 +159,17 @@ A service is where frames go: a `name`, then an IPv4 `address` and a `port`, or 
   node to one other, and no telemetry, commands or console, which a buffer keeping only the newest frame could
   lose. Frames on it are the frames a socket carries, header and all, so a node's code is the same whichever its
   peer is, and moving the peer to another board changes only the service. The demo's fc1 and fc_gnc1 share
-  through two, one each way.
+  through two, one each way. A share between a node and its task names one too, as if the task were another node,
+  though its triple buffer sits in the node's own memory ([Tasks](#tasks)).
 - **`limit`** asks for the service's link budget, which `ctrlgen --budget` and the vehicle's build work out
   ([Generator.md](Generator.md#link-budgets)): `limit: show` reports what it carries each second, and a number,
   `limit: 10000000` for 10 Mbit/s, is the bits per second it carries at most, which a budget past it fails. The demo
   shows the telemetry and the log, and limits the radio to 9600 bit/s.
 
-A telemetry, share or commands block names the `service` it goes on in its file, or each physical node's manifest
-line names it ([Nodes and the vehicle](#nodes-and-the-vehicle)), and a console goes on the service named `Telemetry`
-unless it names another; the file naming a service imports the services file declaring it. The demo gives every
-share a group per sender, so fc1 hears each motor and the pyro board on a socket of its own, and every commanded
-node a group of its own.
+A telemetry, share or commands block names the `service` it goes on in its file, the same for every node sending or
+taking it, and a console goes on the service named `Telemetry` unless it names another; the file naming a service
+imports the services file declaring it. The demo gives every share a group of its own, so both motors send
+`motor_to_fc` on one, and fc1 tells their frames apart by their senders, and every commanded node a group of its own.
 
 Each node listens on every service that carries a frame for it: the services of the messages it receives, of the
 consoles it shows, and of its commands, each on a socket of its own. A frame is handled by the service it came in
@@ -282,8 +283,8 @@ dispatch:
   `dispatch` are a node's ([Tasks](#tasks)).
 - **Each cycle** a node runs its dispatch in order: each machine, `- machine: flight`; each calc instance, one
   a machine's phase names only while that phase is current ([Machines](#machines)); each share it takes,
-  `- share_rx: { node: pyro1, share: pyro_to_fc }`; and each telemetry and share it sends,
-  `- telemetry: fc_telemetry` and `- share_tx: { node: pyro1, share: fc_to_pyro }`, on the cycles it is due
+  `- share_rx: { node: pyro1, share: pyro_to_fc }`; and each share and telemetry it sends,
+  `- share_tx: { node: pyro1, share: fc_to_pyro }` and `- telemetry: fc_telemetry`, on the cycles it is due
   ([Telemetry and shares](#telemetry-and-shares)).
 - **A field** is a type, a dotted name and an optional default. The dots become nested structs:
   `state.Baro.Altitude`.
@@ -477,44 +478,32 @@ dispatch:
     bind:
       Home: drive.enabled.home
       Position: axis.position
-  - telemetry: motor_telemetry
   - share_tx: { node: fc1, share: motor_to_fc }
+  - telemetry: motor_telemetry
 
 # src_demo/rocket_manifest.yaml, the vehicle's root
-imports:
-  - services_svc
 vehicle: rocket
 nodes:
   - node: fc
   - node: pyro
-    services:
-      pyro_to_fc: share_pyro1_to_fc
-      pyro_commands: cmd_pyro1
   - node: motor
-    services:
-      motor_to_fc: share_motor1_to_fc
     overrides:
       Actuator:
         Start: 2.0
         Command: fc1.gnc.gimbal.pitch
   - node: motor
-    services:
-      motor_to_fc: share_motor2_to_fc
     overrides:
       Actuator:
         Start: -1.5
         Command: fc1.gnc.gimbal.yaw
   - node: pad
-    services:
-      pad_to_fc: share_pad1_to_fc
-      pad_commands: cmd_pad1
 ```
 
 A node is a definition, never an instance: its file says what a node of it is, and the vehicle's manifest says how
 many of it the vehicle has.
 - **A node,** a `_node.yaml` file's `name` and `period`, points at every config the node has: the commands block it
   takes (`commands: pad_commands`), its enums, and its `dispatch`, the machines and calc instances it runs, the
-  shares it takes (`share_rx`) and the telemetry and shares it sends (`telemetry` and `share_tx`), each share step
+  shares it takes (`share_rx`) and the shares and telemetry it sends (`share_tx` and `telemetry`), each share step
   naming the node on the other end, in the order it runs them. Each physical node of it gets all of them.
 - **The manifest,** a `_manifest.yaml` file at the top of the configs and the root ctrlgen starts from, names the
   `vehicle` and lists its physical nodes as its `nodes`, each a `node` and an optional `count`. An entry's `overrides`,
@@ -522,10 +511,6 @@ many of it the vehicle has.
   or add one. The entry's own `dispatch` runs after its node's: calc instances, telemetry and shares of its own, as
   two motors sharing with each other name each other there. An entry's dispatch lists no machine, since a node's
   machines share its enums.
-- **An entry's `services`**, `<Name>: <service>`, name the service a telemetry or share its physical nodes send, or
-  the commands block they take, goes on for them, in place of the file's, as each motor sends `motor_to_fc` on a
-  group of its own. A file with no `service` needs every sender's or taker's entry to name one. A name the node
-  neither sends nor takes is an error, and so is a service the manifest does not import.
 - **A physical node's name** is its node's, as written, and its place among that node's in the manifest's order:
   `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2`, `pad1`. The rest of the model names it so, as `fc1.gnc.gimbal.pitch`, and
   every frame's header carries it.
@@ -595,7 +580,9 @@ dispatch:
   ([Platforms.md](Platforms.md)). A task runs beside one node.
 - **A share between them** is one whose steps name each other by their files' names, `{ node: fc_ctrl, ... }` in
   fc's file and `{ node: fc, ... }` in fc_ctrl's, since each physical node runs its own task beside it. It has a
-  `period`, and any `phase` and `gates`, of its own, but no service. At its sender's `share_tx` step, on each of the
+  `period`, and any `phase` and `gates`, of its own, and names a shared-memory `service`, as one between two nodes
+  of one machine does, `service: shm_fc_to_fc_ctrl`, though its triple buffer is the node's own, in its `Links`, so
+  each physical node of a node keeps its own on the one service. At its sender's `share_tx` step, on each of the
   sender's cycles it is due, every whole number of them as a frame is, it fills its triple buffer's back slot and
   publishes it whole, so it need not go at the sender's full rate; at its reader's `share_rx` step, each cycle the
   reader runs, it takes the newest slot published, never one half written, and keeps its copies as they were when
@@ -604,7 +591,7 @@ dispatch:
   fc1's `rx.fc_ctrl.fc_ctrl_to_fc` and fc_ctrl's `rx.fc1.fc_to_fc_ctrl`, each `.count`, `.time`, when it was taken,
   `.stamp`, when it was published, and `.connected`, whether the slot due by this cycle came. A task naming any node but its own,
   a node naming another's task, and a share between a node and its task that also goes elsewhere are each an error,
-  and so is one that names a service or that a manifest line gives one.
+  and so is one on a socket or on a shared-memory service something else uses.
 - **A field keeps its name** through one: fc_ctrl's copy of fc1's `nav.angle` is `nav.angle`, and fc1's copy of
   fc_ctrl's `gnc.gimbal.pitch` is `gnc.gimbal.pitch`. So a calc moves between a node and its task with its bindings
   as they were, and fc1's telemetry and its share to the motors send fc1's copy of each gimbal command as they sent
@@ -664,8 +651,8 @@ devices:
 ```
 
 Each telemetry and each share is defined once, in a `_telem.yaml` or `_share.yaml` file of its own, and the two
-take the same properties: its `name`, `period`, an optional `phase`, the `service` it goes on, which each sender's
-manifest line may name in its place, optional `gates` and its `devices`.
+take the same properties: its `name`, `period`, an optional `phase`, the `service` it goes on, optional `gates` and
+its `devices`.
 - **A telemetry** goes to no node of the model: it goes out on its service for whatever listens outside it, a ground
   station or a log, which reads it by the schema its frame carries, as `tools/decode.py` does. A node that is to
   hear another takes a share, as the pad takes fc1's `fc_radio` over the radio.
@@ -678,7 +665,7 @@ manifest line may name in its place, optional `gates` and its `devices`.
   are each an error.
 - **The period** is a time in nanoseconds, `20_000_000` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles and
   of each receiving node's, so its rate is a harmonic of each node's, never faster: a 10 Hz node sends or takes one at 10, 5
-  or 2 Hz, never 7 or 20. A share between a node and its task goes through a triple buffer on its period, on no service ([Tasks](#tasks)).
+  or 2 Hz, never 7 or 20. A share between a node and its task goes through a triple buffer on its period ([Tasks](#tasks)).
 - **The phase**, `phase: 50_000_000`, is how far into each period it goes, so frames sharing a period can take turns: a
   time less than the period, a whole number of the sender's cycles. It is 0 when left out, and its header names it
   `PHASE`.
@@ -726,11 +713,11 @@ dispatch:
   - machine: flight
   - calc: Vehicle
   ...
-  - telemetry: fc_telemetry
-  - telemetry: fc_log
   - share_tx: { node: [motor1, motor2], share: fc_to_motor }
   - share_tx: { node: pyro1, share: fc_to_pyro }
   - share_tx: { node: pad1, share: fc_radio }
+  - telemetry: fc_telemetry
+  - telemetry: fc_log
 ```
 
 - **A step runs where it stands.** A `share_rx` step takes the newest valid frame of the share that came from its
@@ -738,7 +725,7 @@ dispatch:
   the node's copies, so a calc before it reads last cycle's copy and must say so with `prev`. A `telemetry` or
   `share_tx` step sends on the cycles the message is due, from the node's fields as they stand then, so a step
   sending a field, or reading a gate, that a later step writes is an error: send it after its writer. The demo's
-  nodes take first and send last.
+  nodes take first and send last, their shares before their telemetry.
 
 - **Every definition is sent by some node.** A telemetry listed by several, such as a health telemetry, is each
   one's own message, the frame its file defines, sent from that node's fields.
@@ -821,9 +808,8 @@ Each command is a channel the operator sets by name: one primitive or one enum, 
 struct, held in `in.Cmd.Arm` until the next. A commands block stands alone, as a telemetry does, so it names a
 node's enum by its node, and `ctrlgen --cmd` renders its tags alone, to `command/pad_commands.h`. An enum command
 travels as its ordinal, and `tools/command.py` takes a member's name for it. A commands block is defined once, in a
-`_cmd.yaml` file of its own: its `name`, the `service` the operator sends them on, which each node's manifest line
-may name in its place as the demo's does, giving each commanded node a group of its own, and its `commands`, each a
-name, a type and an optional default. A node names the one block it takes as its `commands`. Every command comes
+`_cmd.yaml` file of its own: its `name`, the `service` the operator sends them on, which the demo gives each
+commanded node's block a group of its own, and its `commands`, each a name, a type and an optional default. A node names the one block it takes as its `commands`. Every command comes
 from the operator, outside the model, and each physical node taking them counts them in `in.rx.Commands.valid` and
 `.Invalid`.
 It takes them through the block's `Outputs`, a view of its commands and those counts, and gets a tag per command

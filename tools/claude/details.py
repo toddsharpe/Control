@@ -151,9 +151,6 @@ def telemetry():
 
 
 def node():
-    manifest = read("src_demo/rocket_manifest.yaml")
-    at = next(i for i, l in enumerate(manifest) if l.strip() == "- node: pyro")
-    entry = [manifest[at]] + [l for l in manifest[at + 1:at + 10] if l.startswith("    ")][:3]
     state = gen("pyro1/State.h")
     calcs = gen("pyro1/Calcs.h")
     views = block(calcs, "struct Views")
@@ -175,7 +172,6 @@ def node():
         f"This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++ ctrlgen writes for it. {INTRO} [Runtime.md](../Runtime.md) has the cycle.",
         "## The model",
         fence("yaml", yaml("src_demo/nodes/pyro/pyro_node.yaml")),
-        fence("yaml", ["# src_demo/rocket_manifest.yaml", "nodes:", "  # …"] + entry),
         fence("yaml", yaml("src_demo/nodes/pyro/calc/BoardRead_calc.yaml")),
         fence("yaml", yaml("src_demo/nodes/pyro/calc/Latch_calc.yaml")),
         fence("yaml", yaml("src_demo/nodes/pyro/calc/BoardWrite_calc.yaml")),

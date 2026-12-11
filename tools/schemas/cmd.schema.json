@@ -10,7 +10,7 @@
     },
     "service": {
       "type": "string",
-      "description": "The service the operator sends them on, unless each node's manifest line names it."
+      "description": "The service the operator sends them on."
     },
     "commands": {
       "type": "array",
@@ -48,6 +48,7 @@
   },
   "additionalProperties": false,
   "required": [
-    "name"
+    "name",
+    "service"
   ]
 }

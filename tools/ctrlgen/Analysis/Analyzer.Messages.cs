@@ -211,8 +211,7 @@ public sealed partial class Analyzer
 					continue;
 				}
 
-				ServiceChoice choice = w.Services.FirstOrDefault(i => i.Of == definition.Name);
-				Message message = definition.Link ? Link(definition, node, peers, location, choice) : Sent(definition, node, location, choice, peers);
+				Message message = definition.Link ? Link(definition, node, peers, location) : Sent(definition, node, peers);
 				if (message == null)
 					continue;
 
@@ -326,7 +325,7 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//Marks each share an entry gives between a node and one of its tasks as a link, through a triple buffer on no service.
+	//Marks each share an entry gives between a node and one of its tasks as a link, through a triple buffer in the node's memory.
 	private void Routes()
 	{
 		foreach (Written w in _written)
@@ -341,8 +340,6 @@ public sealed partial class Analyzer
 					share.Link = true;
 			}
 		}
-		foreach (MessageDefinition share in _model.MessageDefinitions.Where(i => i.Link && i.Service != null))
-			_d.Error(share.Location, $"share '{share.Name}' goes between a node and its task through a triple buffer, so it names no service");
 	}
 
 	//The node a share entry names on the other end: a physical node, or between a node and its task the other, by its file's name; null after saying why it names none.
@@ -403,12 +400,15 @@ public sealed partial class Analyzer
 	//What a node's entries call another: its file's name between a node and its task, else its physical node's name.
 	private static string NameFrom(Node node, Node other) => other.Host == node || node.Host == other ? other.Definition.Name : other.Name;
 
-	//A share between a node and one of its tasks as its sender puts it in a triple buffer on its schedule, for the one node its entry names.
-	private Message Link(MessageDefinition m, Node sender, List<Node> peers, Location listed, ServiceChoice choice)
+	//A share between a node and one of its tasks as its sender puts it in a triple buffer on its schedule, for the one node its entry names, on the shared-memory service its file names.
+	private Message Link(MessageDefinition m, Node sender, List<Node> peers, Location listed)
 	{
-		if (choice != null)
+		Service service = FindService(m.Service, m.Location, m.Name);
+		if (service == null)
+			return null;
+		if (!service.Shared)
 		{
-			_d.Error(choice.Location, $"'{m.Name}' goes between {sender.Name} and its task through a triple buffer, so it has no service to choose");
+			_d.Error(m.Location, $"share '{m.Name}' goes between a node and its task through a triple buffer, but '{service.Name}' is a socket; name a shared-memory service, one with shared: true");
 			return null;
 		}
 		Node other = peers.FirstOrDefault(i => i.Host != sender && sender.Host != i);
@@ -419,26 +419,15 @@ public sealed partial class Analyzer
 		}
 		if (peers.Count != 1)
 			return null;
-		return Scheduled(m, sender, peers) ? new Message { Definition = m, Sender = sender, Receivers = new List<Node> { peers[0] } } : null;
+		return Scheduled(m, sender, peers) ? new Message { Definition = m, Sender = sender, Receivers = new List<Node> { peers[0] }, Service = service } : null;
 	}
 
-	//A telemetry or share as the node listing it sends it in a frame, on the service its manifest line chooses for it or else its file's, a share to the peers its entries name.
-	private Message Sent(MessageDefinition m, Node sender, Location listed, ServiceChoice choice, List<Node> peers)
+	//A telemetry or share as the node listing it sends it in a frame, on the service its file names, a share to the peers its entries name.
+	private Message Sent(MessageDefinition m, Node sender, List<Node> peers)
 	{
-		string kind = m.Telemetry ? "telemetry" : "share";
-		if (choice == null && m.Service == null)
-		{
-			_d.Error(m.Location, $"{kind} '{m.Name}' names no service, and {sender.Name}'s manifest line gives it none; name one in its file, or in the line's services, {m.Name}: <service>");
-			return null;
-		}
-		Service service = choice == null ? FindService(m.Service, m.Location, m.Name) : FindService(choice.Service, choice.Location, $"{sender.Name}'s {m.Name}");
+		Service service = FindService(m.Service, m.Location, m.Name);
 		if (service == null)
 			return null;
-		if (choice != null && service.Max > 0 && m.FrameSize > service.Max)
-		{
-			_d.Error(choice.Location, $"{m.Name} is a {m.FrameSize}-byte frame, past the {service.Max} bytes '{service.Name}' carries");
-			return null;
-		}
 
 		//Telemetry goes to whatever outside the model listens, so no node takes it; a share goes to the peers that list it.
 		List<Node> receivers = new();
@@ -596,20 +585,6 @@ public sealed partial class Analyzer
 		return field;
 	}
 
-	//Refuses a manifest line's service for anything its physical nodes neither send nor take as their commands.
-	private void ServiceChoices()
-	{
-		foreach (Written w in _written.Where(i => !i.Task))
-		{
-			Node node = Owner(w);
-			if (node == null)
-				continue;
-			List<string> names = w.Telemetry.Select(i => i.Name).Concat(w.ShareTx.Select(i => i.Share)).Concat(_declared[node.Definition].Commands.Select(i => i.Name)).ToList();
-			foreach (ServiceChoice c in w.Services.Where(i => !names.Contains(i.Of)))
-				_d.Error(c.Location, $"'{c.Of}' is no telemetry or share {node.Definition.Name} sends, nor the commands it takes, so it has no service to choose{Spelling.Suggest(c.Of, names)}");
-		}
-	}
-
 	//Sends each node's console, when its file lists one, as console frames, to whatever outside the model listens, so no node takes them.
 	private void Consoles()
 	{
@@ -648,7 +623,7 @@ public sealed partial class Analyzer
 		}
 	}
 
-	//Checks each shared-memory service carries one share, from one physical node to one other, and no telemetry, commands or console, since a triple buffer keeps only the newest frame.
+	//Checks each shared-memory service carries one share, from one physical node to one other or between a node and its task, and no telemetry, commands or console, since a triple buffer keeps only the newest frame.
 	private void SharedServices()
 	{
 		foreach (Service service in _model.Services.Where(i => i.Shared))
@@ -657,9 +632,13 @@ public sealed partial class Analyzer
 			foreach (Message message in carried.Where(i => i.Telemetry))
 				_d.Error(message.Location, $"telemetry '{message.Name}' goes on '{service.Name}', shared memory between two nodes of one machine; telemetry goes out on a socket, to whatever outside the model listens");
 			foreach (Message message in carried.Where(i => !i.Telemetry && i.Receivers.Count != 1))
-				_d.Error(message.Location, $"'{service.Name}' is shared memory, a triple buffer with one reader, but {message} goes to {string.Join(" and ", message.Receivers.Select(i => i.Name))}; give each receiver a service of its own, as a manifest line's services can");
-			if (carried.Count > 1)
-				_d.Error(service.Location, $"'{service.Name}' is shared memory, a triple buffer with one writer and one reader, but carries both {carried[0]} and {carried[1]}; give each a service of its own");
+				_d.Error(message.Location, $"'{service.Name}' is shared memory, a triple buffer with one reader, but {message} goes to {string.Join(" and ", message.Receivers.Select(i => i.Name))}; give each receiver a share of its own, on a service of its own");
+
+			//A share between a node and its task is a triple buffer in the node's own memory, so each physical node of one file keeps its own on the service.
+			List<Message> links = _model.Links.Where(i => i.Service == service).ToList();
+			List<Message> clash = carried.Count > 0 ? carried.Concat(links).Take(2).ToList() : links.GroupBy(i => i.Sender.Host ?? i.Sender).Select(i => i.ToList()).FirstOrDefault(i => i.Count > 1) ?? new List<Message>();
+			if (clash.Count > 1)
+				_d.Error(service.Location, $"'{service.Name}' is shared memory, a triple buffer with one writer and one reader, but carries both {clash[0]} and {clash[1]}; give each a service of its own");
 			foreach (Node node in _model.Nodes.Where(i => i.CommandService == service))
 				_d.Error(service.Location, $"{node.Name}'s commands go on '{service.Name}', shared memory, which keeps only the newest frame, so one could be lost; commands go on a socket");
 			foreach (Node node in _model.Nodes.Where(i => i.ConsoleService == service))

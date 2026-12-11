@@ -21,8 +21,8 @@ dispatch:
         - 100
       Total: total
   - machine: watch
-  - telemetry: beta_telemetry
-  - telemetry: health
   - share_tx: { node: alpha1, share: beta_to_alpha }
   - share_tx: { node: doubler, share: beta_to_doubler }
   - share_tx: { node: ground1, share: beta_to_ground }
+  - telemetry: beta_telemetry
+  - telemetry: health

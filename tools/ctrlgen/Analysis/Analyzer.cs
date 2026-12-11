@@ -55,9 +55,6 @@ public sealed partial class Analyzer
 		//Where a step's telemetry or share entry runs in the dispatch.
 		public int Order(object entry) => Dispatch.FindIndex(i => ReferenceEquals(i.Telemetry, entry) || ReferenceEquals(i.ShareRx, entry) || (i.ShareTx != null && i.ShareTx.Any(j => ReferenceEquals(j, entry))));
 
-		//A manifest entry's services, each the service one of the node's frames, or its commands, goes on in place of its file's.
-		public List<ServiceChoice> Services { get; } = new();
-
 		public ConsoleDecl Console { get; init; }
 	}
 
@@ -139,7 +136,6 @@ public sealed partial class Analyzer
 
 		//What travels, now that every sender's fields exist: each message to its receivers, their copies and receipts, and each console.
 		a.Messages();
-		a.ServiceChoices();
 		a.Consoles();
 
 		//What reads fields, now that every field exists, a receiver's copies among them.
@@ -179,12 +175,6 @@ public sealed partial class Analyzer
 	//The service a frame or commands block goes on, by name, refusing one the model lacks or the naming file does not import.
 	private Service FindService(string name, Location location, string what)
 	{
-		if (name == null)
-		{
-			_d.Error(location, $"{what} names no service; give it one{ServiceList()}");
-			return null;
-		}
-
 		Service service = _model.Services.FirstOrDefault(i => i.Name == name);
 		if (service == null)
 			_d.Error(location, $"{what} goes on '{name}', which is not a service{ServiceList()}");

@@ -1,8 +1,10 @@
 # What the control loop flies on, as Fc last had it, every cycle of Fc's: whether guidance runs, and each axis's target, angle and rate.
 name: fc_to_fc_ctrl
 imports:
+  - services_svc
   - axes_struct
 period: 10_000_000
+service: shm_fc_to_fc_ctrl
 devices:
   - { name: flight.enabled.Guide, type: bool }
   - { name: fc_gnc1.gnc.target, type: axes }

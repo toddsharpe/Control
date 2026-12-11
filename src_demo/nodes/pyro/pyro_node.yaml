@@ -17,5 +17,5 @@ dispatch:
     bind:
       Arm: seq.igniter.arm
       Fire: seq.igniter.fire
-  - telemetry: pyro_telemetry
   - share_tx: { node: fc1, share: pyro_to_fc }
+  - telemetry: pyro_telemetry

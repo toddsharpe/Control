@@ -1,33 +1,20 @@
 # The demo rocket's physical nodes, each built as an exe of its own and named by its node and its place among that node's: fc1, fc_gnc1, pyro1, motor1, motor2 and pad1.
 # fc1 and fc_gnc1 are the flight computer's two cores, one machine, which share through shared memory.
-# Each line's services name the group its share back to the flight computer and its commands go on, one per physical node.
-imports:
-  - services_svc
 vehicle: rocket
 nodes:
   - node: fc
   - node: fc_gnc
   - node: pyro
-    services:
-      pyro_to_fc: share_pyro1_to_fc
-      pyro_commands: cmd_pyro1
   # The motor controllers, motor1 driving the pitch gimbal and motor2 the yaw, each from where its gimbal rests.
   - node: motor
-    services:
-      motor_to_fc: share_motor1_to_fc
     overrides:
       Actuator:
         Start: 2.0
         Command: fc1.gnc.gimbal.pitch
   - node: motor
-    services:
-      motor_to_fc: share_motor2_to_fc
     overrides:
       Actuator:
         Start: -1.5
         Command: fc1.gnc.gimbal.yaw
   # The pad, which counts down and tells fc1 to light the engine.
   - node: pad
-    services:
-      pad_to_fc: share_pad1_to_fc
-      pad_commands: cmd_pad1

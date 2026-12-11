@@ -156,7 +156,7 @@ public sealed class Reader
 		}
 	}
 
-	//vehicle: its name, and nodes: each a node and how many physical nodes of it, with overrides of its calc instances' binds, the services its frames go on, and calc instances, telemetry and shares of its own.
+	//vehicle: its name, and nodes: each a node and how many physical nodes of it, with overrides of its calc instances' binds, and calc instances, telemetry and shares of its own.
 	private void Manifest(YamlNode root)
 	{
 		Dictionary<string, YamlNode> file = Properties(root, Shapes.Manifest);
@@ -189,11 +189,6 @@ public sealed class Reader
 						foreach ((string local, YamlNode value, Location location) in Entries(lines, $"the overrides of {instance}"))
 							Each(() => entry.Overrides.Add(new OverrideDecl(instance, Bind(local, value, location))));
 					}
-				}
-				if (p.TryGetValue("services", out YamlNode services))
-				{
-					foreach ((string of, YamlNode service, Location location) in Entries(services, "a manifest's services, each a telemetry, share or commands block's"))
-						Each(() => entry.Services.Add(new ServiceChoice(of, Text(service, $"the service {of} goes on"), location)));
 				}
 				Lists(entry, p, true);
 				Declarations.Entries.Add(entry);
@@ -377,7 +372,7 @@ public sealed class Reader
 		string name = Named(Need(p, "name", root, what), "its name");
 		Expr period = Expression(Need(p, "period", root, what), "its period");
 		Expr phase = p.TryGetValue("phase", out YamlNode phaseNode) ? Expression(phaseNode, "its phase") : null;
-		string service = p.TryGetValue("service", out YamlNode serviceNode) ? Text(serviceNode, "the service it goes on") : null;
+		string service = Text(Need(p, "service", root, what), "the service it goes on");
 		List<string> gates = p.TryGetValue("gates", out YamlNode gatesNode) ? Items(gatesNode, "its gates").Select(i => Text(i, "a gate, a bool field of its sender")).ToList() : new List<string>();
 		List<DeviceDecl> devices = p.TryGetValue("devices", out YamlNode devicesNode) ? Devices(devicesNode) : new List<DeviceDecl>();
 		Declarations.Messages.Add(new MessageDecl(name, telemetry, period, phase, service, gates, devices, At(root)));
@@ -426,7 +421,7 @@ public sealed class Reader
 	{
 		Dictionary<string, YamlNode> p = Properties(root, Shapes.Commands);
 		string name = Named(Need(p, "name", root, "a commands block"), "its name");
-		string service = p.TryGetValue("service", out YamlNode serviceNode) ? Text(serviceNode, "the service they go on") : null;
+		string service = Text(Need(p, "service", root, "a commands block"), "the service they go on");
 		Declarations.Commands.Add(new CommandsDecl(name, service, Fields(p, "commands", "its commands", "a command"), At(root)));
 	}
 

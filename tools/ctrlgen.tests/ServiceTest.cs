@@ -17,14 +17,14 @@ public class ServiceTest
 	}
 
 	[TestMethod]
-	public void EveryTelemetryShareAndCommandsBlockNamesItsServiceOrEachManifestLineDoes()
+	public void EveryTelemetryShareBetweenNodesAndCommandsBlockNamesItsService()
 	{
-		Harness.Fails("share 'a_to_b' names no service, and a1's manifest line gives it none; name one in its file, or in the line's services, a_to_b: <service>", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", ("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n")));
+		Harness.Fails("a share needs 'service'", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", ("a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices: [{ name: Count, type: u8 }]\n")));
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: At }]\n", Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }", "S")));
 		Assert.AreEqual("S", result.Model.Messages.Single().Service.Name);
 		Assert.IsFalse(result.Model.Nodes.Any(i => i.Listens.Any()));
 		Harness.Fails("At goes on 'Telemetry', which is not a service (S)", Harness.Nodes("dispatch: [{ telemetry: At }]\n").Concat(Harness.Calcs).Append(("net_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }]\n")).Append(Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")).ToArray());
-		Harness.Fails("commands 'a' name no service, and a1's manifest line gives them none; name one in their file, or in the line's services, a: <service>", Harness.With("a_cmd.yaml", "name: a\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
+		Harness.Fails("a commands block needs 'service'", Harness.With("a_cmd.yaml", "name: a\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 	}
 
 	[TestMethod]
@@ -70,39 +70,36 @@ public class ServiceTest
 		Assert.IsFalse(messages.Contains("IsCommand"), "no commands travel on S, so b1's handler for it takes none");
 	}
 
-	//A model where each of two b's sends b_to_a, whose file names no service, on a group its manifest line chooses, a takes its commands on the group its line chooses, and a1 receives each b's on a socket of its own.
-	private static (string, string)[] Chosen(string a = "    services: { a: C1 }\n", string b1 = "    services: { b_to_a: S1 }\n", string b2 = "    services: { b_to_a: S2 }\n") => new[]
+	//A model where each of two b's sends b_to_a on S1, the service its file names, a takes its commands on C1, and a1 hears both b's on S1, telling them apart by their senders, with more given to a's manifest line.
+	private static (string, string)[] Pair(string a = "") => new[]
 	{
-		("Test_manifest.yaml", $"vehicle: Test\nnodes:\n  - node: a\n{a}  - node: b\n{b1}  - node: b\n{b2}"),
+		("Test_manifest.yaml", $"vehicle: Test\nnodes:\n  - node: a\n{a}  - node: b\n  - node: b\n"),
 		("a_node.yaml", Harness.Node("a", "10_000_000", "A", "commands: a\ndispatch: [{ share_rx: { node: b1, share: b_to_a } }, { share_rx: { node: b2, share: b_to_a } }]\n")),
 		("b_node.yaml", Harness.Node("b", "20_000_000", "B", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n")),
-		("net_svc.yaml", "services:\n  - { name: S1, address: 239.255.1.1, port: 40000 }\n  - { name: S2, address: 239.255.1.2, port: 40001 }\n  - { name: C1, address: 239.255.1.3, port: 40002 }\n  - { name: radio, address: 239.255.1.4, port: 40003, max: 60 }\n"),
-		("a_cmd.yaml", "name: a\ncommands: [{ name: Cmd.Go, type: bool }]\n"),
-		("b_to_a_share.yaml", "name: b_to_a\nperiod: 100_000_000\ndevices: [{ name: Seen, type: bool }]\n")
+		("net_svc.yaml", "services:\n  - { name: S1, address: 239.255.1.1, port: 40000 }\n  - { name: C1, address: 239.255.1.3, port: 40002 }\n"),
+		("a_cmd.yaml", "name: a\nservice: C1\ncommands: [{ name: Cmd.Go, type: bool }]\n"),
+		("b_to_a_share.yaml", "name: b_to_a\nperiod: 100_000_000\nservice: S1\ndevices: [{ name: Seen, type: bool }]\n")
 	}.Concat(Harness.Calcs).ToArray();
 
 	[TestMethod]
-	public void AManifestLineChoosesTheServiceEachOfItsPhysicalNodesSendsAndTakesCommandsOn()
+	public void EveryPhysicalNodeSendsOnTheServiceItsShareNamesAndAReceiverTellsThemApartBySender()
 	{
-		GeneratorResult result = Harness.Clean(Chosen());
+		GeneratorResult result = Harness.Clean(Pair());
 		Assert.AreEqual("S1", result.Model.Messages.Single(i => i.FullName == "b1.b_to_a").Service.Name);
-		Assert.AreEqual("S2", result.Model.Messages.Single(i => i.FullName == "b2.b_to_a").Service.Name);
+		Assert.AreEqual("S1", result.Model.Messages.Single(i => i.FullName == "b2.b_to_a").Service.Name);
 		Assert.AreEqual("C1", result.Model.Find("a1").CommandService.Name);
-		CollectionAssert.AreEqual(new[] { "S1", "S2", "C1" }, result.Model.Find("a1").Listens.Select(i => i.Name).ToArray());
+		CollectionAssert.AreEqual(new[] { "S1", "C1" }, result.Model.Find("a1").Listens.Select(i => i.Name).ToArray());
 
-		Harness.Fails("share 'b_to_a' names no service, and b2's manifest line gives it none", Chosen(b2: ""));
-		Harness.Fails("'b_to_c' is no telemetry or share b sends, nor the commands it takes, so it has no service to choose (did you mean 'b_to_a'?)", Chosen(b2: "    services: { b_to_c: S2 }\n"));
-		Harness.Fails("b2's b_to_a goes on 'S3', which is not a service (S1, S2, C1, radio)", Chosen(b2: "    services: { b_to_a: S3 }\n"));
-		Harness.Fails("commands 'a' name no service, and a1's manifest line gives them none", Chosen(a: ""));
+		Harness.Fails("'services' is not one of a manifest's node's properties: node, count, overrides, dispatch", Pair("    services: { b_to_a: S1 }\n"));
 	}
 
 	[TestMethod]
 	public void EachServiceANodeListensOnHasAHandlerOfItsOwn()
 	{
-		string messages = Harness.Clean(Chosen()).Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::t::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, inbox, views);\n\t\t\tcase ::t::Service::S2:\n\t\t\t\treturn Receive_S2(frame, length, inbox, views);\n\t\t\tcase ::t::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, inbox, views);");
+		string messages = Harness.Clean(Pair()).Files["t/a1/Messages.h"];
+		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::t::Service::S1:\n\t\t\t\treturn Receive_S1(frame, length, inbox, views);\n\t\t\tcase ::t::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, inbox, views);");
 		StringAssert.Contains(messages, "inline Control::rx_e Receive_S1(const uint8_t* const frame, const size_t length, Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Hold each message this node receives on it until the step taking it.\n\t\tif (Control::Matches(frame, length, ::t::b1::b_to_a::SPEC))");
-		Assert.IsFalse(messages[messages.IndexOf("Receive_S2(const")..messages.IndexOf("Receive_C1(const")].Contains("B1::b_to_a"), "S2's handler takes only b2's frames");
+		StringAssert.Contains(messages[messages.IndexOf("Receive_S1(const")..messages.IndexOf("Receive_C1(const")], "if (Control::Matches(frame, length, ::t::b2::b_to_a::SPEC))");
 		StringAssert.Contains(messages, "inline Control::rx_e Receive_C1(const uint8_t* const frame, const size_t length, [[maybe_unused]] Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Take a command addressed to this node, and leave one addressed to another.");
 	}
 

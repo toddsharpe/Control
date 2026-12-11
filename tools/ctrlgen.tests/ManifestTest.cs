@@ -76,7 +76,7 @@ public class ManifestTest
 	public void AManifestIsOneVehiclesListOfPhysicalNodesWhichCtrlgenNames()
 	{
 		Harness.Fails("node 'mtor' would be nodes/mtor/mtor_node.yaml or node/mtor_node.yaml, and there is neither", Model(Rocket.Replace("  - node: motor\n    overrides: { Drive: { Start: 3 } }\n", "  - node: mtor\n    overrides: { Drive: { Start: 3 } }\n")));
-		Harness.Fails("'name' is not one of a manifest's node's properties: node, count, overrides, services, dispatch", Model(Rocket.Replace("  - node: ground\n", "  - node: ground\n    name: gs\n")));
+		Harness.Fails("'name' is not one of a manifest's node's properties: node, count, overrides, dispatch", Model(Rocket.Replace("  - node: ground\n", "  - node: ground\n    name: gs\n")));
 		Harness.Fails("0 nodes of motor: a manifest's node stands for one physical node at least", Model(Rocket.Replace("count: 2", "count: 0")));
 		Harness.Fails("'motor' is not its file's name; extra_node.yaml defines extra, since a file is found by the name it defines", Model(Rocket.Replace("  - node: ground\n", "  - node: ground\n  - node: extra\n"), ("extra_node.yaml", "name: motor\nperiod: 100_000_000\n")));
 		Harness.Fails("node 'Servo' is in no manifest; add it to the nodes of the vehicle's manifest", Model(Rocket, ("Servo_node.yaml", "name: Servo\nperiod: 100_000_000\n")));

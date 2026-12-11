@@ -17,19 +17,19 @@
 | Frame | From | To | On | Every | Carries |
 |---|---|---|---|---|---|
 | `fc_to_motor` | fc | motor1, motor2 | `share_fc_to_motor` | 10 ms | the flight's phase and each axis's gimbal command |
-| `motor_to_fc` | motor1, motor2 | fc | `share_motor1_to_fc`, `share_motor2_to_fc` | 10 ms | each controller's state, where its axis is, its current and its health |
+| `motor_to_fc` | motor1, motor2 | fc | `share_motor_to_fc` | 10 ms | each controller's state, where its axis is, its current and its health |
 | `fc_to_pyro` | fc | pyro | `share_fc_to_pyro` | 20 ms | the flight's phase |
-| `pyro_to_fc` | pyro | fc | `share_pyro1_to_fc` | 20 ms | the sequence's state, and whether the igniter fired |
+| `pyro_to_fc` | pyro | fc | `share_pyro_to_fc` | 20 ms | the sequence's state, and whether the igniter fired |
 | `fc_telemetry`, `motor_telemetry`, `pyro_telemetry` | every flight node | no node, for whatever listens | `telem_general` | 100 ms | each node's view of the flight, and its cycle figures |
 | `fc_radio` | fc | pad | `radio` | 100 ms, 50 ms in, once armed | the flight's state, altitude and climb, and each angle as a member of `nav.angle`, in a radio packet's 223 bytes; the pad's countdown checks it hears it |
 | `fc_to_pad` | fc | pad | `share_fc_to_pad` | 100 ms | whether fc is ready for launch, which the pad arms on, and whether it is armed, which the count checks |
-| `pad_to_fc` | pad | fc | `share_pad1_to_fc` | 100 ms | the pad armed, counting, telling fc to light the engine, or aborted |
+| `pad_to_fc` | pad | fc | `share_pad_to_fc` | 100 ms | the pad armed, counting, telling fc to light the engine, or aborted |
 | `fc_log` | fc | no node, for whatever listens | `telem_log` | 20 ms, 10 ms in, from ignition | navigation, guidance, the gimbal and the raw sensors, for the flight computer's log |
 | pyro1's console | pyro | no node, for whatever listens | `telem_general` | each cycle it prints | `igniter fired`, which decode.py shows as `console pyro1: igniter fired` |
 | `fc_to_fc_gnc` | fc | fc_gnc1 | `shm_fc_to_gnc`, shared memory | 10 ms | whether guidance runs, and the barometer's altitude and the gyro |
 | `fc_gnc_to_fc` | fc_gnc1 | fc | `shm_gnc_to_fc`, shared memory | 10 ms | where navigation says the rocket is, its apogee, and guidance's targets |
-| `fc_to_fc_ctrl` | fc | its fc_ctrl task | a triple buffer | 10 ms, each fc cycle | whether guidance runs, and each axis's target, angle and rate as fc_gnc1 last sent them |
-| `fc_ctrl_to_fc` | its fc_ctrl task | fc | a triple buffer | 10 ms, every tenth fc_ctrl cycle | each axis's gimbal command, which fc sends on to the motors and in its telemetry |
+| `fc_to_fc_ctrl` | fc | its fc_ctrl task | `shm_fc_to_fc_ctrl`, a triple buffer in fc1's memory | 10 ms, each fc cycle | whether guidance runs, and each axis's target, angle and rate as fc_gnc1 last sent them |
+| `fc_ctrl_to_fc` | its fc_ctrl task | fc | `shm_fc_ctrl_to_fc`, a triple buffer in fc1's memory | 10 ms, every tenth fc_ctrl cycle | each axis's gimbal command, which fc sends on to the motors and in its telemetry |
 
 The attitude loop closes across four nodes and fc's task. fc_gnc1 navigates on fc's sensors, fc_ctrl commands each gimbal from what fc last shared, each motor moves its axis no faster
 than its slew allows and reports where it is, and fc's simulated rocket turns by the positions the motors report.
@@ -102,14 +102,14 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
   - **telem_general** (239.255.47.2:47201) carries every node's telemetry, and pyro1's console, which no node hears.
   - **share_fc_to_motor** (239.255.48.1:47300), which both motors join, and **share_fc_to_pyro**
     (239.255.48.2:47301), which only pyro1 joins, carry fc1's shares.
-  - **share_motor1_to_fc**, **share_motor2_to_fc** and **share_pyro1_to_fc** (239.255.48.3 to .5, ports 47302 to
-    47304) carry each node's share back, so fc1 hears each on a socket of its own; each sender's manifest line
-    names its group.
-  - **share_fc_to_pad** (239.255.48.6:47305) carries fc1's word to the pad, and **share_pad1_to_fc**
-    (239.255.48.7:47306) the pad's to fc1, which pad1's manifest line names.
-  - **shm_fc_to_gnc** and **shm_gnc_to_fc** are shared memory between fc1 and fc_gnc1, the flight computer's two cores.
-  - **cmd_pad1** (239.255.49.1:47400) and **cmd_pyro1** (239.255.49.2:47401) carry the operator's commands, a group
-    per commanded node, which its manifest line names.
+  - **share_motor_to_fc** (239.255.48.3:47302) carries both motors' share back, fc1 telling their frames apart by
+    their senders, and **share_pyro_to_fc** (239.255.48.4:47303) the pyro board's.
+  - **share_fc_to_pad** (239.255.48.5:47304) carries fc1's word to the pad, and **share_pad_to_fc**
+    (239.255.48.6:47305) the pad's to fc1.
+  - **shm_fc_to_gnc** and **shm_gnc_to_fc** are shared memory between fc1 and fc_gnc1, the flight computer's two cores,
+    and **shm_fc_to_fc_ctrl** and **shm_fc_ctrl_to_fc** name the triple buffers fc1 shares with its fc_ctrl task.
+  - **cmd_pad** (239.255.49.1:47400) and **cmd_pyro** (239.255.49.2:47401) carry the operator's commands, a group
+    per commanded node, which its commands block names.
   - **radio** (239.255.47.4:47203) carries `fc_radio` to the pad, whose countdown checks it hears it, and
     **telem_log** (239.255.47.5:47204) carries `fc_log`, which no node hears, as a flash log sits outside the model.
 - **Consoles:** pyro1's exe keeps a copy of its console, so `igniter fired` goes out on telem_general as a console

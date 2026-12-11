@@ -3,6 +3,7 @@ name: pad_to_fc
 imports:
   - services_svc
 period: 100_000_000
+service: share_pad_to_fc
 devices:
   - { name: launch.armed, type: bool }
   - { name: launch.counting, type: bool }

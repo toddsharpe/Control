@@ -1,4 +1,7 @@
-# What the operator can set on the pyro board, on the group its manifest line names.
+# What the operator can set on the pyro board.
 name: pyro_commands
+imports:
+  - services_svc
+service: cmd_pyro
 commands:
   - { name: cmd.arm, type: bool }

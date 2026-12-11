@@ -144,7 +144,6 @@ public static class Shapes
 		P("node", Name, "The node its physical nodes are, by name.", true),
 		P("count", Count, "How many physical nodes of it the entry stands for."),
 		P("overrides", new MapForm(new MapForm(Any)), "Each calc instance's bindings the entry replaces or adds, by instance and local name."),
-		P("services", new MapForm(Name), "The service a telemetry, share or commands block its physical nodes use goes on for them, by name."),
 		P("dispatch", ListOf(Step), "Calc instances, telemetry and shares of the entry's own, run after its node's dispatch."));
 
 	public static readonly Shape Manifest = new("a manifest",
@@ -195,13 +194,13 @@ public static class Shapes
 		P("name", Name, "Its name.", true),
 		P("period", Expression, "How often it goes, in nanoseconds, as 20_000_000.", true),
 		P("phase", Expression, "How far into each period it goes, in nanoseconds."),
-		P("service", Name, "The service it goes on, unless each sender's manifest line names it; a share between a node and its task goes through a triple buffer, on none."),
+		P("service", Name, "The service it goes on; a share between a node and its task goes on a shared-memory one, a triple buffer.", true),
 		P("gates", Names, "Bool fields of the sender it goes only while all are true."),
 		P("devices", Devices, "The fields it carries, in frame order, a device list's going where it is included."));
 
 	public static readonly Shape Commands = new("a commands block",
 		P("name", Name, "The block's name.", true),
-		P("service", Name, "The service the operator sends them on, unless each node's manifest line names it."),
+		P("service", Name, "The service the operator sends them on.", true),
 		P("commands", ListOf(Field), "Each command: a name, one primitive or enum type, and a default."));
 
 	public static readonly Shape Trigger = new("a trigger",

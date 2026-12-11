@@ -1,6 +1,9 @@
 # Each axis's gimbal command, every tenth of the control loop's cycles, once for each of fc's, which sends it on to the motor controllers and in its telemetry.
 name: fc_ctrl_to_fc
+imports:
+  - services_svc
 period: 10_000_000
+service: shm_fc_ctrl_to_fc
 devices:
   - { name: gnc.gimbal.pitch, type: f32 }
   - { name: gnc.gimbal.yaw, type: f32 }
