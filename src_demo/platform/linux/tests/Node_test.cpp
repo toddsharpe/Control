@@ -83,7 +83,7 @@ void NodeTests()
 
 	AssertEqual(alpha.Cycles(), 100u);
 	AssertEqual(beta.Cycles(), 50u);
-	AssertEqual(ground.Cycles(), 10u);
+	AssertEqual(ground.Cycles(), 50u);
 	AssertEqual(bus.Dropped(), 0u);
 	AssertEqual(alpha.Inputs().cycle.control_time, 990 * Control::MILLISECOND);
 	AssertEqual(alpha.Inputs().cycle.skipped_cycles, 0u);
@@ -157,11 +157,11 @@ void NodeTests()
 	AssertEqual(elsewhere.rx.rejected, 1u);
 
 	/*
-	 * Step 10: Send a frame only in its slot and while its gate holds: alpha_to_ground on alpha's odd cycles once Go was set at 200 ms, the ground's last cycle at 900 ms taking them to the one sent at 890 ms.
+	 * Step 10: Send a frame only in its slot and while its gate holds: alpha_to_ground on alpha's odd cycles once Go was set at 200 ms, the ground's last cycle at 980 ms taking them to the one sent at 970 ms.
 	 */
 	static_assert(check::alpha1::alpha_to_ground::DIVIDER == 2 && check::alpha1::alpha_to_ground::SLOT == 1 && check::Message::alpha_to_ground::PHASE == 10 * Control::MILLISECOND);
-	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.count, 35u);
-	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.stamp, 890 * Control::MILLISECOND);
+	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.count, 39u);
+	AssertEqual(ground.Inputs().rx.alpha1.alpha_to_ground.stamp, 970 * Control::MILLISECOND);
 	AssertEqual(ground.Inputs().alpha1.seq.signal.count, alpha.Inputs().seq.signal.count);
 	AssertEqual(ground.Inputs().alpha1.seq.signal.low, alpha.Inputs().seq.signal.low);
 
@@ -240,12 +240,12 @@ void NodeTests()
 		auto late = Control::MakeNode<check::ground1::Node>(g);
 		late.Cycle(Control::SECOND);
 		AssertEqual(late.Inputs().cycle.skipped_cycles, 0u);
-		late.Cycle(Control::SECOND + 100 * Control::MILLISECOND);
+		late.Cycle(Control::SECOND + 20 * Control::MILLISECOND);
 		AssertEqual(late.Inputs().cycle.skipped_cycles, 0u);
-		late.Cycle(Control::SECOND + 400 * Control::MILLISECOND);
-		AssertEqual(late.Inputs().cycle.control_time, Control::SECOND + 400 * Control::MILLISECOND);
+		late.Cycle(Control::SECOND + 80 * Control::MILLISECOND);
+		AssertEqual(late.Inputs().cycle.control_time, Control::SECOND + 80 * Control::MILLISECOND);
 		AssertEqual(late.Inputs().cycle.skipped_cycles, 2u);
-		late.Cycle(Control::SECOND + 700 * Control::MILLISECOND);
+		late.Cycle(Control::SECOND + 140 * Control::MILLISECOND);
 		AssertEqual(late.Inputs().cycle.skipped_cycles, 4u);
 		late.Took(3 * Control::MILLISECOND);
 		late.Took(Control::MILLISECOND);

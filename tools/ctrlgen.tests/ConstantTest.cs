@@ -57,7 +57,7 @@ public class ConstantTest
 	[TestMethod]
 	public void ATimeIsAWholeNumberOfNanosecondsAndNoNumberTakesAUnit()
 	{
-		Assert.AreEqual(70_000_000L, Harness.Clean(Every("Fast * 2 + Fast * 3 / 2", "  Fast: 20_000_000\n")).Model.Messages.Single().Period);
+		Assert.AreEqual(140_000_000L, Harness.Clean(Every("Fast * 2 + Fast * 3 / 2", "  Fast: 40_000_000\n")).Model.Messages.Single().Period);
 		Assert.AreEqual(new BigInteger(20_000_000), Default(Harness.Clean(With("outputs: [{ name: X, type: i64, default: Fast }]\n", "  Fast: 20_000_000\n")), "X").Elements[0]);
 
 		Harness.Fails("constant 'Fast': '20ms' has the unit 'ms'; a number takes none, a time being a whole number of nanoseconds", Every("Fast", "  Fast: 20ms\n"));

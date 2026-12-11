@@ -574,9 +574,9 @@ devices:
   - { name: nav.angle, type: axes }
   - { name: nav.rate, type: axes }
 
-# src_demo/nodes/fc/share/fc_ctrl_to_fc_share.yaml, every fifth cycle of fc_ctrl's
+# src_demo/nodes/fc/share/fc_ctrl_to_fc_share.yaml, every tenth cycle of fc_ctrl's, once each of fc's
 name: fc_ctrl_to_fc
-period: 5_000_000
+period: 10_000_000
 devices:
   - { name: gnc.gimbal.pitch, type: f32 }
   - { name: gnc.gimbal.yaw, type: f32 }
@@ -677,8 +677,9 @@ manifest line may name in its place, optional `gates` and its `devices`.
   and a node's name, `motor`, names no physical node, so a third motor is a third entry. An entry naming no physical
   node or the node itself, the same entry twice, and an entry the other side does not list back are each an
   error.
-- **The period** is a time in nanoseconds, `20_000_000` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles. A
-  share between a node and its task goes through a triple buffer on its period, on no service ([Tasks](#tasks)).
+- **The period** is a time in nanoseconds, `20_000_000` or `TelemetryPeriod`, and must be a whole number of the sending node's cycles and
+  of each receiving node's, so its rate is a harmonic of each node's, never faster: a 10 Hz node sends or takes one at 10, 5
+  or 2 Hz, never 7 or 20. A share between a node and its task goes through a triple buffer on its period, on no service ([Tasks](#tasks)).
 - **The phase**, `phase: 50_000_000`, is how far into each period it goes, so frames sharing a period can take turns: a
   time less than the period, a whole number of the sender's cycles. It is 0 when left out, and its header names it
   `PHASE`.
