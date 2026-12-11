@@ -485,18 +485,23 @@ dispatch:
 vehicle: rocket
 nodes:
   - node: fc
+    name: fc1
   - node: pyro
+    name: pyro1
   - node: motor
+    name: motor1
     overrides:
       Actuator:
         Start: 2.0
         Command: fc1.gnc.gimbal.pitch
   - node: motor
+    name: motor2
     overrides:
       Actuator:
         Start: -1.5
         Command: fc1.gnc.gimbal.yaw
   - node: pad
+    name: pad1
 ```
 
 A node is a definition, never an instance: its file says what a node of it is, and the vehicle's manifest says how
@@ -506,13 +511,14 @@ many of it the vehicle has.
   shares it takes (`share_rx`) and the shares and telemetry it sends (`share_tx` and `telemetry`), each share step
   naming the node on the other end, in the order it runs them. Each physical node of it gets all of them.
 - **The manifest,** a `_manifest.yaml` file at the top of the configs and the root ctrlgen starts from, names the
-  `vehicle` and lists its physical nodes as its `nodes`, each a `node` and an optional `count`. An entry's `overrides`,
+  `vehicle` and lists its physical nodes as its `nodes`, each entry one: its `node` and its `name`. An entry's `overrides`,
   `<Instance>: { <local>: <value> }`, replace the node file's binding for that port or param of that calc instance,
   or add one. The entry's own `dispatch` runs after its node's: calc instances, telemetry and shares of its own, as
   two motors sharing with each other name each other there. An entry's dispatch lists no machine, since a node's
   machines share its enums.
-- **A physical node's name** is its node's, as written, and its place among that node's in the manifest's order:
-  `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2`, `pad1`. The rest of the model names it so, as `fc1.gnc.gimbal.pitch`, and
+- **A physical node's name** is the one its entry gives it, any name of seven characters at most that no other
+  physical node, node or generated name takes: the demo's are `fc1`, `fc_gnc1`, `pyro1`, `motor1`, `motor2` and
+  `pad1`, though motor2 could as well be `motor_y`. The rest of the model names it so, as `fc1.gnc.gimbal.pitch`, and
   every frame's header carries it.
 - **Shared enums:** a node's enums, its machines' among them, are declared once, in the node's own namespace, so
   `motor.drive_State` is every motor's state. A calc reads any motor's with one input type, and frames carry the

@@ -156,7 +156,7 @@ public sealed class Reader
 		}
 	}
 
-	//vehicle: its name, and nodes: each a node and how many physical nodes of it, with overrides of its calc instances' binds, and calc instances, telemetry and shares of its own.
+	//vehicle: its name, and nodes: each a node and the name of the physical node it is, with overrides of its calc instances' binds, and calc instances, telemetry and shares of its own.
 	private void Manifest(YamlNode root)
 	{
 		Dictionary<string, YamlNode> file = Properties(root, Shapes.Manifest);
@@ -171,17 +171,10 @@ public sealed class Reader
 			{
 				Dictionary<string, YamlNode> p = Properties(item, Shapes.ManifestNode);
 				YamlNode nodeNode = Need(p, "node", item, "a manifest's node");
-				string node = Text(nodeNode, "the node the physical nodes are");
+				string node = Text(nodeNode, "the node the physical node is");
 				Refer(Kinds.Node, node, At(nodeNode));
-				int count = 1;
-				if (p.TryGetValue("count", out YamlNode countNode))
-				{
-					count = Integer(countNode, "how many physical nodes of it");
-					if (count < 1)
-						Fail(countNode, $"{count} nodes of {node}: a manifest's node stands for one physical node at least");
-				}
-
-				EntryDecl entry = new() { Node = node, Count = count, Location = At(item) };
+				YamlNode nameNode = Need(p, "name", item, "a manifest's node");
+				EntryDecl entry = new() { Node = node, Name = Text(nameNode, "the physical node's name"), Location = At(nameNode) };
 				if (p.TryGetValue("overrides", out YamlNode overrides))
 				{
 					foreach ((string instance, YamlNode lines, _) in Entries(overrides, "a manifest's overrides, each a calc instance's"))

@@ -35,7 +35,7 @@ public class TaskTest
 	[TestMethod]
 	public void ATaskRunsBesideEachPhysicalNodeOfItsNodeInItsNamespace()
 	{
-		GeneratorResult result = Harness.Clean(Files(("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    count: 2\n  - node: b\n")));
+		GeneratorResult result = Harness.Clean(Files(("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n  - node: a\n    name: a2\n  - node: b\n    name: b1\n")));
 		foreach (string host in new[] { "a1", "a2" })
 		{
 			Node task = result.Model.Find(host).Tasks.Single();

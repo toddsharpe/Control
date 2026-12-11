@@ -144,12 +144,12 @@ public sealed class NodeDecl : ListsDecl
 //One of a manifest entry's overrides, <Instance>: { <local>: ... }, replacing or adding to one line of that calc instance's bind.
 public sealed record OverrideDecl(string Instance, BindDecl Bind);
 
-//One entry of a manifest's nodes: the node its physical nodes are, how many of them, and what the entry gives them beside their node's own.
+//One entry of a manifest's nodes: the node its physical node is, the physical node's name, and what the entry gives it beside its node's own.
 public sealed class EntryDecl : ListsDecl
 {
 	public string Node { get; init; }
 
-	public int Count { get; init; } = 1;
+	public string Name { get; init; }
 
 	public List<OverrideDecl> Overrides { get; } = new();
 }

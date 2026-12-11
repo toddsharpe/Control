@@ -16,11 +16,11 @@
         "properties": {
           "node": {
             "type": "string",
-            "description": "The node its physical nodes are, by name."
+            "description": "The node the physical node is, by name."
           },
-          "count": {
-            "type": "integer",
-            "description": "How many physical nodes of it the entry stands for."
+          "name": {
+            "type": "string",
+            "description": "The physical node's own name, which the rest of the model names it by, as motor1."
           },
           "overrides": {
             "type": "object",
@@ -113,10 +113,11 @@
         },
         "additionalProperties": false,
         "required": [
-          "node"
+          "node",
+          "name"
         ]
       },
-      "description": "The physical nodes, by node, in order."
+      "description": "The physical nodes, each by its node and its own name, in order."
     },
     "imports": {
       "type": "array",

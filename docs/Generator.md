@@ -181,8 +181,8 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
   node's alone. No command takes the name `Outputs` or starts with `Receipt`, which the block's view uses. No calc instance, machine or message
   takes another's view's name in its node's `Views`.
 - **Nodes and the vehicle:** each node is defined once and listed by the manifest, which a model has one of at
-  most, alone in its file. The manifest lists physical nodes of nodes that exist, one at least per entry, and names
-  none; the names it gives them fit a frame's header and clash with no other. Each of a manifest entry's overrides
+  most, alone in its file. The manifest lists physical nodes of nodes that exist, one per entry, each by the name
+  the entry gives it, which fits a frame's header and clashes with no other. Each of a manifest entry's overrides
   is of a calc instance its node has.
 - **Phases:** each instance a phase names is gated by one machine, and any other name a phase enables is read by
   something.

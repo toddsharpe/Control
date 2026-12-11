@@ -36,7 +36,7 @@ public class DispatchTest
 	{
 		(string, string)[] files =
 		{
-			("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    dispatch: [{ calc: Extra }]\n"),
+			("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n    dispatch: [{ calc: Extra }]\n"),
 			("a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch:\n  - calc: A\n  - machine: M\n"),
 			("A_calc.yaml", "name: A\noutputs: [{ name: Count, type: u8 }]\n"),
 			("Extra_calc.yaml", "name: Extra\noutputs: [{ name: More, type: u8 }]\n"),
@@ -84,7 +84,7 @@ public class DispatchTest
 	[TestMethod]
 	public void AShareStepSendsOnceToEveryNodeItNamesAndTakesFromOne()
 	{
-		(string, string)[] three = { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n  - node: b\n    count: 2\n") };
+		(string, string)[] three = { ("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n  - node: b\n    name: b2\n") };
 		GeneratorResult result = Harness.Clean(Sharing("{ calc: A }, { share_tx: { node: [b1, b2], share: a_to_b } }", Rx, three));
 		CollectionAssert.AreEqual(new[] { "b1", "b2" }, result.Model.Messages.Single().Receivers.Select(i => i.Name).ToArray());
 		Assert.AreEqual(1, result.Files["t/a1/Node.h"].Split("Senda_to_b(transport").Length - 1);

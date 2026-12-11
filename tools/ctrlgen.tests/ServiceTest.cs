@@ -73,7 +73,7 @@ public class ServiceTest
 	//A model where each of two b's sends b_to_a on S1, the service its file names, a takes its commands on C1, and a1 hears both b's on S1, telling them apart by their senders, with more given to a's manifest line.
 	private static (string, string)[] Pair(string a = "") => new[]
 	{
-		("Test_manifest.yaml", $"vehicle: Test\nnodes:\n  - node: a\n{a}  - node: b\n  - node: b\n"),
+		("Test_manifest.yaml", $"vehicle: Test\nnodes:\n  - node: a\n    name: a1\n{a}  - node: b\n    name: b1\n  - node: b\n    name: b2\n"),
 		("a_node.yaml", Harness.Node("a", "10_000_000", "A", "commands: a\ndispatch: [{ share_rx: { node: b1, share: b_to_a } }, { share_rx: { node: b2, share: b_to_a } }]\n")),
 		("b_node.yaml", Harness.Node("b", "20_000_000", "B", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n")),
 		("net_svc.yaml", "services:\n  - { name: S1, address: 239.255.1.1, port: 40000 }\n  - { name: C1, address: 239.255.1.3, port: 40002 }\n"),
@@ -90,7 +90,7 @@ public class ServiceTest
 		Assert.AreEqual("C1", result.Model.Find("a1").CommandService.Name);
 		CollectionAssert.AreEqual(new[] { "S1", "C1" }, result.Model.Find("a1").Listens.Select(i => i.Name).ToArray());
 
-		Harness.Fails("'services' is not one of a manifest's node's properties: node, count, overrides, dispatch", Pair("    services: { b_to_a: S1 }\n"));
+		Harness.Fails("'services' is not one of a manifest's node's properties: node, name, overrides, dispatch", Pair("    services: { b_to_a: S1 }\n"));
 	}
 
 	[TestMethod]
@@ -128,7 +128,7 @@ public class ServiceTest
 		Harness.Fails("'M' is shared memory, a triple buffer with one writer and one reader, but carries both a1.a_to_b and a1.a_to_b_Two", Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }, { share_tx: { node: b1, share: a_to_b_Two } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_rx: { node: a1, share: a_to_b_Two } }]\n", Shared,
 			Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M"), Harness.Share("a_to_b_Two", "20_000_000", "{ name: Baro.Altitude, type: f32 }", "M")));
 		Harness.Fails("'M' is shared memory, a triple buffer with one reader, but a1.a_to_b goes to b1 and b2", Harness.Model("dispatch: [{ share_tx: { node: [b1, b2], share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Shared, Harness.Share("a_to_b", "20_000_000", "{ name: Count, type: u8 }", "M"),
-			("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n  - node: b\n    count: 2\n")));
+			("Test_manifest.yaml", "vehicle: Test\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n  - node: b\n    name: b2\n")));
 		Harness.Fails("a1's commands go on 'M', shared memory, which keeps only the newest frame, so one could be lost", Harness.Model(Shared, ("a_cmd.yaml", "name: a\nservice: M\ncommands: [{ name: Cmd.Go, type: bool }]\n")));
 	}
 }

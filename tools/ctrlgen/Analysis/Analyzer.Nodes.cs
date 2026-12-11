@@ -7,7 +7,7 @@ namespace Ctrlgen;
 //The nodes and the vehicle: each node's and task's definition, every physical node the manifest lists written out from it, and the tasks each runs beside it.
 public sealed partial class Analyzer
 {
-	//Checks each node's and task's definition, then writes out every physical node the manifest lists, numbered by its node in the manifest's order so motor1 is the first motor it lists.
+	//Checks each node's and task's definition, then writes out every physical node the manifest lists, by the name its entry gives it.
 	private void Definitions()
 	{
 		foreach (NodeDecl d in _declarations.Nodes)
@@ -36,20 +36,13 @@ public sealed partial class Analyzer
 		if (_declarations.Vehicles.Count > 0 && CheckIdentifier(_declarations.Vehicles[0].Name, _declarations.Vehicles[0].Location, "vehicle name"))
 			_vehicle = _declarations.Vehicles[0];
 
-		Dictionary<NodeDefinition, int> numbered = new();
 		foreach (EntryDecl entry in _declarations.Entries)
 		{
 			NodeDefinition definition = _model.Definitions.FirstOrDefault(i => i.Name == entry.Node && !i.Task);
 			if (definition == null)
 				continue;
-
-			for (int i = 0; i < entry.Count; i++)
-			{
-				numbered[definition] = numbered.GetValueOrDefault(definition) + 1;
-				string name = $"{definition.Name}{numbered[definition]}";
-				_manifest.Add(name);
-				_written.Add(WriteOut(entry, definition, name));
-			}
+			_manifest.Add(entry.Name);
+			_written.Add(WriteOut(entry, definition, entry.Name));
 		}
 	}
 
@@ -90,6 +83,8 @@ public sealed partial class Analyzer
 			seen[w.Name] = w;
 
 			CheckIdentifier(w.Name, w.Location, "node name");
+			if (ModelReserved.Contains(w.Name) || w.Name is "Program" or "rx" || w.Name.StartsWith("RoundTrip_", StringComparison.Ordinal))
+				_d.Error(w.Location, $"node '{w.Name}' takes a name the generated code already uses; a physical node names a namespace of its own, {w.Name}");
 			if (w.Name.Length > Frame.NodeSize)
 				_d.Error(w.Location, $"node name '{w.Name}' is longer than the {Frame.NodeSize} characters a frame header carries");
 

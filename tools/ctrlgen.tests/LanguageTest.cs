@@ -32,7 +32,7 @@ public class LanguageTest
 	private static (GeneratorResult Result, Diagnostics Diagnostics) Generate(params ILanguage[] languages)
 	{
 		Diagnostics diagnostics = new();
-		Dictionary<string, string> files = Model.Append(("Test_manifest.yaml", "vehicle: Test\nimports: [net_svc]\nnodes:\n  - node: a\n  - node: b\n"))
+		Dictionary<string, string> files = Model.Append(("Test_manifest.yaml", "vehicle: Test\nimports: [net_svc]\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n"))
 			.Append(("a_to_b_share.yaml", Model.Single(i => i.Item1 == "a_to_b_share.yaml").Item2 + "imports: [net_svc]\n"))
 			.GroupBy(i => Harness.PathOf(i.Item1)).ToDictionary(i => i.Key, i => i.Last().Item2);
 		return (Generator.Run(new MemoryFiles(files), "Test_manifest.yaml", "t", Generator.DefaultMtu, diagnostics, languages), diagnostics);

@@ -361,7 +361,7 @@ public sealed partial class Analyzer
 		else if (_model.Definitions.FirstOrDefault(i => i.Name == entry.Node) is NodeDefinition definition)
 			_d.Error(entry.Location, definition.Task
 				? $"'{entry.Node}' is a task of {definition.Host?.Name ?? "no node"}, which shares only with the node it runs beside"
-				: $"'{entry.Node}' is a node, which has as many physical nodes as the manifest lists; name each one an entry of its own, as {definition.Instances.FirstOrDefault()?.Name ?? entry.Node + "1"}");
+				: $"'{entry.Node}' is a node, not one of its physical nodes; name each by the name its manifest entry gives it{(definition.Instances.Count == 0 ? "" : $", as {string.Join(" or ", definition.Instances.Select(i => i.Name))}")}");
 		else
 			_d.Error(entry.Location, $"{owner}'s {list} names '{entry.Node}', which is no physical node{Spelling.Suggest(entry.Node, _model.Nodes.Select(i => i.Name))}");
 		return null;

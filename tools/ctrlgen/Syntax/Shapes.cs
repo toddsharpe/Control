@@ -141,14 +141,14 @@ public static class Shapes
 		P("share_rx", new ShapeForm(Share), "A share the node takes here, the newest of what came from the node on the other end since it last took one."));
 
 	public static readonly Shape ManifestNode = new("a manifest's node",
-		P("node", Name, "The node its physical nodes are, by name.", true),
-		P("count", Count, "How many physical nodes of it the entry stands for."),
+		P("node", Name, "The node the physical node is, by name.", true),
+		P("name", Name, "The physical node's own name, which the rest of the model names it by, as motor1.", true),
 		P("overrides", new MapForm(new MapForm(Any)), "Each calc instance's bindings the entry replaces or adds, by instance and local name."),
 		P("dispatch", ListOf(Step), "Calc instances, telemetry and shares of the entry's own, run after its node's dispatch."));
 
 	public static readonly Shape Manifest = new("a manifest",
 		P("vehicle", Name, "The vehicle's name, the namespace a run writes unless -n names another.", true),
-		P("nodes", ListOf(ManifestNode), "The physical nodes, by node, in order."));
+		P("nodes", ListOf(ManifestNode), "The physical nodes, each by its node and its own name, in order."));
 
 	public static readonly Shape ConstantsFile = new("a constants file",
 		P("constants", new MapForm(Expression), "Each constant's name and the expression it names.", true));
