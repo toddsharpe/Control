@@ -603,8 +603,8 @@ share_rx:
   it need not go at the sender's full rate; each cycle its reader runs, it takes the newest slot published, never
   one half written, and keeps its copies as they were when nothing newer came. The reader counts each take in a
   receipt, as a frame's receiver does, calling a task by its file's name and a node by its physical node's:
-  fc1's `rx.fc_ctrl.fc_ctrl_to_fc` and fc_ctrl's `rx.fc1.fc_to_fc_ctrl`, each `.count`, `.time`, when it was taken, and
-  `.stamp`, when it was published. A task naming any node but its own,
+  fc1's `rx.fc_ctrl.fc_ctrl_to_fc` and fc_ctrl's `rx.fc1.fc_to_fc_ctrl`, each `.count`, `.time`, when it was taken,
+  `.stamp`, when it was published, and `.connected`, whether the slot due by this cycle came. A task naming any node but its own,
   a node naming another's task, and a share between a node and its task that also goes elsewhere are each an error,
   and so is one that names a service or that a manifest line gives one.
 - **A field keeps its name** through one: fc_ctrl's copy of fc1's `nav.angle` is `nav.angle`, and fc1's copy of
@@ -746,6 +746,10 @@ share_rx:
   - `in.rx.fc1.fc_to_pyro.count`
   - `.time`, when it came
   - `.stamp`, when it was sent
+  - `.connected`, whether the frame due by this cycle came, valid: its hash matched. A frame sets it as it is
+    counted in, and the receiver's cycle one was due on, a period after the last, clears it when none came, so it
+    holds through the cycles between a slower message's frames and is false until the first. A frame its gates
+    keep back is one that did not come.
 
   `in.rx.rejected` counts frames nothing in the model sent.
 - **A node's cycle figures** go out as any field does: `cycle.control_time` and `cycle.max_cycle_time`, each an `i64`,

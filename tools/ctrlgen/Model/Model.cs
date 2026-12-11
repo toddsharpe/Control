@@ -417,8 +417,8 @@ public sealed class MessageDefinition
 	//The group of a message's Outputs holding the receipt a receiver counts it in by, which no device may start with.
 	public const string Receipt = "Receipt";
 
-	//The receipt's members: one more received, when it arrived and when it was sent.
-	public static readonly IReadOnlyList<(string Name, DataType Type)> ReceiptMembers = new[] { ("count", DataType.U32), ("time", DataType.I64), ("stamp", DataType.I64) };
+	//The receipt's members: one more received, when it arrived and when it was sent, and whether the one due by this cycle came.
+	public static readonly IReadOnlyList<(string Name, DataType Type)> ReceiptMembers = new[] { ("count", DataType.U32), ("time", DataType.I64), ("stamp", DataType.I64), ("connected", DataType.Bool) };
 
 	public string Name { get; init; }
 
@@ -563,7 +563,7 @@ public sealed class Message
 	//What a receiver calls the sender: a physical node by its own name, a task as the entries name it, as fc_ctrl.
 	public string From => Sender.Host == null ? Sender.Name : Sender.Definition.Name;
 
-	//Where each receiver counts it in: one more received, when it arrived and when it was sent.
+	//Where each receiver counts it in: one more received, when it arrived and when it was sent, and whether the one due by this cycle came.
 	public string Receipt => $"rx.{From}.{Name}";
 
 	//The views a node sends it from and takes it into, as they are named among the node's.

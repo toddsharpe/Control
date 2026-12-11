@@ -51,8 +51,10 @@ pad1's inputs at the end, by the generated field table:
   rx.fc1.fc_to_pad.count         600
   rx.fc1.fc_to_pad.time          59900000000
   rx.fc1.fc_to_pad.stamp         59900000000
+  rx.fc1.fc_to_pad.connected     true
   rx.fc1.fc_radio.count          587
   rx.fc1.fc_radio.time           59900000000
   rx.fc1.fc_radio.stamp          59850000000
+  rx.fc1.fc_radio.connected      true
 
 frames dropped: 0

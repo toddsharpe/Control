@@ -37,7 +37,7 @@ namespace Control
 	/**
 	 * A generated node as it runs: its fields and the views its calcs and messages read and write them through, static so the views are bound as the program compiles, what its calcs keep, its link, the triple buffers it shares with any tasks beside it, and its cycle count; nodes of one type share their fields and views, so a program runs one at a time.
 	 *
-	 * @tparam T_node The node's generated Node, which supplies its types, period, Init, Receive, Run and Send, and Take and Publish when it runs tasks.
+	 * @tparam T_node The node's generated Node, which supplies its types, period, Init, Receive, Expect, Run and Send, and Take and Publish when it runs tasks.
 	 * @tparam T_transport The node's link.
 	 * @tparam T_links Its Links on the platform's triple buffer when it runs tasks, which they hold too, else NoLinks.
 	 */
@@ -89,7 +89,7 @@ namespace Control
 		Node(const Node&) = delete;
 
 		/**
-		 * Runs one cycle: stamps it with its time and counts the periods skipped since the last, takes in every waiting frame through the handler of the service it came in on and the newest of what each task shared, runs the machines and calcs, then sends what is due and publishes what its tasks take on its cycles.
+		 * Runs one cycle: stamps it with its time and counts the periods skipped since the last, takes in every waiting frame through the handler of the service it came in on and the newest of what each task shared, clears the connected of each message whose frame was due and did not come, runs the machines and calcs, then sends what is due and publishes what its tasks take on its cycles.
 		 *
 		 * @param now The cycle's time.
 		 */
@@ -107,6 +107,7 @@ namespace Control
 				T_node::Receive(frame, length, service, views, now);
 			if constexpr (HOSTS)
 				T_node::Take(links, views, now);
+			T_node::Expect(views, now);
 
 			T_node::Run(views, memory, now);
 			T_node::Send(transport, cycle, now, views);

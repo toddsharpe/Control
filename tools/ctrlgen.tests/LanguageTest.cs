@@ -47,7 +47,7 @@ public class LanguageTest
 		//The model has already bound each view and laid out each frame, so the language only spells them.
 		StringAssert.Contains(result.Files["t/a1.sketch"], "view a_to_b_in: Baro.Altitude=Baro.Altitude, Count=Count\n");
 		StringAssert.Contains(result.Files["t/a1.sketch"], "frame a_to_b: 57 B, Baro.Altitude@52, Count@56\n");
-		StringAssert.Contains(result.Files["t/b1.sketch"], "view a1_a_to_b_out: Baro.Altitude=a1.Baro.Altitude, Count=a1.Count, Receipt.count=rx.a1.a_to_b.count, Receipt.time=rx.a1.a_to_b.time, Receipt.stamp=rx.a1.a_to_b.stamp\n");
+		StringAssert.Contains(result.Files["t/b1.sketch"], "view a1_a_to_b_out: Baro.Altitude=a1.Baro.Altitude, Count=a1.Count, Receipt.count=rx.a1.a_to_b.count, Receipt.time=rx.a1.a_to_b.time, Receipt.stamp=rx.a1.a_to_b.stamp, Receipt.connected=rx.a1.a_to_b.connected\n");
 
 		//The C++ is what it is with no second language, and what every language shares is written once.
 		Assert.AreEqual(Generate(Languages.Find("cpp")).Result.Files["t/a1/Messages.h"], result.Files["t/a1/Messages.h"]);

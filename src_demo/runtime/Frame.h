@@ -158,9 +158,9 @@ namespace Control
 	}
 
 	/**
-	 * Counts a message's frame in: one more received, when it arrived and when it was sent.
+	 * Counts a message's valid frame in: one more received, when it arrived and when it was sent, and connected.
 	 *
-	 * @tparam T_receipt The generated receipt, with Count, Time and Stamp.
+	 * @tparam T_receipt The generated receipt, with Count, Time, Stamp and Connected.
 	 * @param frame The frame.
 	 * @param[in,out] receipt The receipt.
 	 * @param now The time it arrived.
@@ -171,5 +171,6 @@ namespace Control
 		receipt.count++;
 		receipt.time = now;
 		receipt.stamp = GetStamp(frame);
+		receipt.connected = true;
 	}
 }

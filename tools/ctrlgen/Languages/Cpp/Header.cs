@@ -96,6 +96,8 @@ internal sealed class Header
 
 	public string Buffer(string function, params string[] args) => Call("\"runtime/TripleBuffer.h\"", function, args);
 
+	public string Receipt(string function, params string[] args) => Call("\"runtime/Receipt.h\"", function, args);
+
 	//A link's Send, which only a Transport has.
 	public string Send(string transport, params string[] args) => From("\"runtime/Transport.h\"", $"{transport}.Send({string.Join(", ", args)})");
 
