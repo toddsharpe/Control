@@ -29,7 +29,7 @@ public static class Frame
 //A message's schema: the text decode.py reads, its MD5 and the DEFLATE'd stream each frame carries a fragment of; and the CRC-32 a command frame names its channel by.
 public static class Schema
 {
-	//Spells the types the devices name first, each after any it names, then type:name per device, as e:[A|B]:Fc.Mode;Fc.Mode:Flight.Mode;f32[3]:Imu.Accel.
+	//Spells the types the devices name first, each after any it names, then type:name per device, as e:[A|B]:Fc.Mode;Fc.Mode:Flight.Mode;f32[3]:Imu.Accel;b:Flight.Armed, a bool b, packed in a bit.
 	public static string Text(IReadOnlyList<Device> devices)
 	{
 		List<string> declarations = new();
@@ -60,9 +60,9 @@ public static class Schema
 				declarations.Add(declaration);
 		}
 
-		foreach (Device device in devices)
+		foreach (Device device in devices.Where(i => !i.Type.IsBool))
 			Declare(device.Type);
-		return string.Join(";", declarations.Concat(devices.Select(i => $"{i.Type.Schema}:{i.Name}")));
+		return string.Join(";", declarations.Concat(devices.Select(i => $"{(i.Type.IsBool ? "b" : i.Type.Schema)}:{i.Name}")));
 	}
 
 	public static byte[] Hash(string text) => MD5.HashData(Encoding.ASCII.GetBytes(text));

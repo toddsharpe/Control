@@ -144,8 +144,8 @@ imports:
   - axes_struct
 period: 10_000_000
 devices:
-  - { name: flight.enabled.Guide, type: bool }
   - { name: fc_gnc1.nav.angle, type: axes }
+  - { name: flight.enabled.Guide, type: bool }
 
 # imports/fc_gnc_to_fc_share.yaml: from fc_gnc to fc, two cores of one machine, through shared memory, fc_gnc1_to_fc1
 name: fc_gnc_to_fc

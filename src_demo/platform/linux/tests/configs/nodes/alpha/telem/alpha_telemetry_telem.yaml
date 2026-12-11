@@ -10,7 +10,6 @@ period: 100_000_000 # 10Hz
 service: Telemetry
 devices:
   - include: receipts
-  - { name: all.b, type: bool }
   - { name: all.u8, type: u8 }
   - { name: all.u16, type: u16 }
   - { name: all.u32, type: u32 }
@@ -26,21 +25,22 @@ devices:
   - { name: modes, type: "alpha.Mode[2]" }
   - { name: ramp, type: "u16[4]" }
   - { name: level, type: i32 }
-  - { name: go, type: bool }
   - { name: seq.current_state, type: alpha.seq_State }
   - { name: seq.state_entry_time, type: i64 }
   - { name: seq.current_phase, type: alpha.seq_Phase }
-  - { name: seq.enabled.cruise, type: bool }
-  - { name: seq.enabled.hold, type: bool }
-  - { name: seq.enabled.final, type: bool }
   - { name: seq.gear, type: i32 }
-  - { name: seq.beacon, type: bool }
   - { name: seq.lamps, type: "u8[2]" }
   - { name: seq.tick, type: u32 }
   - { name: seq.pending, type: alpha.seq_Command }
-  - { name: cmd.go, type: bool }
   - { name: cmd.gain, type: f32 }
   - { name: cmd.offset, type: i16 }
   - { name: cmd.band, type: band }
   - { name: all.pose, type: pose }
   - { name: pairs, type: "pair[2]" }
+  - { name: all.b, type: bool }
+  - { name: go, type: bool }
+  - { name: seq.enabled.cruise, type: bool }
+  - { name: seq.enabled.hold, type: bool }
+  - { name: seq.enabled.final, type: bool }
+  - { name: seq.beacon, type: bool }
+  - { name: cmd.go, type: bool }

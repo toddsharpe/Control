@@ -4,6 +4,6 @@ imports:
   - units_type
 period: 10_000_000 # 100Hz
 devices:
-  - { name: flight.enabled.Guide, type: bool }
   - { name: baro.altitude, type: meters }
   - { name: imu.gyro, type: "f32[2]" }
+  - { name: flight.enabled.Guide, type: bool }

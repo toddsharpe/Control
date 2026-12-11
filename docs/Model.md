@@ -562,10 +562,10 @@ imports:
   - axes_struct
 period: 10_000_000
 devices:
-  - { name: flight.enabled.Guide, type: bool }
   - { name: gnc.target, type: axes }
   - { name: nav.angle, type: axes }
   - { name: nav.rate, type: axes }
+  - { name: flight.enabled.Guide, type: bool }
 
 # src_demo/nodes/fc/share/fc_ctrl_to_fc_share.yaml, every tenth cycle of fc_ctrl's, once each of fc's
 name: fc_ctrl_to_fc
@@ -684,7 +684,9 @@ take the same properties, its `name`, `period`, an optional `phase`, optional `g
 - **The gates**, `gates: [flight.radio.enabled]`, are bool fields of the sender, members of one or copies of a
   peer's: the frame goes only on cycles they are all true, as a radio goes once armed or a log once recording.
 - **Each device is written out**, by its name and type, once: no wildcards, so the file says exactly what
-  travels. Frame order is list order. A device may be one member of a struct field, `nav.angle.pitch`, and its
+  travels. Frame order is list order, but for its bools, which come last, after every other device, a device
+  list's where it is included: a frame packs them eight to a byte at its end ([Frames.md](Frames.md)), and a bool
+  listed before another device is an error. A device may be one member of a struct field, `nav.angle.pitch`, and its
   receivers keep a copy of that member alone, or fill that member of the whole field's copy when another of the
   sender's frames brings it; a frame cannot carry both a field and a member of it.
 - **A device list** holds devices several frames carry, in a `<Name>_devices.yaml` of its own, its `name` and

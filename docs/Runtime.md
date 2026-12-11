@@ -10,7 +10,7 @@ uses is apart, in [src_demo/sim](../src_demo/sim) ([Simulation](#simulation)).
 | `Time.h` | `nano_t`, and `MICROSECOND`, `MILLISECOND`, `SECOND` |
 | `Calc.h` | `cycle_t`, the time and period every calc's `Run` is given, and its `Dt()` in seconds |
 | `Cycle.h` | `cycle_view_t`, the view a physical node's cycle figures are written through, which its generated `Views` holds as `Cycle_out` |
-| `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
+| `Wire.h` | `Put`, `Get` and `Same` for every field type, a struct or a frame's `Payload` through its generated `Each`, a payload's bools eight to a byte by `PutBit` and `GetBit`, and `WIRE_SIZE<T>`, which generated code checks against ctrlgen's count |
 | `Frame.h` | the telemetry frame's layout, `frame_spec_t`, `WriteHeader`, `Matches` and `Hold`, which holds a valid frame until the step taking it |
 | `Receipt.h` | `held_t`, a message's newest valid frame held until the step taking it, `Take`, which takes one once, `Copy`, which copies a field out of a held frame or into or out of a triple buffer's slot, an array element by element, `Taken`, which counts a frame or slot in, and `Expect`, which clears a receipt's `connected` once its message's period has passed since the last it counted in |
 | `Command.h` | the command frame, `TypeCode<T>`, `TakeCommand`, `PackCommand` and `SendCommand` |

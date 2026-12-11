@@ -430,8 +430,8 @@ public sealed class Vehicle
 //A device a telemetry or share carries: the name its sender's field has, and the type the file gives it.
 public sealed record Device(string Name, DataType Type, Location Location);
 
-//A device as a message's views reach it, at its offset in the frame: whole, or one member of a struct that has a name beside its members, which no one reference could hold.
-public sealed record Part(string Name, DataType Type, int Device, string Member, int Offset);
+//A device as a message's views reach it, at its offset in the frame: whole, or one member of a struct that has a name beside its members, which no one reference could hold; a bool at the offset of the frame's bools and its bit among them.
+public sealed record Part(string Name, DataType Type, int Device, string Member, int Offset, int Bit = -1);
 
 //A telemetry or share as its file defines it: its devices and period, which fix its frame's schema whatever node sends it.
 public sealed class MessageDefinition
@@ -476,20 +476,28 @@ public sealed class MessageDefinition
 
 	public int Fragments => Stream.Length / Frame.FragmentSize;
 
-	public int PayloadSize => Devices.Sum(i => i.Type.Size);
+	//The bools it carries, after every other device, which its frame packs eight to a byte.
+	public int Bools => Devices.Count(i => i.Type.IsBool);
+
+	public int PayloadSize => Devices.Where(i => !i.Type.IsBool).Sum(i => i.Type.Size) + (Bools + 7) / 8;
 
 	public int FrameSize => Frame.HeaderSize + PayloadSize;
 
-	//Where each device starts in the frame, in bytes, the first right after the header and each after the one before it, with no padding.
-	public IReadOnlyList<int> Offsets
+	//Where each device starts in the frame, in bytes, the first right after the header and each after the one before it, with no padding; a bool where the bools start, after the rest, and its bit among them, the first the low bit of the first byte.
+	public IReadOnlyList<(int Offset, int Bit)> Offsets
 	{
 		get
 		{
-			List<int> offsets = new();
-			int at = Frame.HeaderSize;
+			List<(int, int)> offsets = new();
+			int at = Frame.HeaderSize, bit = 0;
 			foreach (Device device in Devices)
 			{
-				offsets.Add(at);
+				if (device.Type.IsBool)
+				{
+					offsets.Add((at, bit++));
+					continue;
+				}
+				offsets.Add((at, -1));
 				at += device.Type.Size;
 			}
 			return offsets;
@@ -500,15 +508,15 @@ public sealed class MessageDefinition
 	public List<Part> Parts(bool send)
 	{
 		List<string> names = Devices.Select(i => i.Name).Concat(send ? Gates : Array.Empty<string>()).ToList();
-		IReadOnlyList<int> offsets = Offsets;
+		IReadOnlyList<(int Offset, int Bit)> offsets = Offsets;
 		List<Part> parts = new();
 		for (int k = 0; k < Devices.Count; k++)
 		{
 			Device device = Devices[k];
-			int offset = offsets[k];
+			int offset = offsets[k].Offset;
 			if (device.Type.IsArray || device.Type.Struct == null || !names.Any(i => i.StartsWith(device.Name + ".", StringComparison.Ordinal)))
 			{
-				parts.Add(new Part(device.Name, device.Type, k, null, offset));
+				parts.Add(new Part(device.Name, device.Type, k, null, offset, offsets[k].Bit));
 				continue;
 			}
 			foreach (StructMember member in device.Type.Struct.Members)

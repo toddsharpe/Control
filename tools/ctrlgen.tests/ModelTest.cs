@@ -23,11 +23,11 @@ public class ModelTest
 	public void ATelemetryCarriesTheFieldsItNamesInOrderOwnAndReceivedAlike()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }, { telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_tx: { node: a1, share: b_to_a } }]\n",
-			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: b1.Seen, type: bool }, { name: rx.b1.b_to_a.count, type: u32 }"),
+			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: rx.b1.b_to_a.count, type: u32 }, { name: b1.Seen, type: bool }"),
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		Message telemetry = result.Model.Messages.Single(i => i.Telemetry);
-		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "b1.Seen", "rx.b1.b_to_a.count" }, telemetry.Fields.Select(i => i.Path).ToArray());
+		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "rx.b1.b_to_a.count", "b1.Seen" }, telemetry.Fields.Select(i => i.Path).ToArray());
 	}
 
 	[TestMethod]
