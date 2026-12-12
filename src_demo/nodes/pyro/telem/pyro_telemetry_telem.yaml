@@ -20,6 +20,18 @@ devices:
   - { name: cycle.skipped_cycles, type: u32 }
   - { name: cycle.max_cycle_time, type: i64 }
   - { name: seq.igniter.arm, type: bool }
+  - { name: seq.igniter.arm_ctrl, type: bool }
+  - { name: seq.igniter.arm_operator, type: bool }
   - { name: seq.igniter.fire, type: bool }
+  - { name: seq.igniter.fire_ctrl, type: bool }
+  - { name: seq.igniter.fire_operator, type: bool }
   - { name: igniter.continuity, type: bool }
+  - { name: igniter.continuity_ctrl, type: bool }
+  - { name: igniter.continuity_operator, type: bool }
   - { name: igniter.fired, type: bool }
+  - { name: igniter.fired_ctrl, type: bool }
+  - { name: igniter.fired_operator, type: bool }
+  - { name: seq.igniter.arm_override, type: bool }
+  - { name: seq.igniter.fire_override, type: bool }
+  - { name: igniter.continuity_override, type: bool }
+  - { name: igniter.fired_override, type: bool }

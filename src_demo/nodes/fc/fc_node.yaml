@@ -3,6 +3,7 @@ name: fc
 imports:
   - rocket_const
 period: 10_000_000 # 100Hz
+commands: fc_commands
 tasks:
   - fc_ctrl
 dispatch:

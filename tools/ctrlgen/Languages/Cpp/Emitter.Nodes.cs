@@ -137,8 +137,19 @@ internal sealed partial class Emitter
 		{
 			ns.Add(ns.Namespace("Command", $"A tag per command {node.Name} takes, which Control::SendCommand packs a frame from.", tags =>
 			{
-				foreach (Field command in node.Commands)
+				foreach (Field command in node.Commands.Where(i => i.Overridden == null))
 					tags.Add(tags.Struct(command.Flat, $"The {command.Name} command.", tag => Addressed(tag, node, node.CommandService), tags.Names.Command(node.CommandBlock, command.Flat)));
+				foreach (Field command in node.Commands.Where(i => i.Overridden != null))
+				{
+					string what = command == command.Overridden.Override ? $"whether the operator overrides {command.Overridden.Name}" : $"the operator's value of {command.Overridden.Name}";
+					tags.Add(tags.Struct(command.Flat, $"The {command.Name} command, {what}.", tag =>
+					{
+						tag.Add(tag.Alias("type", tag.Names.Type(command.Type)));
+						tag.Add(tag.Constant("const char*", "NAME", Speller.Quote(command.Name)));
+						tag.Add(tag.Constant("uint32_t", "HASH", $"{command.Hash}u"));
+						Addressed(tag, node, node.CommandService);
+					}));
+				}
 			}));
 		}
 		return h;
@@ -277,21 +288,23 @@ internal sealed partial class Emitter
 	{
 		Header h = s.Header;
 		Param frame = FrameParam();
-		Param view = Param.Of($"const {s.Names.Command(node.CommandBlock, "Outputs")}&", "out", $"The commands {node.Name} takes, and the receipt counting each in.", Param.InOut);
+		Param views = ViewsParam(s, node, $"The views {node.Name} takes its commands through: its commands block's, which counts each in, and for one overriding a field, the view its writer's step writes it through.");
+		string receipt = $"{views}.{node.CommandBlock.TakeView}.{MessageDefinition.Receipt}";
 		List<Case> cases = new();
 		foreach (Field command in node.Commands)
 		{
-			string[] args = command.Type.Enum == null ? new string[] { frame, $"{view}.{command.Name}" } : new string[] { frame, $"{view}.{command.Name}", command.Type.Enum.Members.Count.ToString() };
-			cases.Add(new Case(s.Names.Of(node, $"Command::{command.Flat}::HASH"), new If(h.Command("TakeCommand", args), new Line($"{view}.{MessageDefinition.Receipt}.valid++;"), new Return(h.Rx("Accepted")))));
+			string value = $"{views}.{(command.Overridden == null ? node.CommandBlock.TakeView : Node.OverrideView(command.Overridden.Step))}.{command.Name}";
+			string[] args = command.Type.Enum == null ? new string[] { frame, value } : new string[] { frame, value, command.Type.Enum.Members.Count.ToString() };
+			cases.Add(new Case(s.Names.Of(node, $"Command::{command.Flat}::HASH"), new If(h.Command("TakeCommand", args), new Line($"{receipt}.valid++;"), new Return(h.Rx("Accepted")))));
 		}
 		Stmt[] body =
 		{
 			new Switch(h.Command("GetCommandHash", frame), cases, true),
-			new Line($"{view}.{MessageDefinition.Receipt}.invalid++;"),
+			new Line($"{receipt}.invalid++;"),
 			new Return(h.Rx("Rejected"))
 		};
-		return s.Function(h.RxResult, "ReceiveCommand", new[] { frame, view }, body,
-			$"Takes a command addressed to {node.Name} into its commands' view, refusing an unknown name, a wrong type, a float that is not a number or an ordinal no member has.", "Accepted when a command took the value.");
+		return s.Function(h.RxResult, "ReceiveCommand", new[] { frame, views }, body,
+			$"Takes a command addressed to {node.Name} into its views, refusing an unknown name, a wrong type, a float that is not a number or an ordinal no member has.", "Accepted when a command took the value.");
 	}
 
 	//What a node does with one frame that came in on one service it listens on, in the handler's order: commands, the messages it takes, the ones it leaves, and anything else.
@@ -310,7 +323,7 @@ internal sealed partial class Emitter
 		{
 			List<Stmt> addressed = new() { new If($"!{From(node)}", Ignored()) };
 			if (handler.TakesCommands)
-				addressed.Add(new Return($"{s.Names.Of(node, "ReceiveCommand")}({frame}, {views}.{node.CommandBlock.TakeView})"));
+				addressed.Add(new Return($"{s.Names.Of(node, "ReceiveCommand")}({frame}, {views})"));
 			else
 				addressed.AddRange(Reject(h, views));
 			body.Add(Step("Take a command addressed to this node, and leave one addressed to another."));
@@ -497,6 +510,7 @@ internal sealed partial class Emitter
 			ns.Add(ns.Struct("Receiver", $"{node.Name}'s Receive, which hands each frame to the handler of the service it came in on.", type =>
 				type.Add(type.Struct("Outputs", $"What {node.Name}'s Receive writes itself, by its own names: the count of frames nothing in the model sends, which nothing else can write.", view => view.Add(view.View(receiver.Slots, true))))));
 		}
+		Overrides(ns, node);
 		bool constants = node.Views.Any(i => i.Wires.Any(j => j.Any(k => k.IsConstant)));
 		ns.Add(ns.Struct("Views", $"The views everything generated for {node.Name} reads and writes its fields through, each calc instance's, machine's and message's own, bound once rather than each cycle{(constants ? ", and the constants an input bound to a value reads" : "")}.", type => ViewsMembers(type, node)));
 
@@ -531,6 +545,28 @@ internal sealed partial class Emitter
 			}
 		}
 		return h;
+	}
+
+	//The view each step writing a field the operator may override writes it through, and a function writing each from what the step wrote or, while the operator overrides it, their value.
+	private static void Overrides(Scope ns, Node node)
+	{
+		List<IGrouping<IStep, Field>> steps = node.Overridden.ToList();
+		if (steps.Count == 0)
+			return;
+		ns.Add(ns.Struct("Overrides", $"What each step writing a field of {node.Name}'s the operator may override writes it through.", type =>
+		{
+			foreach (IGrouping<IStep, Field> step in steps)
+			{
+				View view = node.Views.Single(i => i.Override == step.Key);
+				type.Add(type.Struct(step.Key.Name, $"Each field {step.Key.Name} writes that the operator may override, what {step.Key.Name} wrote in its place, whether the operator overrides it and the operator's value.", record => record.Add(record.View(view.Slots, true))));
+			}
+		}));
+		foreach (IGrouping<IStep, Field> step in steps)
+		{
+			Param mux = Param.Of($"const {ns.Names.Of(node, $"Overrides::{step.Key.Name}")}&", "mux", $"What {step.Key.Name} wrote, and the operator's override and value, for each field.");
+			List<Stmt> body = step.Select(i => (Stmt)new Line($"{mux}.{i.Name} = {mux}.{i.Override.Name} ? {mux}.{i.Operator.Name} : {mux}.{i.Ctrl.Name};")).ToList();
+			ns.Add(ns.Function("void", $"Override{step.Key.Name}", new[] { mux }, body, $"Writes each field {step.Key.Name} writes that the operator may override: the operator's value while they override it, else {step.Key.Name}'s."));
+		}
 	}
 
 	//An instance's params as the template argument its calc's Init and Run take.
@@ -598,6 +634,8 @@ internal sealed partial class Emitter
 			return names.Message(view.Message.Name, part);
 		if (view.Machine != null)
 			return names.Of(node, $"{view.Machine.Name}::{part}");
+		if (view.Override != null)
+			return names.Of(node, $"Overrides::{view.Override.Name}");
 		return view.Commands != null ? names.Command(view.Commands, part) : names.Of(node, $"Receiver::{part}");
 	}
 
@@ -687,12 +725,22 @@ internal sealed partial class Emitter
 	private static FunctionDecl Init(Scope s, Node node)
 	{
 		Param views = ViewsParam(s, node, CalcViewsDoc(node)), memory = MemoryParam(s, node);
-		return s.Function("void", "Init", new[] { views, memory },
-			node.Calcs.Select(i => (Stmt)new Line($"{s.Names.Of(node, $"Init{i.Name}")}({views}, {memory});")).ToList(),
-			$"Starts each calc instance, in the {Kind(node)}'s order, before its first cycle.");
+		HashSet<IStep> overridden = node.Overridden.Select(i => i.Key).ToHashSet();
+		List<Stmt> body = new();
+		foreach (CalcUse use in node.Calcs)
+		{
+			body.Add(new Line($"{s.Names.Of(node, $"Init{use.Name}")}({views}, {memory});"));
+			if (overridden.Contains(use))
+				body.Add(OverrideCall(s, node, use, views));
+		}
+		return s.Function("void", "Init", new[] { views, memory }, body,
+			$"Starts each calc instance, in the {Kind(node)}'s order, before its first cycle{(overridden.Count > 0 ? ", then writes each field it writes that the operator may override" : "")}.");
 	}
 
-	//A node's or task's Run: its dispatch, each step in the order it lists them, an instance only while its gate's phase enables it, a message taken from where it is held and one sent on the cycles it is due.
+	//Writes each field a step writes that the operator may override, from what it wrote or the operator's value.
+	private static Line OverrideCall(Scope s, Node node, IStep step, Param views) => new($"{s.Names.Of(node, $"Override{step.Name}")}({views}.{Node.OverrideView(step)});");
+
+	//A node's or task's Run: its dispatch, each step in the order it lists them, an instance only while its gate's phase enables it, then the fields it writes that the operator may override, a message taken from where it is held and one sent on the cycles it is due.
 	private static FunctionDecl Run(Scope s, Node node)
 	{
 		Header h = s.Header;
@@ -703,6 +751,7 @@ internal sealed partial class Emitter
 		List<Stmt> body = new();
 		if (node.Calcs.Count > 0)
 			body.Add(new Line($"{h.Cycle} cycle = {{ {now}, PERIOD }};"));
+		HashSet<IStep> overridden = node.Overridden.Select(i => i.Key).ToHashSet();
 		foreach (IStep step in node.Dispatch)
 		{
 			switch (step)
@@ -725,6 +774,8 @@ internal sealed partial class Emitter
 					body.Add(new Line($"{s.Names.Of(node, $"Send{sent.Name}")}({transport}, {s.Names.Service(sent.Route.Service)}, {count}, {now}, {views});"));
 					break;
 			}
+			if (overridden.Contains(step))
+				body.Add(OverrideCall(s, node, step, views));
 		}
 		return s.Function("void", "Run", task ? new[] { links, views, memory, count, now } : new[] { transport, links, inbox, views, memory, count, now }, body,
 			$"Runs the {Kind(node)}'s dispatch, each machine, calc instance, telemetry and share in the order it lists them: an instance only while its gate's phase enables it, reading the gate through its machine's outputs, a message taken the newest of what came, and one sent on the cycles it is due.",

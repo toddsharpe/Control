@@ -70,8 +70,8 @@ struct State
 	} board;
 	struct igniter_t
 	{
-		bool continuity = false;
-		bool fired = false;
+		bool continuity_ctrl = false;
+		bool fired_ctrl = false;
 	} igniter;
 };
 
@@ -88,12 +88,27 @@ struct Inputs
 		int64_t state_entry_time = 0LL;
 		struct igniter_t
 		{
+			bool arm_ctrl = false;
+			bool fire_ctrl = false;
+			bool arm_override = false;
+			bool arm_operator = false;
 			bool arm = false;
+			bool fire_override = false;
+			bool fire_operator = false;
 			bool fire = false;
 		} igniter;
 		uint32_t tick = 0u;
 		::demo::pyro::seq_Command pending = ::demo::pyro::seq_Command::NoCmd;
 	} seq;
+	struct igniter_t
+	{
+		bool continuity_override = false;
+		bool continuity_operator = false;
+		bool continuity = false;
+		bool fired_override = false;
+		bool fired_operator = false;
+		bool fired = false;
+	} igniter;
 	struct cycle_t
 	{
 		int64_t control_time = 0LL;
@@ -198,6 +213,8 @@ struct Views
 	::demo::Message::fc_to_pyro::Outputs fc1_fc_to_pyro_out;
 	::demo::pyro1::seq::Inputs seq_in;
 	::demo::pyro1::seq::Outputs seq_out;
+	::demo::pyro1::Overrides::seq seq_override;
+	::demo::pyro1::Overrides::Latch Latch_override;
 	::demo::Command::pyro_commands::Outputs pyro_commands_out;
 	::demo::pyro1::Receiver::Outputs Receiver_out;
 	Control::cycle_view_t Cycle_out;
@@ -205,11 +222,13 @@ struct Views
 	constexpr Views(::demo::pyro1::State& state, ::demo::pyro1::Inputs& in) :
 		BoardRead_out{ { state.board.in } },
 		Latch_in{ { { in.seq.igniter.fire } }, state.board.in.continuity },
-		Latch_out{ { state.igniter.continuity, state.igniter.fired } },
+		Latch_out{ { state.igniter.continuity_ctrl, state.igniter.fired_ctrl } },
 		BoardWrite_in{ in.seq.igniter.arm, in.seq.igniter.fire },
 		// … the messages' views
 		seq_in{ { in.cmd.arm }, { { in.fc1.flight.current_state } } },
-		seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm, in.seq.igniter.fire } },
+		seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm_ctrl, in.seq.igniter.fire_ctrl } },
+		seq_override{ { { in.seq.igniter.arm, in.seq.igniter.arm_ctrl, in.seq.igniter.arm_override, in.seq.igniter.arm_operator, in.seq.igniter.fire, in.seq.igniter.fire_ctrl, in.seq.igniter.fire_override, in.seq.igniter.fire_operator } } },
+		Latch_override{ { in.igniter.continuity, state.igniter.continuity_ctrl, in.igniter.continuity_override, in.igniter.continuity_operator, in.igniter.fired, state.igniter.fired_ctrl, in.igniter.fired_override, in.igniter.fired_operator } },
 		pyro_commands_out{ { in.cmd.arm }, { in.rx.commands.valid, in.rx.commands.invalid } },
 		Receiver_out{ { in.rx.rejected } },
 		Cycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }
@@ -264,6 +283,7 @@ struct Node
 	{
 		::demo::pyro1::InitBoardRead(views, memory);
 		::demo::pyro1::InitLatch(views, memory);
+		::demo::pyro1::OverrideLatch(views.Latch_override);
 		::demo::pyro1::InitBoardWrite(views, memory);
 	}
 
@@ -274,8 +294,10 @@ struct Node
 		Control::cycle_t cycle = { now, PERIOD };
 		::demo::pyro1::Takefc1_fc_to_pyro(inbox, views, now);
 		::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
+		::demo::pyro1::Overrideseq(views.seq_override);
 		::demo::pyro1::RunBoardRead(views, memory, cycle);
 		::demo::pyro1::RunLatch(views, memory, cycle);
+		::demo::pyro1::OverrideLatch(views.Latch_override);
 		::demo::pyro1::RunBoardWrite(views, memory, cycle);
 		::demo::pyro1::Sendpyro_to_fc(transport, ::demo::Service::pyro1_to_fc1, count, now, views);
 		::demo::pyro1::Sendpyro_telemetry(transport, ::demo::Service::telem_general, count, now, views);

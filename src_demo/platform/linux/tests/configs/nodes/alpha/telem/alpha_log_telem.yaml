@@ -13,3 +13,6 @@ devices:
   - { name: all.pose.pair.low, type: u8 }
   - { name: seq.signal.count, type: i32 }
   - { name: seq.beacon, type: bool }
+  - { name: seq.beacon_ctrl, type: bool }
+  - { name: seq.beacon_operator, type: bool }
+  - { name: seq.beacon_override, type: bool }

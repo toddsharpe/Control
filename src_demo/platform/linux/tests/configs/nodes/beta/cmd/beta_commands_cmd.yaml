@@ -1,0 +1,5 @@
+# The operator's commands to beta, which override its fields.
+name: beta_commands
+imports:
+  - services_svc
+service: BetaCommands

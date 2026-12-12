@@ -25,7 +25,10 @@ public enum FieldKind
 	Machine,
 
 	//A physical node's cycle figures, written by the runtime as each cycle runs.
-	Cycle
+	Cycle,
+
+	//A field the operator may override: its writer's value, or the operator's while they override it, written right after its writer's step.
+	Override
 }
 
 //One named, typed value a node holds.
@@ -57,6 +60,19 @@ public sealed class Field
 
 	//The CRC-32 of a command's name, which a command frame carries in place of the name.
 	public uint Hash { get; init; }
+
+	//For a field the operator may override, what it takes: the value its writer wrote, X_ctrl, whether the operator overrides it, X_override, and the operator's value, X_operator.
+	public Field Ctrl { get; init; }
+
+	public Field Override { get; init; }
+
+	public Field Operator { get; init; }
+
+	//For a field beside one the operator may override, what its writer writes in its place or one of the operator's two commands for it, that field.
+	public Field Overridden { get; set; }
+
+	//The calc instance or machine whose step writes the field, or null when something else does.
+	public IStep Step => Kind == FieldKind.Override ? Ctrl.Step : (IStep)Calc ?? Machine;
 
 	//Whether generated code writes the field, so the node's calcs only read it.
 	public bool InInputs => Kind != FieldKind.Own;
@@ -226,6 +242,15 @@ public sealed class Node
 
 	//Every view the node binds to its fields, through which everything generated for it reads and writes them, in the order a language declares them.
 	public List<View> Views { get; } = new();
+
+	//The fields the operator may override, each written right after its writer's step.
+	public List<Field> Overrides { get; } = new();
+
+	//The steps writing a field the operator may override, in the dispatch's order, each with those fields.
+	public IEnumerable<IGrouping<IStep, Field>> Overridden => Overrides.GroupBy(i => i.Step).OrderBy(i => i.Key.Order);
+
+	//The view a step's overrides are written through.
+	public static string OverrideView(IStep step) => $"{step.Name}_override";
 
 	public override string ToString() => Name;
 }
@@ -725,8 +750,8 @@ public sealed class Machine : IStep
 	//The blocks a state enables: its phase's, or none.
 	public IReadOnlyList<string> Running(MachineState state) => PhaseList.FirstOrDefault(i => i.Name == state.Phase)?.Blocks ?? Array.Empty<string>();
 
-	//An output's name in the machine's file, its field's past the machine's name.
-	public string OwnName(Field output) => output.Name[(Name.Length + 1)..];
+	//An output's name in the machine's file, its field's past the machine's name, the field it writes in place of one the operator may override named as that one.
+	public string OwnName(Field output) => (output.Overridden ?? output).Name[(Name.Length + 1)..];
 
 	//What the machine reads, by the names its triggers give: each field a condition compares, once.
 	public List<Condition> Reads() => Triggers.SelectMany(i => i.Conditions).GroupBy(i => i.Path).Select(i => i.First()).ToList();
@@ -774,6 +799,9 @@ public sealed class View
 	public Machine Machine { get; init; }
 
 	public CommandBlock Commands { get; init; }
+
+	//The step whose fields the operator may override, which the view writes each of.
+	public IStep Override { get; init; }
 
 	public IReadOnlyList<Slot> Slots { get; init; }
 

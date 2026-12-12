@@ -26,7 +26,7 @@ public class EmitTest
 	{
 		GeneratorResult result = Harness.Clean(Model);
 		(string Path, string Text)[] headers = new CppLanguage().Vehicle(result.Model).ToArray();
-		Assert.AreEqual(2 * 8 + 2 + 4 + 3 + 2 + 1 + 1, headers.Length);
+		Assert.AreEqual(2 * 8 + 2 + 4 + 3 + 2 + 2 + 1, headers.Length);
 		CollectionAssert.AreEqual(headers.Select(i => i.Path).ToArray(), headers.Select(i => i.Path).Distinct().ToArray());
 
 		string specs = headers.Single(i => i.Path == "t/a1/Specs.h").Text;
@@ -98,11 +98,11 @@ public class EmitTest
 		GeneratorResult result = Harness.Clean(Model);
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "::t::Calc::Fuse::State Fuse = {};");
-		StringAssert.Contains(calcs, "constexpr Views(::t::a1::State& state, ::t::a1::Inputs& in) :\n\t\t\tSense_out{ state.Mode, { state.Imu.Accel } },\n\t\t\tFuse_in{ { state.Imu.Accel }, state.Mode },\n\t\t\tFuse_out{ state.Fused },\n\t\t\tAt_in{ { state.Imu.Accel } },\n\t\t\ta_to_b_in{ state.Mode, { state.Imu.Accel } },\n\t\t\tM_out{ in.M.current_state, in.M.previous_state, in.M.pending, in.M.tick, in.M.state_entry_time, in.M.current_phase, { in.M.enabled.Fuse } },\n\t\t\ta_out{ { in.Cmd.Gain }, { in.rx.commands.valid, in.rx.commands.invalid } },\n\t\t\tReceiver_out{ { in.rx.rejected } },\n\t\t\tCycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }\n\t\t{\n\t\t}");
+		StringAssert.Contains(calcs, "constexpr Views(::t::a1::State& state, ::t::a1::Inputs& in) :\n\t\t\tSense_out{ state.Mode_ctrl, { state.Imu.Accel } },\n\t\t\tFuse_in{ { state.Imu.Accel }, in.Mode },\n\t\t\tFuse_out{ state.Fused_ctrl },\n\t\t\tAt_in{ { state.Imu.Accel } },\n\t\t\ta_to_b_in{ in.Mode, { state.Imu.Accel } },\n\t\t\tM_out{ in.M.current_state, in.M.previous_state, in.M.pending, in.M.tick, in.M.state_entry_time, in.M.current_phase, { in.M.enabled.Fuse } },\n\t\t\tSense_override{ in.Mode, state.Mode_ctrl, in.Mode_override, in.Mode_operator },\n\t\t\tFuse_override{ in.Fused, state.Fused_ctrl, in.Fused_override, in.Fused_operator },\n\t\t\ta_out{ { in.Cmd.Gain }, { in.rx.commands.valid, in.rx.commands.invalid } },\n\t\t\tReceiver_out{ { in.rx.rejected } },\n\t\t\tCycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }\n\t\t{\n\t\t}");
 		StringAssert.Contains(calcs, "inline void RunFuse(const Views& views, Memory& memory, const Control::cycle_t& cycle)\n\t{\n\t\t::t::Calc::Fuse::Run<::t::Calc::Fuse::Params{ 0.5f }>(views.Fuse_in, views.Fuse_out, memory.Fuse, cycle);\n\t}");
 
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "Control::cycle_t cycle = { now, PERIOD };\n\t\t\t::t::a1::M::Run(views.M_out, now);\n\t\t\t::t::a1::RunSense(views, memory, cycle);\n\t\t\tif (views.M_out.enabled.Fuse)\n\t\t\t\t::t::a1::RunFuse(views, memory, cycle);\n");
+		StringAssert.Contains(node, "Control::cycle_t cycle = { now, PERIOD };\n\t\t\t::t::a1::M::Run(views.M_out, now);\n\t\t\t::t::a1::RunSense(views, memory, cycle);\n\t\t\t::t::a1::OverrideSense(views.Sense_override);\n\t\t\tif (views.M_out.enabled.Fuse)\n\t\t\t\t::t::a1::RunFuse(views, memory, cycle);\n\t\t\t::t::a1::OverrideFuse(views.Fuse_override);\n");
 	}
 
 	[TestMethod]
@@ -165,8 +165,8 @@ public class EmitTest
 		CollectionAssert.IsSubsetOf(new[] { "\"runtime/Command.h\"", "\"runtime/Frame.h\"", "\"runtime/Transport.h\"", "\"runtime/Wire.h\"", "\"t/a1/Specs.h\"", "\"t/a1/State.h\"" }, includes);
 		CollectionAssert.Contains(Includes(result.Files["t/b1/Messages.h"]), "\"t/a1/Specs.h\"");
 
-		//A header that names nothing of a runtime header's leaves it out: no command comes to b1.
-		CollectionAssert.DoesNotContain(Includes(result.Files["t/b1/Messages.h"]), "\"runtime/Command.h\"");
+		//A header that names nothing of a runtime header's leaves it out: b1's fields take no command.
+		CollectionAssert.DoesNotContain(Includes(result.Files["t/b1/State.h"]), "\"runtime/Command.h\"");
 	}
 
 	//What a header includes, as its #include lines name them.

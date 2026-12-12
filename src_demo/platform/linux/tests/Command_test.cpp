@@ -106,4 +106,24 @@ void CommandTests()
 	Assert(in.cmd.band == check::band::High);
 	AssertEqual(in.rx.commands.invalid, invalid + 1);
 	AssertEqual(std::string(check::to_str(check::band::Low)), std::string("Low"));
+
+	/*
+	 * Step 9: Override a field Descend writes: level is what Descend wrote, level_ctrl, until the operator sends their value and overrides it, and Descend's again once they stop.
+	 */
+	state.level_ctrl = 7;
+	check::alpha1::OverrideDescend(views.Descend_override);
+	AssertEqual(in.level, 7);
+	Control::PackCommand<check::alpha1::Command::level_operator>(frame, 42, 0);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	check::alpha1::OverrideDescend(views.Descend_override);
+	AssertEqual(in.level, 7);
+	Control::PackCommand<check::alpha1::Command::level_override>(frame, true, 0);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	check::alpha1::OverrideDescend(views.Descend_override);
+	AssertEqual(in.level, 42);
+	AssertEqual(state.level_ctrl, 7);
+	Control::PackCommand<check::alpha1::Command::level_override>(frame, false, 0);
+	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	check::alpha1::OverrideDescend(views.Descend_override);
+	AssertEqual(in.level, 7);
 }

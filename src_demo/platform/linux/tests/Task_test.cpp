@@ -112,9 +112,9 @@ void TaskTests()
 	 * Step 4: Take what the node last published on the task's next cycle, and what the task published on the node's, each field keeping its name on either side, each side counting in each take, when it took it and when it was published.
 	 */
 	doubler.Cycle(Control::SECOND);
-	Assert(beta.State().total > 0);
-	AssertEqual(doubler.Inputs().total, beta.State().total);
-	AssertEqual(doubler.State().doubled, 2 * beta.State().total);
+	Assert(beta.Inputs().total > 0);
+	AssertEqual(doubler.Inputs().total, beta.Inputs().total);
+	AssertEqual(doubler.State().doubled, 2 * beta.Inputs().total);
 	AssertEqual(doubler.Inputs().rx.beta1.beta_to_doubler.count, 50u);
 	AssertEqual(doubler.Inputs().rx.beta1.beta_to_doubler.stamp, 980 * Control::MILLISECOND);
 	beta.Cycle(Control::SECOND);

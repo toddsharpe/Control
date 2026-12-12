@@ -13,6 +13,9 @@ services:
   - { name: pad1_to_fc1, address: 239.255.48.7, port: 47306 }
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
+  - { name: cmd_fc, address: 239.255.49.3, port: 47402 }
+  - { name: cmd_fc_gnc, address: 239.255.49.4, port: 47403 }
+  - { name: cmd_motor, address: 239.255.49.5, port: 47404 }
   - { name: fc1_to_fc_gnc1, shared: true }
   - { name: fc_gnc1_to_fc1, shared: true }
   - { name: fc1_to_fc_ctrl, shared: true }

@@ -44,7 +44,7 @@ public class LoaderTest
 	{
 		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }]\n");
 		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch: [{ calc: W }]\n");
-		Write("calc/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho 'outputs:'\nfor i in 0 1 2; do echo \"  - { name: Ch$i.Fired, type: bool }\"; done\necho \"  - { name: In.$(basename \"$PWD\"), type: bool }\"\n", true);
+		Write("calc/W_calc.yaml.gen", "#!/bin/sh\necho 'name: W'\necho 'outputs:'\nfor i in 0 1 2; do echo \"  - { name: Ch$i.Fired, type: \\\"bool[1]\\\" }\"; done\necho \"  - { name: In.$(basename \"$PWD\"), type: \\\"bool[1]\\\" }\"\n", true);
 		Diagnostics diagnostics = new();
 		GeneratorResult result = Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
@@ -57,7 +57,7 @@ public class LoaderTest
 	{
 		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }]\n");
 		Write("node/a_node.yaml", "name: a\nperiod: 100_000_000\nimports: [k_const]\ndispatch: [{ calc: W }]\n");
-		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32, default: G }]\n");
+		Write("calc/W_calc.yaml", "name: W\nparams: [{ name: X, type: f32, default: G }]\n");
 		Write("const/k_const.yaml", "constants: { G: 9.81 }\n");
 		Write("node/b_node.yaml", "not: [yaml\n");
 		Write("share/a_to_b_share.yaml", "not: [yaml\n");
@@ -72,7 +72,7 @@ public class LoaderTest
 		StringAssert.Contains(diagnostics.Errors.Single().Message, "k_const.yaml, which this file does not import; add k_const to its imports");
 
 		diagnostics = new();
-		Write("calc/W_calc.yaml", "name: W\nimports: [k_const]\noutputs: [{ name: X, type: f32, default: G }]\n");
+		Write("calc/W_calc.yaml", "name: W\nimports: [k_const]\nparams: [{ name: X, type: f32, default: G }]\n");
 		Generator.Run(Files, "t_manifest.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 	}
@@ -148,10 +148,10 @@ public class LoaderTest
 	{
 		Write("svc/services_svc.yaml", "services: [{ name: S, address: 239.255.1.1, port: 40000 }, { name: a1_to_b1, address: 239.255.1.2, port: 40001 }]\n");
 		Write("nodes/a/a_node.yaml", "name: a\nperiod: 100_000_000\ndispatch: [{ calc: W }, { telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n");
-		Write("nodes/a/telem/At_telem.yaml", "name: At\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: X, type: f32 }]\n");
-		Write("nodes/a/calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: f32 }, { name: Z, type: u8 }]\n");
+		Write("nodes/a/telem/At_telem.yaml", "name: At\nimports: [services_svc]\nperiod: 100_000_000\nservice: S\ndevices: [{ name: X, type: \"f32[1]\" }]\n");
+		Write("nodes/a/calc/W_calc.yaml", "name: W\noutputs: [{ name: X, type: \"f32[1]\" }, { name: Z, type: \"u8[1]\" }]\n");
 		Write("calc/W_calc.yaml", "name: W\noutputs: [{ name: Y, type: f32 }]\n");
-		Write("imports/a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices: [{ name: Z, type: u8 }]\n");
+		Write("imports/a_to_b_share.yaml", "name: a_to_b\nperiod: 100_000_000\ndevices: [{ name: Z, type: \"u8[1]\" }]\n");
 		Write("node/b_node.yaml", "name: b\nperiod: 100_000_000\ndispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n");
 		Write("t_manifest.yaml", "vehicle: T\nnodes: [{ node: a, name: a1 }, { node: b, name: b1 }]\n");
 		Diagnostics diagnostics = new();
@@ -171,7 +171,7 @@ public class LoaderTest
 		result = Generator.Standalone(Files, "nodes/a/a_node.yaml", "t", Generator.DefaultMtu, diagnostics);
 		Assert.IsFalse(diagnostics.Failed, string.Join("\n", diagnostics.Errors));
 		CollectionAssert.AreEquivalent(new[] { "t/message/At.h", "t/message/a_to_b.h", "t/calc/W.h" }, result.Files.Keys.ToArray());
-		StringAssert.Contains(result.Files["t/calc/W.h"], "float& X;");
+		StringAssert.Contains(result.Files["t/calc/W.h"], "float (&X)[1];");
 	}
 
 	[TestMethod]

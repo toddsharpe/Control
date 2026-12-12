@@ -351,7 +351,7 @@ public sealed partial class Analyzer
 				continue;
 			}
 
-			Field output = machine.Outputs.FirstOrDefault(o => o.Name == $"{m.Name}.{e.Output}");
+			Field output = machine.Outputs.FirstOrDefault(o => machine.OwnName(o) == e.Output);
 			if (output == null)
 			{
 				_d.Error(e.Location, $"state '{s.Name}' writes '{e.Output}', which is not an output of machine '{m.Name}'");

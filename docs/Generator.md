@@ -151,6 +151,9 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
   declares for the two, `<sender>_to_<receiver>`, or for the two and its link, `<sender>_to_<receiver>_<link>`, when
   its file names one, each receiver naming the sender back in a `share_rx` step of its
   own, and a node's name stands for none of them.
+- **Overrides:** a physical node writing a field the operator may override names a commands block, whose service
+  its override commands come on, and a telemetry carrying such a field carries its `_ctrl`, `_override` and
+  `_operator` beside it ([Model.md](Model.md#operator-overrides)).
 - **Order:** no `telemetry` or `share_tx` step sends a field, or reads a gate, that a later step of its node's
   dispatch writes, and an input reads with `prev` exactly the copies a later `share_rx` step takes.
 - **Services:** every frame fits its service's `max`. A shared-memory service has no address or port and carries one share, from one

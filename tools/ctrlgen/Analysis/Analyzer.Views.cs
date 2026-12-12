@@ -43,10 +43,16 @@ public sealed partial class Analyzer
 				node.Views.Add(new View { Name = machine.WriteView, Role = ViewRole.Outputs, Machine = machine, Slots = writes.Select(i => new Slot(i.Name, i.Field.Type)).ToList(), Wires = Each(writes.Select(i => new Wire(i.Field))) });
 			}
 
-			if (node.CommandBlock != null)
+			foreach (IGrouping<IStep, Field> step in node.Overridden)
+			{
+				List<Field> fields = step.SelectMany(i => new[] { i, i.Ctrl, i.Override, i.Operator }).ToList();
+				node.Views.Add(new View { Name = Node.OverrideView(step.Key), Role = ViewRole.Outputs, Override = step.Key, Slots = fields.Select(i => new Slot(i.Name, i.Type)).ToList(), Wires = Each(fields.Select(i => new Wire(i))) });
+			}
+
+			if (node.Commands.Count > 0)
 			{
 				IEnumerable<Wire> counts = CommandBlock.ReceiptMembers.Select(i => Held(node, $"{Node.CommandReceipt}.{i}"));
-				node.Views.Add(new View { Name = node.CommandBlock.TakeView, Role = ViewRole.Outputs, Commands = node.CommandBlock, Slots = node.CommandBlock.Slots(), Wires = Each(node.Commands.Select(i => new Wire(i)).Concat(counts)) });
+				node.Views.Add(new View { Name = node.CommandBlock.TakeView, Role = ViewRole.Outputs, Commands = node.CommandBlock, Slots = node.CommandBlock.Slots(), Wires = Each(node.Commands.Where(i => i.Overridden == null).Select(i => new Wire(i)).Concat(counts)) });
 			}
 			if (node.Host == null)
 			{

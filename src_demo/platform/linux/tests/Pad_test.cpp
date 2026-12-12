@@ -69,7 +69,7 @@ void PadTests()
 	radio = true;
 	run(200 * Control::MILLISECOND);
 	Assert(launch().current_state == launch_t::Countdown && launch().counting);
-	Assert(pad1.State().comms.radio && pad1.State().comms.fc);
+	Assert(pad1.Inputs().comms.radio && pad1.Inputs().comms.fc);
 
 	/*
 	 * Step 3: Check comms on every cycle of the count: fc1's radio quiet for a second aborts it, though its link is still heard.
@@ -79,7 +79,7 @@ void PadTests()
 	Assert(launch().current_state == launch_t::Countdown);
 	run(800 * Control::MILLISECOND);
 	Assert(launch().current_state == launch_t::Aborted && launch().abort && !launch().armed);
-	Assert(!pad1.State().comms.radio && pad1.State().comms.fc);
+	Assert(!pad1.Inputs().comms.radio && pad1.Inputs().comms.fc);
 
 	/*
 	 * Step 4: Hold the abort until launch is let go and fc1 stands down to ready, then return to Idle and arm again for a new attempt on the arm still held.
@@ -101,7 +101,7 @@ void PadTests()
 	Assert(launch().current_state == launch_t::Countdown);
 	link = false;
 	run(1300 * Control::MILLISECOND);
-	Assert(launch().current_state == launch_t::Aborted && !pad1.State().comms.fc && pad1.State().comms.radio);
+	Assert(launch().current_state == launch_t::Aborted && !pad1.Inputs().comms.fc && pad1.Inputs().comms.radio);
 
 	/*
 	 * Step 6: Run a whole count once comms are back: five seconds, then fc1 told to light the engine for a second, then Cooldown until launch is let go.

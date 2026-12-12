@@ -173,7 +173,7 @@ public class ScopeTest
 		//At the node's namespace scope its own names are bare, and another node's are in full.
 		string messages = result.Files["t/a1/Messages.h"];
 		StringAssert.Contains(messages, "\t\t\tPacknow(frame, views.now_in, now, cycle / now::DIVIDER);\n");
-		StringAssert.Contains(messages, "\t\t\treturn ReceiveCommand(frame, views.ac_out);\n");
+		StringAssert.Contains(messages, "\t\t\treturn ReceiveCommand(frame, views);\n");
 		StringAssert.Contains(messages, "\t\t\t\treturn Receive_a1_to_b1(frame, length, inbox, views);\n");
 		StringAssert.Contains(result.Files["t/b1/Messages.h"], "if (Control::Matches(frame, length, ::t::a1::now::SPEC))");
 

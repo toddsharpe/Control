@@ -64,10 +64,10 @@ void CalcTests()
 	for (int i = 0; i < 8; i++)
 		check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, i, i * 10 * Control::MILLISECOND);
 	const bool before = in.seq.enabled.Trim;
-	const uint32_t idle = state.trim.count;
+	const uint32_t idle = in.trim.count;
 	check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, 8, 80 * Control::MILLISECOND);
-	const uint32_t first = state.trim.count;
-	const uint32_t first_lag = state.lag;
+	const uint32_t first = in.trim.count;
+	const uint32_t first_lag = in.lag;
 	check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, 9, 90 * Control::MILLISECOND);
 	fclose(stdout);
 	stdout = console;
@@ -76,14 +76,14 @@ void CalcTests()
 	AssertEqual(idle, 0u);
 	Assert(in.seq.current_state == check::alpha::seq_State::Approach && in.seq.enabled.Trim);
 	AssertEqual(first, 1u);
-	AssertEqual(state.trim.count, 2u);
-	AssertEqual(state.level, 50);
-	AssertEqual(state.all.u32, 7u + 10u);
+	AssertEqual(in.trim.count, 2u);
+	AssertEqual(in.level, 50);
+	AssertEqual(in.all.u32, 7u + 10u);
 
 	/*
 	 * Step 4: Run one calc as two instances, each wired to its own field with its own params and its own memory: Tally counts every cycle by two, into All.Pose.Tally beside Descend's Pose.
 	 */
-	AssertEqual(state.all.pose.tally, 20u);
+	AssertEqual(in.all.pose.tally, 20u);
 	AssertEqual(memory.Tally.Runs, 10u);
 	AssertEqual(memory.Trim.Runs, 2u);
 
@@ -91,7 +91,7 @@ void CalcTests()
 	 * Step 5: Read a prev input as the last cycle left it: Descend runs before Trim, so it sees Trim's count a cycle late.
 	 */
 	AssertEqual(first_lag, 0u);
-	AssertEqual(state.lag, 1u);
+	AssertEqual(in.lag, 1u);
 
 	/*
 	 * Step 6: Start each instance once, before its first cycle, with its own params as its Init's template argument: Tally's step is two and Trim's one.
@@ -121,7 +121,8 @@ void CalcTests()
 	beta_in.rx.alpha1.alpha_to_beta.count = 3;
 	beta_in.alpha1.all.u32 = 4;
 	check::beta1::RunNotice(beta_views, beta_memory, cycle);
+	check::beta1::OverrideNotice(beta_views.Notice_override);
 	check::beta1::RunSum(beta_views, beta_memory, cycle);
-	AssertEqual(beta.total, 110u);
+	AssertEqual(beta.total_ctrl, 110u);
 	AssertEqual(check::beta1::Views::value_Sum_Counts_3, 100u);
 }

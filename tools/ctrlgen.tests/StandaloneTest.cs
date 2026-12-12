@@ -13,7 +13,7 @@ public class StandaloneTest
 		("k_const.yaml", "constants:\n  Every: 20_000_000\n"),
 		("Seq_sm.yaml", "name: Seq\nstates: [{ name: Go }]\n"),
 		("P_calc.yaml", "name: P\noutputs:\n  - { name: Mode, type: a.Mode, default: Run }\n  - { name: Height, type: Meters }\n"),
-		Harness.Telem("At", "Every * 5", "{ name: Mode, type: a.Mode }, { name: Height, type: Meters }, { name: Seq.current_state, type: a.Seq_State }, { name: rx.rejected, type: u32 }"),
+		Harness.Telem("At", "Every * 5", "{ name: Mode, type: a.Mode }, { name: Mode_ctrl, type: a.Mode }, { name: Mode_operator, type: a.Mode }, { name: Height, type: Meters }, { name: Height_ctrl, type: Meters }, { name: Height_operator, type: Meters }, { name: Seq.current_state, type: a.Seq_State }, { name: rx.rejected, type: u32 }, { name: Mode_override, type: bool }, { name: Height_override, type: bool }"),
 		Harness.Share("a_to_b", "Every", "{ name: Height, type: Meters }"),
 		("a_cmd.yaml", "name: a\nservice: C\ncommands:\n  - { name: Cmd.Mode, type: a.Mode, default: Run }\n  - { name: Cmd.Floor, type: Meters, default: 2 }\n"));
 
@@ -87,7 +87,7 @@ public class StandaloneTest
 		StringAssert.Contains(at, "#include \"t/Types.h\"\n#include \"t/a/Types.h\"");
 		StringAssert.Contains(at, "static constexpr Control::nano_t PERIOD = 100000000;");
 		StringAssert.Contains(at, "::t::a::Seq_State current_state = ::t::a::Seq_State::Go;");
-		StringAssert.Contains(at, "static_assert(Control::WIRE_SIZE<At::Payload> == 16, \"ctrlgen and Control::Put disagree on At::Payload\");");
+		StringAssert.Contains(at, "static_assert(Control::WIRE_SIZE<At::Payload> == 33, \"ctrlgen and Control::Put disagree on At::Payload\");");
 		StringAssert.Contains(whole.Files["t/a1/Specs.h"], "struct Cmd_Floor : ::t::Command::a::Cmd_Floor");
 		StringAssert.Contains(whole.Files["t/command/a.h"], "using type = ::t::Meters;");
 	}

@@ -141,6 +141,9 @@ services:
   - { name: fc1_to_pad1_radio, address: 239.255.47.4, port: 47203, max: 223, limit: 9600 }
   - { name: cmd_pad, address: 239.255.49.1, port: 47400 }
   - { name: cmd_pyro, address: 239.255.49.2, port: 47401 }
+  - { name: cmd_fc, address: 239.255.49.3, port: 47402 }
+  - { name: cmd_fc_gnc, address: 239.255.49.4, port: 47403 }
+  - { name: cmd_motor, address: 239.255.49.5, port: 47404 }
   - { name: fc1_to_fc_gnc1, shared: true }
   - { name: fc_gnc1_to_fc1, shared: true }
   - { name: fc1_to_fc_ctrl, shared: true }
@@ -801,11 +804,40 @@ struct, held in `in.Cmd.Arm` until the next. A commands block stands alone, as a
 node's enum by its node, and `ctrlgen --cmd` renders its tags alone, to `command/pad_commands.h`. An enum command
 travels as its ordinal, and `tools/command.py` takes a member's name for it. A commands block is defined once, in a
 `_cmd.yaml` file of its own: its `name`, the `service` the operator sends them on, which the demo gives each
-commanded node's block a group of its own, and its `commands`, each a name, a type and an optional default. A node names the one block it takes as its `commands`. Every command comes
+commanded node's block a group of its own, and its `commands`, each a name, a type and an optional default. A node names the one block it takes as its `commands`, and a node writing a field the operator may override takes one, even one listing none ([Operator overrides](#operator-overrides)). Every command comes
 from the operator, outside the model, and each physical node taking them counts them in `in.rx.Commands.valid` and
 `.Invalid`.
 It takes them through the block's `Outputs`, a view of its commands and those counts, and gets a tag per command
 that `Control::SendCommand` packs a frame from; ctrlgen generates nothing that sends one.
+
+## Operator overrides
+
+```
+# motor1, whose Actuator calc writes axis.position, as generated
+axis.position_ctrl        what Actuator writes
+axis.position_override    a command: whether the operator overrides it
+axis.position_operator    a command: the operator's value
+axis.position             axis.position_override ? axis.position_operator : axis.position_ctrl
+```
+
+The operator may override each field a physical node's calc instances or machines write, so a field can be held
+at a value of their choosing while the rest of the vehicle runs.
+- **Which fields:** each calc output and machine output that is one primitive or enum, or a typedef of one. A
+  machine's state, phase and flags are left to its transitions, and a struct or array, which no one command
+  carries, is left alone, as is every field of a task, which takes no commands.
+- **Silently:** the files are unchanged. The writer writes `X_ctrl` in the field's place, its view and a machine's
+  `set` keeping the names they had, and everything else reads `X`: later calcs and machines, telemetry and shares.
+- **The mux:** right after the step that writes the field, each cycle whether or not a gated calc ran, and after
+  each calc's Init, `Override<step>` sets `X` to `X_operator` while `X_override` holds, and to `X_ctrl`
+  otherwise. Generated code writes `X`, so it is one of the node's `Inputs`, and `X_ctrl` stays where the writer
+  keeps it.
+- **The commands:** `X_override`, a bool starting false, and `X_operator`, of the field's type and starting at its
+  default, are commands the node takes beside its block's, on the block's service, so a node writing such a field
+  names a commands block. Its `Specs.h` tags them, and its `ReceiveCommand` writes them through the step's
+  `<step>_override` view; the block's own header stays what its file alone makes. `tools/command.py` sends them as
+  any other: `command.py motor1 axis.position_operator=0.1 axis.position_override=1`.
+- **Telemetry:** a telemetry carrying `X` carries `X_ctrl`, `X_override` and `X_operator` too, which ctrlgen
+  checks, `X_override` among the bools last. A share carries what it likes.
 
 ## Machines
 

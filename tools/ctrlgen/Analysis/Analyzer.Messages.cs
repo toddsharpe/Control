@@ -293,6 +293,7 @@ public sealed partial class Analyzer
 		FieldKind.Own => (field.Calc.Order, $"calc {field.Calc}"),
 		FieldKind.Machine => (field.Machine.Order, $"machine {field.Machine.Name}"),
 		FieldKind.Mirror or FieldKind.Receipt when field.Writer != null => (node.TakeOrder(field.Writer), $"the share_rx step taking {field.Writer}"),
+		FieldKind.Override => WrittenAt(node, field.Ctrl),
 		_ => null
 	};
 
@@ -617,6 +618,7 @@ public sealed partial class Analyzer
 		FieldKind.Own => $"calc {field.Calc}",
 		FieldKind.Machine => $"machine {field.Machine.Name}",
 		FieldKind.Cycle => "the runtime",
+		FieldKind.Override => Writer(field.Ctrl),
 		_ => "the operator's commands"
 	};
 

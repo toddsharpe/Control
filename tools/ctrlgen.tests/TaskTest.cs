@@ -76,7 +76,7 @@ public class TaskTest
 		StringAssert.Contains(node, "Control::stamped_t<::t::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\tslot.stamp = now;\n\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\tlinks.a_to_Fast.Publish();");
 
 		//Each takes and publishes where its dispatch lists the share, a's before its calc and after, Fast's around Tc.
-		StringAssert.Contains(node, "::t::a1::TakeFast_Fast_to_a(links, views, now);\n\t\t\t::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::Publisha_to_Fast(links, count, now, views);");
+		StringAssert.Contains(node, "::t::a1::TakeFast_Fast_to_a(links, views, now);\n\t\t\t::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::OverrideA(views.A_override);\n\t\t\t::t::a1::Publisha_to_Fast(links, count, now, views);");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "::t::a1::Fast::Takea1_a_to_Fast(links, views, now);\n\t\t\t::t::a1::Fast::RunTc(views, memory, cycle);\n\t\t\t::t::a1::Fast::PublishFast_to_a(links, count, now, views);");
 		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Copy(slot.payload.Out, views.Fast_to_a_in.Out);");
 		StringAssert.Contains(node, "Control::Expect(views.Fast_Fast_to_a_out.Receipt, now, ::t::Message::Fast_to_a::PERIOD);");

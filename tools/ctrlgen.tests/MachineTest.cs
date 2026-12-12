@@ -39,7 +39,7 @@ public class MachineTest
 		Node a = result.Model.Find("a1");
 		Assert.AreSame(a.Find("M.Gear"), a.Calcs.Single(i => i.Name == "W").Inputs.Single().Single().Field);
 		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = 1;");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "M_out{ in.M.current_state, in.M.previous_state, in.M.pending, in.M.tick, in.M.state_entry_time, in.M.Gear }");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "M_out{ in.M.current_state, in.M.previous_state, in.M.pending, in.M.tick, in.M.state_entry_time, in.M.Gear_ctrl }");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "W_in{ in.M.Gear }");
 
 		Harness.Fails("machine M's outputs are its own fields, M.<output>, so its step binds nothing; a calc reads one by binding an input to it", Harness.Model("dispatch:\n  - machine: M\n    bind: { Gear: Lander.Gear }\n", ("M_sm.yaml", machine)));
