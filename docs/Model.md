@@ -281,8 +281,8 @@ dispatch:
     `prev` applies.
   - **A param** is given a value of its type ([Constants and expressions](#constants-and-expressions)).
   - **The name** is the calc's when left out, and must be given to instance a calc twice. Each instance gets a
-    generated function, `RunPitchPid`, which calls the calc's `Run` with its params on views bound to its wiring
-    once, before its first cycle, and an `InitPitchPid`, which calls its `Init` alike, and keeps its own state.
+    step of its node's generated `run_t`, which runs the calc's `Run` with its params on views bound to its wiring
+    once, before its first cycle, and one of its `init_t`, which runs its `Init` alike, and keeps its own state.
   - **A wire is checked:** each field must exist on the node with the port's type, so a rename or retype that
     misses a wire fails at the wire's line, or at the port's line when it is wired by name.
 - **A node** has a `period`, how long each of its cycles is in nanoseconds, `10_000_000` for 100 a second, and its physical nodes have names of at
@@ -306,7 +306,7 @@ dispatch:
 - **Names** are C++ identifiers that are not keywords and do not end in `_t`. A field's first part may not be
   `Rx`, which holds the receive counts, `Cycle`, which holds a node's cycle figures
   ([Runtime.md](Runtime.md#cycle-figures)), a physical node's name, as `motor1`, under which a node keeps what that
-  node sends, or one of the node's machines, which name its enums and the fields generated code adds. A node's
+  node sends, or one of the node's machines, which name its enums and the fields ctrlgen adds. A node's
   name may begin one, as `motor.Torque`, since the node's namespace holds only its enums. A calc may not be
   called `Inputs`, `Outputs`, `State`, `Params`, `Init` or `Run`, which its header declares, no node may be called
   `calc`, and a node's instances have names of their own.
@@ -416,7 +416,7 @@ each frame names it in its schema.
 - **On the wire** an enum travels as its u32 ordinal, in a frame or a command, and the schema spells its members,
   so a decoder names every value. A command's ordinal that no member has is refused.
 - **In a trigger** an enum, like a bool, compares only by `==` or `!=`: its members have no order.
-- **In C++** it is an `enum class` of `uint32_t` in its owner's namespace, and a `to_str()` naming a value from a constexpr table of its members' names.
+- **In C++** it is an `enum class` of `uint32_t` in its owner's namespace, and a `Control::Enum` holding a constexpr table of its members' names, which `Control::to_str()` names a value from.
 
 ## Structs and typedefs
 
@@ -459,8 +459,8 @@ A struct is a type of the model's: its `members`, each a name, a type and an opt
   GCC's `-Winvalid-offsetof` around itself; GCC and Clang support it for a base that is not virtual.
 - **On the wire** its members run end to end in order, with no padding, so `axes` is 8 bytes. A frame's schema
   declares it as `s:[f32:Pitch,f32:Yaw]:axes` before its fields, and decode.py shows each member.
-- **In C++** it is a struct in the model's namespace, each member at its default, with a generated `Each` that
-  hands every member to a function in the order a frame packs them. `Control::Put`, `Get`, `Same` and `Print`
+- **In C++** it is a struct in the model's namespace, each member at its default, with a generated `members_t` that
+  lists its members in the order a frame packs them. `Control::Put`, `Get`, `Same` and `Print`
   walk a struct through it, and a field table gives each member a row of its own, `fc1.nav.angle.pitch`.
 
 A typedef, `<Name>: <type>` in a `_type.yaml` file's `types`, is another name for one primitive, enum or struct of
@@ -828,12 +828,12 @@ at a value of their choosing while the rest of the vehicle runs.
 - **Silently:** the files are unchanged. The writer writes `X_ctrl` in the field's place, its view and a machine's
   `set` keeping the names they had, and everything else reads `X`: later calcs and machines, telemetry and shares.
 - **The mux:** right after the step that writes the field, each cycle whether or not a gated calc ran, and after
-  each calc's Init, `Override<step>` sets `X` to `X_operator` while `X_override` holds, and to `X_ctrl`
-  otherwise. Generated code writes `X`, so it is one of the node's `Inputs`, and `X_ctrl` stays where the writer
+  each calc's Init, a `Control::Override` step sets `X` to `X_operator` while `X_override` holds, and to `X_ctrl`
+  otherwise. The step writes `X`, so it is one of the node's `Inputs`, and `X_ctrl` stays where the writer
   keeps it.
 - **The commands:** `X_override`, a bool starting false, and `X_operator`, of the field's type and starting at its
   default, are commands the node takes beside its block's, on the block's service, so a node writing such a field
-  names a commands block. Its `Specs.h` tags them, and its `ReceiveCommand` writes them through the step's
+  names a commands block. Its `Specs.h` tags them, and its `receive_t` takes them through the step's
   `<step>_override` view; the block's own header stays what its file alone makes. `tools/command.py` sends them as
   any other: `command.py motor1 axis.position_operator=0.1 axis.position_override=1`.
 - **Telemetry:** a telemetry carrying `X` carries `X_ctrl`, `X_override` and `X_operator` too, which ctrlgen

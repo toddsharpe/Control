@@ -28,7 +28,9 @@ public class MachineTest
 		Field previous = result.Model.Find("a1").Find("M.previous_state");
 		Assert.AreEqual(machine.States, previous.Type.Enum);
 		Assert.AreEqual(0, System.Convert.ToInt32(previous.Default.Elements[0]));
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.previous_state = out.current_state;\n\t\t\t\t\t\tout.current_state = ::t::a::M_State::Down;");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "using Outputs = Control::Writes<Control::Types<::t::a::M_State, ::t::a::M_State, ");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "Control::Moves<Control::Move<::t::a::M_Command::GO, ::t::a::M_State::Down>>");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::Inputs::M, &::t::a1::Inputs::M_t::current_state>,\n\t\t\tControl::At<&::t::a1::Inputs::M, &::t::a1::Inputs::M_t::previous_state>,");
 	}
 
 	[TestMethod]
@@ -38,9 +40,10 @@ public class MachineTest
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch:\n  - machine: M\n  - calc: W\n    bind:\n      Lowered: M.Gear\n", ("M_sm.yaml", machine), ("W_calc.yaml", "name: W\ninputs: [{ name: Lowered, type: i32 }]\n")));
 		Node a = result.Model.Find("a1");
 		Assert.AreSame(a.Find("M.Gear"), a.Calcs.Single(i => i.Name == "W").Inputs.Single().Single().Field);
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = 1;");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "M_out{ in.M.current_state, in.M.previous_state, in.M.pending, in.M.tick, in.M.state_entry_time, in.M.Gear_ctrl }");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "W_in{ in.M.Gear }");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "Control::On<0u, Control::Set<5, 1>>");
+		const string m = "Control::At<&::t::a1::Inputs::M, &::t::a1::Inputs::M_t::";
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], $"{m}Gear>,\n\t\t\tControl::At<&::t::a1::State::Baro, &::t::a1::State::Baro_t::Altitude_ctrl>,");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], $"{m}current_state>,\n\t\t\t{m}previous_state>,\n\t\t\t{m}pending>,\n\t\t\t{m}tick>,\n\t\t\t{m}state_entry_time>,\n\t\t\t{m}Gear_ctrl>,");
 
 		Harness.Fails("machine M's outputs are its own fields, M.<output>, so its step binds nothing; a calc reads one by binding an input to it", Harness.Model("dispatch:\n  - machine: M\n    bind: { Gear: Lander.Gear }\n", ("M_sm.yaml", machine)));
 	}

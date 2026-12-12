@@ -1,6 +1,7 @@
 #include "Asserts.h"
 #include "demo/Model.h"
 #include "runtime/Command.h"
+#include "runtime/Message.h"
 #include "runtime/Node.h"
 #include "sim/Bus.h"
 #include <cstdint>
@@ -19,7 +20,7 @@ void PadTests()
 	auto pad1 = Control::MakeNode<demo::pad1::Node>(pad_port);
 	demo::fc1::State fc_state{};
 	demo::fc1::Inputs fc_in{};
-	const demo::fc1::Views fc_views{ fc_state, fc_in };
+	const Control::Bound<demo::fc1::Views> fc_views{ fc_state, fc_in };
 	bool link = true;
 	bool radio = true;
 	uint64_t sequence = 0;
@@ -31,13 +32,13 @@ void PadTests()
 			if (link)
 			{
 				uint8_t frame[demo::fc1::fc_to_pad::SIZE];
-				demo::fc1::Packfc_to_pad(frame, fc_views.fc_to_pad_in, now, sequence);
+				Control::Pack<demo::fc1::fc_to_pad>(frame, fc_views.fc_to_pad_in, now, sequence);
 				outside.Send(demo::Service::fc1_to_pad1, frame, sizeof(frame));
 			}
 			if (radio && fc_in.flight.armed)
 			{
 				uint8_t packet[demo::fc1::fc_radio::SIZE];
-				demo::fc1::Packfc_radio(packet, fc_views.fc_radio_in, now, sequence);
+				Control::Pack<demo::fc1::fc_radio>(packet, fc_views.fc_radio_in, now, sequence);
 				outside.Send(demo::Service::fc1_to_pad1_radio, packet, sizeof(packet));
 			}
 			sequence++;

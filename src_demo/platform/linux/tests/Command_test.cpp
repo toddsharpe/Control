@@ -1,6 +1,8 @@
 #include "Asserts.h"
 #include "check/Model.h"
 #include "runtime/Command.h"
+#include "runtime/Dispatch.h"
+#include "runtime/Enum.h"
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -32,9 +34,9 @@ void CommandTests()
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
-	const check::alpha1::Views views{ state, in };
+	const Control::Bound<check::alpha1::Views> views{ state, in };
 	check::alpha1::Inbox inbox{};
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
 	AssertEqual(in.cmd.gain, 2.5f);
 	AssertEqual(in.rx.commands.valid, 1u);
 
@@ -42,13 +44,13 @@ void CommandTests()
 	 * Step 3: Refuse a type the sender disagrees on, a float that is not a number and a name nobody declared.
 	 */
 	frame[20] = 10;
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	frame[20] = 9;
 	const float nan = std::nanf("");
 	memcpy(&frame[24], &nan, sizeof(nan));
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	frame[16] ^= 1;
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.cmd.gain, 2.5f);
 	AssertEqual(in.rx.commands.invalid, 3u);
 
@@ -57,17 +59,17 @@ void CommandTests()
 	 */
 	Control::PackCommand<check::alpha1::Command::cmd_go>(frame, true, 0);
 	frame[1] = 'b';
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Ignored);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Ignored);
 	AssertEqual(in.rx.commands.invalid, 3u);
 	frame[1] = 'a';
-	Assert(check::alpha1::Receive(frame, sizeof(frame) - 1, check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame) - 1, check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.rx.rejected, 1u);
 	Assert(!in.cmd.go);
 
 	/*
 	 * Step 5: Count a command that comes in on a service other than the node's commands, whose handler takes none.
 	 */
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::beta1_to_alpha1, inbox, views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::beta1_to_alpha1, inbox, views) == Control::rx_e::Rejected);
 	AssertEqual(in.rx.rejected, 2u);
 	Assert(!in.cmd.go);
 
@@ -78,9 +80,9 @@ void CommandTests()
 	memcpy(&frame[1], "beta1\0\0", 7);
 	check::beta1::State beta_state{};
 	check::beta1::Inputs beta{};
-	const check::beta1::Views beta_views{ beta_state, beta };
+	const Control::Bound<check::beta1::Views> beta_views{ beta_state, beta };
 	check::beta1::Inbox beta_inbox{};
-	Assert(check::beta1::Receive(frame, sizeof(frame), check::Service::Commands, beta_inbox, beta_views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::beta1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, beta_inbox, beta_views) == Control::rx_e::Rejected);
 	AssertEqual(beta.rx.rejected, 1u);
 
 	/*
@@ -88,7 +90,7 @@ void CommandTests()
 	 */
 	Control::PackCommand<check::alpha1::Command::cmd_offset>(frame, -300, 0);
 	AssertEqual(frame[20], 6);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
 	AssertEqual(in.cmd.offset, -300);
 
 	/*
@@ -98,32 +100,32 @@ void CommandTests()
 	Control::PackCommand<check::alpha1::Command::cmd_band>(frame, check::band::High, 0);
 	AssertEqual(frame[20], 3);
 	AssertEqual(frame[24], 2);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
 	Assert(in.cmd.band == check::band::High);
 	frame[24] = 3;
 	const uint32_t invalid = in.rx.commands.invalid;
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Rejected);
 	Assert(in.cmd.band == check::band::High);
 	AssertEqual(in.rx.commands.invalid, invalid + 1);
-	AssertEqual(std::string(check::to_str(check::band::Low)), std::string("Low"));
+	AssertEqual(std::string(Control::to_str(check::band::Low)), std::string("Low"));
 
 	/*
 	 * Step 9: Override a field Descend writes: level is what Descend wrote, level_ctrl, until the operator sends their value and overrides it, and Descend's again once they stop.
 	 */
 	state.level_ctrl = 7;
-	check::alpha1::OverrideDescend(views.Descend_override);
+	Control::Override::Init(views.Descend_override);
 	AssertEqual(in.level, 7);
 	Control::PackCommand<check::alpha1::Command::level_operator>(frame, 42, 0);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
-	check::alpha1::OverrideDescend(views.Descend_override);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	Control::Override::Init(views.Descend_override);
 	AssertEqual(in.level, 7);
 	Control::PackCommand<check::alpha1::Command::level_override>(frame, true, 0);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
-	check::alpha1::OverrideDescend(views.Descend_override);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	Control::Override::Init(views.Descend_override);
 	AssertEqual(in.level, 42);
 	AssertEqual(state.level_ctrl, 7);
 	Control::PackCommand<check::alpha1::Command::level_override>(frame, false, 0);
-	Assert(check::alpha1::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
-	check::alpha1::OverrideDescend(views.Descend_override);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(frame, sizeof(frame), check::Service::Commands, inbox, views) == Control::rx_e::Accepted);
+	Control::Override::Init(views.Descend_override);
 	AssertEqual(in.level, 7);
 }

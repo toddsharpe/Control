@@ -19,9 +19,11 @@ public class OverrideTest
 		CollectionAssert.AreEqual(new[] { "Baro.Altitude_override", "Baro.Altitude_operator", "Count_override", "Count_operator" }, a.Commands.Select(i => i.Name).ToArray());
 		CollectionAssert.AreEqual(new[] { "bool", "u8" }, new[] { count.Override, count.Operator }.Select(i => i.Type.Schema).ToArray());
 
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "mux.Count = mux.Count_override ? mux.Count_operator : mux.Count_ctrl;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::OverrideA(views.A_override);");
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (Control::TakeCommand(frame, views.A_override.Count_operator))");
+		//A's view holds four per field: the field, what A wrote in its place, whether the operator overrides it and the operator's value.
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "using A = Control::Writes<Control::Types<float, float, bool, float, uint8_t, uint8_t, bool, uint8_t>>;");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::Inputs::Count>,\n\t\t\tControl::At<&::t::a1::State::Count_ctrl>,\n\t\t\tControl::At<&::t::a1::Inputs::Count_override>,\n\t\t\tControl::At<&::t::a1::Inputs::Count_operator>,");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<::t::Calc::A, &::t::a1::Views::A_out>,\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::A_override>");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Command<::t::a1::Command::Count_operator, &::t::a1::Views::A_override, 7>");
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "static constexpr const char* NAME = \"Count_operator\";");
 		StringAssert.Contains(result.Files["t/model.json"], "\"name\": \"Count_override\"");
 	}
@@ -35,8 +37,9 @@ public class OverrideTest
 		Assert.AreSame(a.Machines.Single(), a.Find("M.Gear").Step);
 		Assert.IsNotNull(a.Find("M.Gear_operator"));
 		Assert.AreEqual(FieldKind.Machine, a.Find("M.current_state").Kind, "a machine's state is its own to move");
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = 1;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::M::Run(views.M_out, now);\n\t\t\t::t::a1::OverrideM(views.M_override);");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "Control::On<0u, Control::Set<5, 1>>");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::Inputs::M, &::t::a1::Inputs::M_t::state_entry_time>,\n\t\t\tControl::At<&::t::a1::Inputs::M, &::t::a1::Inputs::M_t::Gear_ctrl>,");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<Control::Machine<::t::a1::M>, &::t::a1::Views::M_out>,\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::M_override>,");
 	}
 
 	[TestMethod]

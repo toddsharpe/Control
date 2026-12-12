@@ -145,14 +145,6 @@ internal sealed class Speller
 	//A string as a C++ literal.
 	public static string Quote(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
 
-	//The scalar a leaf of a value is, reached from the value through its array slots and struct members.
-	public static string Reach(string value, Leaf leaf)
-	{
-		foreach (Hop hop in leaf.Hops)
-			value += hop.Member != null ? $".{hop.Member}" : string.Concat(hop.Indices.Select(i => $"[{i}]"));
-		return value;
-	}
-
 	//--- Slots, grouped by their dotted names into nested structs ---
 
 	//A record's members: each slot at its default, nested by its dotted name. A struct slot holding slots beside its members is a struct deriving from its own, so it is read, assigned and packed as one, and the slots beside it are members of their own.
@@ -225,11 +217,58 @@ internal sealed class Speller
 		return Nest(NameTree<Slot>.Of(slots, i => i.Name));
 	}
 
-	//The function a struct or payload declares to hand each part it names to another, in the order given.
-	public static FunctionDecl Each(IEnumerable<string> parts, string holder, string part, string order)
+	//--- Places: the path of members and indices reaching a field, which data names it by ---
+
+	//The steps reaching a slot of a record, a group of its slots or a member of a struct slot, by its dotted name: a pointer to each member on the way, the record's nested structs named as Record declares them. Gives the type reached, or none for a group.
+	public List<string> Steps(string record, IEnumerable<Slot> slots, string path, out DataType type)
 	{
-		List<Stmt> body = parts.Select(i => (Stmt)new Line($"function(self.{i});")).ToList();
-		string[] tags = { $"@tparam T_self The {holder}, const or not.", $"@tparam T_function What takes each {part}.", $"@param self The {holder}.", $"@param function What each {part} goes to." };
-		return new FunctionDecl("static constexpr void Each(T_self& self, T_function&& function)", body, Doc.Of($"Hands each {part} to a function, in the order {order}.", tags), Template: "template <typename T_self, typename T_function>");
+		List<Slot> all = slots.ToList();
+		string[] parts = path.Split('.');
+		List<string> steps = new();
+		string scope = record;
+		type = null;
+		for (int i = 0; i < parts.Length; i++)
+		{
+			//Inside a struct slot's own type, each part is a member of the struct.
+			if (type != null)
+			{
+				steps.Add(Member(ref type, parts[i]));
+				continue;
+			}
+
+			string prefix = string.Join(".", parts.Take(i + 1));
+			steps.Add($"&{scope}::{parts[i]}");
+			bool deeper = i + 1 < parts.Length && all.Any(j => j.Name == $"{prefix}.{parts[i + 1]}" || j.Name.StartsWith($"{prefix}.{parts[i + 1]}.", StringComparison.Ordinal));
+			if (deeper || (i + 1 == parts.Length && all.All(j => j.Name != prefix)))
+				scope = $"{scope}::{parts[i]}_t";
+			else
+				type = all.First(j => j.Name == prefix).Type;
+		}
+		return steps;
+	}
+
+	//The steps from a value of a type to a leaf of it: each array slot's indices and a pointer to each struct member.
+	public List<string> Steps(DataType type, IEnumerable<Hop> hops)
+	{
+		List<string> steps = new();
+		foreach (Hop hop in hops)
+		{
+			if (hop.Member != null)
+			{
+				steps.Add(Member(ref type, hop.Member));
+				continue;
+			}
+			steps.AddRange(hop.Indices.Select(i => i.ToString(CultureInfo.InvariantCulture)));
+			type = type.Element;
+		}
+		return steps;
+	}
+
+	//One step into a struct's member, leaving the member's type.
+	private string Member(ref DataType type, string name)
+	{
+		string step = $"&{Element(type)}::{name}";
+		type = type.Struct.Members.First(i => i.Name == name).Type;
+		return step;
 	}
 }

@@ -2,6 +2,7 @@
 
 #include "runtime/Time.h"
 #include <cstddef>
+#include <cstdint>
 #include <type_traits>
 
 namespace Control
@@ -20,6 +21,17 @@ namespace Control
 	};
 
 	/**
+	 * A message's receipt as the step taking it writes it: how many it took, when it took the last, when that one was sent, and whether one came when last due.
+	 */
+	struct receipt_t
+	{
+		uint32_t& count;
+		nano_t& time;
+		nano_t& stamp;
+		bool& connected;
+	};
+
+	/**
 	 * Takes a held frame once: whether one waits, which then no longer does.
 	 *
 	 * @tparam T The message's devices.
@@ -28,7 +40,7 @@ namespace Control
 	 * @return Whether one was waiting.
 	 */
 	template <typename T>
-	inline bool Take(held_t<T>& held)
+	inline bool Claim(held_t<T>& held)
 	{
 		const bool waiting = held.waiting;
 		held.waiting = false;

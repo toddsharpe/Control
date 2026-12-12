@@ -23,6 +23,19 @@ public class ListTest
 		("net_svc.yaml", Harness.Services + string.Concat(Enumerable.Range(1, motors).Select(i => $"  - {{ name: m{i}_to_f1, address: 239.255.2.1, port: {42000 + i} }}\n")))
 	};
 
+	//Checks a node's views hold All's Flags as a table of the addresses of the inputs at the given paths, or of a view's constant, in order.
+	private static void Listed(string calcs, string node, params string[] paths)
+	{
+		static string At(string node, string path)
+		{
+			string[] parts = path.Split('.');
+			return "Control::At<" + string.Join(", ", parts.Select((part, i) => $"&::t::{node}::Inputs{string.Concat(parts.Take(i).Select(j => $"::{j}_t"))}::{part}")) + ">";
+		}
+		string wires = string.Concat(paths.Select(i => $"Control::AddressOf<{(i.StartsWith("value_") ? $"Control::Fixed<&::t::{node}::Views::{i}>" : At(node, i))}>,\n\t\t\t"));
+		StringAssert.Contains(calcs, $"const bool* list_All_Flags[{paths.Length}];\n\t\t::t::Calc::All::Inputs All_in;");
+		StringAssert.Contains(calcs, $"{wires}Control::Table<&::t::{node}::Views::list_All_Flags>,");
+	}
+
 	[TestMethod]
 	public void AListReadsEachFieldItNamesInOrder()
 	{
@@ -31,14 +44,13 @@ public class ListTest
 		CollectionAssert.AreEqual(new[] { "m1.Ok", "m2.Ok", "m3.Ok" }, use.Inputs[0].Select(i => i.Field.Name).ToArray());
 
 		string calcs = result.Files["t/f1/Calcs.h"];
-		StringAssert.Contains(calcs, "const bool* list_All_Flags[3];\n\t\t::t::Calc::All::Inputs All_in;");
-		StringAssert.Contains(calcs, "list_All_Flags{ &in.m1.Ok, &in.m2.Ok, &in.m3.Ok },\n\t\t\tAll_in{ list_All_Flags },");
-		StringAssert.Contains(calcs, "::t::Calc::All::Run(views.All_in, views.All_out, cycle);");
+		Listed(calcs, "f1", "m1.Ok", "m2.Ok", "m3.Ok");
+		StringAssert.Contains(result.Files["t/f1/Node.h"], "Control::Step<::t::Calc::All, &::t::f1::Views::All_in, &::t::f1::Views::All_out>");
 		string header = result.Files["t/calc/All.h"];
 		StringAssert.Contains(header, "Control::List<bool> Flags;");
 		StringAssert.Contains(header, "#include \"runtime/Calc.h\"");
 
-		StringAssert.Contains(Harness.Clean(Rollup(2)).Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m1.Ok, &in.m2.Ok },");
+		Listed(Harness.Clean(Rollup(2)).Files["t/f1/Calcs.h"], "f1", "m1.Ok", "m2.Ok");
 	}
 
 	[TestMethod]
@@ -46,10 +58,10 @@ public class ListTest
 	{
 		GeneratorResult result = Harness.Clean(Rollup(3, "[m2.Ok, Early.Ok, m1.Ok, m2.Ok]"));
 		CollectionAssert.AreEqual(new[] { "m2.Ok", "Early.Ok", "m1.Ok", "m2.Ok" }, result.Model.Find("f1").Calcs.Single(i => i.Name == "All").Inputs[0].Select(i => i.Field.Name).ToArray());
-		StringAssert.Contains(result.Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m2.Ok, &in.Early.Ok, &in.m1.Ok, &in.m2.Ok },");
+		Listed(result.Files["t/f1/Calcs.h"], "f1", "m2.Ok", "Early.Ok", "m1.Ok", "m2.Ok");
 
-		StringAssert.Contains(Harness.Clean(Rollup(1, "[m1.Ok]")).Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m1.Ok },");
-		StringAssert.Contains(Harness.Clean(Rollup(1, "m1.Ok")).Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m1.Ok },");
+		Listed(Harness.Clean(Rollup(1, "[m1.Ok]")).Files["t/f1/Calcs.h"], "f1", "m1.Ok");
+		Listed(Harness.Clean(Rollup(1, "m1.Ok")).Files["t/f1/Calcs.h"], "f1", "m1.Ok");
 	}
 
 	[TestMethod]
@@ -68,8 +80,8 @@ public class ListTest
 			("net_svc.yaml", Harness.Services + Harness.Routes(42000, "m1", "m2"))
 		};
 		GeneratorResult result = Harness.Clean(files);
-		StringAssert.Contains(result.Files["t/m1/Calcs.h"], "list_All_Flags{ &in.Ok, &in.m2.Ok },");
-		StringAssert.Contains(result.Files["t/m2/Calcs.h"], "list_All_Flags{ &in.m1.Ok, &in.Ok },");
+		Listed(result.Files["t/m1/Calcs.h"], "m1", "Ok", "m2.Ok");
+		Listed(result.Files["t/m2/Calcs.h"], "m2", "m1.Ok", "Ok");
 
 		Harness.Fails("calc 'All' reads 'm2.Ok', which is not a field of m2", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("Flags: [m1.Ok, Ok]", "Flags: [Ok, m2.Ok]"))) : i).ToArray());
 		Harness.Fails("m2's share_tx names m2 itself", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("share_tx: { node: m1", "share_tx: { node: m2"))) : i).ToArray());
@@ -84,7 +96,7 @@ public class ListTest
 		Harness.Fails("input 'Flags': '3' is not a bool; write true or false", Rollup(2, "[m1.Ok, 3]"));
 		string calcs = Harness.Clean(Rollup(2, "[m1.Ok, true]")).Files["t/f1/Calcs.h"];
 		StringAssert.Contains(calcs, "static constexpr bool value_All_Flags_1 = true;");
-		StringAssert.Contains(calcs, "list_All_Flags{ &in.m1.Ok, &value_All_Flags_1 },");
+		Listed(calcs, "f1", "m1.Ok", "value_All_Flags_1");
 		Harness.Fails("list input 'Flags' is wired to no field; name one or more", Rollup(2, "[]"));
 		Harness.Fails("calc 'All' reads 'Late.Ok', which calc Late writes later in f1's cycle; read it with prev", Rollup(2, "[m1.Ok, Late.Ok]"));
 		Harness.Fails("calc 'All' reads 'm1.Ok' with prev, but on f1 it is written before All runs", Rollup(2, all: All.Replace("type: \"bool[]\" }", "type: \"bool[]\", prev: true }")));

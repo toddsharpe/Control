@@ -1,7 +1,9 @@
 #pragma once
 
 #include "runtime/Cycle.h"
+#include "runtime/Dispatch.h"
 #include "runtime/Frame.h"
+#include "runtime/Place.h"
 #include "runtime/Time.h"
 #include "runtime/Transport.h"
 #include <concepts>
@@ -37,7 +39,7 @@ namespace Control
 	/**
 	 * A generated node as it runs: its fields and the views its calcs and messages read and write them through, static so the views are bound as the program compiles, what its calcs keep, the frames it holds until its dispatch takes them, its link, the triple buffers it shares with any tasks beside it, and its cycle count; nodes of one type share their fields and views, so a program runs one at a time.
 	 *
-	 * @tparam T_node The node's generated Node, which supplies its types, period, whether it runs tasks, Init, Receive and Run.
+	 * @tparam T_node The node's generated Node, which supplies its types, period, whether it runs tasks, and its dispatch as init_t, run_t and receive_t.
 	 * @tparam T_transport The node's link.
 	 * @tparam T_links Its Links on the platform's triple buffer when it runs tasks, which they hold too, else NoLinks.
 	 */
@@ -82,7 +84,7 @@ namespace Control
 		{
 			state = {};
 			inputs = {};
-			T_node::Init(views, memory);
+			Dispatch<T_node>::Init(views, memory);
 		}
 
 		/**
@@ -106,9 +108,9 @@ namespace Control
 			size_t length;
 			size_t service;
 			while ((length = transport.Receive(frame, sizeof(frame), service)) != 0)
-				T_node::Receive(frame, length, service, inbox, views);
+				Dispatch<T_node>::Receive(frame, length, service, inbox, views);
 
-			T_node::Run(transport, links, inbox, views, memory, cycle, now);
+			Dispatch<T_node>::Run(transport, links, inbox, views, memory, cycle, now);
 			cycle++;
 		}
 
@@ -157,7 +159,7 @@ namespace Control
 	private:
 		static inline constinit state_t state{};
 		static inline constinit inputs_t inputs{};
-		static inline constinit const views_t views{ state, inputs };
+		static inline constinit const Bound<views_t> views{ state, inputs };
 		memory_t memory;
 		inbox_t inbox;
 		T_transport& transport;

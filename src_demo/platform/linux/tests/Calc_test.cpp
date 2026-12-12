@@ -1,5 +1,6 @@
 #include "Asserts.h"
 #include "check/Model.h"
+#include "runtime/Dispatch.h"
 #include "runtime/Node.h"
 #include <cstdio>
 #include <iterator>
@@ -57,18 +58,18 @@ void CalcTests()
 	check::alpha1::Inputs in{};
 	check::alpha1::Memory memory{};
 	check::alpha1::Inbox inbox{};
-	const check::alpha1::Views views(state, in);
+	const Control::Bound<check::alpha1::Views> views{ state, in };
 	Dropped link;
 	FILE* const console = stdout;
 	stdout = fopen("/dev/null", "w");
 	for (int i = 0; i < 8; i++)
-		check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, i, i * 10 * Control::MILLISECOND);
+		Control::Dispatch<check::alpha1::Node>::Run(link, Control::NO_LINKS, inbox, views, memory, i, i * 10 * Control::MILLISECOND);
 	const bool before = in.seq.enabled.Trim;
 	const uint32_t idle = in.trim.count;
-	check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, 8, 80 * Control::MILLISECOND);
+	Control::Dispatch<check::alpha1::Node>::Run(link, Control::NO_LINKS, inbox, views, memory, 8, 80 * Control::MILLISECOND);
 	const uint32_t first = in.trim.count;
 	const uint32_t first_lag = in.lag;
-	check::alpha1::Node::Run(link, Control::NO_LINKS, inbox, views, memory, 9, 90 * Control::MILLISECOND);
+	Control::Dispatch<check::alpha1::Node>::Run(link, Control::NO_LINKS, inbox, views, memory, 9, 90 * Control::MILLISECOND);
 	fclose(stdout);
 	stdout = console;
 
@@ -97,7 +98,7 @@ void CalcTests()
 	 * Step 6: Start each instance once, before its first cycle, with its own params as its Init's template argument: Tally's step is two and Trim's one.
 	 */
 	check::alpha1::Memory started{};
-	check::alpha1::Node::Init(views, started);
+	Control::Dispatch<check::alpha1::Node>::Init(views, started);
 	AssertEqual(started.Tally.Started, 2u);
 	AssertEqual(started.Trim.Started, 1u);
 	AssertEqual(started.Tally.Marked, -12);
@@ -116,13 +117,12 @@ void CalcTests()
 
 	check::beta1::State beta{};
 	check::beta1::Inputs beta_in{};
-	check::beta1::Memory beta_memory{};
-	const check::beta1::Views beta_views(beta, beta_in);
+	const Control::Bound<check::beta1::Views> beta_views{ beta, beta_in };
 	beta_in.rx.alpha1.alpha_to_beta.count = 3;
 	beta_in.alpha1.all.u32 = 4;
-	check::beta1::RunNotice(beta_views, beta_memory, cycle);
-	check::beta1::OverrideNotice(beta_views.Notice_override);
-	check::beta1::RunSum(beta_views, beta_memory, cycle);
+	check::Calc::Notice::Run(beta_views.Notice_in, beta_views.Notice_out, cycle);
+	Control::Override::Run(beta_views.Notice_override, cycle);
+	check::Calc::Sum::Run(beta_views.Sum_in, beta_views.Sum_out, cycle);
 	AssertEqual(beta.total_ctrl, 110u);
 	AssertEqual(check::beta1::Views::value_Sum_Counts_3, 100u);
 }

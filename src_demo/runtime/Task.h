@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/Dispatch.h"
+#include "runtime/Place.h"
 #include "runtime/Time.h"
 #include <cstddef>
 #include <cstdint>
@@ -9,7 +11,7 @@ namespace Control
 	/**
 	 * A generated task as it runs beside its node: its fields, what its calcs keep, the views they and its shares read and write its fields through, and the triple buffers it shares with its node through, run a cycle at a time by whatever its platform drives it with, a timer's interrupt or a thread.
 	 *
-	 * @tparam T_task The task's generated Task, which supplies its types, period, Init and Run.
+	 * @tparam T_task The task's generated Task, which supplies its types, period, and its dispatch as init_t and run_t.
 	 * @tparam T_links The node's Links on the platform's triple buffer, which the node holds too.
 	 */
 	template <class T_task, class T_links>
@@ -39,7 +41,7 @@ namespace Control
 			links(links),
 			cycle()
 		{
-			T_task::Init(views, memory);
+			Dispatch<T_task>::Init(views, memory);
 		}
 
 		/**
@@ -48,13 +50,13 @@ namespace Control
 		Task(const Task&) = delete;
 
 		/**
-		 * Runs one cycle: its dispatch, each machine, calc instance and share in the order it lists them, a share it takes the newest of what its node published and one it publishes for its node on the cycles it is due; the generated code neither waits, prints nor allocates, so an interrupt can run it.
+		 * Runs one cycle: its dispatch, each machine, calc instance and share in the order it lists them, a share it takes the newest of what its node published and one it publishes for its node on the cycles it is due; a step neither waits, prints nor allocates, so an interrupt can run it.
 		 *
 		 * @param now The cycle's time.
 		 */
 		void Cycle(const nano_t now)
 		{
-			T_task::Run(links, views, memory, cycle, now);
+			Dispatch<T_task>::Run(links, views, memory, cycle, now);
 			cycle++;
 		}
 
@@ -92,7 +94,7 @@ namespace Control
 		state_t state;
 		inputs_t inputs;
 		memory_t memory;
-		const views_t views;
+		const Bound<views_t> views;
 		T_links& links;
 		uint64_t cycle;
 	};

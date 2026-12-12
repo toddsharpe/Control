@@ -2,6 +2,7 @@
 #include "check/Model.h"
 #include "check/beta1/Links.h"
 #include "runtime/Command.h"
+#include "runtime/Dispatch.h"
 #include "runtime/Node.h"
 #include "platform/linux/TripleBuffer.h"
 #include "platform/linux/Udp.h"
@@ -131,10 +132,10 @@ void NodeTests()
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
-	const check::alpha1::Views views{ state, in };
+	const Control::Bound<check::alpha1::Views> views{ state, in };
 	in.all.u32 = 999;
 	uint8_t frame[check::alpha1::alpha_to_beta::SIZE];
-	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0, 0);
+	Control::Pack<check::alpha1::alpha_to_beta>(frame, views.alpha_to_beta_in, 0, 0);
 	frame[Control::HASH_OFFSET] ^= 0xff;
 	operator_port.Send(check::Service::alpha1_to_beta1, frame, sizeof(frame));
 	beta.Cycle(Control::SECOND);
@@ -149,9 +150,9 @@ void NodeTests()
 	frame[Control::HASH_OFFSET] ^= 0xff;
 	check::ground1::State elsewhere_state{};
 	check::ground1::Inputs elsewhere{};
-	const check::ground1::Views elsewhere_views{ elsewhere_state, elsewhere };
+	const Control::Bound<check::ground1::Views> elsewhere_views{ elsewhere_state, elsewhere };
 	check::ground1::Inbox elsewhere_inbox{};
-	Assert(check::ground1::Receive(frame, sizeof(frame), check::Service::alpha1_to_beta1, elsewhere_inbox, elsewhere_views) == Control::rx_e::Rejected);
+	Assert(Control::Dispatch<check::ground1::Node>::Receive(frame, sizeof(frame), check::Service::alpha1_to_beta1, elsewhere_inbox, elsewhere_views) == Control::rx_e::Rejected);
 	AssertEqual(elsewhere.rx.rejected, 1u);
 
 	/*

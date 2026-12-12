@@ -44,8 +44,8 @@ public class TaskTest
 			Assert.IsFalse(task.Views.Any(i => i.Name == Node.CycleView));
 			Assert.AreEqual(1_000_000, task.Period);
 			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"namespace t::{host}::Fast\n");
-			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"::t::{host}::Fast::RunTc(views, memory, cycle);");
-			StringAssert.Contains(result.Files[$"t/{host}/Links.h"], "T_buffer<Control::stamped_t<::t::Message::a_to_Fast::Payload>> a_to_Fast = {};");
+			StringAssert.Contains(result.Files[$"t/{host}/Fast/Task.h"], $"Control::Step<::t::Calc::Tc, &::t::{host}::Fast::Views::Tc_in, &::t::{host}::Fast::Views::Tc_out>,");
+			StringAssert.Contains(result.Files[$"t/{host}/Links.h"], "using Links = Control::Links<T_buffer, ::t::Message::a_to_Fast, ::t::Message::Fast_to_a>;");
 			StringAssert.Contains(result.Files[$"t/{host}/Program.h"], $"using tasks_t = Control::TaskList<::t::{host}::Fast::Task>;");
 		}
 		CollectionAssert.AreEqual(new[] { "a1", "a2", "b1" }, result.Model.Nodes.Select(i => i.Name).ToArray());
@@ -68,20 +68,15 @@ public class TaskTest
 		CollectionAssert.AreEqual(new[] { "rx.a1.a_to_Fast.count", "rx.a1.a_to_Fast.time", "rx.a1.a_to_Fast.stamp", "rx.a1.a_to_Fast.connected" }, fast.Fields.Where(i => i.Name.StartsWith("rx.")).Select(i => i.Name).ToArray());
 		Assert.AreEqual(FieldKind.Receipt, a.Find("rx.Fast.Fast_to_a.stamp").Kind);
 
-		//Each side publishes from its share's inputs and takes into its outputs, as a calc reads and writes, never the fields themselves.
+		//Each side sends from its share's inputs and takes into its outputs, as a calc reads and writes, never the fields themselves, where its dispatch lists the share: a's before its calc and after, Fast's around Tc.
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "void TakeFast_Fast_to_a(T_links& links, const Views& views, const Control::nano_t now)");
-		StringAssert.Contains(node, "if (links.Fast_to_a.Take())\n\t\t{\n\t\t\tconst Control::stamped_t<::t::Message::Fast_to_a::Payload>& slot = links.Fast_to_a.Front();\n\t\t\tControl::Copy(views.Fast_Fast_to_a_out.Out, slot.payload.Out);\n\t\t\tControl::Taken(slot, views.Fast_Fast_to_a_out.Receipt, now);\n\t\t}");
-		StringAssert.Contains(node, "void Publisha_to_Fast(T_links& links, const uint64_t cycle, const Control::nano_t now, const Views& views)");
-		StringAssert.Contains(node, "Control::stamped_t<::t::Message::a_to_Fast::Payload>& slot = links.a_to_Fast.Back();\n\t\t\tslot.stamp = now;\n\t\t\tControl::Copy(slot.payload.Baro.Altitude, views.a_to_Fast_in.Baro.Altitude);\n\t\t\tlinks.a_to_Fast.Publish();");
+		StringAssert.Contains(node, "using run_t = Control::Steps<\n\t\t\tControl::Step<Control::Take<::t::Message::Fast_to_a>, &::t::a1::Views::Fast_Fast_to_a_out, Control::LINK<::t::Message::Fast_to_a>>,\n\t\t\tControl::Step<::t::Calc::A, &::t::a1::Views::A_out>,\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::A_override>,\n\t\t\tControl::Step<Control::Send<::t::a1::a_to_Fast>, &::t::a1::Views::a_to_Fast_in, Control::LINK<::t::Message::a_to_Fast>>\n\t\t>;");
+		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "using run_t = Control::Steps<\n\t\t\tControl::Step<Control::Take<::t::Message::a_to_Fast>, &::t::a1::Fast::Views::a1_a_to_Fast_out, Control::LINK<::t::Message::a_to_Fast>>,\n\t\t\tControl::Step<::t::Calc::Tc, &::t::a1::Fast::Views::Tc_in, &::t::a1::Fast::Views::Tc_out>,\n\t\t\tControl::Step<Control::Send<::t::a1::Fast::Fast_to_a>, &::t::a1::Fast::Views::Fast_to_a_in, Control::LINK<::t::Message::Fast_to_a>>\n\t\t>;");
 
-		//Each takes and publishes where its dispatch lists the share, a's before its calc and after, Fast's around Tc.
-		StringAssert.Contains(node, "::t::a1::TakeFast_Fast_to_a(links, views, now);\n\t\t\t::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::OverrideA(views.A_override);\n\t\t\t::t::a1::Publisha_to_Fast(links, count, now, views);");
-		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "::t::a1::Fast::Takea1_a_to_Fast(links, views, now);\n\t\t\t::t::a1::Fast::RunTc(views, memory, cycle);\n\t\t\t::t::a1::Fast::PublishFast_to_a(links, count, now, views);");
-		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Copy(slot.payload.Out, views.Fast_to_a_in.Out);");
-		StringAssert.Contains(node, "Control::Expect(views.Fast_Fast_to_a_out.Receipt, now, ::t::Message::Fast_to_a::PERIOD);");
-		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Expect(views.a1_a_to_Fast_out.Receipt, now, ::t::Message::a_to_Fast::PERIOD);");
-		StringAssert.Contains(result.Files["t/a1/Fast/Calcs.h"], "a1_a_to_Fast_out{ { in.Baro.Altitude }, { in.rx.a1.a_to_Fast.count, in.rx.a1.a_to_Fast.time, in.rx.a1.a_to_Fast.stamp, in.rx.a1.a_to_Fast.connected } }");
+		//The triple buffers between the two are the node's links, one per share either way.
+		StringAssert.Contains(result.Files["t/a1/Links.h"], "using Links = Control::Links<T_buffer, ::t::Message::a_to_Fast, ::t::Message::Fast_to_a>;");
+		const string rx = "Control::At<&::t::a1::Fast::Inputs::rx, &::t::a1::Fast::Inputs::rx_t::a1, &::t::a1::Fast::Inputs::rx_t::a1_t::a_to_Fast, &::t::a1::Fast::Inputs::rx_t::a1_t::a_to_Fast_t::";
+		StringAssert.Contains(result.Files["t/a1/Fast/Calcs.h"], $"Control::At<&::t::a1::Fast::Inputs::Baro, &::t::a1::Fast::Inputs::Baro_t::Altitude>,\n\t\t\t{rx}count>,\n\t\t\t{rx}time>,\n\t\t\t{rx}stamp>,\n\t\t\t{rx}connected>\n\t\t>;");
 
 		const string echo = "name: Echo\ninputs: [{ name: Baro.Altitude, type: f32 }]\noutputs: [{ name: Copy, type: f32 }]\n";
 		Harness.Fails("message Fast_to_a needs the view Fast_to_a_in in a1.Fast's Views, which is calc instance Fast_to_a's", Files(Task("{ calc: Echo, name: Fast_to_a }, "), ("Echo_calc.yaml", echo)));
@@ -94,8 +89,8 @@ public class TaskTest
 		Assert.IsTrue(result.Model.Find("a1").Publishes.Single().Link);
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct a_to_Fast : ::t::Message::a_to_Fast\n\t{\n\t\tstatic constexpr const char* NAME = \"a1.a_to_Fast\";\n\t\tstatic constexpr uint64_t DIVIDER = 1;");
 		StringAssert.Contains(result.Files["t/a1/Fast/Specs.h"], "static constexpr uint64_t DIVIDER = 10;");
-		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "if (cycle % Fast_to_a::DIVIDER == Fast_to_a::SLOT)");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "void Publisha_to_Fast(T_links& links, const uint64_t cycle,");
+		StringAssert.Contains(result.Files["t/a1/Fast/Task.h"], "Control::Step<Control::Send<::t::a1::Fast::Fast_to_a>, &::t::a1::Fast::Views::Fast_to_a_in, Control::LINK<::t::Message::Fast_to_a>>");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<Control::Send<::t::a1::a_to_Fast>, &::t::a1::Views::a_to_Fast_in, Control::LINK<::t::Message::a_to_Fast>>");
 
 		Harness.Fails("a1.Fast.Fast_to_a is sent every 1500000 ns, which is not a whole number of a1.Fast's 1000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "1_500_000")));
 		Harness.Fails("a1 takes a1.Fast.Fast_to_a every 2000000 ns, which is not a whole number of a1's 10000000 ns cycles", Files(Link("Fast_to_a", "{ name: Out, type: f32 }", "2_000_000")));

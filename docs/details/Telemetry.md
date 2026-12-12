@@ -1,6 +1,6 @@
 # A telemetry sender
 
-This page shows pyro1 sending `pyro_telemetry`, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [Frames.md](../Frames.md) has the frame's layout.
+This page shows pyro1 sending `pyro_telemetry`, from its YAML to the data ctrlgen writes for it and the runtime sending it. The generated C++ comes from `build/gen/demo` after `./build.sh` and is data alone, which the templates of `src_demo/runtime` turn into code as the program compiles; both are shown with their dox comments left out. [Frames.md](../Frames.md) has the frame's layout.
 
 ## The model
 
@@ -67,7 +67,7 @@ dispatch:
 
 ## The message: `message/pyro_telemetry.h`
 
-This header is the same whichever node sends the message:
+This header is the same whichever node sends the message. Its `Inputs` is a reference per part, and its `send_t` says where each starts in the frame, after the 52-byte header, and where it is in the payload, its bools last, eight to a byte:
 
 ```cpp
 struct pyro_telemetry
@@ -85,74 +85,43 @@ struct pyro_telemetry
 
 	// … Payload, for whatever reads the frame
 
-	struct Inputs
-	{
-		struct seq_t
-		{
-			const ::demo::pyro::seq_State& current_state;
-			struct igniter_t
-			{
-				const bool& arm;
-				const bool& arm_ctrl;
-				const bool& arm_operator;
-				const bool& fire;
-				const bool& fire_ctrl;
-				const bool& fire_operator;
-				const bool& arm_override;
-				const bool& fire_override;
-			} igniter;
-		} seq;
-		struct board_t
-		{
-			struct in_t
-			{
-				const float& bus;
-				const float& continuity;
-			} in;
-		} board;
-		struct fc1_t
-		{
-			struct flight_t
-			{
-				const ::demo::fc::flight_State& current_state;
-			} flight;
-		} fc1;
-		struct rx_t
-		{
-			struct commands_t
-			{
-				const uint32_t& valid;
-				const uint32_t& invalid;
-			} commands;
-			struct fc1_t
-			{
-				struct fc_to_pyro_t
-				{
-					const uint32_t& count;
-				} fc_to_pyro;
-			} fc1;
-			const uint32_t& rejected;
-		} rx;
-		struct cycle_t
-		{
-			const int64_t& control_time;
-			const uint32_t& skipped_cycles;
-			const int64_t& max_cycle_time;
-		} cycle;
-		struct igniter_t
-		{
-			const bool& continuity;
-			const bool& continuity_ctrl;
-			const bool& continuity_operator;
-			const bool& fired;
-			const bool& fired_ctrl;
-			const bool& fired_operator;
-			const bool& continuity_override;
-			const bool& fired_override;
-		} igniter;
-	};
+	using Inputs = Control::Reads<Control::Types<::demo::pyro::seq_State, float, float, ::demo::fc::flight_State, uint32_t, uint32_t, uint32_t, uint32_t, int64_t, uint32_t, int64_t, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool, bool>>;
 
 	// … Outputs, for a node that receives it
+
+	using send_t = Control::Parts<
+		Control::Part<52, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::current_state>,
+		Control::Part<56, &::demo::Message::pyro_telemetry::Payload::board, &::demo::Message::pyro_telemetry::Payload::board_t::in, &::demo::Message::pyro_telemetry::Payload::board_t::in_t::bus>,
+		Control::Part<60, &::demo::Message::pyro_telemetry::Payload::board, &::demo::Message::pyro_telemetry::Payload::board_t::in, &::demo::Message::pyro_telemetry::Payload::board_t::in_t::continuity>,
+		Control::Part<64, &::demo::Message::pyro_telemetry::Payload::fc1, &::demo::Message::pyro_telemetry::Payload::fc1_t::flight, &::demo::Message::pyro_telemetry::Payload::fc1_t::flight_t::current_state>,
+		Control::Part<68, &::demo::Message::pyro_telemetry::Payload::rx, &::demo::Message::pyro_telemetry::Payload::rx_t::commands, &::demo::Message::pyro_telemetry::Payload::rx_t::commands_t::valid>,
+		Control::Part<72, &::demo::Message::pyro_telemetry::Payload::rx, &::demo::Message::pyro_telemetry::Payload::rx_t::commands, &::demo::Message::pyro_telemetry::Payload::rx_t::commands_t::invalid>,
+		Control::Part<76, &::demo::Message::pyro_telemetry::Payload::rx, &::demo::Message::pyro_telemetry::Payload::rx_t::fc1, &::demo::Message::pyro_telemetry::Payload::rx_t::fc1_t::fc_to_pyro, &::demo::Message::pyro_telemetry::Payload::rx_t::fc1_t::fc_to_pyro_t::count>,
+		Control::Part<80, &::demo::Message::pyro_telemetry::Payload::rx, &::demo::Message::pyro_telemetry::Payload::rx_t::rejected>,
+		Control::Part<84, &::demo::Message::pyro_telemetry::Payload::cycle, &::demo::Message::pyro_telemetry::Payload::cycle_t::control_time>,
+		Control::Part<92, &::demo::Message::pyro_telemetry::Payload::cycle, &::demo::Message::pyro_telemetry::Payload::cycle_t::skipped_cycles>,
+		Control::Part<96, &::demo::Message::pyro_telemetry::Payload::cycle, &::demo::Message::pyro_telemetry::Payload::cycle_t::max_cycle_time>,
+		Control::Bit<104, 0, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::arm>,
+		Control::Bit<104, 1, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::arm_ctrl>,
+		Control::Bit<104, 2, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::arm_operator>,
+		Control::Bit<104, 3, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::fire>,
+		Control::Bit<104, 4, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::fire_ctrl>,
+		Control::Bit<104, 5, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::fire_operator>,
+		Control::Bit<104, 6, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::continuity>,
+		Control::Bit<104, 7, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::continuity_ctrl>,
+		Control::Bit<104, 8, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::continuity_operator>,
+		Control::Bit<104, 9, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::fired>,
+		Control::Bit<104, 10, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::fired_ctrl>,
+		Control::Bit<104, 11, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::fired_operator>,
+		Control::Bit<104, 12, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::arm_override>,
+		Control::Bit<104, 13, &::demo::Message::pyro_telemetry::Payload::seq, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter, &::demo::Message::pyro_telemetry::Payload::seq_t::igniter_t::fire_override>,
+		Control::Bit<104, 14, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::continuity_override>,
+		Control::Bit<104, 15, &::demo::Message::pyro_telemetry::Payload::igniter, &::demo::Message::pyro_telemetry::Payload::igniter_t::fired_override>
+	>;
+
+	using take_t = send_t;
+
+	using gates_t = Control::Gates<>;
 };
 ```
 
@@ -176,15 +145,52 @@ struct pyro_telemetry : ::demo::Message::pyro_telemetry
 
 ## Binding: `pyro1/Calcs.h`
 
-The node's `Views` binds each device to pyro1's field of the same name:
+The node's `Views` holds the message's view, and its `wires_t` binds each part to pyro1's field of the same name:
 
 ```cpp
-pyro_telemetry_in{ { in.seq.current_state, { in.seq.igniter.arm, in.seq.igniter.arm_ctrl, in.seq.igniter.arm_operator, in.seq.igniter.fire, in.seq.igniter.fire_ctrl, in.seq.igniter.fire_operator, in.seq.igniter.arm_override, in.seq.igniter.fire_override } }, { { state.board.in.bus, state.board.in.continuity } }, { { in.fc1.flight.current_state } }, { { in.rx.commands.valid, in.rx.commands.invalid }, { { in.rx.fc1.fc_to_pyro.count } }, in.rx.rejected }, { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time }, { in.igniter.continuity, state.igniter.continuity_ctrl, in.igniter.continuity_operator, in.igniter.fired, state.igniter.fired_ctrl, in.igniter.fired_operator, in.igniter.continuity_override, in.igniter.fired_override } },
+struct Views
+{
+	// …
+	::demo::Message::pyro_telemetry::Inputs pyro_telemetry_in;
+	// …
+
+	using wires_t = Control::Wires<
+		// …
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::current_state>,
+		Control::At<&::demo::pyro1::State::board, &::demo::pyro1::State::board_t::in, &::demo::board_inputs::bus>,
+		Control::At<&::demo::pyro1::State::board, &::demo::pyro1::State::board_t::in, &::demo::board_inputs::continuity>,
+		Control::At<&::demo::pyro1::Inputs::fc1, &::demo::pyro1::Inputs::fc1_t::flight, &::demo::pyro1::Inputs::fc1_t::flight_t::current_state>,
+		Control::At<&::demo::pyro1::Inputs::rx, &::demo::pyro1::Inputs::rx_t::commands, &::demo::pyro1::Inputs::rx_t::commands_t::valid>,
+		Control::At<&::demo::pyro1::Inputs::rx, &::demo::pyro1::Inputs::rx_t::commands, &::demo::pyro1::Inputs::rx_t::commands_t::invalid>,
+		Control::At<&::demo::pyro1::Inputs::rx, &::demo::pyro1::Inputs::rx_t::fc1, &::demo::pyro1::Inputs::rx_t::fc1_t::fc_to_pyro, &::demo::pyro1::Inputs::rx_t::fc1_t::fc_to_pyro_t::count>,
+		Control::At<&::demo::pyro1::Inputs::rx, &::demo::pyro1::Inputs::rx_t::rejected>,
+		Control::At<&::demo::pyro1::Inputs::cycle, &::demo::pyro1::Inputs::cycle_t::control_time>,
+		Control::At<&::demo::pyro1::Inputs::cycle, &::demo::pyro1::Inputs::cycle_t::skipped_cycles>,
+		Control::At<&::demo::pyro1::Inputs::cycle, &::demo::pyro1::Inputs::cycle_t::max_cycle_time>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::arm>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::arm_ctrl>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::arm_operator>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::fire>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::fire_ctrl>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::fire_operator>,
+		Control::At<&::demo::pyro1::Inputs::igniter, &::demo::pyro1::Inputs::igniter_t::continuity>,
+		Control::At<&::demo::pyro1::State::igniter, &::demo::pyro1::State::igniter_t::continuity_ctrl>,
+		Control::At<&::demo::pyro1::Inputs::igniter, &::demo::pyro1::Inputs::igniter_t::continuity_operator>,
+		Control::At<&::demo::pyro1::Inputs::igniter, &::demo::pyro1::Inputs::igniter_t::fired>,
+		Control::At<&::demo::pyro1::State::igniter, &::demo::pyro1::State::igniter_t::fired_ctrl>,
+		Control::At<&::demo::pyro1::Inputs::igniter, &::demo::pyro1::Inputs::igniter_t::fired_operator>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::arm_override>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::fire_override>,
+		Control::At<&::demo::pyro1::Inputs::igniter, &::demo::pyro1::Inputs::igniter_t::continuity_override>,
+		Control::At<&::demo::pyro1::Inputs::igniter, &::demo::pyro1::Inputs::igniter_t::fired_override>,
+		// …
+	>;
+};
 ```
 
-## Packing and sending: `pyro1/Messages.h`
+## Checking: `pyro1/Messages.h`
 
-The payload starts after the 52-byte header, its bools last, eight to a byte:
+Each type pyro1 packs is checked to take the bytes ctrlgen counted:
 
 ```cpp
 static_assert(Control::WIRE_SIZE<bool> == 1, "ctrlgen and Control::Put disagree on bool");
@@ -193,68 +199,52 @@ static_assert(Control::WIRE_SIZE<::demo::fc::flight_State> == 4, "ctrlgen and Co
 static_assert(Control::WIRE_SIZE<int64_t> == 8, "ctrlgen and Control::Put disagree on int64_t");
 static_assert(Control::WIRE_SIZE<::demo::pyro::seq_State> == 4, "ctrlgen and Control::Put disagree on ::demo::pyro::seq_State");
 static_assert(Control::WIRE_SIZE<uint32_t> == 4, "ctrlgen and Control::Put disagree on uint32_t");
-
-inline void Packpyro_telemetry(uint8_t (&frame)[pyro_telemetry::SIZE], const ::demo::Message::pyro_telemetry::Inputs& in, const Control::nano_t now, const uint64_t sequence)
-{
-	Control::WriteHeader(frame, pyro_telemetry::SPEC, now, sequence);
-	Control::Put(&frame[52], in.seq.current_state);
-	Control::Put(&frame[56], in.board.in.bus);
-	Control::Put(&frame[60], in.board.in.continuity);
-	Control::Put(&frame[64], in.fc1.flight.current_state);
-	Control::Put(&frame[68], in.rx.commands.valid);
-	Control::Put(&frame[72], in.rx.commands.invalid);
-	Control::Put(&frame[76], in.rx.fc1.fc_to_pyro.count);
-	Control::Put(&frame[80], in.rx.rejected);
-	Control::Put(&frame[84], in.cycle.control_time);
-	Control::Put(&frame[92], in.cycle.skipped_cycles);
-	Control::Put(&frame[96], in.cycle.max_cycle_time);
-	Control::PutBit(&frame[104], 0, in.seq.igniter.arm);
-	Control::PutBit(&frame[104], 1, in.seq.igniter.arm_ctrl);
-	Control::PutBit(&frame[104], 2, in.seq.igniter.arm_operator);
-	Control::PutBit(&frame[104], 3, in.seq.igniter.fire);
-	Control::PutBit(&frame[104], 4, in.seq.igniter.fire_ctrl);
-	Control::PutBit(&frame[104], 5, in.seq.igniter.fire_operator);
-	Control::PutBit(&frame[104], 6, in.igniter.continuity);
-	Control::PutBit(&frame[104], 7, in.igniter.continuity_ctrl);
-	Control::PutBit(&frame[104], 8, in.igniter.continuity_operator);
-	Control::PutBit(&frame[104], 9, in.igniter.fired);
-	Control::PutBit(&frame[104], 10, in.igniter.fired_ctrl);
-	Control::PutBit(&frame[104], 11, in.igniter.fired_operator);
-	Control::PutBit(&frame[104], 12, in.seq.igniter.arm_override);
-	Control::PutBit(&frame[104], 13, in.seq.igniter.fire_override);
-	Control::PutBit(&frame[104], 14, in.igniter.continuity_override);
-	Control::PutBit(&frame[104], 15, in.igniter.fired_override);
-}
-
-template <Control::Transport T_transport>
-void Sendpyro_telemetry(T_transport& transport, const size_t service, const uint64_t cycle, const Control::nano_t now, const Views& views)
-{
-	if (cycle % pyro_telemetry::DIVIDER == pyro_telemetry::SLOT)
-	{
-		uint8_t frame[pyro_telemetry::SIZE];
-		Packpyro_telemetry(frame, views.pyro_telemetry_in, now, cycle / pyro_telemetry::DIVIDER);
-		transport.Send(service, frame, sizeof(frame));
-	}
-}
 ```
 
 ## Sending: `pyro1/Node.h`
 
-The send is a step of pyro1's dispatch, where its file lists it:
+The send is a step of pyro1's dispatch, where its file lists it, a calc of the runtime's on the message's view and the service it goes on:
 
 ```cpp
-template <Control::Transport T_transport, typename T_links>
-static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo::pyro1::Inbox& inbox, const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const uint64_t count, const Control::nano_t now)
+using run_t = Control::Steps<
+	Control::Step<Control::Take<::demo::Message::fc_to_pyro>, &::demo::pyro1::Views::fc1_fc_to_pyro_out, &::demo::pyro1::Inbox::fc1_fc_to_pyro>,
+	Control::Step<Control::Machine<::demo::pyro1::seq>, &::demo::pyro1::Views::seq_in, &::demo::pyro1::Views::seq_out>,
+	Control::Step<Control::Override, &::demo::pyro1::Views::seq_override>,
+	Control::Step<::demo::Calc::BoardRead, &::demo::pyro1::Views::BoardRead_out>,
+	Control::Step<::demo::Calc::Latch, &::demo::pyro1::Views::Latch_in, &::demo::pyro1::Views::Latch_out>,
+	Control::Step<Control::Override, &::demo::pyro1::Views::Latch_override>,
+	Control::Step<::demo::Calc::BoardWrite, &::demo::pyro1::Views::BoardWrite_in>,
+	Control::Step<Control::Send<::demo::pyro1::pyro_to_fc>, &::demo::pyro1::Views::pyro_to_fc_in, Control::FRAME<::demo::Service::pyro1_to_fc1>>,
+	Control::Step<Control::Send<::demo::pyro1::pyro_telemetry>, &::demo::pyro1::Views::pyro_telemetry_in, Control::FRAME<::demo::Service::telem_general>>
+>;
+```
+
+## Packing and sending: `src_demo/runtime/Message.h`
+
+This part is hand-written, not generated. `Control::Send<pyro_telemetry>` packs the frame by the message's `send_t`, a `Control::Put` per part at its offset, and sends it on the cycles its divider meets:
+
+```cpp
+inline void Pack(uint8_t (&frame)[T_spec::SIZE], const typename T_spec::Inputs& in, const nano_t now, const uint64_t sequence)
 {
-	Control::cycle_t cycle = { now, PERIOD };
-	::demo::pyro1::Takefc1_fc_to_pyro(inbox, views, now);
-	::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
-	::demo::pyro1::Overrideseq(views.seq_override);
-	::demo::pyro1::RunBoardRead(views, memory, cycle);
-	::demo::pyro1::RunLatch(views, memory, cycle);
-	::demo::pyro1::OverrideLatch(views.Latch_override);
-	::demo::pyro1::RunBoardWrite(views, memory, cycle);
-	::demo::pyro1::Sendpyro_to_fc(transport, ::demo::Service::pyro1_to_fc1, count, now, views);
-	::demo::pyro1::Sendpyro_telemetry(transport, ::demo::Service::telem_general, count, now, views);
+	WriteHeader(frame, T_spec::SPEC, now, sequence);
+	T_spec::send_t::template Pack<typename T_spec::Payload>(frame, in);
 }
+
+struct Send
+{
+	// … Due, whether it is the message's cycle and each of its gates is true
+
+	template <Transport T_transport>
+	static void Run(const typename T_spec::Inputs& in, const port_t<T_transport>& port, const cycle_t& cycle)
+	{
+		if (Due(in, cycle))
+		{
+			uint8_t frame[T_spec::SIZE];
+			Pack<T_spec>(frame, in, cycle.now, cycle.count / T_spec::DIVIDER);
+			port.transport.Send(port.service, frame, sizeof(frame));
+		}
+	}
+
+	// … Run on a triple buffer, for a share with a task
+};
 ```

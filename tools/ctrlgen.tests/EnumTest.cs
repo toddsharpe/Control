@@ -29,12 +29,12 @@ public class EnumTest
 		Assert.AreEqual("e:[Low|Mid|High]:Band;Band:Level;Band:Level_ctrl;Band:Level_operator;b:Level_override", result.Model.Messages.Single(i => i.FullName == "x1.At").Schema);
 		StringAssert.Contains(result.Files["t/Types.h"], "namespace t\n{");
 		StringAssert.Contains(result.Files["t/Types.h"], "enum class Band : uint32_t");
-		StringAssert.Contains(result.Files["t/Types.h"], "constexpr const char* to_str(const Band value)\n\t{\n\t\tconstexpr const char* NAMES[] = { \"Low\", \"Mid\", \"High\" };\n\t\tconst uint32_t ordinal = static_cast<uint32_t>(value);\n\t\treturn ordinal < 3 ? NAMES[ordinal] : \"?\";\n\t}");
+		StringAssert.Contains(result.Files["t/Types.h"], "template <>\n\tstruct Enum<::t::Band>\n\t{\n\t\tstatic constexpr const char* NAMES[] = { \"Low\", \"Mid\", \"High\" };\n\t};");
 		Assert.IsFalse(result.Files["t/Types.h"].Contains("Band_NAMES"));
 		StringAssert.Contains(result.Files["t/a1/Fields.h"], "offsetof(State, Level_ctrl), Control::OrdinalName<::t::Band> }");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band& Level;");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band Start = ::t::Band::Mid;");
-		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::t::Calc::C::Run<::t::Calc::C::Params{ ::t::Band::Low }>(");
+		StringAssert.Contains(result.Files["t/x1/Node.h"], "Control::Step<Control::With<::t::Calc::C, ::t::Calc::C::Params{ ::t::Band::Low }>, &::t::x1::Views::C_out>");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"enums\": \\[\\s*\\{\\s*\"name\": \"Band\",\\s*\"members\": \\[\\s*\"Low\""));
 	}
 
@@ -55,7 +55,8 @@ public class EnumTest
 		GeneratorResult result = Harness.Clean(Model());
 		Field command = result.Model.Find("a1").Commands.Single(i => i.Name == "Cmd.Band");
 		Assert.AreEqual(2, (int)command.Default.Elements[0]);
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (Control::TakeCommand(frame, views.a_out.Cmd.Band, 3))");
+		StringAssert.Contains(result.Files["t/command/a.h"], "using Outputs = Control::Writes<Control::Types<::t::Band, uint32_t, uint32_t>>;");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Command<::t::a1::Command::Cmd_Band, &::t::a1::Views::a_out, 0>");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"code\": 3,\\s*\"members\": \\[\\s*\"Low\""));
 		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model("", "commands: b\n", ("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Bands, type: \"Band[2]\" }]\n")));
 		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model("", "commands: b\n", ("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Band, type: Band, default: Top }]\n")));
@@ -68,8 +69,9 @@ public class EnumTest
 		static (string, string)[] Sharing(string text) => Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }]\n", "dispatch: [{ share_tx: { node: a1, share: b_to_a } }]\n", ("M_sm.yaml", text), Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }"));
 		GeneratorResult result = Harness.Clean(Sharing(machine));
 		Assert.AreSame(result.Model.Enums.Single(), result.Model.Find("a1").Find("M.Gear").Type.Enum);
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "out.Gear = ::t::Band::High;");
-		StringAssert.Contains(result.Files["t/a1/Machines.h"], "in.Level != ::t::Band::Low");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "Control::On<0u, Control::Set<5, ::t::Band::High>>");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "using Inputs = Control::Reads<Control::Types<::t::Band, bool>>;");
+		StringAssert.Contains(result.Files["t/a1/Machines.h"], "Control::Trigger<::t::a::M_Command::UP, Control::Ne<0, ::t::Band::Low>, Control::Eq<1, true>>");
 
 		Harness.Fails("trigger 'up' compares 'Level', a Band, by >; an enum or a bool compares only by == or !=", Sharing(machine.Replace("Level != Low", "Level > Low")));
 		Harness.Fails("trigger 'up' compares 'b1.Seen', a bool, by <=", Sharing(machine.Replace("b1.Seen == true", "b1.Seen <= true")));
