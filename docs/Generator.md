@@ -93,19 +93,25 @@ changing ctrlgen builds and checks them without releasing. [tools/scripts/genera
 the first step of the demo's Makefile, before anything compiles. Building the tests under `make -j` generates the test model beside the vehicle's, so the script holds a lock. A model with errors prints every one as
 `file:line: error: ...` and writes nothing.
 
-## The stages
+## The phases
 
 A front end that knows no language turns the files into a checked model, which decides everything about the
-vehicle; a language only spells it. Each stage is a folder of [tools/ctrlgen](../tools/ctrlgen):
+vehicle; a language only spells it. `Generator.cs` runs five phases in order, each a folder or two of
+[tools/ctrlgen](../tools/ctrlgen), and writes nothing unless the first four report no error:
 
-| Stage | Where | What it does |
+| Phase | Where | What it does |
 |---|---|---|
-| Source | `Source/` | the kinds of file there are, in the one table every other stage goes by (`Kinds.cs`), where each is under the configs (`Layout.cs`), and the load (`Loader.cs`): the root file, then each file it names at the path its kind and name fix, in its kind's folder in the naming node's folder first, then its kind's folder and `imports/` at the top, running a `*.yaml.gen` where only that is there (`Sources.cs`), until nothing names a file unread |
-| Syntax | `Syntax/` | each file's YAML, read by YamlDotNet, into declarations (`Syntax.cs`) by `Reader.cs`, each kind's properties from one table (`Shapes.cs`), which `--schemas` writes too, and each scalar's expression, type or condition by `Scalars.cs` |
-| Analysis | `Analysis/` | the model, in stages a file each: `Analyzer.Declarations.cs` the services, constants, types and enums; `.Nodes.cs` the nodes, the physical nodes the manifest lists and what each listens on; `.Calcs.cs`, `.Machines.cs`, `.Commands.cs` and `.Messages.cs` each node's parts and what travels between them; `.Names.cs` what spans the whole model; `.Views.cs` the views each node binds. `Analyzer.cs` runs them in order and holds what they share, and `Evaluator.cs` evaluates each expression exactly |
-| Model | `Model/` | what the vehicle is, which every language reads (`Model.cs`), its types and values (`Types.cs`) and each frame's schema, MD5 and stream (`Frame.cs`) |
-| Outputs | `Outputs/` | what every language shares: `model.json` (`ModelJson.cs`), a diagram per machine (`Graph.cs`), the link budget (`Budget.cs`), and which round trips there are, with the values each packs (`RoundTrips.cs`) |
-| Languages | `Languages/` | a folder per language, `Cpp/` the one yet, C++20: `Emitter.*.cs` writes each header straight from the model as declarations already spelled, each in a scope (`Scope.cs`), the namespace or type it is written in, which decides what no header then chooses line by line: a generated name is bare only at the namespace scope of its own namespace and in full inside every type, where a member could hide it (`Speller.cs`), what a type declares is a static member, and a parameter is marked unused exactly when its body never names it. `Header.cs` keeps the includes a header's spelling has needed, and `Code.cs` lays the declarations out as C++ |
+| 1. Parse | `Source/` | the kinds of file there are, in the one table every other phase goes by (`Kinds.cs`), where each is under the configs (`Layout.cs`), and the load (`Loader.cs`): the root file, then each file it names at the path its kind and name fix, in its kind's folder in the naming node's folder first, then its kind's folder and `imports/` at the top, running a `*.yaml.gen` where only that is there (`Sources.cs`), until nothing names a file unread |
+| | `Syntax/` | each file's YAML, read by YamlDotNet, into declarations (`Syntax.cs`) by `Reader.cs`, each kind's properties from one table (`Shapes.cs`), which `--schemas` writes too, and each scalar's expression, type or condition by `Scalars.cs` |
+| 2. Build | `Build/` | the model as the files declare it, a step a file: `Builder.Declarations.cs` the services, constants, types and enums; `.Nodes.cs` the nodes, the physical nodes the manifest lists and their tasks; `.Calcs.cs`, `.Machines.cs`, `.Commands.cs` and `.Messages.cs` each node's parts and what travels between them. `Builder.cs` runs them in order, `Evaluator.cs` evaluates each expression exactly and `Visibility.cs` says what each file sees. It reports only what stops it making a thing: a name that resolves to nothing, a value that does not evaluate, an import that hides something, or a second thing of one name. It hands on a `Draft`, the model and what the files write of fields that do not exist yet |
+| 3. Add | `Add/` | everything the model holds that no file writes: `Adder.Fields.cs` each frame's schema, each machine's own fields, the operator's overrides and each node's cycle figures; `.Copies.cs` what each message carries, each receiver's copies and receipts; `.Readers.cs` each trigger's conditions and each calc instance's inputs, connected to the fields they name; `.Services.cs` what each node listens and sends on; `.Views.cs` the views each node binds. Only `.Readers.cs` reports, where a name finds no field once the copies exist |
+| 4. Validate | `Validate/` | every rule that can be stated over the finished model, which it reads and never writes: `Validator.Declarations.cs`, `.Calcs.cs`, `.Machines.cs`, `.Commands.cs` and `.Messages.cs` the rules over each part, `.Names.cs` the names that would collide in generated code, and `Identifiers.cs` what a name must be to be spelled in each language written |
+| 5. Generate | `Languages/` | a folder per language, `Cpp/` the one yet, C++20: `Emitter.*.cs` writes each header straight from the model as declarations already spelled, each in a scope (`Scope.cs`), the namespace or type it is written in, which decides what no header then chooses line by line: a generated name is bare only at the namespace scope of its own namespace and in full inside every type, where a member could hide it (`Speller.cs`), what a type declares is a static member, and a parameter is marked unused exactly when its body never names it. `Header.cs` keeps the includes a header's spelling has needed, and `Code.cs` lays the declarations out as C++ |
+| | `Outputs/` | what every language shares: `model.json` (`ModelJson.cs`), a diagram per machine (`Graph.cs`), the link budget (`Budget.cs`), and which round trips there are, with the values each packs (`RoundTrips.cs`) |
+
+`Model/` is what the phases pass between them and every language reads: what the vehicle is (`Model.cs`), its types
+and values (`Types.cs`), each frame's schema, MD5 and stream (`Frame.cs`), and how a path reaches a node's field
+(`Lookup.cs`).
 
 **A language decides nothing.** It is an `ILanguage` (`Languages/Language.cs`): its name, which `--lang` takes, the
 words it keeps, the files a whole vehicle generates and the files a render of one file writes. What it spells, the
@@ -129,7 +135,7 @@ A language is a folder beside `Languages/Cpp/` and one line:
 2. **List it** in `Languages.All`. `--lang rust` then writes it, `--lang cpp,rust` writes both into one out-dir from
    one model, and the usage line names it.
 
-It reads nothing but the model, so no stage before it changes: `Cpp/` is the worked example, and
+It reads nothing but the model, so no phase before it changes: `Cpp/` is the worked example, and
 `CodeWriter` and `NameTree`, which lay out indented text and nest dotted names, are any language's to use. A model is
 checked the same whatever is written, but for one rule: a name is refused as a keyword only of the languages the run
 writes, so a model need not avoid the keywords of a language it is never written in.

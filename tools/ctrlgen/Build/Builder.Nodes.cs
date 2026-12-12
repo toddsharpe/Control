@@ -5,24 +5,17 @@ using System.Linq;
 namespace Ctrlgen;
 
 //The nodes and the vehicle: each node's and task's definition, every physical node the manifest lists written out from it, and the tasks each runs beside it.
-public sealed partial class Analyzer
+public sealed partial class Builder
 {
-	//Checks each node's and task's definition, then writes out every physical node the manifest lists, by the name its entry gives it.
+	//Makes each node's and task's definition, then writes out every physical node the manifest lists, by the name its entry gives it.
 	private void Definitions()
 	{
 		foreach (NodeDecl d in _declarations.Nodes)
 		{
-			if (!CheckIdentifier(d.Name, d.Location, "node name"))
-				continue;
 			NodeDefinition first = _model.Definitions.FirstOrDefault(i => i.Name == d.Name);
 			if (first != null)
 			{
 				_d.Error(d.Location, first.Task || d.Task ? $"'{d.Name}' names both a node and a task, the first at {first.Location}" : $"node '{d.Name}' is defined twice, first at {first.Location}");
-				continue;
-			}
-			if (d.Name is "Calc" or "Message" or "Command" or "Service" or "Program" or "rx")
-			{
-				_d.Error(d.Location, $"node '{d.Name}' takes a name the generated code already uses; a node names a namespace of its own, {d.Name}");
 				continue;
 			}
 
@@ -33,7 +26,7 @@ public sealed partial class Analyzer
 
 		foreach (VehicleDecl v in _declarations.Vehicles.Skip(1))
 			_d.Error(v.Location, $"the model has two vehicles, the first at {_declarations.Vehicles[0].Location}; a model's manifest lists one");
-		if (_declarations.Vehicles.Count > 0 && CheckIdentifier(_declarations.Vehicles[0].Name, _declarations.Vehicles[0].Location, "vehicle name"))
+		if (_declarations.Vehicles.Count > 0)
 			_vehicle = _declarations.Vehicles[0];
 
 		foreach (EntryDecl entry in _declarations.Entries)
@@ -82,22 +75,10 @@ public sealed partial class Analyzer
 			}
 			seen[w.Name] = w;
 
-			CheckIdentifier(w.Name, w.Location, "node name");
-			if (ModelReserved.Contains(w.Name) || w.Name is "Program" or "rx" || w.Name.StartsWith("RoundTrip_", StringComparison.Ordinal))
-				_d.Error(w.Location, $"node '{w.Name}' takes a name the generated code already uses; a physical node names a namespace of its own, {w.Name}");
-			if (w.Name.Length > Frame.NodeSize)
-				_d.Error(w.Location, $"node name '{w.Name}' is longer than the {Frame.NodeSize} characters a frame header carries");
-
-			NodeDefinition clash = _model.Definitions.FirstOrDefault(i => i.Name == w.Name);
-			if (clash != null)
-				_d.Error(w.Location, $"node '{w.Name}' would share the namespace {w.Name} with node '{clash.Name}'");
 			Node node = new() { Name = w.Name, Period = Math.Max(w.Definition.Period, 1), Location = w.Location, Definition = w.Definition };
 			w.Definition.Instances.Add(node);
 			_model.Nodes.Add(node);
 		}
-
-		foreach (NodeDefinition definition in _model.Definitions.Where(i => i.Instances.Count == 0 && !i.Task))
-			_d.Error(definition.Location, $"node '{definition.Name}' is in no manifest; add it to the nodes of the vehicle's manifest");
 
 		if (_vehicle != null)
 		{
@@ -139,10 +120,7 @@ public sealed partial class Analyzer
 		{
 			NodeDecl t = _declared[task];
 			if (task.Host == null)
-			{
-				_d.Error(t.Location, $"task '{task.Name}' is listed by no node; add it to the tasks of the node it runs beside");
 				continue;
-			}
 
 			foreach (Node host in task.Host.Instances)
 			{
@@ -153,62 +131,6 @@ public sealed partial class Analyzer
 				Written written = new() { Name = node.Name, Definition = task, Location = t.Location, Task = true };
 				written.Dispatch.AddRange(t.Dispatch);
 				_written.Add(written);
-			}
-		}
-	}
-
-	//Gives each physical node its cycle figures among its inputs, which the runtime writes as each cycle runs.
-	private void CycleFields()
-	{
-		foreach (Node node in _model.Nodes)
-		{
-			foreach (Slot figure in Node.CycleFigures)
-				node.Inputs.Add(new Field { Name = figure.Name, Type = figure.Type, Default = Value.Default(figure.Type), Kind = FieldKind.Cycle, Location = node.Location, Node = node });
-		}
-	}
-
-	//Each node listens on every service carrying a frame for it and sends on every one it puts a frame on, each service's longest frame is its messages' or commands' longest, and a unicast service can have only one listener.
-	private void Listens()
-	{
-		foreach (Node node in _model.Nodes)
-		{
-			IEnumerable<Service> carrying = node.Receives.Select(i => i.ServiceTo(node)).Append(node.CommandService).Where(i => i != null);
-			node.Listens.AddRange(carrying.Distinct().OrderBy(i => i.Index));
-			node.SendsOn.AddRange(node.Sends.SelectMany(i => i.Routes).Select(i => i.Service).Distinct().OrderBy(i => i.Index));
-		}
-
-		foreach (Service service in _model.Services)
-		{
-			IEnumerable<int> frames = _model.Messages.Where(i => i.Routes.Any(r => r.Service == service)).Select(i => i.FrameSize);
-			if (_model.Nodes.Any(i => i.CommandService == service))
-				frames = frames.Append(Frame.CommandSize);
-			service.Longest = frames.DefaultIfEmpty(0).Max();
-		}
-
-		foreach (Service service in _model.Services.Where(i => !i.IsMulticast && !i.Shared))
-		{
-			List<Node> listeners = _model.Nodes.Where(i => i.Listens.Contains(service)).ToList();
-			if (listeners.Count > 1)
-				_d.Error(service.Location, $"'{service.Name}' is unicast at {service.Endpoint}, so only one node can listen on it, but {string.Join(" and ", listeners.Select(i => i.Name))} receive on it; give it a multicast group");
-		}
-	}
-
-	//Gives each node a handler per service it listens on: what it takes there and what it leaves there.
-	private void Handlers()
-	{
-		foreach (Node node in _model.Nodes)
-		{
-			foreach (Service service in node.Listens)
-			{
-				Handler handler = new()
-				{
-					Service = service,
-					CarriesCommands = _model.Nodes.Any(i => i.CommandService == service),
-					TakesCommands = service == node.CommandService && node.Commands.Count > 0
-				};
-				handler.Taken.AddRange(node.Receives.Where(i => i.ServiceTo(node) == service));
-				handler.Left.AddRange(_model.Messages.Where(i => i.Routes.Any(r => r.Service == service) && !handler.Taken.Contains(i)));
-				node.Handlers.Add(handler);
 			}
 		}
 	}

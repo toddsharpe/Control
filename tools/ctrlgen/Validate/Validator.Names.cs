@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static Ctrlgen.Lookup;
 
 namespace Ctrlgen;
 
-//Checks across the whole model, once every part of it exists: names that would collide in generated code.
-public sealed partial class Analyzer
+//The names that would collide in generated code, across the whole model.
+public sealed partial class Validator
 {
 	//Checks every node's names stay apart in generated code: field names, their flattened tags, groups against fields, the names its code declares and the views it binds.
 	private void Names()
@@ -17,7 +18,7 @@ public sealed partial class Analyzer
 			ViewNames(node);
 		}
 
-		foreach (ConstantDecl c in _evaluator.Constants)
+		foreach (Constant c in _model.Constants)
 		{
 			EnumType holder = _model.AllEnums.FirstOrDefault(i => i.Members.Contains(c.Name));
 			if (holder != null)

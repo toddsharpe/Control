@@ -70,6 +70,9 @@ public sealed class EnumType
 
 	public Location Location { get; }
 
+	//Whether it is made from a machine's states, commands or phases, which no file declares as an enum.
+	public bool Derived { get; init; }
+
 	//The enum's name in a schema: the model's alone, and a node's qualified by it so two never share one.
 	public string SchemaName => Owner == null ? Name : $"{Owner.Name}.{Name}";
 }

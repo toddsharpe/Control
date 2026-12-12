@@ -5,7 +5,7 @@ Each is a short read.
 | | |
 |---|---|
 | [Model.md](Model.md) | the YAML format, its file names and how ctrlgen finds them: services, calcs and the nodes that instance them, the vehicle's manifest, tasks, fields, enums, telemetry, shares, commands, machines and `*.gen` files |
-| [Generator.md](Generator.md) | what `ctrlgen` checks, its stages, and the C++ it writes per node |
+| [Generator.md](Generator.md) | what `ctrlgen` checks, its phases, and the C++ it writes per node |
 | [Frames.md](Frames.md) | the telemetry frame every message uses, and the command frame |
 | [StateMachines.md](StateMachines.md) | the machine's cycle, and how it matches Orion's |
 | [Runtime.md](Runtime.md) | `src_demo/runtime`: the portable runtime, its concepts, the node's cycle and a task's; and `src_demo/sim`, simulation |

@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using static Ctrlgen.Lookup;
 
 namespace Ctrlgen;
 
 //The views each node binds: everything generated for a node reaches its fields only through one, so each language declares and binds the same views, and none works out a wire for itself.
-public sealed partial class Analyzer
+public sealed partial class Adder
 {
 	//Binds each node's views, in the order a language declares them: each calc instance's, each message's as the node sends or takes it, each machine's, its commands', its receiver's and its cycle figures'.
 	private void Views()
