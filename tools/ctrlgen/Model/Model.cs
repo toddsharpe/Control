@@ -809,12 +809,18 @@ public sealed class View
 	public IReadOnlyList<IReadOnlyList<Wire>> Wires { get; init; }
 }
 
+//A constant the model declares, which holds no value here since every value naming it is already evaluated.
+public sealed record Constant(string Name, Location Location);
+
 //A resolved model: its nodes in name order and every message between them.
 public sealed class Model
 {
 	public string Namespace { get; init; }
 
 	public List<Service> Services { get; } = new();
+
+	//The constants the model declares, each once.
+	public List<Constant> Constants { get; } = new();
 
 	//Every physical node, in name order.
 	public List<Node> Nodes { get; } = new();
@@ -841,6 +847,9 @@ public sealed class Model
 
 	//Every share between a node and one of its tasks, each through a triple buffer.
 	public List<Message> Links { get; } = new();
+
+	//Whether what each message carries settled, which it does not when messages forward one another's fields in a loop.
+	public bool Settled { get; set; } = true;
 
 	//Every task running beside a physical node, in the nodes' order.
 	public IEnumerable<Node> Tasks => Nodes.SelectMany(i => i.Tasks);

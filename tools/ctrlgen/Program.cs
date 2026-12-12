@@ -168,8 +168,8 @@ public static class Program
 			Declarations declarations = Loader.Load(new DiskFiles(configs, expand), path, diagnostics);
 			string ns = options.Namespace ?? "Budget";
 			Model model = kind == Kinds.Manifest
-				? Analyzer.Vehicle(declarations, ns, options.Mtu, Languages.Default, diagnostics)
-				: Analyzer.Standalone(declarations, ns, options.Mtu, Languages.Default, diagnostics);
+				? Generator.Vehicle(declarations, ns, options.Mtu, Languages.Default, diagnostics)
+				: Generator.Standalone(declarations, ns, options.Mtu, Languages.Default, diagnostics);
 			if (diagnostics.Failed)
 				return Failed(diagnostics, options.File);
 

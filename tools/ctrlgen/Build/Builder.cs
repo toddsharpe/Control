@@ -2,31 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using static Ctrlgen.Lookup;
 
 namespace Ctrlgen;
 
-//Turns what the files declare into a checked model, reporting every rule broken rather than stopping at the first. This file holds what the stages share and the order they run in; each Analyzer.<Stage>.cs is a stage.
-public sealed partial class Analyzer
+//The second phase: turns what the files declare into the model, a step to each Builder.<Step>.cs, reporting only what stops it making a thing: a name that resolves to nothing, a value that does not evaluate, an import that hides something or a second thing of one name.
+public sealed partial class Builder
 {
-	//The most services a model has: an in-process bus keeps a node's subscriptions as one 64-bit mask.
-	private const int MaxServices = 64;
-
-	//The names every node's generated code already holds, which no message, machine or calc instance's function may take.
-	private static readonly HashSet<string> NodeReserved = new()
-	{
-		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Inbox", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
-		"COMMANDS_JSON", "Field", "Command", "to_str", "Control", "Receiver", "Views", "Overrides"
-	};
-
-	//The names a calc's own generated code declares inside it, which no calc may take.
-	private static readonly HashSet<string> CalcReserved = new() { "Inputs", "Outputs", "State", "Params", "Init", "Run" };
-
-	//The fields every machine writes under its name, which no output may be called.
-	private static readonly HashSet<string> MachineReserved = new() { "current_state", "previous_state", "state_entry_time", "current_phase", "enabled", "tick", "pending" };
-
-	//The names the model's own generated code holds, which no enum, typedef or struct of the model's may take.
-	private static readonly HashSet<string> ModelReserved = new() { "to_str", "NODE_COUNT", "NODE_NAMES", "SERVICES", "RoundTrip", "Service", "Calc", "Message", "Command" };
-
 	//A physical node, or a task beside one, as if its file were written out for it alone: its node's dispatch with its manifest entry's overrides and additions, and everything it sends and receives.
 	private sealed class Written
 	{
@@ -55,7 +37,6 @@ public sealed partial class Analyzer
 	}
 
 	private readonly Diagnostics _d;
-	private readonly int _mtu;
 
 	//What the files declare, as written.
 	private readonly Declarations _declarations;
@@ -63,8 +44,11 @@ public sealed partial class Analyzer
 	private readonly Evaluator _evaluator;
 	private readonly Visibility _visibility;
 
-	//The languages the model is written in, whose keywords no name the generated code spells may be.
-	private readonly IReadOnlyList<ILanguage> _languages;
+	//What checks the names only a file holds, a machine's and a device list's, which Validate never sees.
+	private readonly Identifiers _identifiers;
+
+	//What Add is handed with the model: the binds and conditions that wait for every field.
+	private readonly Draft _draft;
 
 	//Each node's and task's file, by the definition it made.
 	private readonly Dictionary<NodeDefinition, NodeDecl> _declared = new();
@@ -76,9 +60,6 @@ public sealed partial class Analyzer
 	private VehicleDecl _vehicle;
 	private readonly List<string> _manifest = new();
 
-	//Each calc instance's bind by local name, which its inputs are wired by once every field exists.
-	private readonly Dictionary<CalcUse, Dictionary<string, BindDecl>> _binds = new();
-
 	//Each machine's file by the node folder that owns it, none for one at the top, and its name.
 	private readonly Dictionary<(string Owner, string Name), MachineDecl> _machines = new();
 
@@ -88,86 +69,66 @@ public sealed partial class Analyzer
 	//Each machine on a physical node or task, with the file it came from.
 	private readonly List<(MachineDecl Declared, Machine Machine)> _running = new();
 
-	//The copies and receipts made for each node by name, which each pass over the messages reuses.
-	private readonly Dictionary<(Node, string), Field> _derived = new();
-
-	private Analyzer(Declarations declarations, string ns, int mtu, IReadOnlyList<ILanguage> languages, Diagnostics diagnostics)
+	private Builder(Declarations declarations, string ns, IReadOnlyList<ILanguage> languages, Diagnostics diagnostics)
 	{
 		_d = diagnostics;
-		_mtu = mtu;
 		_declarations = declarations;
-		_languages = languages;
+		_identifiers = new Identifiers(languages, diagnostics);
 		_model = new Model { Namespace = ns };
 		_visibility = new Visibility(declarations.Imports);
 		_evaluator = new Evaluator(diagnostics, _visibility);
+		_draft = new Draft { Model = _model, Evaluator = _evaluator };
 	}
 
-	//Resolves and checks a whole vehicle; the result is only fit to generate from when the diagnostics hold no errors.
-	public static Model Vehicle(Declarations declarations, string ns, int mtu, IReadOnlyList<ILanguage> languages, Diagnostics diagnostics)
+	//Builds a whole vehicle from its files: every physical node and what each runs, sends and takes, with no field but those a file declares.
+	public static Draft Vehicle(Declarations declarations, string ns, IReadOnlyList<ILanguage> languages, Diagnostics diagnostics)
 	{
-		Analyzer a = new(declarations, ns, mtu, languages, diagnostics);
+		Builder b = new(declarations, ns, languages, diagnostics);
 
 		//What the files declare and every physical node, which a node's enums need to be declared in.
-		a.Services();
-		a.Constants();
-		a.Definitions();
-		a.Nodes();
-		a.Tasks();
-		a.Enums();
-		a.Types();
-		a.MachineEnums();
+		b.Services();
+		b.Constants();
+		b.Definitions();
+		b.Nodes();
+		b.Tasks();
+		b.Enums();
+		b.Types();
+		b.MachineEnums();
 
 		//Each definition from its file, typed now that every type exists.
-		a.Machines();
-		a.MessageDefinitions();
-		a.CommandBlocks();
-		a.Calcs();
+		b.Machines();
+		b.MessageDefinitions();
+		b.CommandBlocks();
+		b.Calcs();
 
-		//Each physical node's fields: its calc instances' outputs, its commands, its machines' and its cycle figures.
-		a.CalcUses();
-		a.Commands();
-		a.MachineFields();
-		a.Overrides();
-		a.CycleFields();
-		a.Gates();
+		//Each physical node's parts and the fields its files declare: its calc instances and their outputs, its commands, and its machines' outputs and logic.
+		b.CalcUses();
+		b.Commands();
+		b.MachineOutputs();
+		b.MachineLogic();
 
-		//What travels, now that every sender's fields exist: each message to its receivers, and their copies and receipts.
-		a.Messages();
-		a.TelemetryOverrides();
-
-		//What reads fields, now that every field exists, a receiver's copies among them.
-		a.MachineLogic();
-		a.CalcInputs();
-		a.Flags();
-
-		//The whole model's checks, each node's listens and handlers, and the views everything generated reaches its fields through.
-		a.Names();
-		a.DistinctFrames();
-		a.Listens();
-		a.SharedServices();
-		a.Handlers();
-		if (!diagnostics.Failed)
-			a.Views();
-		return a._model;
+		//What travels: each message from its sender to its receivers, and the step each goes or is taken at.
+		b.Messages();
+		return b._draft;
 	}
 
-	//Resolves the files a render reads: a telemetry, share, commands block or calc, or each one a node names, and the services, constants and types their imports declare, with no manifest in view.
-	public static Model Standalone(Declarations declarations, string ns, int mtu, IReadOnlyList<ILanguage> languages, Diagnostics diagnostics)
+	//Builds the files a render reads: a telemetry, share, commands block or calc, or each one a node names, and the services, constants and types their imports declare, with no manifest in view.
+	public static Draft Standalone(Declarations declarations, string ns, IReadOnlyList<ILanguage> languages, Diagnostics diagnostics)
 	{
-		Analyzer a = new(declarations, ns, mtu, languages, diagnostics);
-		a.Services();
-		a.Constants();
-		a.Definitions();
-		a.Enums();
-		a.Types();
-		a.MachineEnums();
-		a.MessageDefinitions();
-		a.CommandBlocks();
-		a.Calcs();
-		return a._model;
+		Builder b = new(declarations, ns, languages, diagnostics);
+		b.Services();
+		b.Constants();
+		b.Definitions();
+		b.Enums();
+		b.Types();
+		b.MachineEnums();
+		b.MessageDefinitions();
+		b.CommandBlocks();
+		b.Calcs();
+		return b._draft;
 	}
 
-	//--- What the stages share ---
+	//--- What the steps share ---
 
 	//The service a frame or commands block goes on, by name, refusing one the model lacks or the naming file does not import.
 	private Service FindService(string name, Location location, string what)
@@ -187,73 +148,6 @@ public sealed partial class Analyzer
 	{
 		Node node = w.Task ? _model.Tasks.FirstOrDefault(i => i.Name == w.Name) : _model.Find(w.Name);
 		return node != null && node.Location == w.Location ? node : null;
-	}
-
-	//The field a path names, or the field holding the struct member it names, with the member's path below the field and its type; null when it names neither.
-	private static Field Reach(Node node, string path, out string member, out DataType type)
-	{
-		member = null;
-		type = null;
-		Field field = node.Find(path);
-		if (field != null)
-		{
-			type = field.Type;
-			return field;
-		}
-
-		string[] parts = path.Split('.');
-		for (int k = parts.Length - 1; k > 0; k--)
-		{
-			field = node.Find(string.Join('.', parts[..k]));
-			if (field == null)
-				continue;
-
-			DataType at = field.Type;
-			foreach (string part in parts[k..])
-			{
-				StructMember inner = at.IsArray ? null : at.Struct?.Members.FirstOrDefault(i => i.Name == part);
-				if (inner == null)
-					return null;
-				at = inner.Type;
-			}
-			member = string.Join('.', parts[k..]);
-			type = at;
-			return field;
-		}
-		return null;
-	}
-
-	//The nearest field of a node to a name that is none, as an error's last words.
-	private static string Suggest(string name, Node node) => Spelling.Suggest(name, node.Fields.Select(i => i.Name));
-
-	//Checks a field or command name, whose first part may not be rx, cycle, a physical node's name or a machine's; a node's name may begin one, since the node's namespace and the field never meet.
-	private bool CheckTopLevel(Node node, string name, Location location, string what)
-	{
-		if (!CheckPath(name, location, $"{what} name"))
-			return false;
-
-		string first = name.Split('.')[0];
-		if (first == "rx")
-		{
-			_d.Error(location, $"'rx' holds {node.Name}'s receive counts; name the {what} something else");
-			return false;
-		}
-		if (first == Node.CycleGroup)
-		{
-			_d.Error(location, $"'{Node.CycleGroup}' holds a node's cycle figures; name the {what} something else");
-			return false;
-		}
-		if (_model.Find(first) != null)
-		{
-			_d.Error(location, $"{what} '{name}' starts with node '{first}', under whose name {node.Name} keeps what that node sends");
-			return false;
-		}
-		if (node.Machines.Any(i => i.Name == first))
-		{
-			_d.Error(location, $"{what} '{name}' starts with machine '{first}', under whose name the machine keeps its fields");
-			return false;
-		}
-		return true;
 	}
 
 	//A whole number of nanoseconds, as a period, a phase or a sequence's time is written, or null once its error is reported, which starts with what it is.
@@ -370,44 +264,6 @@ public sealed partial class Analyzer
 	//A value a declaration gives, or its type's default when it gives none; null once a wrong one is reported.
 	private Value ValueOrDefault(ValueRef written, DataType type, string name) => written == null ? Value.Default(type) : _evaluator.Value(written, type, $"'{name}'");
 
-	//Checks each part of a dotted name can be an identifier the generated code spells.
-	private bool CheckPath(string name, Location location, string what)
-	{
-		foreach (string segment in name.Split('.'))
-		{
-			if (!CheckIdentifier(segment, location, what))
-				return false;
-		}
-		return true;
-	}
-
-	//Checks a name is spelled as an identifier is, for a name no generated code uses, as a trigger's.
-	private bool CheckName(string name, Location location, string what)
-	{
-		if (name.Length == 0 || !char.IsAsciiLetter(name[0]) || !name.All(i => char.IsAsciiLetterOrDigit(i) || i == '_'))
-		{
-			_d.Error(location, $"{what} '{name}' is not an identifier: a letter, then letters, digits and underscores");
-			return false;
-		}
-		return true;
-	}
-
-	//Checks a name can be an identifier the generated code uses as written, in every language the model is written in.
-	private bool CheckIdentifier(string name, Location location, string what)
-	{
-		if (!CheckName(name, location, what))
-			return false;
-		ILanguage reserving = _languages.FirstOrDefault(i => i.Keywords.Contains(name));
-		if (reserving != null)
-		{
-			_d.Error(location, $"{what} '{name}' is a {reserving.Called} keyword");
-			return false;
-		}
-		if (name.EndsWith("_t"))
-		{
-			_d.Error(location, $"{what} '{name}' ends in _t, which the generated code keeps for its struct names");
-			return false;
-		}
-		return true;
-	}
+	//Checks a name only a file holds can be an identifier the generated code uses as written.
+	private bool CheckIdentifier(string name, Location location, string what) => _identifiers.Check(name, location, what);
 }

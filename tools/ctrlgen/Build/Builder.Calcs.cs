@@ -5,20 +5,13 @@ using System.Linq;
 namespace Ctrlgen;
 
 //Each calc from its file, each node's instances of it in its dispatch's order, their params, and the fields each input reads.
-public sealed partial class Analyzer
+public sealed partial class Builder
 {
 	//Makes each calc from its file: its params, its ports and what it keeps, each by its local name and typed with no node in view.
 	private void Calcs()
 	{
 		foreach (CalcDecl c in _declarations.Calcs)
 		{
-			if (!CheckIdentifier(c.Name, c.Location, "calc name"))
-				continue;
-			if (CalcReserved.Contains(c.Name))
-			{
-				_d.Error(c.Location, $"calc '{c.Name}' takes a name its own header declares inside it");
-				continue;
-			}
 			Calc first = _model.Calcs.FirstOrDefault(i => i.Name == c.Name);
 			if (first != null)
 			{
@@ -42,10 +35,6 @@ public sealed partial class Analyzer
 	//Adds one line of a calc, typed and checked against its others: a param is one name, and an output may start at a param's value.
 	private void AddPort(Calc calc, PortRole role, TypeRef t, string name, ValueRef value, bool prev, Location location)
 	{
-		string what = role.ToString().ToLowerInvariant();
-		if (role == PortRole.Param ? !CheckIdentifier(name, location, "param name") : !CheckPath(name, location, $"{what} name"))
-			return;
-
 		Port other = calc.Ports.FirstOrDefault(i => i.Name == name);
 		if (other != null)
 		{
@@ -53,12 +42,6 @@ public sealed partial class Analyzer
 			_d.Error(location, loop
 				? $"calc '{calc.Name}' reads its own output '{name}', which out already holds"
 				: $"calc '{calc.Name}' declares '{name}' twice, the first at {other.Location}");
-			return;
-		}
-		Port group = calc.Ports.FirstOrDefault(i => i.Role == role && (i.Name.StartsWith(name + ".", StringComparison.Ordinal) || name.StartsWith(i.Name + ".", StringComparison.Ordinal)));
-		if (group != null)
-		{
-			_d.Error(location, $"calc '{calc.Name}' declares '{name}' and '{group.Name}', so one is a field and also the group holding the other");
 			return;
 		}
 
@@ -106,8 +89,6 @@ public sealed partial class Analyzer
 					continue;
 
 				string name = u.Name ?? calc.Name;
-				if (!CheckIdentifier(name, u.Location, "calc instance name"))
-					continue;
 				CalcUse other = node.Calcs.FirstOrDefault(i => i.Name == name);
 				if (other != null)
 				{
@@ -117,7 +98,7 @@ public sealed partial class Analyzer
 
 				CalcUse use = new() { Name = name, Calc = calc, Node = node, Location = u.Location, Order = order };
 				Dictionary<string, BindDecl> binds = Binds(use, u);
-				_binds[use] = binds;
+				_draft.Binds[use] = binds;
 				SetParams(use, binds);
 				node.Calcs.Add(use);
 				calc.Uses.Add(use);
@@ -133,8 +114,6 @@ public sealed partial class Analyzer
 
 					string global = bind?.Path ?? output.Name;
 					Location location = bind?.Location ?? output.Location;
-					if (!CheckTopLevel(node, global, location, "output"))
-						continue;
 
 					Field taken = node.Own.FirstOrDefault(i => i.Name == global);
 					if (taken != null)
@@ -150,9 +129,6 @@ public sealed partial class Analyzer
 				}
 			}
 		}
-
-		foreach (Calc calc in _model.Calcs.Where(i => i.Uses.Count == 0))
-			_d.Error(calc.Location, $"calc '{calc.Name}' is instanced by no node or task; add it to the dispatch of each that runs it");
 	}
 
 	//An instance's bind by local name, each line naming a port or param of its calc once; any port left out is wired to the field of its own name.
@@ -193,98 +169,5 @@ public sealed partial class Analyzer
 			}
 			use.Params.Add(value);
 		}
-	}
-
-	//Wires each instance's inputs: a field of the node, or one element of it, of the calc's type, read with prev exactly when its writer runs later in the cycle, or a constant of that type; a list input reads each field or constant it names.
-	private void CalcInputs()
-	{
-		foreach (CalcUse use in _model.Runners.SelectMany(i => i.Calcs))
-		{
-			foreach (Port input in use.Calc.Inputs)
-			{
-				_binds[use].TryGetValue(input.Name, out BindDecl bind);
-				IReadOnlyList<BindDecl> items = input.Type.IsList && bind?.Items != null ? bind.Items : new[] { bind };
-				if (items.Count == 0)
-					_d.Error(bind.Location, $"list input '{input.Name}' is wired to no field; name one or more");
-
-				List<Wire> wires = new();
-				DataType type = input.Type.IsList ? input.Type.Element : input.Type;
-				foreach (BindDecl item in items)
-				{
-					Wire wire = Fixed(use, input, type, item) ?? Connect(use, input, item?.Path ?? input.Name, item?.Indices ?? Array.Empty<int>(), item?.Location ?? input.Location);
-					if (wire != null)
-						wires.Add(wire);
-				}
-				use.Inputs.Add(wires);
-			}
-		}
-	}
-
-	//The constant a bind gives an input, or a list input's item, in place of a field: an expression, a list of values, or a lone name the node has no field of that is a constant, an enum member, true or false; null for a field, which Connect wires, or once a wrong value is reported.
-	private Wire Fixed(CalcUse use, Port input, DataType type, BindDecl item)
-	{
-		if (item == null || item.Indices.Count > 0)
-			return null;
-		if (item.Path == null)
-		{
-			//A wrong value is reported once, the input held at its type's default so nothing else reports it.
-			Value value = null;
-			if (item.Value == null)
-				_d.Error(item.Location, $"input '{input.Name}' takes one field or value; only a list input takes a list of fields");
-			else
-				value = _evaluator.Value(item.Value, type, $"input '{input.Name}'");
-			return Wire.Fixed(value ?? Value.Default(type), type, item.Location);
-		}
-		if (!type.IsScalar || Reach(use.Node, item.Path, out _, out _) != null)
-			return null;
-
-		//A name that is neither a field nor a value is reported as no field, with the fields it might have meant; a constant, true or false of the wrong type as a value.
-		object raw = _evaluator.Evaluate(item.Value.Expr, out _);
-		if (raw == null)
-			return null;
-		object element = _evaluator.Element(item.Value.Expr, type, out string error);
-		if (element != null)
-			return Wire.Fixed(new Value(new List<object> { element }), type, item.Location);
-		if (raw is Name)
-			return null;
-		_d.Error(item.Location, $"input '{input.Name}': {error}");
-		return Wire.Fixed(Value.Default(type), type, item.Location);
-	}
-
-	//Wires one field to an instance's input, or an element of it, of the input's type, or a list input's element type; null after saying why it cannot.
-	private Wire Connect(CalcUse use, Port input, string global, IReadOnlyList<int> indices, Location location)
-	{
-		Node node = use.Node;
-		string wired = indices.Count == 0 ? global : $"{global}[{string.Join(", ", indices)}]";
-		Field field = Reach(node, global, out string member, out DataType type);
-		if (field == null)
-		{
-			_d.Error(location, $"calc '{use}' reads '{global}', which is not a field of {node.Name}{Suggest(global, node)}");
-			return null;
-		}
-
-		if (indices.Count > 0)
-		{
-			if (indices.Count != type.Extents.Count || indices.Where((i, d) => i < 0 || i >= type.Extents[d]).Any())
-			{
-				_d.Error(location, $"calc '{use}' reads '{wired}', which is not an element of {node.Name}'s {type} '{global}'");
-				return null;
-			}
-			type = type.Element;
-		}
-		DataType expected = input.Type.IsList ? input.Type.Element : input.Type;
-		if (type.Schema != expected.Schema)
-		{
-			_d.Error(location, $"calc '{use}' reads '{wired}' as a {expected}, but {node.Name}'s is a {type}");
-			return null;
-		}
-
-		string later = WrittenAt(node, field) is { } writer && writer.Order > use.Order ? writer.What : null;
-		if (later != null && !input.Prev)
-			_d.Error(location, $"calc '{use}' reads '{wired}', which {later} writes later in {node.Name}'s cycle; read it with prev for last cycle's value, or run the writer first");
-		else if (later == null && input.Prev)
-			_d.Error(location, $"calc '{use}' reads '{wired}' with prev, but on {node.Name} it is written before {use} runs, so it holds this cycle's value; read it with input");
-
-		return new Wire(field, member, indices, location);
 	}
 }
