@@ -1,6 +1,6 @@
 # A node's init and dispatch
 
-This page shows how pyro1 starts and runs its dispatch, from its YAML to the C++ ctrlgen writes for it. The C++ comes from `build/gen/demo` after `./build.sh`, with its dox comments left out. [Runtime.md](../Runtime.md) has the cycle.
+This page shows how pyro1 starts and runs its dispatch, from its YAML to the data ctrlgen writes for it and the runtime running it. The generated C++ comes from `build/gen/demo` after `./build.sh` and is data alone, which the templates of `src_demo/runtime` turn into code as the program compiles; both are shown with their dox comments left out. [Runtime.md](../Runtime.md) has the cycle.
 
 ## The model
 
@@ -59,7 +59,7 @@ inputs:
 
 ## Fields: `pyro1/State.h`
 
-`State` holds what the node's calcs write. `Inputs` holds what generated code and the runtime write:
+`State` holds what the node's calcs write. `Inputs` holds what its machine, its commands, its messages and the runtime write:
 
 ```cpp
 struct State
@@ -195,7 +195,7 @@ struct BoardWrite
 
 ## Binding: `pyro1/Calcs.h`
 
-`Views` wires each port to a field of pyro1. A port with no `bind` takes the field of its own name, as `Latch_in`'s `seq.igniter.fire` does:
+`Views` holds each instance's views, and its `wires_t` wires each port to a field of pyro1, in order. A port with no `bind` takes the field of its own name, as `Latch_in`'s `seq.igniter.fire` does:
 
 ```cpp
 struct Memory
@@ -208,58 +208,24 @@ struct Views
 	::demo::Calc::Latch::Inputs Latch_in;
 	::demo::Calc::Latch::Outputs Latch_out;
 	::demo::Calc::BoardWrite::Inputs BoardWrite_in;
-	::demo::Message::pyro_telemetry::Inputs pyro_telemetry_in;
-	::demo::Message::pyro_to_fc::Inputs pyro_to_fc_in;
-	::demo::Message::fc_to_pyro::Outputs fc1_fc_to_pyro_out;
-	::demo::pyro1::seq::Inputs seq_in;
-	::demo::pyro1::seq::Outputs seq_out;
-	::demo::pyro1::Overrides::seq seq_override;
-	::demo::pyro1::Overrides::Latch Latch_override;
-	::demo::Command::pyro_commands::Outputs pyro_commands_out;
-	::demo::pyro1::Receiver::Outputs Receiver_out;
-	Control::cycle_view_t Cycle_out;
+	// …
 
-	constexpr Views(::demo::pyro1::State& state, ::demo::pyro1::Inputs& in) :
-		BoardRead_out{ { state.board.in } },
-		Latch_in{ { { in.seq.igniter.fire } }, state.board.in.continuity },
-		Latch_out{ { state.igniter.continuity_ctrl, state.igniter.fired_ctrl } },
-		BoardWrite_in{ in.seq.igniter.arm, in.seq.igniter.fire },
-		// … the messages' views
-		seq_in{ { in.cmd.arm }, { { in.fc1.flight.current_state } } },
-		seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm_ctrl, in.seq.igniter.fire_ctrl } },
-		seq_override{ { { in.seq.igniter.arm, in.seq.igniter.arm_ctrl, in.seq.igniter.arm_override, in.seq.igniter.arm_operator, in.seq.igniter.fire, in.seq.igniter.fire_ctrl, in.seq.igniter.fire_override, in.seq.igniter.fire_operator } } },
-		Latch_override{ { in.igniter.continuity, state.igniter.continuity_ctrl, in.igniter.continuity_override, in.igniter.continuity_operator, in.igniter.fired, state.igniter.fired_ctrl, in.igniter.fired_override, in.igniter.fired_operator } },
-		pyro_commands_out{ { in.cmd.arm }, { in.rx.commands.valid, in.rx.commands.invalid } },
-		Receiver_out{ { in.rx.rejected } },
-		Cycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }
-	{
-	}
+	using wires_t = Control::Wires<
+		Control::At<&::demo::pyro1::State::board, &::demo::pyro1::State::board_t::in>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::fire>,
+		Control::At<&::demo::pyro1::State::board, &::demo::pyro1::State::board_t::in, &::demo::board_inputs::continuity>,
+		Control::At<&::demo::pyro1::State::igniter, &::demo::pyro1::State::igniter_t::continuity_ctrl>,
+		Control::At<&::demo::pyro1::State::igniter, &::demo::pyro1::State::igniter_t::fired_ctrl>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::arm>,
+		Control::At<&::demo::pyro1::Inputs::seq, &::demo::pyro1::Inputs::seq_t::igniter, &::demo::pyro1::Inputs::seq_t::igniter_t::fire>,
+		// …
+	>;
 };
-
-inline void RunBoardRead(const Views& views, [[maybe_unused]] Memory& memory, const Control::cycle_t& cycle)
-{
-	::demo::Calc::BoardRead::Run(views.BoardRead_out, cycle);
-}
-
-inline void RunLatch(const Views& views, [[maybe_unused]] Memory& memory, const Control::cycle_t& cycle)
-{
-	::demo::Calc::Latch::Run(views.Latch_in, views.Latch_out, cycle);
-}
-
-inline void InitBoardWrite(const Views& views, [[maybe_unused]] Memory& memory)
-{
-	::demo::Calc::BoardWrite::Init(views.BoardWrite_in);
-}
-
-inline void RunBoardWrite(const Views& views, [[maybe_unused]] Memory& memory, const Control::cycle_t& cycle)
-{
-	::demo::Calc::BoardWrite::Run(views.BoardWrite_in, cycle);
-}
 ```
 
 ## Init and dispatch: `pyro1/Node.h`
 
-`Init` starts each calc instance. `Run` runs the dispatch in its order, taking `fc_to_pyro` first and sending last:
+`init_t` lists each calc instance to start. `run_t` lists the dispatch in its order, taking `fc_to_pyro` first and sending last, each step a calc and what it runs on:
 
 ```cpp
 struct Node
@@ -279,62 +245,101 @@ struct Node
 	static constexpr std::span<const size_t> LISTENS = ::demo::pyro1::LISTENS;
 	static constexpr std::span<const size_t> SENDS = ::demo::pyro1::SENDS;
 
-	static void Init(const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory)
-	{
-		::demo::pyro1::InitBoardRead(views, memory);
-		::demo::pyro1::InitLatch(views, memory);
-		::demo::pyro1::OverrideLatch(views.Latch_override);
-		::demo::pyro1::InitBoardWrite(views, memory);
-	}
+	using init_t = Control::Steps<
+		Control::Step<::demo::Calc::BoardRead, &::demo::pyro1::Views::BoardRead_out>,
+		Control::Step<::demo::Calc::Latch, &::demo::pyro1::Views::Latch_in, &::demo::pyro1::Views::Latch_out>,
+		Control::Step<Control::Override, &::demo::pyro1::Views::Latch_override>,
+		Control::Step<::demo::Calc::BoardWrite, &::demo::pyro1::Views::BoardWrite_in>
+	>;
 
-	// … Receive
-	template <Control::Transport T_transport, typename T_links>
-	static void Run(T_transport& transport, [[maybe_unused]] T_links& links, ::demo::pyro1::Inbox& inbox, const ::demo::pyro1::Views& views, ::demo::pyro1::Memory& memory, const uint64_t count, const Control::nano_t now)
-	{
-		Control::cycle_t cycle = { now, PERIOD };
-		::demo::pyro1::Takefc1_fc_to_pyro(inbox, views, now);
-		::demo::pyro1::seq::Run(views.seq_in, views.seq_out, now);
-		::demo::pyro1::Overrideseq(views.seq_override);
-		::demo::pyro1::RunBoardRead(views, memory, cycle);
-		::demo::pyro1::RunLatch(views, memory, cycle);
-		::demo::pyro1::OverrideLatch(views.Latch_override);
-		::demo::pyro1::RunBoardWrite(views, memory, cycle);
-		::demo::pyro1::Sendpyro_to_fc(transport, ::demo::Service::pyro1_to_fc1, count, now, views);
-		::demo::pyro1::Sendpyro_telemetry(transport, ::demo::Service::telem_general, count, now, views);
-	}
+	using run_t = Control::Steps<
+		Control::Step<Control::Take<::demo::Message::fc_to_pyro>, &::demo::pyro1::Views::fc1_fc_to_pyro_out, &::demo::pyro1::Inbox::fc1_fc_to_pyro>,
+		Control::Step<Control::Machine<::demo::pyro1::seq>, &::demo::pyro1::Views::seq_in, &::demo::pyro1::Views::seq_out>,
+		Control::Step<Control::Override, &::demo::pyro1::Views::seq_override>,
+		Control::Step<::demo::Calc::BoardRead, &::demo::pyro1::Views::BoardRead_out>,
+		Control::Step<::demo::Calc::Latch, &::demo::pyro1::Views::Latch_in, &::demo::pyro1::Views::Latch_out>,
+		Control::Step<Control::Override, &::demo::pyro1::Views::Latch_override>,
+		Control::Step<::demo::Calc::BoardWrite, &::demo::pyro1::Views::BoardWrite_in>,
+		Control::Step<Control::Send<::demo::pyro1::pyro_to_fc>, &::demo::pyro1::Views::pyro_to_fc_in, Control::FRAME<::demo::Service::pyro1_to_fc1>>,
+		Control::Step<Control::Send<::demo::pyro1::pyro_telemetry>, &::demo::pyro1::Views::pyro_telemetry_in, Control::FRAME<::demo::Service::telem_general>>
+	>;
+
+	// … receive_t, a handler per service pyro1 listens on
 };
 ```
 
-## Taking a share: `pyro1/Messages.h`
+## Taking a share: `pyro1/Messages.h`, `src_demo/runtime/Message.h`
 
-A frame that comes is held in the `Inbox` until the step taking it copies it into pyro1's fields:
+A frame that comes is held in the `Inbox` until the step taking it, `Control::Take<fc_to_pyro>`, copies it into pyro1's fields:
 
 ```cpp
 struct Inbox
 {
 	Control::held_t<::demo::Message::fc_to_pyro::Payload> fc1_fc_to_pyro;
 };
+```
 
-inline void Unpackfc_to_pyro(const uint8_t* const frame, Control::held_t<::demo::Message::fc_to_pyro::Payload>& held)
+```cpp
+struct Take
 {
-	Control::Get(&frame[52], held.payload.flight.current_state);
-	Control::Hold(frame, held);
-}
+	// … Receipt, the receipt the receiver's view ends with
 
-inline void Takefc1_fc_to_pyro(Inbox& inbox, const Views& views, const Control::nano_t now)
-{
-	if (Control::Take(inbox.fc1_fc_to_pyro))
+	static void Run(const typename T_message::Outputs& out, held_t<typename T_message::Payload>& held, const cycle_t& cycle)
 	{
-		Control::Copy(views.fc1_fc_to_pyro_out.flight.current_state, inbox.fc1_fc_to_pyro.payload.flight.current_state);
-		Control::Taken(inbox.fc1_fc_to_pyro, views.fc1_fc_to_pyro_out.Receipt, now);
+		const receipt_t receipt = Receipt(out);
+		if (Claim(held))
+		{
+			T_message::take_t::Take(out, held.payload);
+			Taken(held, receipt, cycle.now);
+		}
+		Expect(receipt, cycle.now, T_message::PERIOD);
 	}
-	Control::Expect(views.fc1_fc_to_pyro_out.Receipt, now, ::demo::Message::fc_to_pyro::PERIOD);
-}
+
+	// … Run on a triple buffer, for a share with a task
+};
+```
+
+## A step: `src_demo/runtime/Dispatch.h`
+
+This part is hand-written, not generated. A step calls its calc on the views its ends name, and a list of steps runs each in order, every call direct:
+
+```cpp
+template <class T_calc, auto... ENDS>
+struct Step
+{
+	template <typename T_context>
+	static void Init([[maybe_unused]] const T_context& context)
+	{
+		T_calc::Init(Resolve<ENDS>(context)...);
+	}
+
+	template <typename T_context>
+	static void Run(const T_context& context)
+	{
+		T_calc::Run(Resolve<ENDS>(context)..., context.cycle);
+	}
+};
+
+template <class... T_steps>
+struct Steps
+{
+	template <typename T_context>
+	static void Init([[maybe_unused]] const T_context& context)
+	{
+		(T_steps::Init(context), ...);
+	}
+
+	template <typename T_context>
+	static void Run([[maybe_unused]] const T_context& context)
+	{
+		(T_steps::Run(context), ...);
+	}
+};
 ```
 
 ## Where they run: `src_demo/runtime/Node.h`
 
-This part is hand-written, not generated. `Control::Node<demo::pyro1::Node, …>` binds the views as the program compiles, calls `Init` once, then calls `Run` every cycle:
+This part is hand-written too. `Control::Node<demo::pyro1::Node, …>` binds the views as the program compiles, starts `init_t` once, then runs `run_t` every cycle:
 
 ```cpp
 explicit Node(T_transport& transport, T_links& links = NO_LINKS) :
@@ -346,17 +351,17 @@ explicit Node(T_transport& transport, T_links& links = NO_LINKS) :
 {
 	state = {};
 	inputs = {};
-	T_node::Init(views, memory);
+	Dispatch<T_node>::Init(views, memory);
 }
 
 void Cycle(const nano_t now)
 {
-	// … cycle figures, then each waiting frame through T_node::Receive
-	T_node::Run(transport, links, inbox, views, memory, cycle, now);
+	// … cycle figures, then each waiting frame through Dispatch<T_node>::Receive
+	Dispatch<T_node>::Run(transport, links, inbox, views, memory, cycle, now);
 	cycle++;
 }
 
 static inline constinit state_t state{};
 static inline constinit inputs_t inputs{};
-static inline constinit const views_t views{ state, inputs };
+static inline constinit const Bound<views_t> views{ state, inputs };
 ```

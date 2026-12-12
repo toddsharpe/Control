@@ -105,14 +105,14 @@ vehicle; a language only spells it. Each stage is a folder of [tools/ctrlgen](..
 | Analysis | `Analysis/` | the model, in stages a file each: `Analyzer.Declarations.cs` the services, constants, types and enums; `.Nodes.cs` the nodes, the physical nodes the manifest lists and what each listens on; `.Calcs.cs`, `.Machines.cs`, `.Commands.cs` and `.Messages.cs` each node's parts and what travels between them; `.Names.cs` what spans the whole model; `.Views.cs` the views each node binds. `Analyzer.cs` runs them in order and holds what they share, and `Evaluator.cs` evaluates each expression exactly |
 | Model | `Model/` | what the vehicle is, which every language reads (`Model.cs`), its types and values (`Types.cs`) and each frame's schema, MD5 and stream (`Frame.cs`) |
 | Outputs | `Outputs/` | what every language shares: `model.json` (`ModelJson.cs`), a diagram per machine (`Graph.cs`), the link budget (`Budget.cs`), and which round trips there are, with the values each packs (`RoundTrips.cs`) |
-| Languages | `Languages/` | a folder per language, `Cpp/` the one yet, C++20: `Emitter.*.cs` writes each header straight from the model as declarations already spelled, each in a scope (`Scope.cs`), the namespace or type it is written in, which decides what no header then chooses line by line: a generated name is bare only at the namespace scope of its own namespace and in full inside every type, where a member could hide it (`Speller.cs`), what a type declares is a static member, and a parameter is marked unused exactly when its body never names it. `Header.cs` keeps the includes a header's spelling has needed, and `Code.cs` lays the declarations out as C++ |
+| Languages | `Languages/` | a folder per language, `Cpp/` the one yet, C++20: `Emitter.*.cs` writes each header straight from the model as declarations already spelled, each in a scope (`Scope.cs`), the namespace or type it is written in, which decides what no header then chooses line by line: a generated name is bare only at the namespace scope of its own namespace and in full inside every type, where a member could hide it (`Speller.cs`), and what a type declares is a static member. It writes data alone, types, constants and lists of them, and no function but a calc's declarations ([Data, not code](#data-not-code)). `Header.cs` keeps the includes a header's spelling has needed, and `Code.cs` lays the declarations out as C++ |
 
 **A language decides nothing.** It is an `ILanguage` (`Languages/Language.cs`): its name, which `--lang` takes, the
 words it keeps, the files a whole vehicle generates and the files a render of one file writes. What it spells, the
 model has already settled, so a second language says the same thing as the first:
 - **Each frame:** its schema, hash and size, each device's offset and the parts a view reaches it by
   (`MessageDefinition.Parts`), and each sender's divider, slot and service.
-- **Each node's views** (`Node.Views`): everything generated reaches a node's fields through one, and the model
+- **Each node's views** (`Node.Views`): everything reaches a node's fields through one, and the model
   binds each, slot by slot, to the field, member, element or constant it is wired to, so no language works a wire
   out for itself.
 - **Each node's handlers** (`Node.Handlers`): per service it listens on, whether its commands come there, and
@@ -204,26 +204,49 @@ Everything [Model.md](Model.md) says a model must be, and these across the whole
 - **State machines:** every rule in [StateMachines.md](StateMachines.md).
 - **Forwarding:** fields forwarded between nodes settle; ones that forward each other in a loop are refused.
 
+## Data, not code
+
+ctrlgen writes what the vehicle is and never how it runs: every generated header holds only types, constants and
+lists of them, and the only functions it declares are a calc's `Init` and `Run`, which the calc's sources define.
+The templates of [src_demo/runtime](../src_demo/runtime) turn each list into the code a hand would have written, as
+the program compiles ([Runtime.md](Runtime.md#generated-data)):
+
+| Generated | Says | The runtime's |
+|---|---|---|
+| `Views::wires_t` | the field, constant or table each reference of a node's views is bound to | `Control::Bound`, in `Place.h` |
+| `Node::init_t`, `Node::run_t` | each step of a node's dispatch: its calc and the views, memory, held frame, service or triple buffer it runs on | `Control::Steps`, in `Dispatch.h` |
+| `Node::receive_t` | per service, the commands a node takes, the messages it holds and those it leaves | `Control::Handlers`, in `Receive.h` |
+| a message's `send_t`, `take_t`, `gates_t` | where each part starts in the frame and is in the payload, and which fields gate it | `Control::Send` and `Control::Take`, in `Message.h` |
+| a machine's `triggers_t`, `states_t` | its triggers' comparisons, and each state's phase, moves and events | `Control::Machine`, in `Machine.h` |
+| a struct's or payload's `members_t` | its members in a frame's order | `Control::Put`, `Get`, `Same` and `Print` |
+| `RoundTrips` | each message and receiver, and each command, to check, and the values each packs | `Control::Trips`, in `Trip.h` |
+
+Each list names fields by pointers to members and types by name, so the compiler checks every one: a step whose
+views are not its calc's, a part that is not its view's type or a command whose value is not its field's does not
+compile. A machine, a message sent and a message taken are each a calc of the runtime's, so a dispatch is one
+list of one kind of step.
+
 ## What it writes, per physical node
 
 | File | Holds |
 |---|---|
-| `State.h` | `State`, what the node's calc instances write, and `Inputs`, what generated code writes, and a tag per field |
+| `State.h` | `State`, what the node's calc instances write, and `Inputs`, what everything else writes for it, and a tag per field: its type, its name and `place_t`, where it is in its record |
 | `Fields.h` | `STATE_FIELDS` and `INPUT_FIELDS`, a table of each record's fields by name, type and offset, of `sim/Field.h`'s rows, which only a simulation and the tests walk, so no node's own code includes it |
 | `Specs.h` | the node's index, header name, `LISTENS` and `SENDS`, the services it puts a frame on, a spec per telemetry and share it sends, deriving from the file's own header and adding its name, `DIVIDER`, `SLOT` (its phase in cycles) and `SPEC`, a spec per share it publishes for its tasks, adding its name, `DIVIDER` and `SLOT`, a tag per command, deriving from its commands block's and adding its service and the node's name |
-| `Messages.h` | a `static_assert` per type it packs; `Inbox`, a `Control::held_t` per message it takes from each sender, its newest valid frame held until the step taking it; `Pack<Message>` per message it sends, from the message's `Inputs`, and `Send<Message>`, its step, which sends it on the service the step's route names in its slot while its gates hold, reading both through the message's view in `Views`; `Unpack<Message>` per message it takes, into the frame it holds; `Take<sender>_<Message>` per message it takes from each sender, its step, which copies the newest frame held into the message's `Outputs`, counts it in and clears the receipt's `connected` when one was due and did not come; `Receive_<Service>` per service the node listens on, which holds the messages and takes the commands that come to it there,; `Receive`, which hands a frame to the handler of the service it came in on, counting what nothing in the model sends through `Receiver_out`; and `ReceiveCommand`, which takes a command through the block's `Outputs` and counts it in, valid or not |
-| `Machines.h` | a struct per machine, as a calc's header is: its `Inputs`, what its triggers compare, its `Outputs`, its state, pending command, tick, entry time, phase, block flags and outputs by its own names, and `Run` on them |
-| `Calcs.h` | `Memory`, what each of its calc instances keeps; `Receiver`, whose `Outputs` hold `rx.rejected`; `Views`, through which everything generated reaches the node's fields: each instance's and machine's `Inputs` and `Outputs`, the `Inputs` of each message it sends or publishes and the `Outputs` of each it takes from each sender, frame or triple buffer, named `<Name>_in` and `<sender>_<Name>_out` as an instance's are, its commands' `Outputs`, `<Commands>_out`, `Receiver_out`, and `Cycle_out`, a `Control::cycle_view_t` the runtime writes the node's cycle figures through, which its `constexpr` constructor binds once to the fields the instance is wired to, as the program compiles for a node, whose fields are static, and as a task starts, a list input's to a table of their addresses; and `Run<Instance>` per instance, which calls the calc's `Run` with its views, its memory and its params as the template argument, and `Init<Instance>` likewise |
-| `Node.h` | when it runs tasks, `Take<Task>_<Share>` per share it takes from one, which copies the newest slot through the share's `Outputs`, counts it in and clears the receipt's `connected` when one was due and did not come, and `Publish<Share>` per share it gives one, which fills its buffer through the share's `Inputs` on its cycles, stamps it and publishes it; and `Node`, which `Control::Node` runs: its types, period, `ISOLATED`, `HAS_TASKS`, `Init`, which starts each instance in the node's order, `Receive`, and `Run`, which runs its dispatch, each machine, calc instance and message step in the order it lists them |
+| `Messages.h` | a `static_assert` per type it packs, and `Inbox`, a `Control::held_t` per message it takes from each sender, its newest valid frame held until the step taking it |
+| `Machines.h` | a struct per machine: its `Inputs`, what its triggers compare, and its `Outputs`, its state, the state it left, its pending command, tick, entry time, phase, block flags and outputs, each a view by place; `OUTPUTS`, its outputs' names, which a trace prints; `triggers_t`, the command each trigger raises and its comparisons; and `states_t`, each state's phase, the state each command moves it to and what each tick of it sets and raises |
+| `Calcs.h` | `Memory`, what each of its calc instances keeps; `Receiver`, whose `Outputs` hold `rx.rejected`; `Overrides`, a view per step writing a field the operator may override; `Views`, through which everything reaches the node's fields: each instance's and machine's `Inputs` and `Outputs`, the `Inputs` of each message it sends or publishes and the `Outputs` of each it takes from each sender, frame or triple buffer, named `<Name>_in` and `<sender>_<Name>_out` as an instance's are, each overridden step's `<Name>_override`, its commands' `Outputs`, `<Commands>_out`, `Receiver_out`, and `Cycle_out`, a `Control::cycle_view_t` the runtime writes the node's cycle figures through; and its `wires_t`, a wire per reference in the order the views declare them, the place of a field in `State` or `Inputs`, a constant the views hold or a list input's table of its fields' addresses, by which `Control::Bound<Views>` binds each once, as the program compiles for a node, whose fields are static, and as a task starts |
+| `Node.h` | `Node`, which `Control::Node` runs: its types, period, `ISOLATED`, `HAS_TASKS`, `init_t`, a step per calc instance to start, in the node's order, `run_t`, its dispatch, a step per machine, calc instance and message in the order it lists them, each its calc and what it runs on, a calc instance's with its params, a gated one's in `Control::Gated` with its machine's view and its flag's place, a message's ending in the frame it holds, the service it goes on or a task's triple buffer, and `receive_t`, a handler per service it listens on: where each command's value goes, the messages it holds and those it leaves |
 | `Program.h` | `Program::node_t`, the node, which the node's own exe names as its program so it knows which node it is when it builds; `links_t`, its `Links` on the platform's triple buffer or `Control::NoLinks`; and `tasks_t`, a `Control::TaskList` of its tasks |
-| `Links.h` | when it runs tasks, `Links`, a template over the platform's triple buffer holding one per share between it and its tasks, each a `Control::stamped_t` of the share's `Payload` and when it was published |
+| `Links.h` | when it runs tasks, `Links`, a template over the platform's triple buffer, `Control::Links` of each share between it and its tasks, each buffer a `Control::stamped_t` of the share's `Payload` and when it was published |
 
 And per task beside a physical node, in `<node>/<Task>/` and the namespace `<Namespace>::<Node>::<Task>`, as
 `demo/fc1/fc_ctrl/`: its own `State.h`, `Fields.h`, `Machines.h` and `Calcs.h`, as a node's, `Specs.h`, a spec per share it
-publishes for its node, with its `DIVIDER` and `SLOT`, and `Task.h`, a `Take` and a `Publish` per share as a node's,
-and `Task`, which `Control::Task` runs: its types, period and rate, `Init` and `Run`.
+publishes for its node, with its `DIVIDER` and `SLOT`, and `Task.h`, `Task`, which `Control::Task` runs: its types,
+period and rate, `init_t` and `run_t`, each share's step ending in its triple buffer, `Control::LINK<Share>`.
 
-And per model, `Types.h`, in the namespace `<Namespace>`: the model's own enums.
+And per model, `Types.h`, in the namespace `<Namespace>`: the model's own enums, each with its members' names in a
+`Control::Enum`, and its structs, each with `members_t`, its members in a frame's order.
 
 And per node and task, `<Node>/Types.h`, in the namespace `<Namespace>::<Node>`: the enums it declares, its
 machines' among them, which every physical node of it, or every one it runs beside, shares.
@@ -247,25 +270,29 @@ they define the templates. It is the whole model's, so a render of the calc alon
 And per telemetry and share, `message/<Name>.h`, in the namespace `<Namespace>::Message`, from its file alone:
 - `NAME`, `SCHEMA_TEXT`, `SCHEMA` (the DEFLATE'd stream), `HASH`, `FRAGMENTS`, `SIZE`, `PERIOD` and `PHASE`, the
   same whichever node sends it.
-- `Payload`, a struct of its fields, each at its default and nested by its dotted name, with an `Each` that hands
-  them out in the frame's order, so `Control::Put` and `Control::Get` pack and read a frame's payload through it.
+- `Payload`, a struct of its fields, each at its default and nested by its dotted name, with `members_t`, where
+  each is in the frame's order, so `Control::Put` and `Control::Get` pack and read a frame's payload through it.
   A `static_assert` checks the runtime packs it in the bytes ctrlgen counted.
-- `Inputs`, a view of what a sender packs, its gates among them, and `Outputs`, a view of what a receiver unpacks
-  and the `Receipt` counting it in, each a reference by the message's own names, which each node's `Views` binds
-  once to its fields. A struct holding fields beside its members is reached a member at a time, since no
-  reference holds both. So no device may start with `Receipt`, nor a message be named `Inputs` or `Outputs`.
+- `Inputs`, a view of what a sender packs, its gates after them, and `Outputs`, a view of what a receiver unpacks
+  and then the receipt counting it in, each a reference per part by place, which each node's `Views` binds once to
+  its fields. A struct holding fields beside its members is reached a member at a time, since no reference holds
+  both.
+- `send_t`, a `Control::Part` per part of the sender's view, where it starts in the frame and where it is in the
+  payload, a bool a `Control::Bit` among the frame's bools; `take_t`, the same for a receiver's; and `gates_t`,
+  where the sender's view holds each gate.
 - A share between a node and its task goes in no frame, and its triple buffer holds its `Payload` and when it was
   published, which its reader's `Outputs` receipt counts in; its header is
   the same, since its file alone cannot say where it goes.
 
 And per commands block, `command/<Name>.h`, in the namespace `<Namespace>::Command::<Name>`: a tag per command,
-its `type`, `NAME` and `HASH`.
+its `type`, `NAME` and `HASH`, and `Outputs`, a view of each command's field and then the two counts of commands taken, valid and
+not.
 
 And per model: `Services.h` (an index per service and the `SERVICES` table, which says which are shared memory and how long each one's longest frame is), `Model.h` (every node, `NODE_COUNT` and `NODE_NAMES`), `RoundTrip.h`, `model.json`, and a `.dot`
 per machine (with a `.pdf` beside it when Graphviz is installed).
 
-`RoundTrip.h` holds a check per message and receiver and per command. Each packs values unlike every default,
-receives them and compares them bit for bit. The tests run every one, so each message is exercised by
+`RoundTrip.h` lists a check per message and receiver and per command, which `Control::Trips` runs. Each packs
+values unlike every default, receives them and compares them bit for bit. The tests run every one, so each message is exercised by
 construction.
 
 ## Tests

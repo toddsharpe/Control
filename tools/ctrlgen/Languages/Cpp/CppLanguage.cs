@@ -116,12 +116,6 @@ internal sealed partial class Emitter
 
 	//--- What the generated code names in more than one header ---
 
-	//A field as code reaches it from a node's own fields and its inputs, each by the name the code has it under: a parameter, or a local, which is state or in unless the code says another.
-	private static string Access(Field field, string state = "state", string inputs = "in") => $"{(field.InInputs ? inputs : state)}.{field.Name}";
-
-	//What a wire reaches: a field, a member of it, or one element of either.
-	private static string Wired(Wire wire, string state = "state", string inputs = "in") => Access(wire.Field, state, inputs) + (wire.Member == null ? "" : "." + wire.Member) + string.Concat(wire.Indices.Select(i => $"[{i}]"));
-
 	//When a message goes, as its spec's sentence ends: its phase, and the gates it goes only while.
 	private static string Schedule(long phase, IReadOnlyList<string> gates, string whose = "")
 	{

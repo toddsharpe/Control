@@ -126,21 +126,21 @@ void TaskTests()
 	/*
 	 * Step 5: Copy an array through a triple buffer element by element, keep each copy as it was when nothing newer came, and publish only on a share's cycles: doubler_to_beta on every fourth of doubler's.
 	 */
-	Control::stamped_t<check::Message::beta_to_doubler::Payload>& slot = links.beta_to_doubler.Back();
+	Control::stamped_t<check::Message::beta_to_doubler::Payload>& slot = links.Get<check::Message::beta_to_doubler>().Back();
 	slot = {};
 	slot.payload.alpha1.ramp[2] = 77;
-	links.beta_to_doubler.Publish();
+	links.Get<check::Message::beta_to_doubler>().Publish();
 	doubler.Cycle(Control::SECOND + 5 * Control::MILLISECOND);
 	AssertEqual(doubler.Inputs().alpha1.ramp[2], 77);
 	AssertEqual(doubler.Inputs().total, 0u);
-	Assert(!links.doubler_to_beta.Take());
+	Assert(!links.Get<check::Message::doubler_to_beta>().Take());
 	doubler.Cycle(Control::SECOND + 10 * Control::MILLISECOND);
 	doubler.Cycle(Control::SECOND + 15 * Control::MILLISECOND);
-	Assert(!links.doubler_to_beta.Take());
+	Assert(!links.Get<check::Message::doubler_to_beta>().Take());
 	doubler.Cycle(Control::SECOND + 20 * Control::MILLISECOND);
 	AssertEqual(doubler.Inputs().alpha1.ramp[2], 77);
-	Assert(links.doubler_to_beta.Take());
-	AssertEqual(links.doubler_to_beta.Front().payload.doubled, 0u);
+	Assert(links.Get<check::Message::doubler_to_beta>().Take());
+	AssertEqual(links.Get<check::Message::doubler_to_beta>().Front().payload.doubled, 0u);
 
 	/*
 	 * Step 6: Keep a share connected while its period has not passed since the last slot taken, and drop it on the cycle one was due and none came: beta_to_doubler, last taken at 1005 ms, due again by 1025 ms.

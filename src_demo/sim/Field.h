@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/Enum.h"
 #include <cstddef>
 #include <cstdint>
 

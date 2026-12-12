@@ -1,9 +1,10 @@
 # State machines
 
-A machine is declared in YAML and generated as a struct named for it, `seq`, as a calc is: `Inputs`, a view of the
-fields its triggers compare, `Outputs`, a view of its state, the state it left, its pending command, its tick, when
-its state began, its phase, each block's flag and each output, by its own names, and `Run`, one cycle on them, with
-the same parts and the same cycle as Orion's `StateMachine` block
+A machine is declared in YAML and generated as a struct named for it, `seq`: `Inputs`, a view of the fields its
+triggers compare, `Outputs`, a view of its state, the state it left, its pending command, its tick, when its state
+began, its phase, each block's flag and each output, and its triggers and states as data, `triggers_t` and
+`states_t`. `Control::Machine<seq>` ([Machine.h](../src_demo/runtime/Machine.h)) is the calc stepping it one cycle
+on them, with the same parts and the same cycle as Orion's `StateMachine` block
 ([Orion/Demo/Lib/StateMachine.src](https://github.com/toddsharpe/Orion)). The node's `Views` binds them once as
 `seq_in` and `seq_out`.
 

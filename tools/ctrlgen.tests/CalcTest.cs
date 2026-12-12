@@ -75,7 +75,7 @@ public class CalcTest
 		CollectionAssert.AreEqual(new[] { "a1", "b1" }, calc.Uses.Select(i => i.Node.Name).ToArray());
 		Assert.AreSame(calc.Uses[1], result.Model.Find("b1").Find("Level").Step);
 		Assert.AreEqual(1, result.Files.Keys.Count(i => i.StartsWith("t/calc/C")));
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "::t::Calc::C::Run(views.C_in, views.C_out, memory.C, cycle);");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "Control::Step<::t::Calc::C, &::t::b1::Views::C_in, &::t::b1::Views::C_out, &::t::b1::Memory::C>");
 	}
 
 	[TestMethod]
@@ -120,11 +120,11 @@ public class CalcTest
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "::t::Calc::Pid::State Pitch = {};\n\t\t::t::Calc::Pid::State Yaw = {};");
 		StringAssert.Contains(calcs, "::t::Calc::Pid::Inputs Yaw_in;\n\t\t::t::Calc::Pid::Outputs Yaw_out;");
-		StringAssert.Contains(calcs, "Yaw_in{ state.Target[1], state.Angle[1] },\n\t\t\tYaw_out{ state.Out.Yaw_ctrl },");
-		StringAssert.Contains(calcs, "inline void RunYaw(const Views& views, Memory& memory, const Control::cycle_t& cycle)");
-		StringAssert.Contains(calcs, "::t::Calc::Pid::Run<::t::Calc::Pid::Params{ 2.0f }>(views.Yaw_in, views.Yaw_out, memory.Yaw, cycle);");
+		StringAssert.Contains(calcs, "Control::At<&::t::a1::State::Target, 1>,\n\t\t\tControl::At<&::t::a1::State::Angle, 1>,\n\t\t\tControl::At<&::t::a1::State::Out, &::t::a1::State::Out_t::Yaw_ctrl>,");
 		StringAssert.Contains(result.Files["t/calc/Pid.h"], "const float& Setpoint;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunPitch(views, memory, cycle);\n\t\t\t::t::a1::OverridePitch(views.Pitch_override);\n\t\t\t::t::a1::RunYaw(views, memory, cycle);");
+		const string pitch = "Control::Step<Control::With<::t::Calc::Pid, ::t::Calc::Pid::Params{ 1.5f }>, &::t::a1::Views::Pitch_in, &::t::a1::Views::Pitch_out, &::t::a1::Memory::Pitch>";
+		const string yaw_step = "Control::Step<Control::With<::t::Calc::Pid, ::t::Calc::Pid::Params{ 2.0f }>, &::t::a1::Views::Yaw_in, &::t::a1::Views::Yaw_out, &::t::a1::Memory::Yaw>";
+		StringAssert.Contains(result.Files["t/a1/Node.h"], $"{pitch},\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::Pitch_override>,\n\t\t\t{yaw_step},");
 	}
 
 	[TestMethod]
@@ -144,10 +144,11 @@ public class CalcTest
 		Assert.AreEqual(2, instances.Split("::Run<").Length - 1);
 		Assert.AreEqual(2, instances.Split("::Init<").Length - 1);
 
-		string calcs = result.Files["t/a1/Calcs.h"];
-		StringAssert.Contains(calcs, "inline void InitRoll(const Views& views, Memory& memory)");
-		StringAssert.Contains(calcs, "::t::Calc::Pid::Init<::t::Calc::Pid::Params{ 2.0f }>(views.Roll_in, views.Roll_out, memory.Roll);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::InitPitch(views, memory);\n\t\t\t::t::a1::OverridePitch(views.Pitch_override);\n\t\t\t::t::a1::InitYaw(views, memory);\n\t\t\t::t::a1::OverrideYaw(views.Yaw_override);\n\t\t\t::t::a1::InitRoll(views, memory);");
+		//The node's init and its run name the same step, so an instance starts with the params it runs with.
+		string node = result.Files["t/a1/Node.h"];
+		const string roll_step = "Control::Step<Control::With<::t::Calc::Pid, ::t::Calc::Pid::Params{ 2.0f }>, &::t::a1::Views::Roll_in, &::t::a1::Views::Roll_out, &::t::a1::Memory::Roll>";
+		Assert.AreEqual(2, node.Split(roll_step).Length - 1);
+		StringAssert.Contains(node[node.IndexOf("using init_t")..node.IndexOf("using run_t")], $"&::t::a1::Memory::Pitch>,\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::Pitch_override>,\n\t\t\tControl::Step<Control::With<::t::Calc::Pid, ::t::Calc::Pid::Params{{ 2.0f }}>, &::t::a1::Views::Yaw_in, &::t::a1::Views::Yaw_out, &::t::a1::Memory::Yaw>,\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::Yaw_override>,\n\t\t\t{roll_step},");
 
 		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
 		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");
@@ -158,8 +159,8 @@ public class CalcTest
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model());
 		StringAssert.Contains(result.Files["t/calc/A.h"], "\t\tstatic void Init(const Outputs& out);");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "::t::Calc::A::Init(views.A_out);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::InitA(views, memory);");
+		string node = result.Files["t/a1/Node.h"];
+		StringAssert.Contains(node[node.IndexOf("using init_t")..node.IndexOf("using run_t")], "Control::Step<::t::Calc::A, &::t::a1::Views::A_out>");
 		Harness.Fails("'init' is not one of a calc's properties: name, params, inputs, outputs, state, imports", Harness.Model(("A_calc.yaml", "name: A\ninit: true\noutputs: [{ name: Count, type: u8 }]\n")));
 	}
 
@@ -175,7 +176,7 @@ public class CalcTest
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "bound once rather than each cycle, and the constants an input bound to a value reads.");
 		StringAssert.Contains(calcs, "static constexpr float value_Pitch_Setpoint = 3.0f;\n\t\tstatic constexpr float value_Yaw_Setpoint = 2.0f;");
-		StringAssert.Contains(calcs, "Pitch_in{ value_Pitch_Setpoint, state.Angle[0] },");
+		StringAssert.Contains(calcs, "Control::Fixed<&::t::a1::Views::value_Pitch_Setpoint>,\n\t\t\tControl::At<&::t::a1::State::Angle, 0>,");
 
 		Harness.Fails("input 'Setpoint': 'true' is not a finite f32", Bound("true"));
 		Harness.Fails("calc 'Pitch' reads 'Count' as a f32, but a1's is a u8", Bound("Count"));
@@ -186,7 +187,7 @@ public class CalcTest
 		const string reader = "inputs:\n  - { name: Level, type: Band }\n  - { name: Gains, type: \"f32[2]\" }\noutputs: [{ name: X, type: f32 }]\n";
 		string w = Harness.Clean(Harness.Lone(reader, bind: "Level: High\nGains: [1, 2.5]\nX: X\n").Append(("Band_enum.yaml", "name: Band\nmembers: [Low, High]\n")).ToArray()).Files["t/a1/Calcs.h"];
 		StringAssert.Contains(w, "static constexpr ::t::Band value_W_Level = ::t::Band::High;\n\t\tstatic constexpr float value_W_Gains[2] = { 1.0f, 2.5f };");
-		StringAssert.Contains(w, "W_in{ value_W_Level, value_W_Gains },");
+		StringAssert.Contains(w, "Control::Fixed<&::t::a1::Views::value_W_Level>,\n\t\t\tControl::Fixed<&::t::a1::Views::value_W_Gains>,");
 	}
 
 	[TestMethod]

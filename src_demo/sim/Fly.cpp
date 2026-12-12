@@ -1,5 +1,6 @@
 #include "sim/Fly.h"
 #include "runtime/Command.h"
+#include "runtime/Enum.h"
 #include "runtime/Node.h"
 #include "runtime/Task.h"
 #include "demo/Model.h"
@@ -128,11 +129,11 @@ void demo::Fly(const Control::nano_t duration)
 		const auto& nav = fc_gnc1.State().nav;
 		printf("%6.1f s  pad %-9s fc %-8s m1 %-6s m2 %-6s pyro %-6s  alt %6.1f m  pitch %5.2f/%4.1f  yaw %5.2f  gimbal %5.2f %5.2f\n",
 			static_cast<double>(now) / Control::SECOND,
-			pad::to_str(pad),
-			fc::to_str(flight),
-			motor::to_str(drive1),
-			motor::to_str(drive2),
-			pyro::to_str(seq),
+			Control::to_str(pad),
+			Control::to_str(flight),
+			Control::to_str(drive1),
+			Control::to_str(drive2),
+			Control::to_str(seq),
 			static_cast<double>(fc_gnc1.Inputs().nav.altitude),
 			static_cast<double>(nav.angle.pitch),
 			static_cast<double>(fc_gnc1.State().gnc.target.pitch),

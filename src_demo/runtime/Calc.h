@@ -2,13 +2,14 @@
 
 #include "runtime/Time.h"
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <span>
 
 namespace Control
 {
 	/**
-	 * The cycle a calc runs in: its time and the period of the node running it.
+	 * The cycle a calc runs in: its time, the period of the node running it and its count.
 	 */
 	struct cycle_t
 	{
@@ -21,6 +22,11 @@ namespace Control
 		 * The time between the node's cycles.
 		 */
 		nano_t period;
+
+		/**
+		 * How many cycles the node ran before this one, which says what is due on it.
+		 */
+		uint64_t count = 0;
 
 		/**
 		 * Gives the period in seconds, which a calc integrating over a cycle steps by.

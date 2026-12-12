@@ -4,7 +4,7 @@ using Ctrlgen.Cpp;
 
 namespace Ctrlgen.Tests;
 
-//Where C++ is written decides how it is written, so no header chooses line by line: a generated name is bare only at the namespace scope of its own namespace, what is declared in a type is a static member, a parameter is unused exactly when its body never reads it, and a switch's arm breaks unless it leaves the function.
+//Where C++ is written decides how it is written, so no header chooses line by line: a generated name is bare only at the namespace scope of its own namespace, and what is declared in a type is a static member.
 [TestClass]
 public class ScopeTest
 {
@@ -68,86 +68,14 @@ public class ScopeTest
 	public void WhatATypeDeclaresIsAStaticMemberAndWhatANamespaceDeclaresIsInline()
 	{
 		Scope ns = Fc1Scope();
-		Stmt[] nothing = Array.Empty<Stmt>();
-		TypeParam[] generic = { new("typename T_links", "T_links", "The links' type.") };
-		Assert.AreEqual("inline void Send()", ns.Function("void", "Send", Array.Empty<Param>(), nothing, "Sends.").Signature);
-		Assert.AreEqual("constexpr void Send()", ns.Function("void", "Send", Array.Empty<Param>(), nothing, "Sends.", constant: true).Signature);
-		Assert.AreEqual("void Send()", ns.Function("void", "Send", Array.Empty<Param>(), nothing, "Sends.", typeParams: generic).Signature);
 		Assert.AreEqual("inline constexpr size_t INDEX = 1", ns.Constant("size_t", "INDEX", "1").Text);
 		Assert.AreEqual("void Run()", ns.Declared("void", "Run", Array.Empty<Param>(), "Runs.").Signature);
 
 		ns.Struct("Node", null, type =>
 		{
-			Assert.AreEqual("static void Send()", type.Function("void", "Send", Array.Empty<Param>(), nothing, "Sends.").Signature);
-			Assert.AreEqual("static constexpr void Send()", type.Function("void", "Send", Array.Empty<Param>(), nothing, "Sends.", constant: true).Signature);
-			Assert.AreEqual("static void Send()", type.Function("void", "Send", Array.Empty<Param>(), nothing, "Sends.", typeParams: generic).Signature);
 			Assert.AreEqual("static constexpr size_t INDEX = 1", type.Constant("size_t", "INDEX", "1").Text);
 			Assert.AreEqual("static void Run()", type.Declared("void", "Run", Array.Empty<Param>(), "Runs.").Signature);
 		});
-	}
-
-	[TestMethod]
-	public void AParameterIsUnusedExactlyWhenItsBodyNeverReadsIt()
-	{
-		Scope ns = Fc1Scope();
-		Param frame = Param.Of("const uint8_t* const", "frame", "The frame."), now = Param.Of("const Control::nano_t", "now", "When it came.");
-
-		//A message named now is named in the body, and the parameter now is not read: only naming the parameter itself reads it.
-		FunctionDecl leaves = ns.Function("bool", "Leaves", new[] { frame, now }, new Stmt[] { new If($"Control::Matches({frame}, now::SPEC)", new Return("true")), new Line("now::Count++;"), new Return("false") }, "Leaves a frame.");
-		Assert.AreEqual("inline bool Leaves(const uint8_t* const frame, [[maybe_unused]] const Control::nano_t now)", leaves.Signature);
-
-		//What the header gets names each parameter by its name alone.
-		Assert.AreEqual("Control::Matches(frame, now::SPEC)", ((If)leaves.Body[0]).Condition);
-		Assert.AreEqual("return true;", ((Line)((If)leaves.Body[0]).Then[0]).Text);
-
-		//A parameter read anywhere in the body is read: in an arm of a switch under an if, in a label, in a clause, in what is returned.
-		FunctionDecl deep = ns.Function("void", "Takes", new[] { frame, now }, new Stmt[] { new Switch("kind", new[] { new Case("1", new If("due", new Line($"Stamp({now});"))) }, true) }, "Takes a frame.");
-		Assert.AreEqual("inline void Takes([[maybe_unused]] const uint8_t* const frame, const Control::nano_t now)", deep.Signature);
-		Assert.IsFalse(ns.Function("int", "F", new[] { now }, new Stmt[] { new Return($"{now}") }, null).Signature.Contains("maybe_unused"));
-		Assert.IsFalse(ns.Function("int", "F", new[] { now }, new Stmt[] { new Switch(now, Array.Empty<Case>(), true) }, null).Signature.Contains("maybe_unused"));
-		Assert.IsFalse(ns.Function("int", "F", new[] { now }, new Stmt[] { new Switch("kind", new[] { new Case(now) }, true) }, null).Signature.Contains("maybe_unused"));
-
-		//A comment that mentions a parameter's name reads nothing, and neither does a string.
-		Assert.IsTrue(ns.Function("void", "F", new[] { now }, new Stmt[] { new Note("Stamp it with now."), new Line("std::printf(\"now\");") }, null).Signature.Contains("[[maybe_unused]] const Control::nano_t now"));
-
-		//A constructor's parameters are read by its initializers.
-		ConstructorDecl binds = ns.Constructor("Views", new[] { frame, now }, new[] { $"At_in{{ {now}.Count }}" }, "Binds each view.");
-		Assert.AreEqual("constexpr Views([[maybe_unused]] const uint8_t* const frame, const Control::nano_t now)", binds.Head);
-		Assert.AreEqual("At_in{ now.Count }", binds.Initializers.Single());
-	}
-
-	[TestMethod]
-	public void AParametersMarkNeverReachesAHeader()
-	{
-		//Read where no function takes the body, a parameter would be named with nothing knowing it was read, so the header is refused rather than written.
-		Scope ns = Fc1Scope();
-		Param now = Param.Of("const Control::nano_t", "now", "When.");
-		ns.Add(ns.Function("void", "Stamps", new[] { now }, new Stmt[] { new Line($"Stamp({now});") }, "Stamps."));
-		StringAssert.Contains(Printer.Print(ns.Header), "\tinline void Stamps(const Control::nano_t now)\n\t{\n\t\tStamp(now);\n\t}\n");
-
-		ns.Add(new LineDecl($"inline constexpr int COPY = {now}"));
-		Assert.ThrowsException<InvalidOperationException>(() => Printer.Print(ns.Header));
-	}
-
-	[TestMethod]
-	public void ASwitchsArmBreaksUnlessItLeavesTheFunction()
-	{
-		Assert.IsFalse(new Case("1", new Line("count++;"), new Return("count")).Breaks);
-		Assert.IsFalse(new Case("1", new Return()).Breaks);
-		Assert.IsTrue(new Case("1", new If("due", new Return("count"))).Breaks);
-		Assert.IsTrue(new Case("1").Breaks);
-
-		//What leaves is a Return, not a line that happens to be spelled like one.
-		Assert.IsTrue(new Case("1", new Line("return_count++;")).Breaks);
-		Assert.IsTrue(new Case("1", new Line("return count;")).Breaks);
-
-		Scope ns = Fc1Scope();
-		ns.Add(ns.Function("int", "Routes", Array.Empty<Param>(), new Stmt[]
-		{
-			new Switch("service", new[] { new Case("1", new Return("Take()")), new Case("2", new If("due", new Return("0"))) }, true),
-			new Return("-1")
-		}, "Routes a frame."));
-		StringAssert.Contains(Printer.Print(ns.Header), "\t\t\tcase 1:\n\t\t\t\treturn Take();\n\t\t\tcase 2:\n\t\t\t\tif (due)\n\t\t\t\t\treturn 0;\n\t\t\t\tbreak;\n\t\t\tdefault:\n\t\t\t\tbreak;\n\t\t}\n\t\treturn -1;\n");
 	}
 
 	//a takes its commands on a1_to_b1, where it also sends b a share named now, so a's handler for it leaves its own share and takes nothing that needs the time.
@@ -155,34 +83,17 @@ public class ScopeTest
 		Harness.Share("now", "20_000_000", "{ name: Count, type: u8 }"), ("ac_cmd.yaml", "name: ac\nservice: a1_to_b1\ncommands: [{ name: Cmd.Go, type: bool }]\n"));
 
 	[TestMethod]
-	public void AMessageNamedAsAParameterDoesNotReadTheParameter()
-	{
-		string messages = Harness.Clean(SharesAName).Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "Control::Matches(frame, length, now::SPEC)");
-		
-		//Where the parameter is read beside the message of its name, it is not marked.
-		StringAssert.Contains(messages, "Control::WriteHeader(frame, now::SPEC, now, sequence);");
-		StringAssert.Contains(messages, "inline void Packnow(uint8_t (&frame)[now::SIZE], const ::t::Message::now::Inputs& in, const Control::nano_t now, const uint64_t sequence)");
-	}
-
-	[TestMethod]
 	public void AHeaderSpellsANodesNamesByWhereItWritesThem()
 	{
 		GeneratorResult result = Harness.Clean(SharesAName);
 
-		//At the node's namespace scope its own names are bare, and another node's are in full.
-		string messages = result.Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "\t\t\tPacknow(frame, views.now_in, now, cycle / now::DIVIDER);\n");
-		StringAssert.Contains(messages, "\t\t\treturn ReceiveCommand(frame, views);\n");
-		StringAssert.Contains(messages, "\t\t\t\treturn Receive_a1_to_b1(frame, length, inbox, views);\n");
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "if (Control::Matches(frame, length, ::t::a1::now::SPEC))");
-
-		//Inside struct Node, which declares a Receive, a Run and an Init of its own, the node's functions are named in full.
+		//Inside struct Node, which declares an INDEX, a views_t and more of its own, the node's names are in full, as another node's are anywhere.
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "\t\t\treturn ::t::a1::Receive(frame, length, service, inbox, views);\n");
-		StringAssert.Contains(node, "\t\t\t::t::a1::Sendnow(transport, ::t::Service::a1_to_b1, count, now, views);\n");
-		StringAssert.Contains(node, "\t\t\t::t::a1::RunA(views, memory, cycle);\n");
-		foreach (string hidden in new[] { "return Receive(", "\tSendnow(transport", "\tRunA(", "= INDEX;", "= LISTENS;", "= SERVICES;", " Views& views", " Memory& memory" })
+		StringAssert.Contains(node, "static constexpr size_t INDEX = ::t::a1::INDEX;");
+		StringAssert.Contains(node, "Control::Step<Control::Send<::t::a1::now>, &::t::a1::Views::now_in, Control::FRAME<::t::Service::a1_to_b1>>");
+		StringAssert.Contains(node, "Control::Left<::t::a1::now>");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "Control::Held<::t::a1::now, &::t::b1::Inbox::a1_now>");
+		foreach (string hidden in new[] { "= INDEX;", "= LISTENS;", "= SERVICES;", "= Views;", "= Memory;", "&Views::", "<now>", "&NODE_NAME" })
 			Assert.IsFalse(node.Contains(hidden), $"struct Node names '{hidden}' bare");
 
 		//A spec's struct names its node's name and its service in full, and its base, declared outside it, as its namespace scope does.

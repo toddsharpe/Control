@@ -96,14 +96,25 @@ internal sealed partial class Emitter
 			type.Add(type.Constant(h.Size, "SIZE", definition.FrameSize.ToString()));
 			type.Add(type.Constant(h.Nano, "PERIOD", definition.Period.ToString()));
 			type.Add(type.Constant(h.Nano, "PHASE", definition.Phase.ToString()));
-			type.Add(type.Struct("Payload", "The devices the frame carries, each at its default, which Each hands Control::Put and its kin in the frame's order.", record =>
+			string payload = type.Names.Message(definition.Name, "Payload");
+			type.Add(type.Struct("Payload", "The devices the frame carries, each at its default, and where each is, which Control::Put and its kin go by in the frame's order.", record =>
 			{
 				record.Add(record.Record(definition.PayloadSlots()));
 				record.Add(record.Constant(h.Size, "BOOLS", definition.Bools.ToString(), "The bools it carries after every other device, which a frame packs eight to a byte."));
-				record.Add(Speller.Each(definition.Devices.Select(i => i.Name), "payload", "device", "the frame packs them"));
+				record.Add(record.Alias("members_t", Args.Rows(h.Named("Wire", "Devices"), definition.Devices.Select(i => h.Place("At", record.Names.Steps(payload, definition.PayloadSlots(), i.Name, out _).ToArray()))), "Where each device is, in a frame's order."));
 			}));
-			type.Add(type.Struct("Inputs", $"What a sender reads to send {definition.Name}, by its own names: each device{(definition.Gates.Count > 0 ? " and gate" : "")}, a field another writer owns.", view => view.Add(view.View(definition.SendSlots(), false))));
-			type.Add(type.Struct("Outputs", $"What a receiver writes taking {definition.Name}, by its own names: each device and the receipt counting it in, the field a receiver wires it to, which nothing else can write.", view => view.Add(view.View(definition.TakeSlots(), true))));
+			List<Slot> sent = definition.SendSlots();
+			type.Add(type.Alias("Inputs", h.Positional(sent.Select(i => type.Names.Type(i.Type)), false), $"What a sender reads to send {definition.Name}, by place: each part of its devices{(definition.Gates.Count > 0 ? ", then each gate apart from them" : "")}, a field another writer owns."));
+			type.Add(type.Alias("Outputs", h.Positional(definition.TakeSlots().Select(i => type.Names.Type(i.Type)), true), $"What a receiver writes taking {definition.Name}, by place: each part of its devices, then the receipt counting it in, the field a receiver wires it to, which nothing else can write."));
+			string Parts(bool send) => Args.Rows(h.Named("Message", "Parts"), definition.Parts(send).Select(i =>
+			{
+				IEnumerable<string> path = type.Names.Steps(payload, definition.PayloadSlots(), i.Name, out _);
+				return i.Bit < 0 ? h.Message("Part", path.Prepend(i.Offset.ToString()).ToArray()) : h.Message("Bit", path.Prepend(i.Bit.ToString()).Prepend(i.Offset.ToString()).ToArray());
+			}));
+			string send = Parts(true), take = Parts(false);
+			type.Add(type.Alias("send_t", send, "The parts a sender's view reaches, in its order: where each starts in the frame and where it is in the payload."));
+			type.Add(type.Alias("take_t", take == send ? "send_t" : take, "The parts a receiver's view reaches, in its order."));
+			type.Add(type.Alias("gates_t", h.Message("Gates", definition.Gates.Select(i => sent.FindIndex(j => j.Name == i).ToString()).ToArray()), "Where a sender's view holds each gate, which the message goes only while true."));
 		}));
 		ns.Add(h.WireSize(ns.Names.Message(definition.Name, "Payload"), definition.PayloadSize));
 		return h;
@@ -125,7 +136,7 @@ internal sealed partial class Emitter
 					tag.Add(tag.Constant("uint32_t", "HASH", $"{command.Hash}u"));
 				}));
 			}
-			tags.Add(tags.Struct("Outputs", $"What a node writes taking {block.Name}, by their own names: each command and the receipt counting each in, valid or not, the field the node wires it to, which nothing else can write.", view => view.Add(view.View(block.Slots(), true))));
+			tags.Add(tags.Alias("Outputs", tags.Header.Positional(block.Slots().Select(i => tags.Names.Full.Type(i.Type)), true), $"What a node writes taking {block.Name}, by place: each command, then the receipt counting each in, valid or not, the field the node wires it to, which nothing else can write."));
 		}));
 		return ns.Header;
 	}

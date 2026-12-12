@@ -20,7 +20,17 @@ public class DispatchTest
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: Early }, { machine: M }, { calc: Late }]\n", ("M_sm.yaml", Machine), Reader("Early", true), Reader("Late")));
 		Node a = result.Model.Find("a1");
 		CollectionAssert.AreEqual(new[] { "Early", "M", "Late", "A" }, a.Dispatch.Select(i => i.Name).ToArray());
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunEarly(views, memory, cycle);\n\t\t\t::t::a1::OverrideEarly(views.Early_override);\n\t\t\t::t::a1::M::Run(views.M_out, now);\n\t\t\t::t::a1::RunLate(views, memory, cycle);\n\t\t\t::t::a1::OverrideLate(views.Late_override);\n\t\t\t::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::OverrideA(views.A_override);");
+		string[] steps =
+		{
+			"Control::Step<::t::Calc::Early, &::t::a1::Views::Early_in, &::t::a1::Views::Early_out>",
+			"Control::Step<Control::Override, &::t::a1::Views::Early_override>",
+			"Control::Step<Control::Machine<::t::a1::M>, &::t::a1::Views::M_out>",
+			"Control::Step<::t::Calc::Late, &::t::a1::Views::Late_in, &::t::a1::Views::Late_out>",
+			"Control::Step<Control::Override, &::t::a1::Views::Late_override>",
+			"Control::Step<::t::Calc::A, &::t::a1::Views::A_out>",
+			"Control::Step<Control::Override, &::t::a1::Views::A_override>"
+		};
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "using run_t = Control::Steps<\n\t\t\t" + string.Join(",\n\t\t\t", steps) + "\n\t\t>;");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"dispatch\": \\[\\s*\\{\\s*\"kind\": \"calc\",\\s*\"name\": \"Early\"\\s*\\},\\s*\\{\\s*\"kind\": \"machine\",\\s*\"name\": \"M\""));
 	}
 
@@ -61,8 +71,8 @@ public class DispatchTest
 		CollectionAssert.AreEqual(new[] { "A", "a_to_b" }, a.Dispatch.Select(i => i.Name).ToArray());
 		Assert.IsTrue(a.Dispatch.Last() is MessageStep { Sends: true });
 		Assert.IsTrue(b.Dispatch.First() is MessageStep { Sends: false });
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunA(views, memory, cycle);\n\t\t\t::t::a1::OverrideA(views.A_override);\n\t\t\t::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b1, count, now, views);");
-		StringAssert.Contains(result.Files["t/b1/Node.h"], "::t::b1::Takea1_a_to_b(inbox, views, now);\n\t\t\t::t::b1::RunCopied(views, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<::t::Calc::A, &::t::a1::Views::A_out>,\n\t\t\tControl::Step<Control::Override, &::t::a1::Views::A_override>,\n\t\t\tControl::Step<Control::Send<::t::a1::a_to_b>, &::t::a1::Views::a_to_b_in, Control::FRAME<::t::Service::a1_to_b1>>");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "Control::Step<Control::Take<::t::Message::a_to_b>, &::t::b1::Views::a1_a_to_b_out, &::t::b1::Inbox::a1_a_to_b>,\n\t\t\tControl::Step<::t::Calc::Copied, &::t::b1::Views::Copied_in, &::t::b1::Views::Copied_out>,");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"dispatch\": \\[\\s*\\{\\s*\"kind\": \"share_rx\",\\s*\"name\": \"a1.a_to_b\"\\s*\\},\\s*\\{\\s*\"kind\": \"calc\",\\s*\"name\": \"Copied\""));
 
 		//A calc before the step taking a copy reads last cycle's, so it says so with prev.
@@ -90,7 +100,7 @@ public class DispatchTest
 		CollectionAssert.AreEqual(new[] { "b1", "b2" }, message.Receivers.Select(i => i.Name).ToArray());
 		CollectionAssert.AreEqual(new[] { "a1_to_b1", "a1_to_b2" }, message.Routes.Select(i => i.Service.Name).ToArray());
 		string node = result.Files["t/a1/Node.h"];
-		StringAssert.Contains(node, "::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b1, count, now, views);\n\t\t\t::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b2, count, now, views);");
+		StringAssert.Contains(node, "Control::Step<Control::Send<::t::a1::a_to_b>, &::t::a1::Views::a_to_b_in, Control::FRAME<::t::Service::a1_to_b1>>,\n\t\t\tControl::Step<Control::Send<::t::a1::a_to_b>, &::t::a1::Views::a_to_b_in, Control::FRAME<::t::Service::a1_to_b2>>");
 
 		Harness.Fails("a1's share_tx names { node: b1, share: a_to_b } twice", Sharing($"{{ calc: A }}, {Tx}, {Tx}", Rx, three));
 		Harness.Fails("a1 sends telemetry 'At' in two steps; one step sends it", Sharing("{ calc: A }, { telemetry: At }, { telemetry: At }", "", Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }")));

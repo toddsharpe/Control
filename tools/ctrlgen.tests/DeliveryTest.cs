@@ -31,10 +31,10 @@ public class DeliveryTest
 		Field copy = result.Model.Find("b1").Find("a1.Signal.Count");
 		Assert.AreEqual("i32", copy.Type.Schema);
 		Assert.AreEqual(new BigInteger(-3), copy.Default.Elements.Single());
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Signal.Count);");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_to_b_in{ { state.Signal.Count, state.Signal.Low } }");
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::Get(&frame[56], held.payload.Signal.Low);");
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_out{ { in.a1.Signal.Count, in.a1.Signal.Low }, { in.rx.a1.a_to_b.count, in.rx.a1.a_to_b.time, in.rx.a1.a_to_b.stamp, in.rx.a1.a_to_b.connected } }");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "Control::Part<52, &::t::Message::a_to_b::Payload::Signal, &::t::Message::a_to_b::Payload::Signal_t::Count>,\n\t\t\tControl::Part<56, &::t::Message::a_to_b::Payload::Signal, &::t::Message::a_to_b::Payload::Signal_t::Low>");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::State::Signal, &::t::Pair::Count>,\n\t\t\tControl::At<&::t::a1::State::Signal, &::t::Pair::Low>,");
+		const string receipt = "Control::At<&::t::b1::Inputs::rx, &::t::b1::Inputs::rx_t::a1, &::t::b1::Inputs::rx_t::a1_t::a_to_b, &::t::b1::Inputs::rx_t::a1_t::a_to_b_t::";
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], $"Control::At<&::t::b1::Inputs::a1, &::t::b1::Inputs::a1_t::Signal, &::t::b1::Inputs::a1_t::Signal_t::Count>,\n\t\t\tControl::At<&::t::b1::Inputs::a1, &::t::b1::Inputs::a1_t::Signal, &::t::b1::Inputs::a1_t::Signal_t::Low>,\n\t\t\t{receipt}count>,\n\t\t\t{receipt}time>,\n\t\t\t{receipt}stamp>,\n\t\t\t{receipt}connected>,");
 
 		Harness.Fails("'Signal.High' is not a field of a1, or a member of one, which sends a_to_b", Sharing("{ name: Signal.High, type: u8 }"));
 		Harness.Fails("a_to_b carries 'Signal.Low' as a i32, but a1's is a u8", Sharing("{ name: Signal.Low, type: i32 }"));
@@ -49,7 +49,10 @@ public class DeliveryTest
 		Assert.AreEqual(4L, m.Divider);
 		Assert.AreEqual(2L, m.Slot);
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "static constexpr uint64_t SLOT = 2;");
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (cycle % a_to_b::DIVIDER == a_to_b::SLOT && views.a_to_b_in.Open && views.a_to_b_in.Armed)");
+		StringAssert.Contains(result.Files["t/a1/Specs.h"], "static constexpr uint64_t DIVIDER = 4;");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "using Inputs = Control::Reads<Control::Types<uint8_t, bool, bool>>;");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "using gates_t = Control::Gates<1, 2>;");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::Inputs::Count>,\n\t\t\tControl::At<&::t::a1::Inputs::Open>,\n\t\t\tControl::At<&::t::a1::Inputs::Armed>,");
 		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "static constexpr Control::nano_t PHASE = 20000000;");
 		StringAssert.Contains(result.Files["t/model.json"], "\"phase\": 20000000,");
 

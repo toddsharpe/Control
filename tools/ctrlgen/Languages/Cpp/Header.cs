@@ -21,6 +21,12 @@ internal sealed class Header
 
 	public List<Decl> Decls { get; } = new();
 
+	//The runtime's namespace, which a header gives what the runtime's templates look up by type: an enum's names.
+	public const string Runtime = "Control";
+
+	//What the header declares in the runtime's namespace, after its own.
+	public List<Decl> Tail { get; } = new();
+
 	//What the header includes, in name order.
 	public IReadOnlyCollection<string> Includes => _includes;
 
@@ -42,8 +48,6 @@ internal sealed class Header
 
 	public string Size => From("<cstddef>", "size_t");
 
-	public string RxResult => From("\"runtime/Frame.h\"", "Control::rx_e");
-
 	public string NodeName => From("\"runtime/Frame.h\"", "Control::node_name_t");
 
 	public string Hash => From("\"runtime/Frame.h\"", "Control::hash_t");
@@ -64,8 +68,6 @@ internal sealed class Header
 
 	public string TypeCode(string type) => From("\"sim/Field.h\"", $"Control::type_code_t::{type}");
 
-	public string Stamped(string payload) => From("\"runtime/TripleBuffer.h\"", $"Control::stamped_t<{payload}>");
-
 	public string Held(string payload) => From("\"runtime/Receipt.h\"", $"Control::held_t<{payload}>");
 
 	public string List(string element) => From("\"runtime/Calc.h\"", $"Control::List<{element}>");
@@ -74,32 +76,36 @@ internal sealed class Header
 
 	public string Span(string element) => From("<span>", $"std::span<const {element}>");
 
-
 	public string TaskList(IEnumerable<string> tasks) => From("\"runtime/Task.h\"", $"Control::TaskList<{string.Join(", ", tasks)}>");
 
-	//The concept a link's type must model.
-	public string Transport => From("\"runtime/Transport.h\"", "Control::Transport");
+	//--- The runtime's templates, which generated data fills in ---
 
-	//What taking a frame did: Accepted, Ignored or Rejected.
-	public string Rx(string outcome) => From("\"runtime/Frame.h\"", $"Control::rx_e::{outcome}");
+	public string Tuple(string template, params string[] args) => Template("\"runtime/Tuple.h\"", template, args);
 
-	//--- The runtime's functions ---
+	//A view the runtime reads or writes by place: a reference per type, const when read.
+	public string Positional(IEnumerable<string> types, bool writable) => Tuple(writable ? "Writes" : "Reads", Args.Flat("Control::Types", types));
 
-	public string Frame(string function, params string[] args) => Call("\"runtime/Frame.h\"", function, args);
+	public string Place(string template, params string[] args) => Template("\"runtime/Place.h\"", template, args);
 
-	public string Wire(string function, params string[] args) => Call("\"runtime/Wire.h\"", function, args);
+	public string Message(string template, params string[] args) => Template("\"runtime/Message.h\"", template, args);
 
-	public string Command(string function, params string[] args) => Call("\"runtime/Command.h\"", function, args);
+	public string Machine(string template, params string[] args) => Template("\"runtime/Machine.h\"", template, args);
 
-	public string Print(string function, params string[] args) => Call("\"runtime/Print.h\"", function, args);
+	public string Dispatch(string template, params string[] args) => Template("\"runtime/Dispatch.h\"", template, args);
 
-	//Prints text as it is, through printf, its percent signs doubled.
-	public string Printf(string text) => From("<cstdio>", $"std::printf({Speller.Quote(text.Replace("%", "%%"))})");
+	public string Receive(string template, params string[] args) => Template("\"runtime/Receive.h\"", template, args);
 
-	public string Receipt(string function, params string[] args) => Call("\"runtime/Receipt.h\"", function, args);
+	public string Trip(string template, params string[] args) => Template("\"runtime/Trip.h\"", template, args);
 
-	//A link's Send, which only a Transport has.
-	public string Send(string transport, params string[] args) => From("\"runtime/Transport.h\"", $"{transport}.Send({string.Join(", ", args)})");
+	public string Members(string template, params string[] args) => Template("\"runtime/Wire.h\"", template, args);
+
+	//The template an enum's names specialize, for the enum.
+	public string EnumNames(string type) => Template("\"runtime/Enum.h\"", "Enum", new[] { type })["Control::".Length..];
+
+	//A template of the runtime's by name alone, for a list of arguments laid out a row to a line.
+	public string Named(string include, string template) => From($"\"runtime/{include}.h\"", $"Control::{template}");
+
+	private string Template(string include, string template, string[] args) => From(include, Args.Flat($"Control::{template}", args));
 
 	//The check, made where the header compiles, that the runtime packs a type in the bytes ctrlgen counted.
 	public Decl WireSize(string type, int size)
@@ -108,5 +114,4 @@ internal sealed class Header
 		return new LineDecl($"static_assert(Control::WIRE_SIZE<{type}> == {size}, \"ctrlgen and Control::Put disagree on {type}\")");
 	}
 
-	private string Call(string include, string function, string[] args) => From(include, $"Control::{function}({string.Join(", ", args)})");
 }

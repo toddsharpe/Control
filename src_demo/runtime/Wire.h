@@ -11,13 +11,55 @@ namespace Control
 	static_assert(std::endian::native == std::endian::little, "frames are little-endian and packed by copying, so the host must be little-endian too");
 
 	/**
-	 * A struct the model declares, whose generated Each hands a function its members in the order a frame packs them.
+	 * A struct's members as pointers to them, in the order a frame packs them, which generated data lists as the struct's members_t.
+	 *
+	 * @tparam MEMBERS A pointer to each member.
 	 */
-	template <typename T>
-	concept Record = requires(T& value) { T::Each(value, [](auto&) {}); };
+	template <auto... MEMBERS>
+	struct Members
+	{
+		/**
+		 * Hands a function each member of a struct, in order.
+		 *
+		 * @param self The struct.
+		 * @param function What takes each member.
+		 */
+		template <typename T_self, typename T_function>
+		static constexpr void Each(T_self& self, T_function&& function)
+		{
+			(function(self.*MEMBERS), ...);
+		}
+	};
 
 	/**
-	 * A telemetry's or share's payload, whose generated Each hands a function its devices in the order a frame packs them, its BOOLS bools last, which a frame packs eight to a byte.
+	 * A payload's devices as the places they are in it, in the order a frame packs them, its bools last, which generated data lists as the payload's members_t.
+	 *
+	 * @tparam T_places The place of each device, a Control::At.
+	 */
+	template <class... T_places>
+	struct Devices
+	{
+		/**
+		 * Hands a function each device of a payload, in order.
+		 *
+		 * @param self The payload.
+		 * @param function What takes each device.
+		 */
+		template <typename T_self, typename T_function>
+		static constexpr void Each(T_self& self, T_function&& function)
+		{
+			(function(T_places::Of(self)), ...);
+		}
+	};
+
+	/**
+	 * A struct the model declares, whose generated members_t hands a function its members in the order a frame packs them.
+	 */
+	template <typename T>
+	concept Record = requires { typename T::members_t; };
+
+	/**
+	 * A telemetry's or share's payload, whose generated members_t hands a function its devices in the order a frame packs them, its BOOLS bools last, which a frame packs eight to a byte.
 	 */
 	template <typename T>
 	concept Payload = Record<T> && requires { T::BOOLS; };
@@ -72,7 +114,7 @@ namespace Control
 		{
 			size_t size = 0;
 			T value{};
-			T::Each(value, [&size](const auto& device)
+			T::members_t::Each(value, [&size](const auto& device)
 			{
 				if constexpr (!IS_BIT<decltype(device)>)
 					size += WireSize<std::remove_cvref_t<decltype(device)>>();
@@ -83,7 +125,7 @@ namespace Control
 		{
 			size_t size = 0;
 			T value{};
-			T::Each(value, [&size](const auto& member) { size += WireSize<std::remove_cvref_t<decltype(member)>>(); });
+			T::members_t::Each(value, [&size](const auto& member) { size += WireSize<std::remove_cvref_t<decltype(member)>>(); });
 			return size;
 		}
 		else if constexpr (std::is_enum_v<T>)
@@ -124,7 +166,7 @@ namespace Control
 		else if constexpr (Payload<T>)
 		{
 			size_t offset = 0, bit = 0;
-			T::Each(value, [at, &offset, &bit](const auto& device)
+			T::members_t::Each(value, [at, &offset, &bit](const auto& device)
 			{
 				if constexpr (IS_BIT<decltype(device)>)
 					PutBit(at + offset, bit++, device);
@@ -136,7 +178,7 @@ namespace Control
 		else if constexpr (Record<T>)
 		{
 			size_t offset = 0;
-			T::Each(value, [at, &offset](const auto& member) { offset += Put(at + offset, member); });
+			T::members_t::Each(value, [at, &offset](const auto& member) { offset += Put(at + offset, member); });
 			return offset;
 		}
 		else if constexpr (std::is_enum_v<T>)
@@ -178,7 +220,7 @@ namespace Control
 		else if constexpr (Payload<T>)
 		{
 			size_t offset = 0, bit = 0;
-			T::Each(value, [at, &offset, &bit](auto& device)
+			T::members_t::Each(value, [at, &offset, &bit](auto& device)
 			{
 				if constexpr (IS_BIT<decltype(device)>)
 					GetBit(at + offset, bit++, device);
@@ -190,7 +232,7 @@ namespace Control
 		else if constexpr (Record<T>)
 		{
 			size_t offset = 0;
-			T::Each(value, [at, &offset](auto& member) { offset += Get(at + offset, member); });
+			T::members_t::Each(value, [at, &offset](auto& member) { offset += Get(at + offset, member); });
 			return offset;
 		}
 		else if constexpr (std::is_enum_v<T>)

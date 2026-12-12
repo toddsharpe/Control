@@ -1,6 +1,7 @@
 #include "Asserts.h"
 #include "check/Model.h"
 #include "runtime/Frame.h"
+#include "runtime/Message.h"
 #include "runtime/Wire.h"
 #include "demo/Model.h"
 #include <cstring>
@@ -64,10 +65,10 @@ void FrameTests()
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
-	const check::alpha1::Views views{ state, in };
+	const Control::Bound<check::alpha1::Views> views{ state, in };
 	uint8_t frame[Data::SIZE];
 	const uint64_t sequence = Data::SPEC.fragments + 1;
-	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0x0102030405060708LL, sequence);
+	Control::Pack<check::alpha1::alpha_to_beta>(frame, views.alpha_to_beta_in, 0x0102030405060708LL, sequence);
 
 	const uint16_t index = sequence % Data::SPEC.fragments;
 	AssertEqual(frame[0], 0);
@@ -103,7 +104,7 @@ void FrameTests()
 	in.all.pose.tally = 42u;
 	state.pairs[1].count = -6;
 	in.seq.lamps[1] = 9;
-	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0, 0);
+	Control::Pack<check::alpha1::alpha_to_beta>(frame, views.alpha_to_beta_in, 0, 0);
 
 	check::Message::alpha_to_beta::Payload payload{};
 	AssertEqual(Control::Get(&frame[Control::HEADER_SIZE], payload), Data::SIZE - Control::HEADER_SIZE);

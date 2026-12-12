@@ -30,7 +30,7 @@ namespace
 	template <class T_tag, typename T_record>
 	const typename T_tag::type& read(const T_record& record)
 	{
-		return T_tag::Get(record);
+		return T_tag::place_t::Of(record);
 	}
 }
 

@@ -2,8 +2,8 @@
 
 A vehicle's nodes described in YAML: the calcs each runs, the state machines that sequence them, the shares nodes
 send each other, the telemetry they send whatever listens and the commands they take. `ctrlgen` checks the whole vehicle
-at once and generates the C++ that holds and moves it, so a misspelt field or two nodes disagreeing on a type fails
-the build. Every frame carries its schema, so [`tools/decode.py`](tools/decode.py) reads any of them from the
+at once and generates the C++ that holds it and the data saying how it moves, which the runtime's templates turn
+into code as the program compiles, so a misspelt field or two nodes disagreeing on a type fails the build. Every frame carries its schema, so [`tools/decode.py`](tools/decode.py) reads any of them from the
 frame alone.
 
 ## Overview
@@ -209,50 +209,68 @@ void demo::Calc::Pid::Run(const Inputs& in, const Outputs& out, State& self, con
 }
 ```
 
-Each instance's ports are wired to the node's or task's fields once, before its first cycle, in its generated `Views`, and a
-generated function runs it on them with its params:
+Each instance's ports are wired to the node's or task's fields once, as the program compiles, by its generated
+`Views`, which lists a wire per reference, and a step of the node's dispatch names the calc, its params and the
+views it runs on:
 
 ```cpp
 // build/gen/demo/fc1/fc_ctrl/Calcs.h
-constexpr Views(::demo::fc1::fc_ctrl::State& state, ::demo::fc1::fc_ctrl::Inputs& in) :
-	...
-	PitchPid_in{ in.flight.enabled.Guide, in.fc_gnc1.gnc.target.pitch, in.fc_gnc1.nav.angle.pitch, in.fc_gnc1.nav.rate.pitch },
-	PitchPid_out{ state.gnc.gimbal.pitch },
-	...
-
-inline void RunPitchPid(const Views& views, Memory& memory, const Control::cycle_t& cycle)
+struct Views
 {
-	::demo::Calc::Pid::Run<::demo::Calc::Pid::Params{ 1.0f, 0.0f, 0.6f, 5.0f }>(views.PitchPid_in, views.PitchPid_out, memory.PitchPid, cycle);
-}
+	::demo::Calc::Pid::Inputs PitchPid_in;
+	::demo::Calc::Pid::Outputs PitchPid_out;
+	...
+	using wires_t = Control::Wires<
+		Control::At<&Inputs::flight, &Inputs::flight_t::enabled, &Inputs::flight_t::enabled_t::Guide>,
+		Control::At<&Inputs::fc_gnc1, &Inputs::fc_gnc1_t::gnc, &Inputs::fc_gnc1_t::gnc_t::target, &::demo::axes::pitch>,
+		...
+		Control::At<&State::gnc, &State::gnc_t::gimbal, &State::gnc_t::gimbal_t::pitch>,
+		...
+	>;
+};
+
+// build/gen/demo/fc1/fc_ctrl/Task.h
+Control::Step<Control::With<::demo::Calc::Pid, ::demo::Calc::Pid::Params{ 1.0f, 0.0f, 0.6f, 5.0f }>, &Views::PitchPid_in, &Views::PitchPid_out, &Memory::PitchPid>,
 ```
+
+Generated headers spell every name in full, `::demo::fc1::fc_ctrl::Inputs::flight`, which these examples shorten.
+
+### Data, not code
+
+ctrlgen generates no function but a calc's declarations, which its author defines: every generated header is types,
+constants and lists of them. The runtime's templates in [src_demo/runtime](src_demo/runtime) turn those lists into
+the code that binds, runs, packs and receives as the program compiles, so each call is direct, each offset is a
+constant and a wire to a field of the wrong type does not compile ([docs/Runtime.md](docs/Runtime.md#generated-data)).
 
 ### A node's cycle
 
-A node's generated `Run` follows its dispatch, each calc gated by its machine's phase where one names it. Like
-everything generated, it reaches the node's fields only through `Views`: a machine runs on its own `Inputs` and
-`Outputs`, as a calc does, and a gate is read through its machine's outputs:
+A node's generated `run_t` lists its dispatch, each calc gated by its machine's phase where one names it. Every
+step is a calc and the views it runs on: a machine steps on its own `Inputs` and `Outputs`, as a calc does, a
+gate is read through its machine's outputs, and a message is taken or sent by a calc of the runtime's, on a view
+of its own:
 
 ```cpp
 // build/gen/demo/fc1/Node.h
-static void Run(const ::demo::fc1::Views& views, ::demo::fc1::Memory& memory, const Control::nano_t now)
-{
-	Control::cycle_t cycle = { now, PERIOD };
-	::demo::fc1::RunPadLink(views, memory, cycle);
-	::demo::fc1::flight::Run(views.flight_in, views.flight_out, now);
-	::demo::fc1::RunVehicle(views, memory, cycle);
-	if (views.flight_out.enabled.LiftoffDetect)
-		::demo::fc1::RunLiftoffDetect(views, memory, cycle);
+using run_t = Control::Steps<
+	Control::Step<Control::Take<::demo::Message::motor_to_fc>, &Views::motor1_motor_to_fc_out, &Inbox::motor1_motor_to_fc>,
 	...
-	::demo::fc1::RunMotorsHealthy(views, memory, cycle);
-}
+	Control::Step<Control::With<::demo::Calc::Fresh, ::demo::Calc::Fresh::Params{ 1000000000LL }>, &Views::PadLink_in, &Views::PadLink_out>,
+	Control::Step<Control::Machine<::demo::fc1::flight>, &Views::flight_in, &Views::flight_out>,
+	Control::Step<::demo::Calc::Vehicle, &Views::Vehicle_in, &Views::Vehicle_out>,
+	Control::Gated<&Views::flight_out, 6, Control::Step<::demo::Calc::LiftoffDetect, &Views::LiftoffDetect_in, &Views::LiftoffDetect_out>>,
+	...
+	Control::Step<Control::Send<::demo::fc1::fc_telemetry>, &Views::fc_telemetry_in, Control::FRAME<::demo::Service::telem_general>>,
+	...
+>;
 ```
 
 ### A task
 
-A task's generated `Task` takes the newest of what its node published, runs its dispatch, and publishes what its
-node takes on each share's period, each share a triple buffer the platform gives, so whatever the platform drives
-it with can run it. Each side publishes a share from its `Inputs` and takes it into its `Outputs`, as a calc reads
-and writes, the slot stamped when it was published and counted in by a receipt as a frame is:
+A task's generated `Task` lists the same: a step taking the newest of what its node published, its dispatch, and a
+step publishing what its node takes on each share's period, each share a triple buffer the platform gives, so
+whatever the platform drives it with can run it. Each side publishes a share from its `Inputs` and takes it into
+its `Outputs`, as a calc reads and writes, the slot stamped when it was published and counted in by a receipt as a
+frame is:
 
 ```cpp
 demo::fc1::Links<Control::Stm32h7::TripleBuffer> links;            // a triple buffer per share between them
@@ -268,18 +286,12 @@ extern "C" void TIM2_IRQHandler()                                  // at 1 kHz, 
 
 ```cpp
 // build/gen/demo/fc1/fc_ctrl/Task.h
-template <typename T_links>
-static void Take(T_links& links, const ::demo::fc1::fc_ctrl::Views& views, const Control::nano_t now)
-{
-	if (links.fc_to_fc_ctrl.Take())
-	{
-		const Control::stamped_t<::demo::Message::fc_to_fc_ctrl::Payload>& slot = links.fc_to_fc_ctrl.Front();
-		Control::Copy(views.fc1_fc_to_fc_ctrl_out.flight.enabled.Guide, slot.payload.flight.enabled.Guide);
-		Control::Copy(views.fc1_fc_to_fc_ctrl_out.fc_gnc1.nav.angle, slot.payload.fc_gnc1.nav.angle);
-		...
-		Control::Taken(slot, views.fc1_fc_to_fc_ctrl_out.Receipt, now);
-	}
-}
+using run_t = Control::Steps<
+	Control::Step<Control::Take<::demo::Message::fc_to_fc_ctrl>, &Views::fc1_fc_to_fc_ctrl_out, Control::LINK<::demo::Message::fc_to_fc_ctrl>>,
+	Control::Step<Control::With<::demo::Calc::Pid, ::demo::Calc::Pid::Params{ 1.0f, 0.0f, 0.6f, 5.0f }>, &Views::PitchPid_in, &Views::PitchPid_out, &Memory::PitchPid>,
+	Control::Step<Control::With<::demo::Calc::Pid, ::demo::Calc::Pid::Params{ 1.0f, 0.0f, 0.6f, 5.0f }>, &Views::YawPid_in, &Views::YawPid_out, &Memory::YawPid>,
+	Control::Step<Control::Send<::demo::fc1::fc_ctrl::fc_ctrl_to_fc>, &Views::fc_ctrl_to_fc_in, Control::LINK<::demo::Message::fc_ctrl_to_fc>>
+>;
 ```
 
 ### Telemetry
@@ -293,54 +305,46 @@ struct fc_telemetry
 {
 	static constexpr const char* NAME = "fc_telemetry";
 	static constexpr const char* SCHEMA_TEXT = "...;fc.flight_State:flight.current_state;meters:nav.altitude;axes:nav.angle;...";
-	static constexpr Control::hash_t HASH = { 0xed, 0xaa, 0x31, 0xb3, ... };
-	static constexpr size_t SIZE = 154;
+	static constexpr Control::hash_t HASH = { 0xe3, 0x5d, 0x43, 0x3e, ... };
+	static constexpr size_t SIZE = 162;
 	static constexpr Control::nano_t PERIOD = 100000000;
 	...
 };
 ```
 
 Its header also declares `Inputs`, a view of everything a sender packs it from, and `Outputs`, a view of everything a
-receiver unpacks it into, by its own names, which each node's `Views` binds once to its fields as `<Name>_in` and
-`<sender>_<Name>_out`, as a calc instance's are. Each
-sender packs it from its `Inputs` at the offsets ctrlgen worked out, and sends it on its cycles:
+receiver unpacks it into, a field per part in the frame's order, which each node's `Views` binds once to its fields
+as `<Name>_in` and `<sender>_<Name>_out`, as a calc instance's are. Its `send_t` lists where each part starts in the
+frame, at the offsets ctrlgen worked out, a bool a bit among the frame's last bytes:
 
 ```cpp
-// build/gen/demo/fc1/Messages.h
-inline void Packfc_telemetry(uint8_t (&frame)[fc_telemetry::SIZE], const ::demo::Message::fc_telemetry::Inputs& in, const Control::nano_t now, const uint64_t sequence)
-{
-	Control::WriteHeader(frame, fc_telemetry::SPEC, now, sequence);
-	Control::Put(&frame[52], in.flight.current_state);
-	Control::Put(&frame[56], in.flight.current_phase);
-	Control::Put(&frame[60], in.flight.recovery.beacon);
-	Control::Put(&frame[61], in.fc_gnc1.nav.altitude);
+// build/gen/demo/message/fc_telemetry.h
+using send_t = Control::Parts<
+	Control::Part<52, &Payload::flight, &Payload::flight_t::current_state>,
+	Control::Part<56, &Payload::flight, &Payload::flight_t::current_phase>,
+	Control::Part<60, &Payload::fc_gnc1, &Payload::fc_gnc1_t::nav, &Payload::fc_gnc1_t::nav_t::altitude>,
 	...
-}
-
-template <Control::Transport T_transport>
-void Sendfc_telemetry(T_transport& transport, const size_t service, const uint64_t cycle, const Control::nano_t now, const Views& views)
-{
-	if (cycle % fc_telemetry::DIVIDER == fc_telemetry::SLOT)
-	{
-		uint8_t frame[fc_telemetry::SIZE];
-		Packfc_telemetry(frame, views.fc_telemetry_in, now, cycle / fc_telemetry::DIVIDER);
-		transport.Send(service, frame, sizeof(frame));
-	}
+	Control::Bit<160, 0, &Payload::flight, &Payload::flight_t::recovery, &Payload::flight_t::recovery_t::beacon>,
 	...
-}
+>;
 ```
 
-Each receiver unpacks it into its `Outputs`, the receipt counting it in among them:
+A sender's `Control::Send` step packs the frame from its `Inputs` by those parts and sends it on its cycles, and a
+receiver's `Control::Take` step copies the newest frame held into its `Outputs`, the receipt counting it in among
+them. A share with a task goes by the same two calcs and the same parts, through a triple buffer in place of a
+frame:
 
 ```cpp
-// build/gen/demo/fc1/Messages.h
-inline void Unpackmotor_to_fc(const uint8_t* const frame, const ::demo::Message::motor_to_fc::Outputs& out, const Control::nano_t now)
+// src_demo/runtime/Message.h
+template <Transport T_transport>
+static void Run(const typename T_spec::Inputs& in, const port_t<T_transport>& port, const cycle_t& cycle)
 {
-	Control::Get(&frame[52], out.drive.current_state);
-	Control::Get(&frame[56], out.axis.position);
-	Control::Get(&frame[60], out.axis.current);
-	Control::Get(&frame[64], out.axis.is_healthy);
-	Control::Received(frame, out.Receipt, now);
+	if (Due(in, cycle))
+	{
+		uint8_t frame[T_spec::SIZE];
+		Pack<T_spec>(frame, in, cycle.now, cycle.count / T_spec::DIVIDER);
+		port.transport.Send(port.service, frame, sizeof(frame));
+	}
 }
 ```
 

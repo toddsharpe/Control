@@ -103,12 +103,10 @@ public class AnalyzerTest
 		Assert.AreEqual(1, b1.Fields.Count(i => i.Name == "a1.Count"));
 		Assert.IsNotNull(b1.Find("rx.a1.a_to_b.count"));
 		Assert.IsNotNull(b1.Find("rx.a1.a_to_b_Two.count"));
-		string messages = result.Files["t/b1/Messages.h"];
-		Assert.AreEqual(2, messages.Split("Control::Get(&frame[52], held.payload.Count);").Length - 1);
-		StringAssert.Contains(messages, "Control::Get(&frame[52], held.payload.Count);\n\t\tControl::Get(&frame[53], held.payload.Baro.Altitude);");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "Control::Part<52, &::t::Message::a_to_b::Payload::Count>");
+		StringAssert.Contains(result.Files["t/message/a_to_b_Two.h"], "Control::Part<52, &::t::Message::a_to_b_Two::Payload::Count>,\n\t\t\tControl::Part<53, &::t::Message::a_to_b_Two::Payload::Baro, &::t::Message::a_to_b_Two::Payload::Baro_t::Altitude>");
 		string calcs = result.Files["t/b1/Calcs.h"];
-		StringAssert.Contains(calcs, "a1_a_to_b_out{ in.a1.Count, ");
-		StringAssert.Contains(calcs, "a1_a_to_b_Two_out{ in.a1.Count, ");
+		Assert.AreEqual(2, calcs.Split("Control::At<&::t::b1::Inputs::a1, &::t::b1::Inputs::a1_t::Count>,").Length - 1);
 	}
 
 	[TestMethod]
@@ -122,8 +120,8 @@ public class AnalyzerTest
 		Node b1 = result.Model.Find("b1");
 		Assert.IsNotNull(b1.Find("a1.Pose"));
 		Assert.IsNull(b1.Find("a1.Pose.x"));
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::Get(&frame[52], held.payload.Pose.x);");
-		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "a1_a_to_b_Two_out{ { in.a1.Pose.x }, ");
+		StringAssert.Contains(result.Files["t/message/a_to_b_Two.h"], "Control::Part<52, &::t::Message::a_to_b_Two::Payload::Pose, &::t::Message::a_to_b_Two::Payload::Pose_t::x>");
+		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "Control::At<&::t::b1::Inputs::a1, &::t::b1::Inputs::a1_t::Pose, &::t::P::x>,");
 	}
 
 	[TestMethod]

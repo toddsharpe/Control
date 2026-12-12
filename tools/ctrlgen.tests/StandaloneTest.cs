@@ -34,7 +34,8 @@ public class StandaloneTest
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "struct Health : ::t::Message::Health");
 		StringAssert.Contains(result.Files["t/b1/Specs.h"], "struct Health : ::t::Message::Health");
 		StringAssert.Contains(result.Files["t/message/Health.h"], "uint32_t rejected = 0u;");
-		StringAssert.Contains(result.Files["t/message/Health.h"], "function(self.rx.rejected);");
+		StringAssert.Contains(result.Files["t/message/Health.h"], "Control::At<&::t::Message::Health::Payload::rx, &::t::Message::Health::Payload::rx_t::rejected>\n\t\t\t>;");
+		StringAssert.Contains(result.Files["t/message/Health.h"], "using Inputs = Control::Reads<Control::Types<uint32_t>>;");
 
 		Harness.Fails("device 'Count' has no type; a telemetry or share gives each device its type and name, so the file stands alone", Sharing("{ name: Count }"));
 		Harness.Fails("'default' is not one of a device's properties: name, type", Sharing("{ name: Count, type: u8, default: 3 }"));

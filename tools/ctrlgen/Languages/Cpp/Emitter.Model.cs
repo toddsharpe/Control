@@ -62,25 +62,24 @@ internal sealed partial class Emitter
 		return ns.Header;
 	}
 
-	//An enum: its members, and to_str, which names a value from a constexpr table of their names by ordinal.
-	private static IEnumerable<Decl> Enum(Scope s, EnumType type, string doc)
+	//An enum: its members, and in the runtime's namespace their names by ordinal, which Control::to_str names a value from.
+	private static Decl Enum(Scope s, EnumType type, string doc)
 	{
-		Param value = Param.Of($"const {type.Name}", "value", "The value.");
-		yield return new CppEnum(type.Name, type.Members, Doc.Of(doc));
-		yield return s.Function("const char*", "to_str", new[] { value }, new Stmt[]
+		Header h = s.Header;
+		string full = s.Names.Full.Enum(type);
+		h.Tail.Add(new CppStruct(h.EnumNames(full), new Decl[]
 		{
-			new Line($"constexpr const char* NAMES[] = {Speller.Braces(type.Members.Select(Speller.Quote))};"),
-			new Line($"const uint32_t ordinal = static_cast<uint32_t>({value});"),
-			new Return($"ordinal < {type.Members.Count} ? NAMES[ordinal] : \"?\"")
-		}, $"Names a {type.Name}.", "The member's name, or ? for a value no member has.", constant: true);
+			new LineDecl($"static constexpr const char* NAMES[] = {Speller.Braces(type.Members.Select(Speller.Quote))}")
+		}, Doc.Of($"The names of {type.Name}'s members, by ordinal."), Template: "template <>"));
+		return new CppEnum(type.Name, type.Members, Doc.Of(doc));
 	}
 
-	//A struct of the model's: each member at its default, then Each, which hands Control::Put and its kin the members in a frame's order.
+	//A struct of the model's: each member at its default, then its members in a frame's order, which Control::Put and its kin go by.
 	private static Decl Struct(Scope s, StructType type) => s.Struct(type.Name, $"The {type.Name} struct the model declares, which any node or calc names alone.", members =>
 	{
 		foreach (StructMember member in type.Members)
 			members.Add(new LineDecl($"{members.Names.Element(member.Type)} {member.Name}{Speller.Extents(member.Type)} = {members.Names.Braced(member.Type, member.Default)}"));
-		members.Add(Speller.Each(type.Members.Select(i => i.Name), "struct", "member", "a frame packs them"));
+		members.Add(members.Alias("members_t", members.Header.Members("Members", type.Members.Select(i => $"&{members.Names.Model(type.Name)}::{i.Name}").ToArray()), "Its members, in a frame's order."));
 	});
 
 	//--- Services.h: an index per service, and a table of each one's name, address, port and whether it is shared memory, which a transport opens ---
@@ -113,9 +112,7 @@ internal sealed partial class Emitter
 		return h;
 	}
 
-	//--- RoundTrip.h: a check per message and receiver, and per command: pack values unlike every default, receive them, and compare ---
-
-	private const string TripDoc = "The checks that failed, 0 when every one passed.";
+	//--- RoundTrip.h: a check per message and receiver, and per command, as data: values unlike every default, where each goes and what is compared once it has been packed and received ---
 
 	private Header RoundTrip()
 	{
@@ -123,82 +120,54 @@ internal sealed partial class Emitter
 		Header h = ns.Header;
 		Speller names = ns.Names;
 		h.Include(ModelPath("Model"));
-		List<string> checks = new();
+		List<string> trips = new() { RoundTrips.Sent.ToString(), RoundTrips.Arrived.ToString() };
 		foreach (MessageTrip trip in RoundTrips.Messages(_model))
 		{
 			Message message = trip.Message;
 			Node sender = message.Sender;
 			Node receiver = trip.Receiver;
-			string name = $"RoundTrip_{sender.Name}_{message.Name}_{receiver.Name}";
-			checks.Add(name);
-
-			List<Stmt> body = new() { new Line($"{names.Of(sender, "State")} state{{}};"), new Line($"{names.Of(sender, "Inputs")} in{{}};") };
-			body.AddRange(trip.Values.Select(i => new Line($"{Speller.Reach(Wired(i.Wire), i.Leaf)} = {names.Literal(i.Leaf.Type, i.Value)};")));
-			body.Add(new Line($"{names.Of(sender, "Views")} views = {{ state, in }};"));
-			body.Add(new Line($"uint8_t frame[{names.Of(sender, $"{message.Name}::SIZE")}];"));
-			body.Add(new Line($"{names.Of(sender, $"Pack{message.Name}")}(frame, views.{message.SendView}, {RoundTrips.Sent}, 0);"));
-			body.Add(new Gap());
-			body.Add(new Line($"{names.Of(receiver, "State")} out_state{{}};"));
-			body.Add(new Line($"{names.Of(receiver, "Inputs")} out{{}};"));
-			body.Add(new Line($"{names.Of(receiver, "Views")} out_views = {{ out_state, out }};"));
-			body.Add(new Line($"{names.Of(receiver, "Inbox")} inbox{{}};"));
-			body.Add(new Line("int failures = 0;"));
-			body.Add(Fail($"{names.Of(receiver, "Receive")}(frame, sizeof(frame), {names.Service(message.ServiceTo(receiver))}, inbox, out_views) != {h.Rx("Accepted")}"));
-			body.Add(new Line($"{names.Of(receiver, $"Take{message.From}_{message.Name}")}(inbox, out_views, {RoundTrips.Arrived});"));
-			foreach (Wire field in message.Fields)
+			trips.Add(Args.Rows(h.Named("Trip", "MessageTrip"), new[]
 			{
-				//A struct is compared as its own type, since either side may be a struct deriving from it to hold fields beside its members.
-				string compared = !field.Type.IsArray && field.Type.Struct != null ? $"Same<{names.Type(field.Type)}>" : "Same";
-				body.Add(Fail($"!{h.Wire(compared, $"out.{sender.Name}.{field.Path}", Wired(field))}"));
-			}
-			string receipt = $"out.{message.Receipt}";
-			body.Add(Fail($"{receipt}.count != 1 || {receipt}.time != {RoundTrips.Arrived} || {receipt}.stamp != {RoundTrips.Sent} || !{receipt}.connected"));
-			body.AddRange(Report(h, $"RoundTrip: {message} to {receiver.Name}: "));
-			ns.Add(ns.Function("int", name, Array.Empty<Param>(), body, $"Packs {message} from values unlike every default and checks {receiver.Name} receives each one.", TripDoc));
+				names.Of(sender, "Node"),
+				names.Of(receiver, "Node"),
+				names.Of(sender, message.Name),
+				"&" + names.Of(sender, $"Views::{message.SendView}"),
+				"&" + names.Of(receiver, $"Views::{message.TakeView}"),
+				"&" + names.Of(receiver, $"Inbox::{message.From}_{message.Name}"),
+				names.Service(message.ServiceTo(receiver)),
+				Args.Rows(h.Named("Trip", "Values"), trip.Values.Select(i => h.Trip("Value", Place(ns, sender, i.Wire, i.Leaf), names.Literal(i.Leaf.Type, i.Value)))),
+				Args.Rows(h.Named("Trip", "Pairs"), message.Fields.Select(i => h.Trip("Pair", names.Type(i.Type), Place(ns, receiver, true, $"{sender.Name}.{i.Path}"), Place(ns, sender, i)))),
+				Place(ns, receiver, true, message.Receipt)
+			}));
 		}
 
 		foreach (CommandTrip trip in RoundTrips.Commands(_model))
 		{
 			Node node = trip.Node;
 			Field command = trip.Command;
-			string name = $"RoundTrip_{node.Name}_{command.Flat}";
-			checks.Add(name);
-
-			List<Stmt> body = new()
-			{
-				new Line($"{names.Type(command.Type)} value = {names.Literal(command.Type, trip.Value)};"),
-				new Line($"uint8_t frame[{Frame.CommandSize}];"),
-				new Line(h.Command($"PackCommand<{names.Of(node, $"Command::{command.Flat}")}>", "frame", "value", RoundTrips.Sent.ToString()) + ";"),
-				new Gap(),
-				new Line($"{names.Of(node, "State")} state{{}};"),
-				new Line($"{names.Of(node, "Inputs")} in{{}};"),
-				new Line($"{names.Of(node, "Views")} views = {{ state, in }};"),
-				new Line($"{names.Of(node, "Inbox")} inbox{{}};"),
-				new Line("int failures = 0;"),
-				Fail($"{names.Of(node, "Receive")}(frame, sizeof(frame), {names.Service(node.CommandService)}, inbox, views) != {h.Rx("Accepted")}"),
-				Fail($"{Access(command)} != value || in.{Node.CommandReceipt}.valid != 1")
-			};
-			body.AddRange(Report(h, $"RoundTrip: {node.Name}'s {command.Name}: "));
-			ns.Add(ns.Function("int", name, Array.Empty<Param>(), body, $"Packs {node.Name}'s {command.Name} command with a value unlike its default and checks {node.Name} takes it.", TripDoc));
+			trips.Add(h.Trip("CommandTrip", names.Of(node, "Node"), names.Of(node, $"Command::{command.Flat}"), names.Literal(command.Type, trip.Value), Place(ns, node, new Wire(command)), Place(ns, node, true, $"{Node.CommandReceipt}.valid")));
 		}
 
-		List<Stmt> all = new() { new Line("int failures = 0;") };
-		all.AddRange(checks.Select(i => new Line($"failures += {names.Model(i)}();")));
-		all.Add(new Return("failures"));
-		ns.Add(ns.Function("int", "RoundTrip", Array.Empty<Param>(), all, "Runs every message's and command's round trip.", TripDoc));
+		ns.Add(ns.Alias("RoundTrips", Args.Rows(h.Named("Trip", "Trips"), trips), "Every message's and command's round trip, each packed from values unlike every default, received and compared, with when it is sent and when it arrives."));
 		return h;
 	}
 
-	//Counts a check that failed.
-	private static Stmt Fail(string wrong) => new If(wrong, new Line("failures++;"));
+	//--- Places: a field, a member of one or a leaf of either, as the path the runtime reaches it by ---
 
-	//Says how many of a trip's checks failed, when any did, and returns the count.
-	private static IEnumerable<Stmt> Report(Header h, string what)
+	//A place in a node's own fields or its inputs, by its dotted name, then any indices and the hops to a leaf.
+	private static string Place(Scope s, Node node, bool inputs, string path, IReadOnlyList<int> indices = null, Leaf leaf = null)
 	{
-		yield return new If("failures != 0",
-			new Line(h.Printf(what) + ";"),
-			new Line(h.Print("Print", "failures") + ";"),
-			new Line(h.Printf(" checks failed\n") + ";"));
-		yield return new Return("failures");
+		List<string> steps = s.Names.Steps(s.Names.Of(node, inputs ? "Inputs" : "State"), (inputs ? node.Inputs : node.Own).Select(AsSlot), path, out DataType type);
+		if (indices is { Count: > 0 })
+		{
+			steps.AddRange(indices.Select(i => i.ToString()));
+			type = type.Element;
+		}
+		if (leaf != null)
+			steps.AddRange(s.Names.Steps(type, leaf.Hops));
+		return s.Header.Place("At", steps.ToArray());
 	}
+
+	//The place a wire reads or writes, or a leaf of it.
+	private static string Place(Scope s, Node node, Wire wire, Leaf leaf = null) => Place(s, node, wire.Field.InInputs, wire.Path, wire.Indices, leaf);
 }

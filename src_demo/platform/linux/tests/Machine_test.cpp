@@ -1,5 +1,7 @@
 #include "Asserts.h"
 #include "check/Model.h"
+#include "runtime/Dispatch.h"
+#include "runtime/Machine.h"
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -16,7 +18,7 @@ namespace
 	{
 		check::alpha1::State state{};
 		check::alpha1::Inputs in{};
-		const check::alpha1::Views views{ state, in };
+		const Control::Bound<check::alpha1::Views> views{ state, in };
 		Control::nano_t now = 0;
 		std::string trace;
 
@@ -27,8 +29,9 @@ namespace
 			FILE* const captured = open_memstream(&text, &length);
 			FILE* const console = stdout;
 			stdout = captured;
-			check::alpha1::seq::Run(views.seq_in, views.seq_out, now);
-			check::alpha1::Overrideseq(views.seq_override);
+			const Control::cycle_t cycle{ now, check::alpha1::Node::PERIOD };
+			Control::Machine<check::alpha1::seq>::Run(views.seq_in, views.seq_out, cycle);
+			Control::Override::Run(views.seq_override, cycle);
 			fflush(captured);
 			stdout = console;
 			fclose(captured);

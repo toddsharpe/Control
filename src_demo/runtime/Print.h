@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/Enum.h"
 #include "runtime/Wire.h"
 #include <cstdio>
 #include <type_traits>
@@ -7,7 +8,7 @@
 namespace Control
 {
 	/**
-	 * Prints a value to stdout: a bool as true or false, an enum by the name its to_str gives it, an array as [a,b,c], a struct as {a,b,c}.
+	 * Prints a value to stdout: a bool as true or false, an enum by its member's name, an array as [a,b,c], a struct as {a,b,c}.
 	 *
 	 * @param value The value.
 	 */
@@ -31,7 +32,7 @@ namespace Control
 		{
 			printf("{");
 			bool first = true;
-			T::Each(value, [&first](const auto& member) {
+			T::members_t::Each(value, [&first](const auto& member) {
 				if (!first)
 					printf(",");
 				Print(member);

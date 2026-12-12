@@ -1,6 +1,8 @@
 #include "Asserts.h"
 #include "check/Model.h"
 #include "runtime/Command.h"
+#include "runtime/Dispatch.h"
+#include "runtime/Message.h"
 #include "platform/linux/Udp.h"
 #include <unistd.h>
 
@@ -47,23 +49,23 @@ void UdpTests()
 	 */
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
-	const check::alpha1::Views views{ state, in };
+	const Control::Bound<check::alpha1::Views> views{ state, in };
 	in.all.u32 = 4242;
 	uint8_t frame[check::alpha1::alpha_to_beta::SIZE];
-	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 7, 0);
+	Control::Pack<check::alpha1::alpha_to_beta>(frame, views.alpha_to_beta_in, 7, 0);
 	Assert(alpha.Send(check::Service::alpha1_to_beta1, frame, sizeof(frame)));
 
 	uint8_t buffer[Control::MAX_FRAME];
 	size_t service = 0;
 	check::beta1::State taken_state{};
 	check::beta1::Inputs taken{};
-	const check::beta1::Views taken_views{ taken_state, taken };
+	const Control::Bound<check::beta1::Views> taken_views{ taken_state, taken };
 	check::beta1::Inbox taken_inbox{};
 	const size_t length = await(beta, buffer, sizeof(buffer), service);
 	AssertEqual(length, sizeof(frame));
 	AssertEqual(service, check::Service::alpha1_to_beta1);
-	Assert(check::beta1::Receive(buffer, length, service, taken_inbox, taken_views) == Control::rx_e::Accepted);
-	check::beta1::Takealpha1_alpha_to_beta(taken_inbox, taken_views, 0);
+	Assert(Control::Dispatch<check::beta1::Node>::Receive(buffer, length, service, taken_inbox, taken_views) == Control::rx_e::Accepted);
+	Control::Take<check::Message::alpha_to_beta>::Run(taken_views.alpha1_alpha_to_beta_out, taken_inbox.alpha1_alpha_to_beta, { 0, check::beta1::Node::PERIOD });
 	AssertEqual(taken.alpha1.all.u32, 4242u);
 
 	/*
@@ -71,7 +73,7 @@ void UdpTests()
 	 */
 	check::alpha1::State heard_state{};
 	check::alpha1::Inputs heard{};
-	const check::alpha1::Views heard_views{ heard_state, heard };
+	const Control::Bound<check::alpha1::Views> heard_views{ heard_state, heard };
 	check::alpha1::Inbox heard_inbox{};
 	uint8_t command[Control::COMMAND_SIZE];
 	Control::PackCommand<check::alpha1::Command::cmd_gain>(command, 3.0f, 0);
@@ -80,7 +82,7 @@ void UdpTests()
 	const size_t got = await(alpha, buffer, sizeof(buffer), service);
 	AssertEqual(got, sizeof(command));
 	AssertEqual(service, check::Service::Commands);
-	Assert(check::alpha1::Receive(buffer, got, service, heard_inbox, heard_views) == Control::rx_e::Accepted);
+	Assert(Control::Dispatch<check::alpha1::Node>::Receive(buffer, got, service, heard_inbox, heard_views) == Control::rx_e::Accepted);
 	AssertEqual(heard.cmd.gain, 3.0f);
 
 	/*

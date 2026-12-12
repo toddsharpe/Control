@@ -54,7 +54,7 @@ public class ModelTest
 		CollectionAssert.AreEqual(figures, result.Model.Messages.Single().Fields.Select(i => i.Path).ToArray());
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "#include \"runtime/Cycle.h\"");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::cycle_view_t Cycle_out;");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Cycle_out{ { in.cycle.control_time, in.cycle.skipped_cycles, in.cycle.max_cycle_time } }");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::Inputs::cycle, &::t::a1::Inputs::cycle_t::control_time>,\n\t\t\tControl::At<&::t::a1::Inputs::cycle, &::t::a1::Inputs::cycle_t::skipped_cycles>,\n\t\t\tControl::At<&::t::a1::Inputs::cycle, &::t::a1::Inputs::cycle_t::max_cycle_time>\n\t\t>;");
 		StringAssert.Contains(result.Files["t/a1/State.h"], "struct cycle_t\n\t\t{\n\t\t\tint64_t control_time = 0LL;\n\t\t\tuint32_t skipped_cycles = 0u;\n\t\t\tint64_t max_cycle_time = 0LL;\n\t\t} cycle;");
 	}
 
@@ -90,14 +90,12 @@ public class ModelTest
 	{
 		const string block = "name: a\nservice: C\ncommands: [{ name: Cmd.Arm, type: bool }]\n";
 		GeneratorResult result = Harness.Clean(Harness.With("a_cmd.yaml", block));
-		StringAssert.Contains(result.Files["t/command/a.h"], "struct Outputs\n\t\t{\n\t\t\tstruct Cmd_t\n\t\t\t{\n\t\t\t\tbool& Arm;\n\t\t\t} Cmd;\n\t\t\tstruct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& valid;\n\t\t\t\tuint32_t& invalid;\n\t\t\t} Receipt;\n\t\t};");
+		StringAssert.Contains(result.Files["t/command/a.h"], "using Outputs = Control::Writes<Control::Types<bool, uint32_t, uint32_t>>;");
 
-		string messages = result.Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "inline Control::rx_e ReceiveCommand(const uint8_t* const frame, const Views& views)");
-		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, views.a_out.Cmd.Arm))\n\t\t\t\t{\n\t\t\t\t\tviews.a_out.Receipt.valid++;");
-		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, views.A_override.Baro.Altitude_override))\n\t\t\t\t{\n\t\t\t\t\tviews.a_out.Receipt.valid++;");
-		StringAssert.Contains(messages, "return ReceiveCommand(frame, views);");
-		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_out{ { in.Cmd.Arm }, { in.rx.commands.valid, in.rx.commands.invalid } }");
+		//Each command names the view it is taken into and its place there, and the handler the view whose receipt counts each in.
+		string node = result.Files["t/a1/Node.h"];
+		StringAssert.Contains(node, "Control::Handler<\n\t\t\t\t::t::Service::C,\n\t\t\t\tControl::Commands<\n\t\t\t\t\t&::t::a1::NODE_NAME,\n\t\t\t\t\t&::t::a1::Views::a_out,\n\t\t\t\t\tControl::Command<::t::a1::Command::Cmd_Arm, &::t::a1::Views::a_out, 0>,\n\t\t\t\t\tControl::Command<::t::a1::Command::Baro_Altitude_override, &::t::a1::Views::A_override, 2>,");
+		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "Control::At<&::t::a1::Inputs::Cmd, &::t::a1::Inputs::Cmd_t::Arm>,\n\t\t\tControl::At<&::t::a1::Inputs::rx, &::t::a1::Inputs::rx_t::commands, &::t::a1::Inputs::rx_t::commands_t::valid>,\n\t\t\tControl::At<&::t::a1::Inputs::rx, &::t::a1::Inputs::rx_t::commands, &::t::a1::Inputs::rx_t::commands_t::invalid>,");
 		Harness.Fails("command 'Receipt.count' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Receipt.count, type: bool }]\n"));
 		Harness.Fails("command 'Outputs' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Outputs, type: bool }]\n"));
 	}

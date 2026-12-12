@@ -41,7 +41,7 @@ public class ServiceTest
 		Assert.AreEqual("a1_to_b1", result.Model.Messages.Single(i => i.FullName == "a1.a_to_b").ServiceTo(b1).Name);
 		Assert.AreEqual("a1_to_b1_radio", result.Model.Messages.Single(i => i.FullName == "a1.a_to_b_Radio").ServiceTo(b1).Name);
 		CollectionAssert.AreEqual(new[] { "a1_to_b1", "a1_to_b1_radio", "Ops" }, b1.Listens.Select(i => i.Name).ToArray());
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::Senda_to_b_Radio(transport, ::t::Service::a1_to_b1_radio, count, now, views);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<Control::Send<::t::a1::a_to_b_Radio>, &::t::a1::Views::a_to_b_Radio_in, Control::FRAME<::t::Service::a1_to_b1_radio>>");
 	}
 
 	[TestMethod]
@@ -72,8 +72,8 @@ public class ServiceTest
 		StringAssert.Contains(result.Files["t/a1/Specs.h"], "inline constexpr std::array<size_t, 2> SENDS = { { ::t::Service::Telemetry, ::t::Service::a1_to_b1 } };");
 		StringAssert.Contains(result.Files["t/b1/Specs.h"], "inline constexpr std::array<size_t, 0> SENDS = {};");
 		StringAssert.Contains(result.Files["t/a1/Node.h"], "static constexpr std::span<const size_t> SENDS = ::t::a1::SENDS;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::Senda_to_b(transport, ::t::Service::a1_to_b1, count, now, views);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::SendAt(transport, ::t::Service::Telemetry, count, now, views);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<Control::Send<::t::a1::a_to_b>, &::t::a1::Views::a_to_b_in, Control::FRAME<::t::Service::a1_to_b1>>");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<Control::Send<::t::a1::At>, &::t::a1::Views::At_in, Control::FRAME<::t::Service::Telemetry>>");
 	}
 
 	[TestMethod]
@@ -82,11 +82,10 @@ public class ServiceTest
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_tx: { node: b1, share: a_to_b } }, { telemetry: At }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			Harness.Telem("At", "100_000_000", Harness.Overridden("Baro.Altitude", "f32"), "a1_to_b1")));
-		string messages = result.Files["t/b1/Messages.h"];
-		StringAssert.Contains(messages, "if (Control::Matches(frame, length, ::t::a1::At::SPEC))\n\t\t\treturn Control::rx_e::Ignored;");
-		StringAssert.Contains(messages, "views.Receiver_out.rx.rejected++;\n\t\treturn Control::rx_e::Rejected;");
-		string handler = messages[messages.IndexOf("Receive_a1_to_b1(const uint8_t* const frame")..messages.IndexOf("Receive_Ops(const uint8_t* const frame")];
-		Assert.IsFalse(handler.Contains("IsCommand"), "no commands travel on a1_to_b1, so b1's handler for it takes none");
+		string node = result.Files["t/b1/Node.h"];
+		StringAssert.Contains(node, "Control::Handler<\n\t\t\t\t::t::Service::a1_to_b1,\n\t\t\t\tControl::Held<::t::a1::a_to_b, &::t::b1::Inbox::a1_a_to_b>,\n\t\t\t\tControl::Left<::t::a1::At>\n\t\t\t>,");
+		string handler = node[node.IndexOf("::t::Service::a1_to_b1,")..node.IndexOf("::t::Service::Ops,")];
+		Assert.IsFalse(handler.Contains("Control::Command"), "no commands travel on a1_to_b1, so b1's handler for it takes none");
 	}
 
 	//A model where each of two b's sends b_to_a to a1, each on the service named for the two, and a takes its commands on C1, with more given to a's manifest line.
@@ -115,11 +114,8 @@ public class ServiceTest
 	[TestMethod]
 	public void EachServiceANodeListensOnHasAHandlerOfItsOwn()
 	{
-		string messages = Harness.Clean(Pair()).Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "switch (service)\n\t\t{\n\t\t\tcase ::t::Service::b1_to_a1:\n\t\t\t\treturn Receive_b1_to_a1(frame, length, inbox, views);\n\t\t\tcase ::t::Service::b2_to_a1:\n\t\t\t\treturn Receive_b2_to_a1(frame, length, inbox, views);\n\t\t\tcase ::t::Service::C1:\n\t\t\t\treturn Receive_C1(frame, length, inbox, views);");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_b1_to_a1(const uint8_t* const frame, const size_t length, Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Hold each message this node receives on it until the step taking it.\n\t\tif (Control::Matches(frame, length, ::t::b1::b_to_a::SPEC))");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_b2_to_a1(const uint8_t* const frame, const size_t length, Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Hold each message this node receives on it until the step taking it.\n\t\tif (Control::Matches(frame, length, ::t::b2::b_to_a::SPEC))");
-		StringAssert.Contains(messages, "inline Control::rx_e Receive_C1(const uint8_t* const frame, const size_t length, [[maybe_unused]] Inbox& inbox, const Views& views)\n\t{\n\t\t// Step 1: Take a command addressed to this node, and leave one addressed to another.");
+		string node = Harness.Clean(Pair()).Files["t/a1/Node.h"];
+		StringAssert.Contains(node, "using receive_t = Control::Handlers<\n\t\t\tControl::Handler<\n\t\t\t\t::t::Service::b1_to_a1,\n\t\t\t\tControl::Held<::t::b1::b_to_a, &::t::a1::Inbox::b1_b_to_a>\n\t\t\t>,\n\t\t\tControl::Handler<\n\t\t\t\t::t::Service::b2_to_a1,\n\t\t\t\tControl::Held<::t::b2::b_to_a, &::t::a1::Inbox::b2_b_to_a>\n\t\t\t>,\n\t\t\tControl::Handler<\n\t\t\t\t::t::Service::C1,\n\t\t\t\tControl::Commands<\n\t\t\t\t\t&::t::a1::NODE_NAME,\n\t\t\t\t\t&::t::a1::Views::a_out,\n\t\t\t\t\tControl::Command<::t::a1::Command::Cmd_Go, &::t::a1::Views::a_out, 0>,");
 	}
 
 	//The base services with a1's share to b1 in shared memory.
@@ -134,8 +130,8 @@ public class ServiceTest
 		CollectionAssert.AreEqual(new[] { "a1_to_b1", "Ops" }, result.Model.Find("b1").Listens.Select(i => i.Name).ToArray());
 		StringAssert.Contains(result.Files["t/Services.h"], "{ \"a1_to_b1\", { 0, 0, 0, 0 }, 0, true, 53 }");
 		StringAssert.Contains(result.Files["t/Services.h"], "The a1_to_b1 service, in shared memory.");
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "inline Control::rx_e Receive_a1_to_b1(const uint8_t* const frame");
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "transport.Send(service, frame, sizeof(frame));");
+		StringAssert.Contains(result.Files["t/b1/Node.h"], "Control::Handler<\n\t\t\t\t::t::Service::a1_to_b1,\n\t\t\t\tControl::Held<::t::a1::a_to_b, &::t::b1::Inbox::a1_a_to_b>\n\t\t\t>,");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "Control::Step<Control::Send<::t::a1::a_to_b>, &::t::a1::Views::a_to_b_in, Control::FRAME<::t::Service::a1_to_b1>>");
 		StringAssert.Contains(result.Files["t/model.json"], "\"shared\": true");
 	}
 

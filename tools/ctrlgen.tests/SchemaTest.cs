@@ -37,8 +37,8 @@ public class SchemaTest
 		StringAssert.StartsWith(message.Schema, "u8:Count;b:Flags.F0;b:Flags.F1;");
 		Assert.AreEqual(52 + 1 + 2, message.FrameSize);
 		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "static constexpr size_t BOOLS = 9;");
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "Control::Put(&frame[52], in.Count);\n\t\tControl::PutBit(&frame[53], 0, in.Flags.F0);");
-		StringAssert.Contains(result.Files["t/b1/Messages.h"], "Control::GetBit(&frame[53], 8, held.payload.Flags.F8);");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "Control::Part<52, &::t::Message::a_to_b::Payload::Count>,\n\t\t\tControl::Bit<53, 0, &::t::Message::a_to_b::Payload::Flags, &::t::Message::a_to_b::Payload::Flags_t::F0>,");
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "Control::Bit<53, 8, &::t::Message::a_to_b::Payload::Flags, &::t::Message::a_to_b::Payload::Flags_t::F8>\n\t\t>;");
 	}
 
 	[TestMethod]
