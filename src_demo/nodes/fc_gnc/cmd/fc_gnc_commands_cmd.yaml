@@ -1,0 +1,5 @@
+# The operator's commands to fc_gnc, which override its fields.
+name: fc_gnc_commands
+imports:
+  - services_svc
+service: cmd_fc_gnc

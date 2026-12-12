@@ -133,12 +133,12 @@ void demo::Fly(const Control::nano_t duration)
 			motor::to_str(drive1),
 			motor::to_str(drive2),
 			pyro::to_str(seq),
-			static_cast<double>(nav.altitude),
+			static_cast<double>(fc_gnc1.Inputs().nav.altitude),
 			static_cast<double>(nav.angle.pitch),
 			static_cast<double>(fc_gnc1.State().gnc.target.pitch),
 			static_cast<double>(nav.angle.yaw),
-			static_cast<double>(motor1.State().axis.position),
-			static_cast<double>(motor2.State().axis.position));
+			static_cast<double>(motor1.Inputs().axis.position),
+			static_cast<double>(motor2.Inputs().axis.position));
 
 		shown.pad = pad;
 		shown.fc = flight;

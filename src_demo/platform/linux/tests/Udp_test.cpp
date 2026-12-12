@@ -48,7 +48,7 @@ void UdpTests()
 	check::alpha1::State state{};
 	check::alpha1::Inputs in{};
 	const check::alpha1::Views views{ state, in };
-	state.all.u32 = 4242;
+	in.all.u32 = 4242;
 	uint8_t frame[check::alpha1::alpha_to_beta::SIZE];
 	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 7, 0);
 	Assert(alpha.Send(check::Service::alpha1_to_beta1, frame, sizeof(frame)));

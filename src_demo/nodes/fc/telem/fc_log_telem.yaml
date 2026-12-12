@@ -22,3 +22,6 @@ devices:
   - { name: imu.accel, type: "f32[3]" }
   - { name: imu.gyro, type: "f32[2]" }
   - { name: baro.pressure, type: f32 }
+  - { name: baro.pressure_ctrl, type: f32 }
+  - { name: baro.pressure_operator, type: f32 }
+  - { name: baro.pressure_override, type: bool }

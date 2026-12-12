@@ -20,18 +20,18 @@ public class EnumTest
 	[TestMethod]
 	public void AModelEnumIsNamedAloneByAnyNodeOrCalcAndTravelsByItsOwnName()
 	{
-		GeneratorResult result = Harness.Clean(Model(Harness.Telem("At", "100_000_000", "{ name: Level, type: Band }"), ("x_node.yaml", "name: x\nperiod: 100_000_000\ndispatch:\n  - calc: C\n    bind: { Start: Low }\n  - telemetry: At\n")));
+		GeneratorResult result = Harness.Clean(Model(Harness.Telem("At", "100_000_000", Harness.Overridden("Level", "Band")), ("x_node.yaml", "name: x\nperiod: 100_000_000\ndispatch:\n  - calc: C\n    bind: { Start: Low }\n  - telemetry: At\n")));
 		EnumType band = result.Model.Enums.Single();
 		Assert.IsNull(band.Owner);
 		Assert.AreSame(band, result.Model.Find("a1").Find("Level").Type.Enum);
 		Assert.AreSame(band, result.Model.Find("a1").Find("Cmd.Band").Type.Enum);
 		Assert.AreEqual(0, (int)result.Model.Find("x1").Find("Level").Default.Elements[0]);
-		Assert.AreEqual("e:[Low|Mid|High]:Band;Band:Level", result.Model.Messages.Single(i => i.FullName == "x1.At").Schema);
+		Assert.AreEqual("e:[Low|Mid|High]:Band;Band:Level;Band:Level_ctrl;Band:Level_operator;b:Level_override", result.Model.Messages.Single(i => i.FullName == "x1.At").Schema);
 		StringAssert.Contains(result.Files["t/Types.h"], "namespace t\n{");
 		StringAssert.Contains(result.Files["t/Types.h"], "enum class Band : uint32_t");
 		StringAssert.Contains(result.Files["t/Types.h"], "constexpr const char* to_str(const Band value)\n\t{\n\t\tconstexpr const char* NAMES[] = { \"Low\", \"Mid\", \"High\" };\n\t\tconst uint32_t ordinal = static_cast<uint32_t>(value);\n\t\treturn ordinal < 3 ? NAMES[ordinal] : \"?\";\n\t}");
 		Assert.IsFalse(result.Files["t/Types.h"].Contains("Band_NAMES"));
-		StringAssert.Contains(result.Files["t/a1/Fields.h"], "offsetof(State, Level), Control::OrdinalName<::t::Band> }");
+		StringAssert.Contains(result.Files["t/a1/Fields.h"], "offsetof(State, Level_ctrl), Control::OrdinalName<::t::Band> }");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band& Level;");
 		StringAssert.Contains(result.Files["t/calc/C.h"], "::t::Band Start = ::t::Band::Mid;");
 		StringAssert.Contains(result.Files["t/x1/Calcs.h"], "::t::Calc::C::Run<::t::Calc::C::Params{ ::t::Band::Low }>(");
@@ -53,9 +53,9 @@ public class EnumTest
 	public void AnEnumCommandTravelsAsItsOrdinalAndAnOrdinalNoMemberHasIsRefused()
 	{
 		GeneratorResult result = Harness.Clean(Model());
-		Field command = result.Model.Find("a1").Commands.Single();
+		Field command = result.Model.Find("a1").Commands.Single(i => i.Name == "Cmd.Band");
 		Assert.AreEqual(2, (int)command.Default.Elements[0]);
-		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (Control::TakeCommand(frame, out.Cmd.Band, 3))");
+		StringAssert.Contains(result.Files["t/a1/Messages.h"], "if (Control::TakeCommand(frame, views.a_out.Cmd.Band, 3))");
 		Assert.IsTrue(Regex.IsMatch(result.Files["t/model.json"], "\"code\": 3,\\s*\"members\": \\[\\s*\"Low\""));
 		Harness.Fails("command 'Cmd.Bands' is a Band[2]; a command is one value, a primitive or an enum", Model("", "commands: b\n", ("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Bands, type: \"Band[2]\" }]\n")));
 		Harness.Fails("'Top' is not a member of Band (Low, Mid, High)", Model("", "commands: b\n", ("b_cmd.yaml", "name: b\nservice: C\ncommands: [{ name: Cmd.Band, type: Band, default: Top }]\n")));

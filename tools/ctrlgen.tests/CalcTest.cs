@@ -73,7 +73,7 @@ public class CalcTest
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ calc: C }]\n", "dispatch: [{ calc: C }]\n", ("C_calc.yaml", "name: C\ninputs: [{ name: rx.rejected, type: u32 }]\noutputs: [{ name: Level, type: u32 }]\nstate: [{ name: Last, type: u32 }]\n")));
 		Calc calc = result.Model.Calcs.Single(i => i.Name == "C");
 		CollectionAssert.AreEqual(new[] { "a1", "b1" }, calc.Uses.Select(i => i.Node.Name).ToArray());
-		Assert.AreSame(calc.Uses[1], result.Model.Find("b1").Find("Level").Calc);
+		Assert.AreSame(calc.Uses[1], result.Model.Find("b1").Find("Level").Step);
 		Assert.AreEqual(1, result.Files.Keys.Count(i => i.StartsWith("t/calc/C")));
 		StringAssert.Contains(result.Files["t/b1/Calcs.h"], "::t::Calc::C::Run(views.C_in, views.C_out, memory.C, cycle);");
 	}
@@ -113,18 +113,18 @@ public class CalcTest
 		CollectionAssert.AreEqual(new[] { "Sense", "Pitch", "Yaw", "A" }, a.Calcs.Select(i => i.Name).ToArray());
 		CalcUse yaw = a.Calcs.Single(i => i.Name == "Yaw");
 		Assert.AreEqual("Pid", yaw.Calc.Name);
-		Assert.AreSame(yaw, a.Find("Out.Yaw").Calc);
+		Assert.AreSame(yaw, a.Find("Out.Yaw").Step);
 		CollectionAssert.AreEqual(new[] { 1 }, yaw.Inputs[0][0].Indices.ToArray());
 		Assert.AreEqual(2.0, (double)yaw.Params[0].Elements[0]);
 
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "::t::Calc::Pid::State Pitch = {};\n\t\t::t::Calc::Pid::State Yaw = {};");
 		StringAssert.Contains(calcs, "::t::Calc::Pid::Inputs Yaw_in;\n\t\t::t::Calc::Pid::Outputs Yaw_out;");
-		StringAssert.Contains(calcs, "Yaw_in{ state.Target[1], state.Angle[1] },\n\t\t\tYaw_out{ state.Out.Yaw },");
+		StringAssert.Contains(calcs, "Yaw_in{ state.Target[1], state.Angle[1] },\n\t\t\tYaw_out{ state.Out.Yaw_ctrl },");
 		StringAssert.Contains(calcs, "inline void RunYaw(const Views& views, Memory& memory, const Control::cycle_t& cycle)");
 		StringAssert.Contains(calcs, "::t::Calc::Pid::Run<::t::Calc::Pid::Params{ 2.0f }>(views.Yaw_in, views.Yaw_out, memory.Yaw, cycle);");
 		StringAssert.Contains(result.Files["t/calc/Pid.h"], "const float& Setpoint;");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunPitch(views, memory, cycle);\n\t\t\t::t::a1::RunYaw(views, memory, cycle);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::RunPitch(views, memory, cycle);\n\t\t\t::t::a1::OverridePitch(views.Pitch_override);\n\t\t\t::t::a1::RunYaw(views, memory, cycle);");
 	}
 
 	[TestMethod]
@@ -147,7 +147,7 @@ public class CalcTest
 		string calcs = result.Files["t/a1/Calcs.h"];
 		StringAssert.Contains(calcs, "inline void InitRoll(const Views& views, Memory& memory)");
 		StringAssert.Contains(calcs, "::t::Calc::Pid::Init<::t::Calc::Pid::Params{ 2.0f }>(views.Roll_in, views.Roll_out, memory.Roll);");
-		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::InitPitch(views, memory);\n\t\t\t::t::a1::InitYaw(views, memory);\n\t\t\t::t::a1::InitRoll(views, memory);");
+		StringAssert.Contains(result.Files["t/a1/Node.h"], "::t::a1::InitPitch(views, memory);\n\t\t\t::t::a1::OverridePitch(views.Pitch_override);\n\t\t\t::t::a1::InitYaw(views, memory);\n\t\t\t::t::a1::OverrideYaw(views.Yaw_override);\n\t\t\t::t::a1::InitRoll(views, memory);");
 
 		Assert.IsFalse(result.Files.ContainsKey("t/calc/instances/Sense.h"));
 		StringAssert.Contains(result.Files["t/calc/Sense.h"], "\t\tstatic void Run(");

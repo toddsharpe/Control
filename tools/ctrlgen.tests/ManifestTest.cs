@@ -15,7 +15,7 @@ public class ManifestTest
 		Harness.Share("Fc_to_Motor", "10_000_000", "{ name: Gimbal, type: f32 }"),
 		("motor_node.yaml", "name: motor\nperiod: 10_000_000\ndispatch:\n  - share_rx: { node: fc1, share: Fc_to_Motor }\n  - calc: Drive\n    bind: { Command: fc1.Gimbal }\n  - telemetry: Mt\n  - share_tx: { node: fc1, share: Motor_to_Fc }\n"),
 		("Drive_calc.yaml", "name: Drive\nparams: [{ name: Start, type: f32, default: 0 }]\ninputs: [{ name: Command, type: f32 }]\noutputs: [{ name: Position, type: f32, default: Start }]\n"),
-		Harness.Telem("Mt", "100_000_000", "{ name: Position, type: f32 }, { name: rx.rejected, type: u32 }"),
+		Harness.Telem("Mt", "100_000_000", "{ name: Position, type: f32 }, { name: Position_ctrl, type: f32 }, { name: Position_operator, type: f32 }, { name: rx.rejected, type: u32 }, { name: Position_override, type: bool }"),
 		Harness.Share("Motor_to_Fc", "10_000_000", "{ name: Position, type: f32 }"),
 		("ground_node.yaml", "name: ground\nperiod: 100_000_000\n"),
 		("Rocket_manifest.yaml", manifest)

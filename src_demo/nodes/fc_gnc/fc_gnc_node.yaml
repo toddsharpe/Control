@@ -1,6 +1,7 @@
 # The flight computer's second core, which navigates and guides.
 name: fc_gnc
 period: 10_000_000 # 100Hz
+commands: fc_gnc_commands
 dispatch:
   # fc1 -> fc_gnc
   - share_rx: { node: fc1, share: fc_to_fc_gnc }

@@ -6,6 +6,7 @@ services:
   - { name: beta1_to_ground1, address: 239.255.48.7, port: 47216 }
   - { name: Telemetry, address: 239.255.48.2, port: 47211 }
   - { name: Commands, address: 127.0.0.1, port: 47212 }
+  - { name: BetaCommands, address: 127.0.0.1, port: 47217 }
   - { name: Flash, address: 239.255.48.4, port: 47213, max: 100 }
   - { name: beta1_to_doubler, shared: true }
   - { name: doubler_to_beta1, shared: true }

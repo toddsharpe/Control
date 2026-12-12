@@ -63,7 +63,7 @@ public class DeliveryTest
 	[TestMethod]
 	public void ATelemetryGoesToWhateverOutsideTheModelListensAndToNoNodeOfIt()
 	{
-		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: Log }]\n", Harness.Telem("Log", "100_000_000", "{ name: Count, type: u8 }", "Flash"), Flash));
+		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ telemetry: Log }]\n", Harness.Telem("Log", "100_000_000", Harness.Overridden("Count", "u8"), "Flash"), Flash));
 		Message log = result.Model.Messages.Single();
 		Assert.AreEqual(0, log.Receivers.Count);
 		Assert.IsFalse(result.Model.Nodes.Any(i => i.Listens.Any(j => j.Name == "Flash")));
@@ -71,8 +71,8 @@ public class DeliveryTest
 		Assert.IsFalse(result.Files["t/model.json"].Contains("\"sink\""));
 
 		//A telemetry may go on the service a share goes on, and a lone node may send one.
-		Harness.Clean(Harness.Model("dispatch: [{ telemetry: Log }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Telem("Log", "100_000_000", "{ name: Count, type: u8 }", "a1_to_b1"), Harness.Share("a_to_b", "100_000_000", "{ name: Baro.Altitude, type: f32 }")));
-		Harness.Clean(Harness.Lone("outputs: [{ name: X, type: u8 }]\n", "dispatch: [{ telemetry: Log }]\n").Append(Flash).Append(Harness.Telem("Log", "100_000_000", "{ name: X, type: u8 }", "Flash")).ToArray());
+		Harness.Clean(Harness.Model("dispatch: [{ telemetry: Log }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n", Harness.Telem("Log", "100_000_000", Harness.Overridden("Count", "u8"), "a1_to_b1"), Harness.Share("a_to_b", "100_000_000", "{ name: Baro.Altitude, type: f32 }")));
+		Harness.Clean(Harness.Lone("outputs: [{ name: X, type: u8 }]\n", "dispatch: [{ telemetry: Log }]\n").Append(Flash).Append(Harness.Telem("Log", "100_000_000", Harness.Overridden("X", "u8"), "Flash")).ToArray());
 		Harness.Fails("'sink' is not one of a service's properties", Harness.Model(("s_svc.yaml", "services: [{ name: Log, address: 239.255.1.9, port: 40009, sink: true }]\n")));
 		Harness.Fails("'ground' is not one of a node's properties", Harness.Model("ground: true\n"));
 	}

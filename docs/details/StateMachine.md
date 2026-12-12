@@ -83,7 +83,13 @@ struct seq_t
 	int64_t state_entry_time = 0LL;
 	struct igniter_t
 	{
+		bool arm_ctrl = false;
+		bool fire_ctrl = false;
+		bool arm_override = false;
+		bool arm_operator = false;
 		bool arm = false;
+		bool fire_override = false;
+		bool fire_operator = false;
 		bool fire = false;
 	} igniter;
 	uint32_t tick = 0u;
@@ -227,7 +233,7 @@ The node's `Views` binds the machine's views to its fields once, at compile time
 
 ```cpp
 seq_in{ { in.cmd.arm }, { { in.fc1.flight.current_state } } },
-seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm, in.seq.igniter.fire } },
+seq_out{ in.seq.current_state, in.seq.previous_state, in.seq.pending, in.seq.tick, in.seq.state_entry_time, { in.seq.igniter.arm_ctrl, in.seq.igniter.fire_ctrl } },
 ```
 
 ## Running: `pyro1/Node.h`

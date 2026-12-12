@@ -111,10 +111,10 @@ public class StructTest
 		Assert.IsNotNull(result.Model.Find("b1").Find("a1.Pose.Copy"));
 
 		//The field is the base of a struct holding the fields beside it, so it binds, assigns and packs as the struct it is.
-		const string derived = "struct Pose_t : ::t::Pose\n\t\t{\n\t\t\tusing ::t::Pose::operator=;\n\t\t\tfloat Copy = 0.0f;\n\t\t} Pose = { { { 1.0f, 0.0f }, 2.5f, ::t::Band::High, { 3, 4 } } };";
+		const string derived = "struct Pose_t : ::t::Pose\n\t\t{\n\t\t\tusing ::t::Pose::operator=;\n\t\t\tfloat Copy_ctrl = 0.0f;\n\t\t} Pose = { { { 1.0f, 0.0f }, 2.5f, ::t::Band::High, { 3, 4 } } };";
 		string state = result.Files["t/a1/State.h"];
 		StringAssert.Contains(state, derived);
-		StringAssert.Contains(result.Files["t/message/a_to_b.h"], derived.Replace("\n\t\t", "\n\t\t\t").Replace("struct Pose_t", "\tstruct Pose_t"));
+		StringAssert.Contains(result.Files["t/message/a_to_b.h"], derived.Replace("Copy_ctrl", "Copy").Replace("\n\t\t", "\n\t\t\t").Replace("struct Pose_t", "\tstruct Pose_t"));
 		StringAssert.Contains(result.Files["t/message/a_to_b.h"], "function(self.Pose);\n\t\t\t\tfunction(self.Pose.Copy);");
 
 		//No reference holds the struct and the fields beside it as one, so its views and frames reach it a member at a time.
@@ -124,7 +124,7 @@ public class StructTest
 		string fields = result.Files["t/a1/Fields.h"];
 		StringAssert.Contains(fields, "#pragma GCC diagnostic push\n\t#pragma GCC diagnostic ignored \"-Winvalid-offsetof\"");
 		StringAssert.Contains(fields, "offsetof(State, Pose.Height), nullptr },");
-		StringAssert.Contains(fields, "offsetof(State, Pose.Copy), nullptr },\n\t} };\n\n\t#pragma GCC diagnostic pop");
+		StringAssert.Contains(fields, "offsetof(State, Pose.Copy_ctrl), nullptr },\n\t} };\n\n\t#pragma GCC diagnostic pop");
 		Assert.IsFalse(Harness.Clean(Reading(writer, reader, "Height: Pose.Height\n")).Files["t/a1/Fields.h"].Contains("#pragma GCC"));
 
 		Harness.Fails("'Pose' is a field and also the group holding 'Pose.Height', whose struct Pose has a member 'Height' already", Reading(writer, "outputs: [{ name: Copy, type: f32 }]\n", "Copy: Pose.Height\n"));

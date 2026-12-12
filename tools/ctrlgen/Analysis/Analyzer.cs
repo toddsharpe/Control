@@ -15,7 +15,7 @@ public sealed partial class Analyzer
 	private static readonly HashSet<string> NodeReserved = new()
 	{
 		"State", "Inputs", "Memory", "Node", "Receive", "ReceiveCommand", "Inbox", "INDEX", "NAME", "STATE_FIELDS", "INPUT_FIELDS",
-		"COMMANDS_JSON", "Field", "Command", "to_str", "Control", "Receiver", "Views"
+		"COMMANDS_JSON", "Field", "Command", "to_str", "Control", "Receiver", "Views", "Overrides"
 	};
 
 	//The names a calc's own generated code declares inside it, which no calc may take.
@@ -127,11 +127,13 @@ public sealed partial class Analyzer
 		a.CalcUses();
 		a.Commands();
 		a.MachineFields();
+		a.Overrides();
 		a.CycleFields();
 		a.Gates();
 
 		//What travels, now that every sender's fields exist: each message to its receivers, and their copies and receipts.
 		a.Messages();
+		a.TelemetryOverrides();
 
 		//What reads fields, now that every field exists, a receiver's copies among them.
 		a.MachineLogic();

@@ -54,7 +54,7 @@ public class AnalyzerTest
 		Harness.Fails("is a C++ keyword", Harness.Lone("outputs: [{ name: Baro.int, type: f32 }]\n"));
 		Harness.Fails("ends in _t", Harness.Lone("outputs: [{ name: Baro_t, type: f32 }]\n"));
 		Harness.Fails("both flatten to x_y_z", Harness.Lone("outputs: [{ name: x_y.z, type: f32 }, { name: x.y_z, type: f32 }]\n"));
-		Harness.Fails("is a field and also the group holding 'Baro.X'", Harness.Lone("outputs: [{ name: Baro, type: f32 }]\n", "dispatch: [{ calc: V }]\n").Append(("V_calc.yaml", "name: V\noutputs: [{ name: Baro.X, type: f32 }]\n")).ToArray());
+		Harness.Fails("is a field and also the group holding 'Baro.X", Harness.Lone("outputs: [{ name: Baro, type: f32 }]\n", "dispatch: [{ calc: V }]\n").Append(("V_calc.yaml", "name: V\noutputs: [{ name: Baro.X, type: f32 }]\n")).ToArray());
 	}
 
 	[TestMethod]
@@ -66,7 +66,7 @@ public class AnalyzerTest
 		Node a = result.Model.Find("a1");
 		Assert.IsNotNull(a.Find("b.Seen"));
 		Assert.IsNotNull(a.Find("a.Go"));
-		StringAssert.Contains(result.Files["t/a1/State.h"], "struct a_t\n\t\t{\n\t\t\t::t::a::Mode Mode = ::t::a::Mode::Halt;\n\t\t} a;");
+		StringAssert.Contains(result.Files["t/a1/State.h"], "struct a_t\n\t\t{\n\t\t\t::t::a::Mode Mode_ctrl = ::t::a::Mode::Halt;\n\t\t} a;");
 	}
 
 	[TestMethod]
@@ -130,7 +130,7 @@ public class AnalyzerTest
 	public void TwoMessagesFromOneSenderOnOneServiceWithTheSameFieldsAreRefused()
 	{
 		(string, string)[] Same(string service) => Harness.Model("dispatch: [{ telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }]\n",
-			Harness.Telem("At", "100_000_000", "{ name: Baro.Altitude, type: f32 }", service), Harness.Share("a_to_b", "20_000_000", "{ name: Baro.Altitude, type: f32 }"));
+			Harness.Telem("At", "100_000_000", Harness.Overridden("Baro.Altitude", "f32"), service), Harness.Share("a_to_b", "20_000_000", Harness.Overridden("Baro.Altitude", "f32")));
 		Harness.Fails("a1.At and a1.a_to_b carry the same fields, so no node can tell their frames apart", Same("a1_to_b1"));
 		Harness.Clean(Same("Telemetry"));
 	}

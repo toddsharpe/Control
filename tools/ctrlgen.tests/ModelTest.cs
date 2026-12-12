@@ -23,11 +23,11 @@ public class ModelTest
 	public void ATelemetryCarriesTheFieldsItNamesInOrderOwnAndReceivedAlike()
 	{
 		GeneratorResult result = Harness.Clean(Harness.Model("dispatch: [{ share_rx: { node: b1, share: b_to_a } }, { telemetry: At }, { share_tx: { node: b1, share: a_to_b } }]\n", "dispatch: [{ share_rx: { node: a1, share: a_to_b } }, { share_tx: { node: a1, share: b_to_a } }]\n",
-			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: rx.b1.b_to_a.count, type: u32 }, { name: b1.Seen, type: bool }"),
+			Harness.Telem("At", "100_000_000", "{ name: Count, type: u8 }, { name: Count_ctrl, type: u8 }, { name: Count_operator, type: u8 }, { name: Baro.Altitude, type: f32 }, { name: Baro.Altitude_ctrl, type: f32 }, { name: Baro.Altitude_operator, type: f32 }, { name: rx.b1.b_to_a.count, type: u32 }, { name: b1.Seen, type: bool }, { name: Count_override, type: bool }, { name: Baro.Altitude_override, type: bool }"),
 			Harness.Share("a_to_b", "100_000_000", "{ name: Count, type: u8 }"),
 			Harness.Share("b_to_a", "100_000_000", "{ name: Seen, type: bool }")));
 		Message telemetry = result.Model.Messages.Single(i => i.Telemetry);
-		CollectionAssert.AreEqual(new[] { "Count", "Baro.Altitude", "rx.b1.b_to_a.count", "b1.Seen" }, telemetry.Fields.Select(i => i.Path).ToArray());
+		CollectionAssert.AreEqual(new[] { "Count", "Count_ctrl", "Count_operator", "Baro.Altitude", "Baro.Altitude_ctrl", "Baro.Altitude_operator", "rx.b1.b_to_a.count", "b1.Seen", "Count_override", "Baro.Altitude_override" }, telemetry.Fields.Select(i => i.Path).ToArray());
 	}
 
 	[TestMethod]
@@ -93,9 +93,10 @@ public class ModelTest
 		StringAssert.Contains(result.Files["t/command/a.h"], "struct Outputs\n\t\t{\n\t\t\tstruct Cmd_t\n\t\t\t{\n\t\t\t\tbool& Arm;\n\t\t\t} Cmd;\n\t\t\tstruct Receipt_t\n\t\t\t{\n\t\t\t\tuint32_t& valid;\n\t\t\t\tuint32_t& invalid;\n\t\t\t} Receipt;\n\t\t};");
 
 		string messages = result.Files["t/a1/Messages.h"];
-		StringAssert.Contains(messages, "inline Control::rx_e ReceiveCommand(const uint8_t* const frame, const ::t::Command::a::Outputs& out)");
-		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, out.Cmd.Arm))\n\t\t\t\t{\n\t\t\t\t\tout.Receipt.valid++;");
-		StringAssert.Contains(messages, "return ReceiveCommand(frame, views.a_out);");
+		StringAssert.Contains(messages, "inline Control::rx_e ReceiveCommand(const uint8_t* const frame, const Views& views)");
+		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, views.a_out.Cmd.Arm))\n\t\t\t\t{\n\t\t\t\t\tviews.a_out.Receipt.valid++;");
+		StringAssert.Contains(messages, "if (Control::TakeCommand(frame, views.A_override.Baro.Altitude_override))\n\t\t\t\t{\n\t\t\t\t\tviews.a_out.Receipt.valid++;");
+		StringAssert.Contains(messages, "return ReceiveCommand(frame, views);");
 		StringAssert.Contains(result.Files["t/a1/Calcs.h"], "a_out{ { in.Cmd.Arm }, { in.rx.commands.valid, in.rx.commands.invalid } }");
 		Harness.Fails("command 'Receipt.count' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Receipt.count, type: bool }]\n"));
 		Harness.Fails("command 'Outputs' takes a name its header gives the view a node takes its commands into, Outputs, or that view's Receipt", Harness.With("a_cmd.yaml", "name: a\nservice: C\ncommands: [{ name: Outputs, type: bool }]\n"));

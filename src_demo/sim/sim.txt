@@ -28,12 +28,30 @@ pad1's inputs at the end, by the generated field table:
   launch.current_state           Idle
   launch.previous_state          Cooldown
   launch.state_entry_time        13000000000
-  launch.armed                   false
-  launch.counting                false
-  launch.ignite                  false
-  launch.abort                   false
+  launch.armed_ctrl              false
+  launch.counting_ctrl           false
+  launch.ignite_ctrl             false
+  launch.abort_ctrl              false
   launch.tick                    470
   launch.pending                 NoCmd
+  comms.fc_override              false
+  comms.fc_operator              false
+  comms.fc                       true
+  comms.radio_override           false
+  comms.radio_operator           false
+  comms.radio                    true
+  launch.armed_override          false
+  launch.armed_operator          false
+  launch.armed                   false
+  launch.counting_override       false
+  launch.counting_operator       false
+  launch.counting                false
+  launch.ignite_override         false
+  launch.ignite_operator         false
+  launch.ignite                  false
+  launch.abort_override          false
+  launch.abort_operator          false
+  launch.abort                   false
   cycle.control_time             59900000000
   cycle.skipped_cycles           0
   cycle.max_cycle_time           0

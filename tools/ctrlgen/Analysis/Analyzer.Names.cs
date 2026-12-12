@@ -57,7 +57,7 @@ public sealed partial class Analyzer
 		foreach (Field field in node.Fields)
 		{
 			string prefix = field.Name + ".";
-			foreach (Field inner in node.Fields.Where(i => i.InInputs == field.InInputs && i.Name.StartsWith(prefix, StringComparison.Ordinal)))
+			foreach (Field inner in node.Fields.Where(i => Held(i) == Held(field) && i.Name.StartsWith(prefix, StringComparison.Ordinal)).OrderBy(i => i.Overridden != null))
 			{
 				string why = Beside(field.Name, field.Type, inner.Name);
 				if (why == null)
@@ -67,6 +67,9 @@ public sealed partial class Analyzer
 			}
 		}
 	}
+
+	//Whether a field is one of the node's inputs, a field the operator may override as its writer's value is, so it is named as its writer wrote it.
+	private static bool Held(Field field) => field.Kind == FieldKind.Override ? field.Ctrl.InInputs : field.InInputs;
 
 	//No message, machine, task or calc instance needs a name the node's generated code already holds.
 	private void CodeNames(Node node)
@@ -106,6 +109,8 @@ public sealed partial class Analyzer
 			Claim($"Run{c.Name}", $"calc instance {c.Name}", c.Location);
 			Claim($"Init{c.Name}", $"calc instance {c.Name}", c.Location);
 		}
+		foreach (IGrouping<IStep, Field> step in node.Overridden)
+			Claim($"Override{step.Key.Name}", $"the overrides of {step.Key.Name}", step.First().Location);
 	}
 
 	//Each calc instance's views, each machine's, each message's, a sender's reading as a calc's inputs do and a receiver's writing as its outputs do, its commands' and its receiver's are members of one set, so no two take one name.
@@ -136,8 +141,10 @@ public sealed partial class Analyzer
 			Claim(m.ReadView, $"machine {m.Name}", m.Location);
 			Claim(m.WriteView, $"machine {m.Name}", m.Location);
 		}
-		if (node.CommandBlock != null)
+		if (node.Commands.Count > 0)
 			Claim(node.CommandBlock.TakeView, $"commands {node.CommandBlock.Name}", node.CommandBlock.Location);
+		foreach (IGrouping<IStep, Field> step in node.Overridden)
+			Claim(Node.OverrideView(step.Key), $"the overrides of {step.Key.Name}", step.First().Location);
 		if (node.Host == null)
 		{
 			Claim(Node.ReceiverView, "its Receive", node.Location);

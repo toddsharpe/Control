@@ -98,9 +98,9 @@ void FrameTests()
 	/*
 	 * Step 4: Take a frame's payload into the struct the share's own header declares, and pack the same bytes back from it, as code built without the model can.
 	 */
-	state.all.u16 = 0x1234;
+	in.all.u16 = 0x1234;
 	state.all.pose.height = 7.5f;
-	state.all.pose.tally = 42u;
+	in.all.pose.tally = 42u;
 	state.pairs[1].count = -6;
 	in.seq.lamps[1] = 9;
 	check::alpha1::Packalpha_to_beta(frame, views.alpha_to_beta_in, 0, 0);

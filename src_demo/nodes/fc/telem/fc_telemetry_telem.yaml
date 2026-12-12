@@ -20,6 +20,8 @@ devices:
   - { name: gnc.gimbal.pitch, type: f32 }
   - { name: gnc.gimbal.yaw, type: f32 }
   - { name: baro.pressure, type: f32 }
+  - { name: baro.pressure_ctrl, type: f32 }
+  - { name: baro.pressure_operator, type: f32 }
   - { name: fc_gnc1.stats.apogee, type: meters }
   - { name: pyro1.seq.current_state, type: pyro.seq_State }
   - { name: motor1.drive.current_state, type: motor.drive_State }
@@ -33,4 +35,11 @@ devices:
   - { name: cycle.skipped_cycles, type: u32 }
   - { name: cycle.max_cycle_time, type: i64 }
   - { name: flight.recovery.beacon, type: bool }
+  - { name: flight.recovery.beacon_ctrl, type: bool }
+  - { name: flight.recovery.beacon_operator, type: bool }
   - { name: health.motors_healthy, type: bool }
+  - { name: health.motors_healthy_ctrl, type: bool }
+  - { name: health.motors_healthy_operator, type: bool }
+  - { name: baro.pressure_override, type: bool }
+  - { name: flight.recovery.beacon_override, type: bool }
+  - { name: health.motors_healthy_override, type: bool }

@@ -10,7 +10,7 @@ namespace
 	using check::alpha::seq_State;
 
 	/**
-	 * Runs alpha's machine one cycle at a time on its views, as the node would before its calcs, and keeps what it traced.
+	 * Runs alpha's machine one cycle at a time on its views, then writes each of its outputs the operator may override, as the node would before its calcs, and keeps what it traced.
 	 */
 	struct Rig
 	{
@@ -28,6 +28,7 @@ namespace
 			FILE* const console = stdout;
 			stdout = captured;
 			check::alpha1::seq::Run(views.seq_in, views.seq_out, now);
+			check::alpha1::Overrideseq(views.seq_override);
 			fflush(captured);
 			stdout = console;
 			fclose(captured);
@@ -61,7 +62,7 @@ void MachineTests()
 	 */
 	rig.Cycle();
 	Assert(sm.current_state == seq_State::Descent);
-	rig.state.level = 50;
+	rig.in.level = 50;
 	rig.Cycle();
 	Assert(sm.current_state == seq_State::Approach);
 	Assert(sm.previous_state == seq_State::Descent);
@@ -87,17 +88,17 @@ void MachineTests()
 	/*
 	 * Step 4: Hold a trigger until every one of its conditions holds.
 	 */
-	rig.state.level = 5;
+	rig.in.level = 5;
 	rig.Cycle();
 	Assert(sm.current_state == seq_State::Approach);
-	rig.state.go = true;
+	rig.in.go = true;
 	rig.Cycle();
 	Assert(sm.current_state == seq_State::Flare);
 
 	/*
 	 * Step 5: Raise a timeout on its tick and act on it the cycle after, so a dwell costs one cycle.
 	 */
-	rig.state.level = 1;
+	rig.in.level = 1;
 	rig.Cycle();
 	Assert(sm.current_state == seq_State::Landed);
 	Assert(sm.current_phase == seq_Phase::None);

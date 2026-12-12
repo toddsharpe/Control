@@ -20,7 +20,7 @@
 | `motor_to_fc` | motor1, motor2 | fc | `motor1_to_fc1`, `motor2_to_fc1` | 10 ms | each controller's state, where its axis is, its current and its health |
 | `fc_to_pyro` | fc | pyro | `fc1_to_pyro1` | 20 ms | the flight's phase |
 | `pyro_to_fc` | pyro | fc | `pyro1_to_fc1` | 20 ms | the sequence's state, and whether the igniter fired |
-| `fc_telemetry`, `motor_telemetry`, `pyro_telemetry` | every flight node | no node, for whatever listens | `telem_general` | 100 ms | each node's view of the flight, and its cycle figures |
+| `fc_telemetry`, `motor_telemetry`, `pyro_telemetry` | every flight node | no node, for whatever listens | `telem_general` | 100 ms | each node's view of the flight, each field it writes beside its `_ctrl`, `_override` and `_operator`, and its cycle figures |
 | `fc_radio` | fc | pad | `fc1_to_pad1_radio`, the radio | 100 ms, 50 ms in, once armed | the flight's state, altitude and climb, and each angle as a member of `nav.angle`, in a radio packet's 223 bytes; the pad's countdown checks it hears it |
 | `fc_to_pad` | fc | pad | `fc1_to_pad1` | 100 ms | whether fc is ready for launch, which the pad arms on, and whether it is armed, which the count checks |
 | `pad_to_fc` | pad | fc | `pad1_to_fc1` | 100 ms | the pad armed, counting, telling fc to light the engine, or aborted |
@@ -109,8 +109,10 @@ tools/scripts/demo_udp.sh [seconds] [--decode]
     pad's countdown checks it hears each.
   - **fc1_to_fc_gnc1** and **fc_gnc1_to_fc1** are shared memory between fc1 and fc_gnc1, the flight computer's two
     cores, and **fc1_to_fc_ctrl** and **fc_ctrl_to_fc1** name the triple buffers fc1 shares with its fc_ctrl task.
-  - **cmd_pad** (239.255.49.1:47400) and **cmd_pyro** (239.255.49.2:47401) carry the operator's commands, a group
-    per commanded node, which its commands block names.
+  - **cmd_pad**, **cmd_pyro**, **cmd_fc**, **cmd_fc_gnc** and **cmd_motor** (239.255.49.1 to .5, ports 47400 to
+    47404) carry the operator's commands, a group per node, which its commands block names: pad's and pyro's own,
+    and on every node the commands overriding each field it writes
+    ([Model.md](Model.md#operator-overrides)), so fc, fc_gnc and the motors take a block listing none.
   - **telem_log** (239.255.47.5:47204) carries `fc_log`, which no node hears, as a flash log sits outside the model.
 - **Printout:** no node prints the flight; with `--decode` its telemetry is shown.
 - **The operator** is [tools/command.py](../tools/command.py), sending command frames typed by

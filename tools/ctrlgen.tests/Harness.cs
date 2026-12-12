@@ -67,6 +67,10 @@ internal static class Harness
 	internal static (string, string) Share(string name, string period, string devices, string more = "") =>
 		($"{name}_share.yaml", $"name: {name}\nperiod: {period}\n{more}devices: [{devices}]\n");
 
+	//A field the operator may override as a frame's devices, in YAML: the field, what its writer wrote and the operator's value, then whether the operator overrides it, a bool, so last.
+	internal static string Overridden(string name, string type) =>
+		$"{{ name: {name}, type: {type} }}, {{ name: {name}_ctrl, type: {type} }}, {{ name: {name}_operator, type: {type} }}, {{ name: {name}_override, type: bool }}";
+
 	//A telemetry's file, alike a share's but on the Telemetry service unless it names another.
 	internal static (string, string) Telem(string name, string period, string devices, string service = "Telemetry", string more = "") =>
 		($"{name}_telem.yaml", $"name: {name}\nperiod: {period}\nservice: {service}\n{more}devices: [{devices}]\n");
@@ -131,6 +135,26 @@ internal static class Harness
 		return listed.ToArray();
 	}
 
+	//The files with each node that runs a calc or machine and names no commands block given one of its own, <node>_ops, on a service of their own, Ops, as a node writing a field the operator may override takes commands; one that names its own keeps it.
+	internal static (string Name, string Text)[] Operated((string Name, string Text)[] files)
+	{
+		List<(string Name, string Text)> operated = new();
+		foreach ((string name, string text) in files)
+		{
+			if (!name.EndsWith("_node.yaml") || !Regex.IsMatch(text, @"(?m)^name: \w+") || !Regex.IsMatch(text, @"\b(calc|machine): ") || Regex.IsMatch(text, "(?m)^commands:"))
+			{
+				operated.Add((name, text));
+				continue;
+			}
+			string node = Regex.Match(text, @"(?m)^name: (\w+)").Groups[1].Value;
+			operated.Add((name, (text.EndsWith('\n') ? text : text + "\n") + $"commands: {node}_ops\n"));
+			operated.Add(($"{node}_ops_cmd.yaml", $"name: {node}_ops\nimports: [ops_svc]\nservice: Ops\n"));
+		}
+		if (operated.Count > files.Length)
+			operated.Add(("ops_svc.yaml", "services: [{ name: Ops, address: 239.255.9.1, port: 49001 }]\n"));
+		return operated.ToArray();
+	}
+
 	//The files with each that lists no imports importing every services, constants, types, enum, struct and node file the test gives, so a test names what it likes; one that lists its own tests them.
 	private static (string Name, string Text)[] Imported((string Name, string Text)[] files)
 	{
@@ -164,7 +188,7 @@ internal static class Harness
 	internal static (GeneratorResult Result, Diagnostics Diagnostics) Generate(params (string Name, string Text)[] files)
 	{
 		Diagnostics diagnostics = new();
-		files = Imported(Listed(files).Concat(Manifest(files)).ToArray());
+		files = Imported(Operated(Listed(files)).Concat(Manifest(files)).ToArray());
 		string manifest = files.First(i => i.Name.EndsWith("_manifest.yaml")).Name;
 		GeneratorResult result = Generator.Run(Tree(files), PathOf(manifest), "t", Generator.DefaultMtu, diagnostics);
 		return (result, diagnostics);

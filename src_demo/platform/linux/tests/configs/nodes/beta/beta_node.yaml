@@ -1,6 +1,7 @@
 # Beta, which hears alpha and runs its doubler task.
 name: beta
 period: 20_000_000 # 50Hz
+commands: beta_commands
 tasks:
   - doubler
 dispatch:

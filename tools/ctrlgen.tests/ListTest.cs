@@ -46,7 +46,7 @@ public class ListTest
 	{
 		GeneratorResult result = Harness.Clean(Rollup(3, "[m2.Ok, Early.Ok, m1.Ok, m2.Ok]"));
 		CollectionAssert.AreEqual(new[] { "m2.Ok", "Early.Ok", "m1.Ok", "m2.Ok" }, result.Model.Find("f1").Calcs.Single(i => i.Name == "All").Inputs[0].Select(i => i.Field.Name).ToArray());
-		StringAssert.Contains(result.Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m2.Ok, &state.Early.Ok, &in.m1.Ok, &in.m2.Ok },");
+		StringAssert.Contains(result.Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m2.Ok, &in.Early.Ok, &in.m1.Ok, &in.m2.Ok },");
 
 		StringAssert.Contains(Harness.Clean(Rollup(1, "[m1.Ok]")).Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m1.Ok },");
 		StringAssert.Contains(Harness.Clean(Rollup(1, "m1.Ok")).Files["t/f1/Calcs.h"], "list_All_Flags{ &in.m1.Ok },");
@@ -68,8 +68,8 @@ public class ListTest
 			("net_svc.yaml", Harness.Services + Harness.Routes(42000, "m1", "m2"))
 		};
 		GeneratorResult result = Harness.Clean(files);
-		StringAssert.Contains(result.Files["t/m1/Calcs.h"], "list_All_Flags{ &state.Ok, &in.m2.Ok },");
-		StringAssert.Contains(result.Files["t/m2/Calcs.h"], "list_All_Flags{ &in.m1.Ok, &state.Ok },");
+		StringAssert.Contains(result.Files["t/m1/Calcs.h"], "list_All_Flags{ &in.Ok, &in.m2.Ok },");
+		StringAssert.Contains(result.Files["t/m2/Calcs.h"], "list_All_Flags{ &in.m1.Ok, &in.Ok },");
 
 		Harness.Fails("calc 'All' reads 'm2.Ok', which is not a field of m2", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("Flags: [m1.Ok, Ok]", "Flags: [Ok, m2.Ok]"))) : i).ToArray());
 		Harness.Fails("m2's share_tx names m2 itself", files.Select(i => i.Item1 == "Test_manifest.yaml" ? (i.Item1, i.Item2.Replace(second, second.Replace("share_tx: { node: m1", "share_tx: { node: m2"))) : i).ToArray());

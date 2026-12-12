@@ -1,6 +1,7 @@
 # A motor controller for one gimbal axis.
 name: motor
 period: 10_000_000 # 100Hz
+commands: motor_commands
 dispatch:
   # fc1 -> motor
   - share_rx: { node: fc1, share: fc_to_motor }
