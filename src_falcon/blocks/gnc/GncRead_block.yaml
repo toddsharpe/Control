@@ -1,0 +1,12 @@
+name: GncRead
+imports:
+  - units_type
+outputs:
+  - { name: nav.x, type: meters }
+  - { name: nav.z, type: meters }
+  - { name: nav.vx, type: f32 }
+  - { name: nav.vz, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.rate, type: f32 }
+  - { name: nav.accel, type: f32 }
+  - { name: tank.prop, type: f32 }

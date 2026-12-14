@@ -1,0 +1,5 @@
+name: boost_to_mech
+period: 10_000_000
+devices:
+  - { name: flight.stage.separate, type: bool }
+  - { name: flight.legs.deploy, type: bool }

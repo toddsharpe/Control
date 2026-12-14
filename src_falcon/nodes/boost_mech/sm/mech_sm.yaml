@@ -1,0 +1,37 @@
+name: mech
+outputs:
+  - { name: separate, type: bool }
+  - { name: legs, type: bool }
+triggers:
+  - name: separate
+    command: SEPARATE
+    when_all:
+      - s1_fc.flight.stage.separate == true
+  - name: separated
+    command: SEPARATED
+    when_all:
+      - sense.separated == true
+  - name: deploy
+    command: DEPLOY
+    when_all:
+      - s1_fc.flight.legs.deploy == true
+  - name: down
+    command: DOWN
+    when_all:
+      - sense.legs_down == true
+states:
+  - name: Mated
+    transitions: { SEPARATE: Separating }
+    sequence:
+      - { time: 0, set: { separate: false, legs: false } }
+  - name: Separating
+    transitions: { SEPARATED: Stowed }
+    sequence:
+      - { time: 0, set: { separate: true } }
+  - name: Stowed
+    transitions: { DEPLOY: Deploying }
+  - name: Deploying
+    transitions: { DOWN: Down }
+    sequence:
+      - { time: 0, set: { legs: true } }
+  - name: Down

@@ -1,0 +1,63 @@
+name: afts_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - afts_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: afts.current_state, type: afts.afts_State }
+  - { name: nav.altitude, type: f32 }
+  - { name: nav.altitude_ctrl, type: f32 }
+  - { name: nav.altitude_operator, type: f32 }
+  - { name: nav.climb, type: f32 }
+  - { name: nav.climb_ctrl, type: f32 }
+  - { name: nav.climb_operator, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.pitch_ctrl, type: f32 }
+  - { name: nav.pitch_operator, type: f32 }
+  - { name: nav.rate, type: f32 }
+  - { name: nav.rate_ctrl, type: f32 }
+  - { name: nav.rate_operator, type: f32 }
+  - { name: nav.accel, type: f32 }
+  - { name: nav.accel_ctrl, type: f32 }
+  - { name: nav.accel_operator, type: f32 }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: alarm.tumbling, type: bool }
+  - { name: alarm.off_course, type: bool }
+  - { name: alarm.falling, type: bool }
+  - { name: alarm.tumbling_alarmed, type: bool }
+  - { name: alarm.off_course_alarmed, type: bool }
+  - { name: alarm.falling_alarmed, type: bool }
+  - { name: nav.altitude_override, type: bool }
+  - { name: nav.climb_override, type: bool }
+  - { name: nav.pitch_override, type: bool }
+  - { name: nav.rate_override, type: bool }
+  - { name: nav.accel_override, type: bool }
+  - { name: sense.thrusting, type: bool }
+  - { name: sense.thrusting_ctrl, type: bool }
+  - { name: sense.thrusting_operator, type: bool }
+  - { name: sense.thrusting_override, type: bool }
+  - { name: sense.clear, type: bool }
+  - { name: sense.clear_ctrl, type: bool }
+  - { name: sense.clear_operator, type: bool }
+  - { name: sense.clear_override, type: bool }
+  - { name: afts.armed, type: bool }
+  - { name: afts.armed_ctrl, type: bool }
+  - { name: afts.armed_operator, type: bool }
+  - { name: afts.armed_override, type: bool }
+  - { name: afts.destruct, type: bool }
+  - { name: afts.destruct_ctrl, type: bool }
+  - { name: afts.destruct_operator, type: bool }
+  - { name: afts.destruct_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

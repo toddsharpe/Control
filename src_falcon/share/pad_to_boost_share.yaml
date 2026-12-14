@@ -1,0 +1,8 @@
+name: pad_to_boost
+imports:
+  - pad_node
+period: 10_000_000
+devices:
+  - { name: countdown.current_state, type: pad.countdown_State }
+  - { name: countdown.ignite, type: bool }
+  - { name: countdown.release, type: bool }

@@ -1,0 +1,49 @@
+name: merlin_vac_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - merlin_vac_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: engine.current_state, type: merlin_vac.engine_State }
+  - { name: chamber.pressure, type: f32 }
+  - { name: chamber.pressure_ctrl, type: f32 }
+  - { name: chamber.pressure_operator, type: f32 }
+  - { name: gimbal.position, type: f32 }
+  - { name: gimbal.position_ctrl, type: f32 }
+  - { name: gimbal.position_operator, type: f32 }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: cmd.run, type: bool }
+  - { name: cmd.run_ctrl, type: bool }
+  - { name: cmd.run_operator, type: bool }
+  - { name: cmd.run_override, type: bool }
+  - { name: chamber.pressure_override, type: bool }
+  - { name: gimbal.position_override, type: bool }
+  - { name: chamber.lit, type: bool }
+  - { name: chamber.lit_ctrl, type: bool }
+  - { name: chamber.lit_operator, type: bool }
+  - { name: chamber.lit_override, type: bool }
+  - { name: chamber.ok, type: bool }
+  - { name: chamber.ok_ctrl, type: bool }
+  - { name: chamber.ok_operator, type: bool }
+  - { name: chamber.ok_override, type: bool }
+  - { name: engine.valve, type: bool }
+  - { name: engine.valve_ctrl, type: bool }
+  - { name: engine.valve_operator, type: bool }
+  - { name: engine.valve_override, type: bool }
+  - { name: engine.igniter, type: bool }
+  - { name: engine.igniter_ctrl, type: bool }
+  - { name: engine.igniter_operator, type: bool }
+  - { name: engine.igniter_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

@@ -1,0 +1,5 @@
+# Beta's count, to alpha1.
+name: beta_to_alpha
+period: 100_000_000 # 10Hz
+devices:
+  - { name: count, type: u32 }

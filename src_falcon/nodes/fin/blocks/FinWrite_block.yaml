@@ -1,0 +1,5 @@
+name: FinWrite
+inputs:
+  - { name: Deploy, type: bool }
+  - { name: Track, type: bool }
+  - { name: Command, type: f32 }

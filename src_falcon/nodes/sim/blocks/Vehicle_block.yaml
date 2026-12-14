@@ -1,0 +1,54 @@
+name: Vehicle
+params:
+  - { name: Period, type: i64 }
+  - { name: G, type: f32 }
+  - { name: OrbitSpeed, type: f32 }
+  - { name: BoostDry, type: f32 }
+  - { name: BoostPropellant, type: f32 }
+  - { name: UpperDry, type: f32 }
+  - { name: FairingMass, type: f32 }
+  - { name: UpperPropellant, type: f32 }
+inputs:
+  - { name: engine.thrust, type: "f32[10]" }
+  - { name: engine.flow, type: "f32[10]" }
+  - { name: engine.gimbal, type: "f32[10]" }
+  - { name: fin.angle, type: "f32[4]" }
+  - { name: legs.down, type: bool }
+  - { name: act.rcs, type: "f32[2]" }
+  - { name: act.separate, type: bool }
+  - { name: act.fairing, type: bool }
+  - { name: act.destruct, type: "bool[2]" }
+  - { name: act.release, type: bool }
+outputs:
+  - { name: s1.x, type: f64 }
+  - { name: s1.z, type: f64 }
+  - { name: s1.vx, type: f64 }
+  - { name: s1.vz, type: f64 }
+  - { name: s1.pitch, type: f64 }
+  - { name: s1.rate, type: f64 }
+  - { name: s1.accel, type: f32 }
+  - { name: s1.q, type: f32 }
+  - { name: s1.prop, type: f64 }
+  - { name: s1.destroyed, type: bool }
+  - { name: s2.x, type: f64 }
+  - { name: s2.z, type: f64 }
+  - { name: s2.vx, type: f64 }
+  - { name: s2.vz, type: f64 }
+  - { name: s2.pitch, type: f64 }
+  - { name: s2.rate, type: f64 }
+  - { name: s2.accel, type: f32 }
+  - { name: s2.q, type: f32 }
+  - { name: s2.prop, type: f64 }
+  - { name: s2.destroyed, type: bool }
+  - { name: flag.released, type: bool }
+  - { name: flag.liftoff, type: bool }
+  - { name: flag.separated, type: bool }
+  - { name: flag.fairing, type: bool }
+  - { name: flag.landed, type: bool }
+  - { name: flag.crashed, type: bool }
+  - { name: flag.orbit, type: bool }
+  - { name: met, type: f32 }
+  - { name: touchdown.speed, type: f32 }
+  - { name: touchdown.drift, type: f32 }
+  - { name: touchdown.tilt, type: f32 }
+  - { name: s1.maxq, type: f32 }

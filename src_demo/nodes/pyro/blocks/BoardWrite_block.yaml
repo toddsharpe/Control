@@ -1,0 +1,5 @@
+# Drives the pyro board's hardware.
+name: BoardWrite
+inputs:
+  - { name: Arm, type: bool }
+  - { name: Fire, type: bool }

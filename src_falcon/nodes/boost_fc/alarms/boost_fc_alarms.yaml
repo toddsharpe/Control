@@ -1,0 +1,16 @@
+name: boost_fc_alarms
+alarms:
+  - name: gnc_link_lost
+    when_all:
+      - { value1: comms.gnc, op: eq, value2: false, persistence: 3 }
+  - name: engine_out
+    when_all:
+      - { value1: flight.current_state, op: eq, value2: Ascent, persistence: 1 }
+      - { value1: health.thrust_ok, op: eq, value2: false, persistence: 10 }
+  - name: low_propellant
+    when_all:
+      - { value1: s1_gnc.tank.prop, op: lt, value2: 500.0, persistence: 5 }
+  - name: late_cycle
+    when_1:
+      - { value1: Latency, op: gt, value2: period / 2, persistence: 1 }
+      - { value1: SkippedCycles, op: gt, value2: 0, persistence: 1 }

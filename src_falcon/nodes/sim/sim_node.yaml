@@ -1,0 +1,36 @@
+name: sim
+imports:
+  - falcon_const
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - block: SimRead
+  - block: Actuators
+    bind:
+      Period: period
+  - block: Engines
+    bind:
+      Period: period
+      MerlinThrust: MerlinThrust
+      MerlinExhaust: MerlinExhaust
+      VacuumThrust: VacuumThrust
+      VacuumExhaust: VacuumExhaust
+      MinThrottle: MinThrottle
+  - block: Vehicle
+    bind:
+      Period: period
+      G: G
+      OrbitSpeed: OrbitSpeed
+      BoostDry: BoostDry
+      BoostPropellant: BoostPropellant
+      UpperDry: UpperDry
+      FairingMass: FairingMass
+      UpperPropellant: UpperPropellant
+  - block: SimWrite
+    bind:
+      MerlinThrust: MerlinThrust
+      VacuumThrust: VacuumThrust
+      ChamberPressure: ChamberPressure
+  - telemetry: sim_telemetry

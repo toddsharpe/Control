@@ -1,0 +1,7 @@
+name: upper_to_boost
+imports:
+  - upper_fc_node
+period: 10_000_000
+devices:
+  - { name: flight.current_state, type: upper_fc.flight_State }
+  - { name: flight.ready, type: bool }

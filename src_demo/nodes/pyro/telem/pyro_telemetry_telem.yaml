@@ -1,0 +1,52 @@
+# The pyro board's telemetry.
+name: pyro_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - fc_node
+  - pyro_node
+period: TelemetryPeriod # 10Hz
+service: telem_general
+devices:
+  - { name: seq.current_state, type: pyro.seq_State }
+  - { name: board.in.bus, type: f32 }
+  - { name: board.in.bus_ctrl, type: f32 }
+  - { name: board.in.bus_operator, type: f32 }
+  - { name: board.in.continuity, type: f32 }
+  - { name: board.in.continuity_ctrl, type: f32 }
+  - { name: board.in.continuity_operator, type: f32 }
+  - { name: fc1.flight.current_state, type: fc.flight_State }
+  - { name: rx.commands.valid, type: u32 }
+  - { name: rx.commands.invalid, type: u32 }
+  - { name: rx.fc1.fc_to_pyro.count, type: u32 }
+  - { name: rx.rejected, type: u32 }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: seq.igniter.arm, type: bool }
+  - { name: seq.igniter.arm_ctrl, type: bool }
+  - { name: seq.igniter.arm_operator, type: bool }
+  - { name: seq.igniter.fire, type: bool }
+  - { name: seq.igniter.fire_ctrl, type: bool }
+  - { name: seq.igniter.fire_operator, type: bool }
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.continuity_ctrl, type: bool }
+  - { name: igniter.continuity_operator, type: bool }
+  - { name: igniter.fired, type: bool }
+  - { name: igniter.fired_ctrl, type: bool }
+  - { name: igniter.fired_operator, type: bool }
+  - { name: board.in.bus_override, type: bool }
+  - { name: board.in.continuity_override, type: bool }
+  - { name: seq.igniter.arm_override, type: bool }
+  - { name: seq.igniter.fire_override, type: bool }
+  - { name: igniter.continuity_override, type: bool }
+  - { name: igniter.fired_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

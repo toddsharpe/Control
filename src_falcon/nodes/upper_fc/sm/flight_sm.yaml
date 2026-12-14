@@ -1,0 +1,62 @@
+name: flight
+outputs:
+  - { name: ready, type: bool }
+  - { name: engine.run, type: bool }
+  - { name: fairing.separate, type: bool }
+triggers:
+  - name: ready
+    command: READY
+    when_all:
+      - mvac.engine.ready == true
+      - comms.gnc == true
+  - name: not_ready
+    command: NOTREADY
+    when_1:
+      - mvac.engine.ready == false
+      - comms.gnc == false
+  - name: liftoff
+    command: LIFTOFF
+    when_all:
+      - s1_fc.flight.current_state == Ascent
+  - name: separated
+    command: SEPARATED
+    when_all:
+      - s1_fc.s1_mech.sense.separated == true
+  - name: seco
+    command: SECO
+    when_all:
+      - s2_gnc.guide.seco == true
+states:
+  - name: Init
+    transitions: { GO: Standby }
+    sequence:
+      - { time: 0, timeout: GO }
+  - name: Standby
+    transitions: { READY: Ready }
+    sequence:
+      - { time: 0, set: { ready: false, engine.run: false, fairing.separate: false } }
+  - name: Ready
+    transitions: { LIFTOFF: Ascent, NOTREADY: Standby }
+    sequence:
+      - { time: 0, set: { ready: true } }
+  - name: Ascent
+    transitions: { SEPARATED: Coast }
+    sequence:
+      - { time: 0, set: { ready: false } }
+  - name: Coast
+    transitions: { START: Burn }
+    sequence:
+      - { time: 2_000_000_000, timeout: START }
+  - name: Burn
+    phase: Burn
+    transitions: { SECO: Orbit }
+    sequence:
+      - { time: 0, set: { engine.run: true } }
+      - { time: 8_000_000_000, set: { fairing.separate: true } }
+      - { time: 70_000_000_000, timeout: SECO }
+  - name: Orbit
+    sequence:
+      - { time: 0, set: { engine.run: false } }
+phases:
+  Burn:
+    - burn

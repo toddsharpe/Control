@@ -1,0 +1,57 @@
+name: countdown
+outputs:
+  - { name: arm_afts, type: bool }
+  - { name: ignite, type: bool }
+  - { name: release, type: bool }
+triggers:
+  - name: start
+    command: START
+    when_all:
+      - cmd.start == true
+      - s1_fc.flight.ready == true
+      - s1_fc.s2_fc.flight.ready == true
+      - comms.fc == true
+  - name: armed
+    command: ARMED
+    when_all:
+      - s1_afts.afts.armed == true
+      - s2_afts.afts.armed == true
+  - name: hold
+    command: HOLD
+    when_1:
+      - cmd.start == false
+      - comms.fc == false
+  - name: thrust
+    command: RELEASE
+    when_all:
+      - s1_fc.health.thrust_ok == true
+states:
+  - name: Idle
+    transitions: { START: Arming }
+    sequence:
+      - { time: 0, set: { arm_afts: false, ignite: false, release: false } }
+  - name: Arming
+    transitions: { ARMED: Counting, HOLD: Idle, NOARM: Idle }
+    sequence:
+      - { time: 0, set: { arm_afts: true } }
+      - { time: 2_000_000_000, timeout: NOARM }
+  - name: Counting
+    transitions: { IGNITE: Ignition, HOLD: Idle }
+    sequence:
+      - { time: 5_000_000_000, timeout: IGNITE }
+  - name: Ignition
+    transitions: { T0: Launch, HOLD: Abort }
+    sequence:
+      - { time: 0, set: { ignite: true } }
+      - { time: 1_000_000_000, timeout: T0 }
+  - name: Launch
+    transitions: { RELEASE: Liftoff, NOTHRUST: Abort }
+    sequence:
+      - { time: 200_000_000, timeout: NOTHRUST }
+  - name: Liftoff
+    sequence:
+      - { time: 0, set: { release: true } }
+  - name: Abort
+    transitions: { HOLD: Idle }
+    sequence:
+      - { time: 0, set: { arm_afts: false, ignite: false } }

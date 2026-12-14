@@ -1,0 +1,9 @@
+# The test model's physical nodes.
+vehicle: check
+nodes:
+  - node: alpha
+    name: alpha1
+  - node: beta
+    name: beta1
+  - node: ground
+    name: ground1

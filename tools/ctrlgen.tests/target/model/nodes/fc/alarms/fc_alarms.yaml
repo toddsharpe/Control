@@ -1,0 +1,16 @@
+name: fc_alarms
+alarms:
+  - name: pad_link_lost
+    when_all:
+      - { value1: comms.pad, op: eq, value2: false, persistence: 1 }
+  - name: falling
+    when_all:
+      - { value1: fc_gnc1.nav.altitude, op: lt, value2: fc_gnc1.stats.apogee, persistence: 5 }
+  - name: armed_unhealthy
+    when_all:
+      - { value1: flight.current_state, op: eq, value2: Armed, persistence: 1 }
+      - { value1: health.motors_healthy, op: eq, value2: false, persistence: 1 }
+  - name: late_cycle
+    when_1:
+      - { value1: Latency, op: gt, value2: period / 2, persistence: 1 }
+      - { value1: SkippedCycles, op: gt, value2: 0, persistence: 1 }

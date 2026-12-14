@@ -1,0 +1,12 @@
+# Each axis's target, angle and rate, from fc to fc_ctrl.
+name: fc_to_fc_ctrl
+period: 10_000_000 # 100Hz
+devices:
+  - { name: CycleTime, type: i64 }
+  - { name: fc_gnc1.gnc.target.pitch, type: f32 }
+  - { name: fc_gnc1.gnc.target.yaw, type: f32 }
+  - { name: fc_gnc1.nav.angle.pitch, type: f32 }
+  - { name: fc_gnc1.nav.angle.yaw, type: f32 }
+  - { name: fc_gnc1.nav.rate.pitch, type: f32 }
+  - { name: fc_gnc1.nav.rate.yaw, type: f32 }
+  - { name: flight.enabled.Guide, type: bool }

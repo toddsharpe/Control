@@ -1,0 +1,5 @@
+name: upper_to_vac
+period: 10_000_000
+devices:
+  - { name: s2_gnc.ctrl.gimbal, type: f32 }
+  - { name: flight.engine.run, type: bool }

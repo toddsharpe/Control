@@ -1,0 +1,23 @@
+# The pyro board, which fires the engine's igniter.
+name: pyro
+period: 20_000_000 # 50Hz
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: pyro_commands
+  # fc1 -> pyro
+  - share_rx: { node: fc1, share: fc_to_pyro }
+  - machine: seq
+  - block: BoardRead
+  - block: Latch
+    bind:
+      Continuity: board.in.continuity
+  - block: BoardWrite
+    bind:
+      Arm: seq.igniter.arm
+      Fire: seq.igniter.fire
+  # pyro -> fc1
+  - share_tx: { node: fc1, share: pyro_to_fc }
+  # pyro -> telem_general
+  - telemetry: pyro_telemetry

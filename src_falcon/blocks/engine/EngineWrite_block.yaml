@@ -1,0 +1,6 @@
+name: EngineWrite
+inputs:
+  - { name: Valve, type: bool }
+  - { name: Igniter, type: bool }
+  - { name: Throttle, type: f32 }
+  - { name: Gimbal, type: f32 }

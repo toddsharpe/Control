@@ -1,0 +1,36 @@
+# Counts cycles and descends Level, through outputs of every type.
+name: Descend
+imports:
+  - check_const
+  - units_type
+  - band_enum
+  - alpha_node
+inputs:
+  - { name: cmd.go, type: bool }
+  - { name: trim.count, type: u32, prev: true }
+outputs:
+  - { name: all.b, type: bool }
+  - { name: all.u8, type: u8 }
+  - { name: all.u16, type: u16 }
+  - { name: all.u32, type: u32 }
+  - { name: all.u64, type: u64 }
+  - { name: all.i8, type: i8 }
+  - { name: all.i16, type: i16 }
+  - { name: all.i32, type: i32 }
+  - { name: all.i64, type: i64 }
+  - { name: all.f32, type: f32 }
+  - { name: all.f64, type: f64 }
+  - { name: alpha.mode, type: alpha.Mode }
+  - { name: Grid, type: "f32[Rows, Columns]" }
+  - { name: Modes, type: "alpha.Mode[2]" }
+  - { name: Ramp, type: "u16[4]" }
+  - { name: all.pose.height, type: meters }
+  - { name: all.pose.tilt, type: "f32[2]" }
+  - { name: all.pose.level, type: band }
+  - { name: all.pose.pair.low, type: u8 }
+  - { name: all.pose.pair.count, type: i32 }
+  - { name: Pairs.low, type: "u8[2]" }
+  - { name: Pairs.count, type: "i32[2]" }
+  - { name: Level, type: i32 }
+  - { name: Go, type: bool }
+  - { name: Lag, type: u32 }

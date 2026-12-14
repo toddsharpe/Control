@@ -1,0 +1,8 @@
+name: boost_to_merlin
+period: 10_000_000
+devices:
+  - { name: s1_gnc.guide.throttle, type: f32 }
+  - { name: s1_gnc.ctrl.gimbal, type: f32 }
+  - { name: flight.engines.center, type: bool }
+  - { name: flight.engines.inner, type: bool }
+  - { name: flight.engines.outer, type: bool }

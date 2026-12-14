@@ -1,0 +1,4 @@
+name: afts_commands
+imports:
+  - services_svc
+service: cmd_afts

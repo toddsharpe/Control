@@ -1,0 +1,55 @@
+# The flight computer's telemetry.
+name: fc_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - units_type
+  - fc_node
+  - motor_node
+  - pyro_node
+period: TelemetryPeriod # 10Hz
+service: telem_general
+devices:
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: flight.current_phase, type: fc.flight_Phase }
+  - { name: fc_gnc1.nav.altitude, type: meters }
+  - { name: fc_gnc1.nav.velocity, type: f32 }
+  - { name: fc_gnc1.nav.angle.pitch, type: f32 }
+  - { name: fc_gnc1.nav.angle.yaw, type: f32 }
+  - { name: fc_gnc1.gnc.target.pitch, type: f32 }
+  - { name: fc_gnc1.gnc.target.yaw, type: f32 }
+  - { name: gnc.gimbal.pitch, type: f32 }
+  - { name: gnc.gimbal.yaw, type: f32 }
+  - { name: baro.pressure, type: f32 }
+  - { name: baro.pressure_ctrl, type: f32 }
+  - { name: baro.pressure_operator, type: f32 }
+  - { name: fc_gnc1.stats.apogee, type: meters }
+  - { name: pyro1.seq.current_state, type: pyro.seq_State }
+  - { name: motor1.drive.current_state, type: motor.drive_State }
+  - { name: motor2.drive.current_state, type: motor.drive_State }
+  - { name: motor1.axis.position, type: f32 }
+  - { name: motor2.axis.position, type: f32 }
+  - { name: rx.motor1.motor_to_fc.count, type: u32 }
+  - { name: rx.motor2.motor_to_fc.count, type: u32 }
+  - { name: rx.pyro1.pyro_to_fc.count, type: u32 }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: flight.recovery.beacon, type: bool }
+  - { name: flight.recovery.beacon_ctrl, type: bool }
+  - { name: flight.recovery.beacon_operator, type: bool }
+  - { name: health.motors_healthy, type: bool }
+  - { name: health.motors_healthy_ctrl, type: bool }
+  - { name: health.motors_healthy_operator, type: bool }
+  - { name: baro.pressure_override, type: bool }
+  - { name: flight.recovery.beacon_override, type: bool }
+  - { name: health.motors_healthy_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

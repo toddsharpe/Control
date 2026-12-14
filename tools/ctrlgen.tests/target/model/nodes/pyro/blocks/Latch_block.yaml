@@ -1,0 +1,8 @@
+# The igniter's continuity and fired latch.
+name: Latch
+inputs:
+  - { name: seq.igniter.fire, type: bool }
+  - { name: Continuity, type: f32 }
+outputs:
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.fired, type: bool }

@@ -1,0 +1,27 @@
+# Alpha's log, on Flash while the beacon is on.
+name: alpha_log
+imports:
+  - services_svc
+  - units_type
+period: 30_000_000 # 33.3Hz
+phase: 10_000_000
+service: Flash
+gates:
+  - seq.beacon
+devices:
+  - { name: all.pose.height, type: meters }
+  - { name: all.pose.height_ctrl, type: meters }
+  - { name: all.pose.height_operator, type: meters }
+  - { name: all.pose.pair.low, type: u8 }
+  - { name: all.pose.pair.low_ctrl, type: u8 }
+  - { name: all.pose.pair.low_operator, type: u8 }
+  - { name: seq.signal.count, type: i32 }
+  - { name: seq.signal.count_ctrl, type: i32 }
+  - { name: seq.signal.count_operator, type: i32 }
+  - { name: seq.beacon, type: bool }
+  - { name: seq.beacon_ctrl, type: bool }
+  - { name: seq.beacon_operator, type: bool }
+  - { name: seq.beacon_override, type: bool }
+  - { name: all.pose.height_override, type: bool }
+  - { name: all.pose.pair.low_override, type: bool }
+  - { name: seq.signal.count_override, type: bool }

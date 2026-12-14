@@ -1,0 +1,25 @@
+# The simulated rocket and its sensors.
+name: Vehicle
+imports:
+  - rocket_const
+  - units_type
+  - fc_node
+params:
+  - { name: Period, type: i64 }
+inputs:
+  - { name: pyro1.igniter.fired, type: bool }
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: motor1.axis.position, type: f32 }
+  - { name: motor2.axis.position, type: f32 }
+outputs:
+  - { name: baro.altitude, type: meters }
+  - { name: baro.pressure, type: f32 }
+  - { name: imu.accel, type: "f32[3]" }
+  - { name: imu.gyro, type: "f32[2]" }
+state:
+  - { name: Lit, type: bool }
+  - { name: Burn, type: f32 }
+  - { name: Altitude, type: f32 }
+  - { name: Velocity, type: f32 }
+  - { name: Angle, type: "f32[2]" }
+  - { name: Rate, type: "f32[2]" }

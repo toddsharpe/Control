@@ -1,0 +1,17 @@
+# Navigation from the barometer and gyros.
+name: Nav
+imports:
+  - units_type
+params:
+  - { name: Period, type: i64 }
+inputs:
+  - { name: baro.altitude, type: meters }
+  - { name: imu.gyro, type: "f32[2]" }
+outputs:
+  - { name: nav.altitude, type: meters }
+  - { name: nav.velocity, type: f32 }
+  - { name: nav.angle.pitch, type: f32 }
+  - { name: nav.angle.yaw, type: f32 }
+  - { name: nav.rate.pitch, type: f32 }
+  - { name: nav.rate.yaw, type: f32 }
+  - { name: stats.apogee, type: meters }

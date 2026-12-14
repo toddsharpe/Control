@@ -1,0 +1,6 @@
+# An enum of the model's own.
+name: band
+members:
+  - Low
+  - Mid
+  - High

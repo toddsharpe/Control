@@ -1,0 +1,14 @@
+name: SimRead
+outputs:
+  - { name: act.engine.valve, type: "bool[10]" }
+  - { name: act.engine.igniter, type: "bool[10]" }
+  - { name: act.engine.throttle, type: "f32[10]" }
+  - { name: act.engine.gimbal, type: "f32[10]" }
+  - { name: act.fin.deploy, type: "bool[2]" }
+  - { name: act.fin.angle, type: "f32[4]" }
+  - { name: act.rcs, type: "f32[2]" }
+  - { name: act.separate, type: bool }
+  - { name: act.legs, type: bool }
+  - { name: act.fairing, type: bool }
+  - { name: act.destruct, type: "bool[2]" }
+  - { name: act.release, type: bool }

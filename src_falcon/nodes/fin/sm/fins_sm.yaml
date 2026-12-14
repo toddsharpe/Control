@@ -1,0 +1,28 @@
+name: fins
+outputs:
+  - { name: deploy, type: bool }
+triggers:
+  - name: deploy
+    command: DEPLOY
+    when_all:
+      - s1_fc.flight.fins.deploy == true
+  - name: deployed
+    command: DEPLOYED
+    when_all:
+      - fin.deployed == true
+states:
+  - name: Stowed
+    transitions: { DEPLOY: Deploying }
+    sequence:
+      - { time: 0, set: { deploy: false } }
+  - name: Deploying
+    transitions: { DEPLOYED: Active, STUCK: Fault }
+    sequence:
+      - { time: 0, set: { deploy: true } }
+      - { time: 3_000_000_000, timeout: STUCK }
+  - name: Active
+    phase: Track
+  - name: Fault
+phases:
+  Track:
+    - track

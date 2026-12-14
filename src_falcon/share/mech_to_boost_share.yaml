@@ -1,0 +1,9 @@
+name: mech_to_boost
+imports:
+  - boost_mech_node
+period: 10_000_000
+devices:
+  - { name: mech.current_state, type: boost_mech.mech_State }
+  - { name: sense.separated, type: bool }
+  - { name: sense.legs_down, type: bool }
+  - { name: sense.contact, type: bool }

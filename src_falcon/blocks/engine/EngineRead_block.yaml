@@ -1,0 +1,4 @@
+name: EngineRead
+outputs:
+  - { name: chamber.pressure, type: f32 }
+  - { name: gimbal.position, type: f32 }

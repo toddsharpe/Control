@@ -1,0 +1,42 @@
+name: pad_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - pad_node
+  - boost_fc_node
+  - afts_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: countdown.current_state, type: pad.countdown_State }
+  - { name: s1_fc.flight.current_state, type: boost_fc.flight_State }
+  - { name: s1_afts.afts.current_state, type: afts.afts_State }
+  - { name: s2_afts.afts.current_state, type: afts.afts_State }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: s1_fc.flight.ready, type: bool }
+  - { name: s1_fc.s2_fc.flight.ready, type: bool }
+  - { name: s1_fc.health.thrust_ok, type: bool }
+  - { name: cmd.start, type: bool }
+  - { name: clamps.open, type: bool }
+  - { name: clamps.open_ctrl, type: bool }
+  - { name: clamps.open_operator, type: bool }
+  - { name: clamps.open_override, type: bool }
+  - { name: comms.fc, type: bool }
+  - { name: comms.fc_ctrl, type: bool }
+  - { name: comms.fc_operator, type: bool }
+  - { name: comms.fc_override, type: bool }
+  - { name: countdown.release, type: bool }
+  - { name: countdown.release_ctrl, type: bool }
+  - { name: countdown.release_operator, type: bool }
+  - { name: countdown.release_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

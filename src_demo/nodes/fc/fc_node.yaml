@@ -1,0 +1,67 @@
+# The flight computer, which runs the flight.
+name: fc
+imports:
+  - rocket_const
+period: 10_000_000 # 100Hz
+tasks:
+  - fc_ctrl
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: fc_commands
+  # pyro1 -> fc
+  - share_rx: { node: pyro1, share: pyro_to_fc }
+  # motor1 -> fc
+  - share_rx: { node: motor1, share: motor_to_fc }
+  # motor2 -> fc
+  - share_rx: { node: motor2, share: motor_to_fc }
+  # fc_ctrl -> fc
+  - share_rx: { node: fc_ctrl, share: fc_ctrl_to_fc }
+  # fc_gnc1 -> fc
+  - share_rx: { node: fc_gnc1, share: fc_gnc_to_fc }
+  # pad1 -> fc
+  - share_rx: { node: pad1, share: pad_to_fc }
+  - alarms: fc_alarms
+  - machine: flight
+  - block: Fresh
+    name: PadLink
+    bind:
+      Within: CommsTimeout
+      Count: rx.pad1.pad_to_fc.count
+      Time: rx.pad1.pad_to_fc.time
+      Fresh: comms.pad
+  - block: Vehicle
+    bind:
+      Period: period
+  - block: LiftoffDetect
+  - block: BurnoutDetect
+  - block: ApogeeDetect
+    bind:
+      nav.velocity: fc_gnc1.nav.velocity
+  - block: LandedDetect
+    bind:
+      nav.altitude: fc_gnc1.nav.altitude
+  - block: All
+    name: MotorsHealthy
+    bind:
+      Flags: [motor1.axis.is_healthy, motor2.axis.is_healthy]
+      Result: health.motors_healthy
+  # fc -> pyro1
+  - share_tx: { node: pyro1, share: fc_to_pyro }
+  # fc -> motor1
+  - share_tx: { node: motor1, share: fc_to_motor }
+  # fc -> motor2
+  - share_tx: { node: motor2, share: fc_to_motor }
+  # fc -> fc_ctrl
+  - share_tx: { node: fc_ctrl, share: fc_to_fc_ctrl }
+  # fc -> fc_gnc1
+  - share_tx: { node: fc_gnc1, share: fc_to_fc_gnc }
+  # fc -> pad1
+  - share_tx: { node: pad1, share: fc_to_pad }
+  # fc -> pad1
+  - share_tx: { node: pad1, share: fc_radio }
+  # fc -> telem_general
+  - telemetry: fc_telemetry
+  # fc -> telem_log
+  - telemetry: fc_log

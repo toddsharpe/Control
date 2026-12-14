@@ -1,0 +1,24 @@
+name: UpperGuide
+imports:
+  - units_type
+params:
+  - { name: Period, type: i64 }
+  - { name: OrbitAltitude, type: f32 }
+  - { name: Kh, type: f32 }
+  - { name: Kv, type: f32 }
+  - { name: PitchRate, type: f32 }
+  - { name: OrbitSpeed, type: f32 }
+  - { name: SecoPropellant, type: f32 }
+  - { name: G, type: f32 }
+inputs:
+  - { name: Burn, type: bool }
+  - { name: nav.z, type: meters }
+  - { name: nav.vx, type: f32 }
+  - { name: nav.vz, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.accel, type: f32 }
+  - { name: tank.prop, type: f32 }
+outputs:
+  - { name: guide.pitch, type: f32 }
+  - { name: guide.burn, type: bool }
+  - { name: guide.seco, type: bool }

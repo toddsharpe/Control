@@ -1,0 +1,7 @@
+name: AftsRead
+outputs:
+  - { name: nav.altitude, type: f32 }
+  - { name: nav.climb, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.rate, type: f32 }
+  - { name: nav.accel, type: f32 }

@@ -1,0 +1,4 @@
+name: MechWrite
+inputs:
+  - { name: Separate, type: bool }
+  - { name: Legs, type: bool }

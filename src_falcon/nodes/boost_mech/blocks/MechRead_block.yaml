@@ -1,0 +1,5 @@
+name: MechRead
+outputs:
+  - { name: sense.separated, type: bool }
+  - { name: sense.legs_down, type: bool }
+  - { name: sense.contact, type: bool }

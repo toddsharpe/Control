@@ -1,0 +1,9 @@
+# Struct members, from alpha1 to ground1 while Go is set.
+name: alpha_to_ground
+period: 20_000_000 # 50Hz
+phase: 10_000_000
+gates:
+  - cmd.go
+devices:
+  - { name: seq.signal.count, type: i32 }
+  - { name: seq.signal.low, type: u8 }

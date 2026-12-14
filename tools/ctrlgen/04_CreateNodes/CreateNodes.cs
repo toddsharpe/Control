@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ctrlgen.CreateNodes;
+using ctrlgen.FindDeps;
+using ctrlgen.GatherTypes;
+using P = ctrlgen.ParseConfig;
+
+namespace ctrlgen.Phases
+{
+	public static class CreateNodes
+	{
+		public const int NameSize = 7;
+
+		public static Vehicle Run(Symbols symbols, Errors errors)
+		{
+			Files files = symbols.Files;
+			if (files.Manifest == null)
+				return new Vehicle(null, symbols, []);
+			P.Vehicle manifest = (P.Vehicle)files.Manifest.Model;
+			HashSet<string> physical = manifest.Nodes.Select(i => i.Name.Value).ToHashSet();
+			List<Node> nodes = [];
+
+			foreach (P.Entry entry in manifest.Nodes)
+			{
+				string name = entry.Name.Value;
+				if (!Spelling.Identifier(name) || name.Length > NameSize)
+				{
+					errors.Add(entry.Name.At, $"'{name}' is not a physical node's name: a name of at most {NameSize} characters, which every frame's header carries");
+					continue;
+				}
+				if (nodes.Any(i => i.Name == name))
+				{
+					errors.Add(entry.Name.At, $"two physical nodes are named '{name}'");
+					continue;
+				}
+				File definition = files.Find(files.Manifest.Path, "node", entry.Node.Value);
+				if (definition?.Model is not P.Node node)
+					continue;
+				if (files.Of("node").Any(i => (i.Model as P.Node)?.Name.Value == name) || files.Of("task").Any(i => (i.Model as P.NodeTask)?.Name.Value == name))
+				{
+					errors.Add(entry.Name.At, $"physical node '{name}' takes the name of a node or task file; name it apart, as {name}1");
+					continue;
+				}
+
+				List<Node> tasks = [];
+				foreach (P.Text listed in node.Tasks)
+				{
+					File taskFile = files.Find(definition.Path, "task", listed.Value);
+					if (taskFile?.Model is not P.NodeTask task)
+						continue;
+					string beside = node.Name.Value;
+					(string Peer, bool Task)? Host(P.Text peer)
+					{
+						if (peer.Value == beside)
+							return (name, false);
+						errors.Add(peer.At, $"task {task.Name.Value} shares only with the node it runs beside, {beside}, not '{peer.Value}'");
+						return null;
+					}
+					List<Block> blocks = Blocks(files, taskFile.Path, task.Dispatch, [], $"{name}.{task.Name.Value}", Host, errors);
+					tasks.Add(new Node(task.Name.Value, task.Name.Value, name, taskFile, task.Period, null, blocks, [], task.At));
+				}
+
+				(string Peer, bool Task)? Peer(P.Text peer)
+				{
+					if (tasks.Any(i => i.Name == peer.Value))
+						return (peer.Value, true);
+					if (peer.Value == name)
+					{
+						errors.Add(peer.At, $"{name}'s share block names itself");
+						return null;
+					}
+					if (physical.Contains(peer.Value))
+						return (peer.Value, false);
+					errors.Add(peer.At, $"{name}'s share block names '{peer.Value}', which is no physical node{Spelling.Suggest(peer.Value, physical.Concat(tasks.Select(i => i.Name)))}");
+					return null;
+				}
+
+				List<Block> dispatch = Blocks(files, definition.Path, node.Dispatch.Concat(entry.Dispatch).ToList(), entry.Overrides, name, Peer, errors);
+				nodes.Add(new Node(name, node.Name.Value, null, definition, node.Period, files.Find(definition.Path, "block", TransformInputs.Mux), dispatch, tasks, entry.At));
+			}
+
+			foreach (File file in files.Of("node"))
+			{
+				if (file.Model is P.Node node && !manifest.Nodes.Any(i => i.Node.Value == node.Name.Value))
+					errors.Add(node.Name.At, $"node '{node.Name.Value}' is in no manifest; list a physical node of it, or drop what imports it");
+			}
+
+			return new Vehicle(manifest.Name.Value, symbols, nodes);
+		}
+
+		private static List<Block> Blocks(Files files, string from, List<P.Block> dispatch, List<P.Override> overrides, string node, Func<P.Text, (string Peer, bool Task)?> peer, Errors errors)
+		{
+			List<Block> blocks = [];
+			HashSet<string> names = [];
+			List<(bool Tx, string Peer, File Share)> routes = [];
+			List<File> sent = [];
+
+			void Share(bool tx, P.Text to, P.Text share, P.Source at)
+			{
+				(string Peer, bool Task)? end = peer(to);
+				File file = files.Find(from, "share", share.Value);
+				if (end == null || file == null)
+					return;
+				if (routes.Contains((tx, end.Value.Peer, file)))
+				{
+					errors.Add(at, $"{node} lists {(tx ? "share_tx" : "share_rx")} of {share.Value} with {end.Value.Peer} twice");
+					return;
+				}
+				routes.Add((tx, end.Value.Peer, file));
+				blocks.Add(new ShareBlock(tx, end.Value.Peer, end.Value.Task, file, at));
+			}
+
+			foreach (P.Block block in dispatch)
+			{
+				switch (block)
+				{
+					case P.ShareRx rx:
+						Share(false, rx.Node, rx.Share, rx.At);
+						break;
+					case P.ShareTx tx:
+						Share(true, tx.Node, tx.Share, tx.At);
+						break;
+					case P.TelemetryBlock telemetry:
+					{
+						File file = files.Find(from, "telem", telemetry.Telemetry.Value);
+						if (file == null)
+							break;
+						if (sent.Contains(file))
+						{
+							errors.Add(telemetry.At, $"{node} lists telemetry {telemetry.Telemetry.Value} twice");
+							break;
+						}
+						sent.Add(file);
+						blocks.Add(new TelemetryBlock(file, telemetry.At));
+						break;
+					}
+					case P.CommandsBlock commands:
+					{
+						File file = files.Find(from, "commands", commands.Commands.Value);
+						if (file == null)
+							break;
+						if (blocks.Any(i => i is CommandsBlock))
+							errors.Add(commands.At, $"{node} takes one command set, so its dispatch has one commands block");
+						else
+							blocks.Add(new CommandsBlock(file, commands.At));
+						break;
+					}
+					case P.AlarmsBlock alarms:
+					{
+						File file = files.Find(from, "alarms", alarms.Alarms.Value);
+						if (file == null)
+							break;
+						if (!names.Add(alarms.Alarms.Value))
+							errors.Add(alarms.At, $"{node} has two blocks named '{alarms.Alarms.Value}'; give each a name of its own");
+						else
+							blocks.Add(new AlarmsBlock(alarms.Alarms.Value, file, overrides.Where(i => i.Instance.Value == alarms.Alarms.Value).SelectMany(i => i.Binds).ToList(), alarms.At));
+						break;
+					}
+					case P.MachineBlock machine:
+					{
+						File file = files.Find(from, "sm", machine.Machine.Value);
+						if (file == null)
+							break;
+						if (!names.Add(machine.Machine.Value))
+							errors.Add(machine.At, $"{node} has two blocks named '{machine.Machine.Value}'; give each a name of its own");
+						else
+							blocks.Add(new MachineInstance(machine.Machine.Value, file, machine));
+						break;
+					}
+					case P.DefinedBlock defined:
+					{
+						File file = files.Find(from, "block", defined.Definition.Value);
+						if (file == null)
+							break;
+						string name = (defined.Name ?? defined.Definition).Value;
+						if (!names.Add(name))
+						{
+							errors.Add(defined.At, $"{node} has two blocks named '{name}'; give this one a name of its own");
+							break;
+						}
+						List<P.Bind> binds = defined.Binds.ToList();
+						foreach (P.Override replaced in overrides.Where(i => i.Instance.Value == name))
+						{
+							foreach (P.Bind bind in replaced.Binds)
+							{
+								binds.RemoveAll(i => i.Local.Value == bind.Local.Value);
+								binds.Add(bind);
+							}
+						}
+						blocks.Add(new BlockInstance(name, file, binds, defined));
+						break;
+					}
+				}
+			}
+			string own = node[(node.LastIndexOf('.') + 1)..];
+			foreach (Block block in blocks)
+			{
+				(string name, P.Source at) = block switch
+				{
+					MachineInstance m => (m.Name, m.Source.At),
+					AlarmsBlock a => (a.Name, a.At),
+					_ => (null, null)
+				};
+				if (name == own)
+					errors.Add(at, $"{node}'s block '{name}' takes the node's own name, and with it the name of the node's generated file; name one of them apart");
+			}
+			foreach (P.Override replaced in overrides)
+			{
+				if (!blocks.Any(i => (i is BlockInstance c && c.Name == replaced.Instance.Value) || (i is AlarmsBlock a && a.Name == replaced.Instance.Value)))
+					errors.Add(replaced.Instance.At, $"{node} has no block '{replaced.Instance.Value}'{Spelling.Suggest(replaced.Instance.Value, blocks.Select(i => i is BlockInstance c ? c.Name : i is AlarmsBlock a ? a.Name : null).Where(i => i != null))}");
+			}
+			return blocks;
+		}
+	}
+}

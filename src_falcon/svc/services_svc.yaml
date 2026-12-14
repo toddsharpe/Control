@@ -1,0 +1,54 @@
+services:
+  - { name: telem_general, address: 239.255.47.2, port: 27201, limit: show }
+  - { name: telem_sim, address: 239.255.47.3, port: 27202, limit: show }
+  - { name: pad1_to_s1_fc, address: 239.255.48.1, port: 27301 }
+  - { name: s1_fc_to_pad1, address: 239.255.48.2, port: 27302 }
+  - { name: pad1_to_s1_afts, address: 239.255.48.3, port: 27303 }
+  - { name: s1_afts_to_pad1, address: 239.255.48.4, port: 27304 }
+  - { name: pad1_to_s2_afts, address: 239.255.48.5, port: 27305 }
+  - { name: s2_afts_to_pad1, address: 239.255.48.6, port: 27306 }
+  - { name: s1_fc_to_s1_gnc, shared: true }
+  - { name: s1_gnc_to_s1_fc, shared: true }
+  - { name: s1_fc_to_m1, address: 239.255.48.7, port: 27307 }
+  - { name: m1_to_s1_fc, address: 239.255.48.8, port: 27308 }
+  - { name: s1_fc_to_m2, address: 239.255.48.9, port: 27309 }
+  - { name: m2_to_s1_fc, address: 239.255.48.10, port: 27310 }
+  - { name: s1_fc_to_m3, address: 239.255.48.11, port: 27311 }
+  - { name: m3_to_s1_fc, address: 239.255.48.12, port: 27312 }
+  - { name: s1_fc_to_m4, address: 239.255.48.13, port: 27313 }
+  - { name: m4_to_s1_fc, address: 239.255.48.14, port: 27314 }
+  - { name: s1_fc_to_m5, address: 239.255.48.15, port: 27315 }
+  - { name: m5_to_s1_fc, address: 239.255.48.16, port: 27316 }
+  - { name: s1_fc_to_m6, address: 239.255.48.17, port: 27317 }
+  - { name: m6_to_s1_fc, address: 239.255.48.18, port: 27318 }
+  - { name: s1_fc_to_m7, address: 239.255.48.19, port: 27319 }
+  - { name: m7_to_s1_fc, address: 239.255.48.20, port: 27320 }
+  - { name: s1_fc_to_m8, address: 239.255.48.21, port: 27321 }
+  - { name: m8_to_s1_fc, address: 239.255.48.22, port: 27322 }
+  - { name: s1_fc_to_m9, address: 239.255.48.23, port: 27323 }
+  - { name: m9_to_s1_fc, address: 239.255.48.24, port: 27324 }
+  - { name: s1_fc_to_fin1, address: 239.255.48.25, port: 27325 }
+  - { name: fin1_to_s1_fc, address: 239.255.48.26, port: 27326 }
+  - { name: s1_fc_to_fin2, address: 239.255.48.27, port: 27327 }
+  - { name: fin2_to_s1_fc, address: 239.255.48.28, port: 27328 }
+  - { name: s1_fc_to_s1_mech, address: 239.255.48.29, port: 27329 }
+  - { name: s1_mech_to_s1_fc, address: 239.255.48.30, port: 27330 }
+  - { name: s1_fc_to_s2_fc, address: 239.255.48.31, port: 27331 }
+  - { name: s2_fc_to_s1_fc, address: 239.255.48.32, port: 27332 }
+  - { name: s2_fc_to_s2_gnc, shared: true }
+  - { name: s2_gnc_to_s2_fc, shared: true }
+  - { name: s2_fc_to_mvac, address: 239.255.48.33, port: 27333 }
+  - { name: mvac_to_s2_fc, address: 239.255.48.34, port: 27334 }
+  - { name: s2_fc_to_s2_mech, address: 239.255.48.35, port: 27335 }
+  - { name: s2_mech_to_s2_fc, address: 239.255.48.36, port: 27336 }
+  - { name: cmd_pad, address: 239.255.49.1, port: 27401 }
+  - { name: cmd_boost_fc, address: 239.255.49.2, port: 27402 }
+  - { name: cmd_boost_gnc, address: 239.255.49.3, port: 27403 }
+  - { name: cmd_merlin, address: 239.255.49.4, port: 27404 }
+  - { name: cmd_fin, address: 239.255.49.5, port: 27405 }
+  - { name: cmd_boost_mech, address: 239.255.49.6, port: 27406 }
+  - { name: cmd_afts, address: 239.255.49.7, port: 27407 }
+  - { name: cmd_upper_fc, address: 239.255.49.8, port: 27408 }
+  - { name: cmd_upper_gnc, address: 239.255.49.9, port: 27409 }
+  - { name: cmd_merlin_vac, address: 239.255.49.10, port: 27410 }
+  - { name: cmd_upper_mech, address: 239.255.49.11, port: 27411 }

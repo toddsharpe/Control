@@ -1,0 +1,135 @@
+name: flight
+outputs:
+  - { name: ready, type: bool }
+  - { name: engines.center, type: bool }
+  - { name: engines.inner, type: bool }
+  - { name: engines.outer, type: bool }
+  - { name: stage.separate, type: bool }
+  - { name: fins.deploy, type: bool }
+  - { name: legs.deploy, type: bool }
+triggers:
+  - name: ready
+    command: READY
+    when_all:
+      - health.engines_ready == true
+      - comms.gnc == true
+      - s2_fc.flight.ready == true
+  - name: not_ready
+    command: NOTREADY
+    when_1:
+      - health.engines_ready == false
+      - comms.gnc == false
+      - s2_fc.flight.ready == false
+  - name: ignite
+    command: IGNITE
+    when_all:
+      - pad1.countdown.ignite == true
+      - comms.pad == true
+  - name: abort
+    command: ABORT
+    when_all:
+      - pad1.countdown.ignite == false
+  - name: liftoff
+    command: LIFTOFF
+    when_all:
+      - pad1.countdown.release == true
+  - name: meco
+    command: MECO
+    when_all:
+      - s1_gnc.guide.meco == true
+  - name: separated
+    command: SEPARATED
+    when_all:
+      - s1_mech.sense.separated == true
+  - name: entry
+    command: ENTRY
+    when_all:
+      - s1_gnc.guide.entry == true
+  - name: entry_done
+    command: ENTRY_DONE
+    when_all:
+      - s1_gnc.guide.entry_done == true
+  - name: landing
+    command: LANDING
+    when_all:
+      - s1_gnc.guide.landing == true
+  - name: touchdown
+    command: TOUCHDOWN
+    when_all:
+      - s1_mech.sense.contact == true
+states:
+  - name: Init
+    phase: Pad
+    transitions: { GO: Standby }
+    sequence:
+      - { time: 0, timeout: GO }
+  - name: Standby
+    phase: Pad
+    transitions: { READY: Ready }
+    sequence:
+      - { time: 0, set: { ready: false, engines.center: false, engines.inner: false, engines.outer: false } }
+  - name: Ready
+    phase: Pad
+    transitions: { IGNITE: Startup, NOTREADY: Standby }
+    sequence:
+      - { time: 0, set: { ready: true } }
+  - name: Startup
+    phase: Pad
+    transitions: { LIFTOFF: Ascent, ABORT: Abort }
+    sequence:
+      - { time: 0, set: { engines.center: true, engines.inner: true, engines.outer: true } }
+  - name: Ascent
+    phase: Ascent
+    transitions: { MECO: Meco }
+    sequence:
+      - { time: 0, set: { ready: false } }
+      - { time: 30_000_000_000, timeout: MECO }
+  - name: Meco
+    phase: Coast
+    transitions: { SEPARATED: Flip }
+    sequence:
+      - { time: 0, set: { engines.center: false, engines.inner: false, engines.outer: false } }
+      - { time: 1_000_000_000, set: { stage.separate: true } }
+  - name: Flip
+    phase: Flip
+    transitions: { ENTRY: EntryBurn }
+    sequence:
+      - { time: 2_000_000_000, set: { fins.deploy: true } }
+  - name: EntryBurn
+    phase: Entry
+    transitions: { ENTRY_DONE: Descent }
+    sequence:
+      - { time: 0, set: { engines.center: true, engines.inner: true } }
+      - { time: 8_000_000_000, timeout: ENTRY_DONE }
+  - name: Descent
+    phase: Aero
+    transitions: { LANDING: LandingBurn }
+    sequence:
+      - { time: 0, set: { engines.center: false, engines.inner: false } }
+  - name: LandingBurn
+    phase: Landing
+    transitions: { TOUCHDOWN: Landed }
+    sequence:
+      - { time: 0, set: { engines.center: true, legs.deploy: true } }
+  - name: Landed
+    phase: Safe
+    sequence:
+      - { time: 0, set: { engines.center: false } }
+  - name: Abort
+    phase: Safe
+    sequence:
+      - { time: 0, set: { ready: false, engines.center: false, engines.inner: false, engines.outer: false } }
+phases:
+  Pad: []
+  Ascent:
+    - ascent
+  Coast: []
+  Flip:
+    - flip
+  Entry:
+    - entry
+  Aero:
+    - aero
+  Landing:
+    - landing
+  Safe: []

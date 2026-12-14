@@ -1,0 +1,8 @@
+# Values more than one demo config shares.
+constants:
+  TelemetryPeriod: 100_000_000
+  PidKp: 1.0
+  PidKd: 0.6
+  GimbalLimit: 5
+  CommsTimeout: 1_000_000_000
+  G: 9.81

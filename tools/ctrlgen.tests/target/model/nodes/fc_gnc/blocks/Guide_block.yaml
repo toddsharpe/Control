@@ -1,0 +1,11 @@
+# Guidance's pitch and yaw targets.
+name: Guide
+params:
+  - { name: Period, type: i64 }
+inputs:
+  - { name: Active, type: bool }
+outputs:
+  - { name: gnc.target.pitch, type: f32 }
+  - { name: gnc.target.yaw, type: f32 }
+state:
+  - { name: BoostTime, type: f32 }

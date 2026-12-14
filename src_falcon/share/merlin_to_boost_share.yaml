@@ -1,0 +1,9 @@
+name: merlin_to_boost
+imports:
+  - merlin_node
+period: 10_000_000
+devices:
+  - { name: engine.current_state, type: merlin.engine_State }
+  - { name: chamber.pressure, type: f32 }
+  - { name: engine.ready, type: bool }
+  - { name: chamber.ok, type: bool }

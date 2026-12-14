@@ -1,0 +1,61 @@
+name: upper_gnc_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - units_type
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: nav.x, type: meters }
+  - { name: nav.x_ctrl, type: meters }
+  - { name: nav.x_operator, type: meters }
+  - { name: nav.z, type: meters }
+  - { name: nav.z_ctrl, type: meters }
+  - { name: nav.z_operator, type: meters }
+  - { name: nav.vx, type: f32 }
+  - { name: nav.vx_ctrl, type: f32 }
+  - { name: nav.vx_operator, type: f32 }
+  - { name: nav.vz, type: f32 }
+  - { name: nav.vz_ctrl, type: f32 }
+  - { name: nav.vz_operator, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.pitch_ctrl, type: f32 }
+  - { name: nav.pitch_operator, type: f32 }
+  - { name: nav.rate, type: f32 }
+  - { name: nav.rate_ctrl, type: f32 }
+  - { name: nav.rate_operator, type: f32 }
+  - { name: nav.accel, type: f32 }
+  - { name: nav.accel_ctrl, type: f32 }
+  - { name: nav.accel_operator, type: f32 }
+  - { name: tank.prop, type: f32 }
+  - { name: tank.prop_ctrl, type: f32 }
+  - { name: tank.prop_operator, type: f32 }
+  - { name: guide.pitch, type: f32 }
+  - { name: guide.pitch_ctrl, type: f32 }
+  - { name: guide.pitch_operator, type: f32 }
+  - { name: ctrl.gimbal, type: f32 }
+  - { name: ctrl.gimbal_ctrl, type: f32 }
+  - { name: ctrl.gimbal_operator, type: f32 }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: s2_fc.flight.enabled.burn, type: bool }
+  - { name: nav.x_override, type: bool }
+  - { name: nav.z_override, type: bool }
+  - { name: nav.vx_override, type: bool }
+  - { name: nav.vz_override, type: bool }
+  - { name: nav.pitch_override, type: bool }
+  - { name: nav.rate_override, type: bool }
+  - { name: nav.accel_override, type: bool }
+  - { name: tank.prop_override, type: bool }
+  - { name: guide.pitch_override, type: bool }
+  - { name: ctrl.gimbal_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

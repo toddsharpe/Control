@@ -1,0 +1,4 @@
+name: pad_to_afts
+period: 10_000_000
+devices:
+  - { name: countdown.arm_afts, type: bool }

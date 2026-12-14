@@ -1,0 +1,5 @@
+# Reads the pyro board's hardware.
+name: BoardRead
+outputs:
+  - { name: board.in.bus, type: f32 }
+  - { name: board.in.continuity, type: f32 }

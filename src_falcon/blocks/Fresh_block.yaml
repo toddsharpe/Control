@@ -1,0 +1,10 @@
+# Whether a frame came within the last Within nanoseconds.
+name: Fresh
+params:
+  - { name: Within, type: i64 }
+inputs:
+  - { name: Count, type: u32 }
+  - { name: Time, type: i64 }
+  - { name: CycleTime, type: i64 }
+outputs:
+  - { name: Fresh, type: bool }

@@ -1,0 +1,3 @@
+name: PadRead
+outputs:
+  - { name: clamps.open, type: bool }

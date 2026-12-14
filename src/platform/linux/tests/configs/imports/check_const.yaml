@@ -1,0 +1,5 @@
+# Values the test model's configs share.
+constants:
+  Rows: 2
+  Columns: Rows + 1
+  Altitude: 2.5

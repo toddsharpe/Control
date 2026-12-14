@@ -1,0 +1,7 @@
+name: afts_to_pad
+imports:
+  - afts_node
+period: 10_000_000
+devices:
+  - { name: afts.current_state, type: afts.afts_State }
+  - { name: afts.armed, type: bool }

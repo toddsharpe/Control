@@ -1,0 +1,22 @@
+name: Engines
+params:
+  - { name: Period, type: i64 }
+  - { name: MerlinThrust, type: f32 }
+  - { name: MerlinExhaust, type: f32 }
+  - { name: VacuumThrust, type: f32 }
+  - { name: VacuumExhaust, type: f32 }
+  - { name: MinThrottle, type: f32 }
+inputs:
+  - { name: act.engine.valve, type: "bool[10]" }
+  - { name: act.engine.igniter, type: "bool[10]" }
+  - { name: act.engine.throttle, type: "f32[10]" }
+  - { name: s1.prop, type: f64, prev: true }
+  - { name: s2.prop, type: f64, prev: true }
+  - { name: s1.destroyed, type: bool, prev: true }
+  - { name: s2.destroyed, type: bool, prev: true }
+outputs:
+  - { name: engine.thrust, type: "f32[10]" }
+  - { name: engine.flow, type: "f32[10]" }
+  - { name: engine.lit, type: "bool[10]" }
+state:
+  - { name: Timer, type: "f32[10]" }

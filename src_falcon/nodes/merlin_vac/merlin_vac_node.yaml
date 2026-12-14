@@ -1,0 +1,39 @@
+name: merlin_vac
+imports:
+  - falcon_const
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: merlin_vac_commands
+  - share_rx: { node: s2_fc, share: upper_to_vac }
+  - machine: engine
+  - block: EngineRead
+  - block: Pick
+    name: RunCommand
+    types:
+      T: bool
+    bind:
+      In: s2_fc.flight.engine.run
+      Out: cmd.run
+  - block: Above
+    name: Lit
+    bind:
+      Threshold: LitPressure
+      Value: chamber.pressure
+      Result: chamber.lit
+  - block: Above
+    name: ThrustOk
+    bind:
+      Threshold: OkPressure
+      Value: chamber.pressure
+      Result: chamber.ok
+  - block: EngineWrite
+    bind:
+      Valve: engine.valve
+      Igniter: engine.igniter
+      Throttle: 1.0
+      Gimbal: s2_fc.s2_gnc.ctrl.gimbal
+  - share_tx: { node: s2_fc, share: vac_to_upper }
+  - telemetry: merlin_vac_telemetry

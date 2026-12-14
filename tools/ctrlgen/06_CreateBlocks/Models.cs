@@ -1,0 +1,86 @@
+using System.Collections.Generic;
+using System.Linq;
+using E = ctrlgen.EvalExpressions;
+using G = ctrlgen.GatherTypes;
+using P = ctrlgen.ParseConfig;
+
+namespace ctrlgen.CreateBlocks
+{
+	/*
+	 * Messages.
+	 */
+	public record Device(string Name, E.DataType Type, int Offset, int Bit, P.Source At);
+
+	public record Definition(string Name, long Period, long Phase, List<Device> Devices, string Schema, byte[] Hash, byte[] Stream, int Size)
+	{
+		public int Fragments => Stream.Length / Frame.FragmentSize;
+	}
+
+	public record Message(string Name, bool Telemetry, long Period, long Phase, List<Definition> Frames, E.Service Service, List<P.Text> Gates, string File, P.Source At)
+	{
+		public const string Rejected = "Rejected";
+
+		public static readonly (string Local, E.DataType Type)[] Receipt =
+		[
+			("Receipt.count", E.DataType.U32),
+			("Receipt.time", E.DataType.I64),
+			("Receipt.stamp", E.DataType.I64),
+			("Receipt.connected", E.DataType.Bool)
+		];
+
+		public bool Shared => !Telemetry && Service != null && Service.Shared;
+
+		public IEnumerable<Device> Devices => Frames.SelectMany(i => i.Devices);
+
+		public IEnumerable<(string Local, E.DataType Type)> Sent()
+		{
+			if (!Devices.Any(i => i.Name == Phases.BuildModel.CycleTime))
+				yield return (Phases.BuildModel.CycleTime, E.DataType.I64);
+			foreach (Device device in Devices)
+				yield return (device.Name, device.Type);
+			foreach (string gate in Gates.Select(i => i.Value).Distinct().Where(i => i != Phases.BuildModel.CycleTime && !Devices.Any(j => j.Name == i)))
+				yield return (gate, E.DataType.Bool);
+		}
+
+		public IEnumerable<(string Local, E.DataType Type)> Taken(bool shared)
+		{
+			foreach (Device device in Devices)
+				yield return (device.Name, device.Type);
+			foreach ((string Local, E.DataType Type) receipt in Receipt)
+				yield return receipt;
+			if (!shared)
+				yield return (Rejected, E.DataType.U32);
+		}
+	}
+
+	/*
+	 * Blocks.
+	 */
+	public record Port(string Local, string Field, E.DataType Type, List<Port> Companions, P.Source At);
+	public record Command(string Field, E.DataType Type, uint Hash, P.Source At);
+	public record CommandsBlock(string Name, E.Service Service, List<Command> Commands, List<Port> Outputs)
+	{
+		public const int Receipts = 3;
+	}
+	public record ReceiveBlock(string Name, string Peer, Message Message, E.Service Service, List<Port> Outputs, P.Source At);
+	public record MachineBlock(string Name, E.Machine Machine, List<Port> Outputs)
+	{
+		public const int Own = 5;
+	}
+	public record DefinedBlock(string Name, E.BlockInstance Instance, List<Port> Outputs, string Gate);
+	public record MuxBlock(string Name, string Field, E.DataType Type, E.BlockDefinition Definition);
+	public record SendBlock(string Name, string Peer, Message Message, E.Service Service, P.Source At);
+	public record AlarmValue(string Input, string Output, string Field, E.DataType Type, E.Untyped Value, P.Source At);
+	public record AlarmsBlock(string Name, E.AlarmSet Alarms, List<Port> Outputs, bool Inhibit, List<AlarmValue> Values);
+	public union Block(CommandsBlock, ReceiveBlock, MachineBlock, DefinedBlock, MuxBlock, SendBlock, AlarmsBlock);
+
+	/*
+	 * Node.
+	 */
+	public record Node(string Name, string Kind, string Host, long Period, E.BlockDefinition Mux, List<Block> Blocks, List<Node> Tasks, string File, P.Source At);
+
+	/*
+	 * Vehicle.
+	 */
+	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<Message> Messages, List<Node> Nodes);
+}

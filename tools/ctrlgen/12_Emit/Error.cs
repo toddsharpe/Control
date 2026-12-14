@@ -1,0 +1,9 @@
+namespace ctrlgen.Emit
+{
+	public static class Error
+	{
+		public const string Macro = "RET_IF_NOT";
+
+		public const string Header = "runtime/Error.h";
+	}
+}

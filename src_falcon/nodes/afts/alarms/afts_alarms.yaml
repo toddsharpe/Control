@@ -1,0 +1,15 @@
+name: afts_alarms
+imports:
+  - falcon_const
+alarms:
+  - name: tumbling
+    when_1:
+      - { value1: nav.rate, op: gt, value2: TumbleRate, persistence: 10 }
+      - { value1: nav.rate, op: lt, value2: -TumbleRate, persistence: 10 }
+  - name: off_course
+    when_1:
+      - { value1: nav.pitch, op: lt, value2: PitchFloor, persistence: 10 }
+      - { value1: nav.pitch, op: gt, value2: PitchCeiling, persistence: 10 }
+  - name: falling
+    when_all:
+      - { value1: nav.climb, op: lt, value2: FallRate, persistence: 20 }

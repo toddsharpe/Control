@@ -1,0 +1,31 @@
+name: fin_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - fin_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: fins.current_state, type: fin.fins_State }
+  - { name: s1_fc.s1_gnc.ctrl.fin, type: f32 }
+  - { name: fin.position, type: "f32[2]" }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: fin.deployed, type: bool }
+  - { name: fin.deployed_ctrl, type: bool }
+  - { name: fin.deployed_operator, type: bool }
+  - { name: fin.deployed_override, type: bool }
+  - { name: fins.deploy, type: bool }
+  - { name: fins.deploy_ctrl, type: bool }
+  - { name: fins.deploy_operator, type: bool }
+  - { name: fins.deploy_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

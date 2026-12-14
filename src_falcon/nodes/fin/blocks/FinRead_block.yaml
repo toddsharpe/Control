@@ -1,0 +1,4 @@
+name: FinRead
+outputs:
+  - { name: fin.position, type: "f32[2]" }
+  - { name: fin.deployed, type: bool }

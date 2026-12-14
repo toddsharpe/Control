@@ -1,0 +1,3 @@
+name: AftsWrite
+inputs:
+  - { name: Destruct, type: bool }

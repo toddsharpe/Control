@@ -1,0 +1,9 @@
+name: Mux
+types:
+  - T
+inputs:
+  - { name: Value1, type: T }
+  - { name: Value2, type: T }
+  - { name: Select, type: bool }
+outputs:
+  - { name: Value, type: T }

@@ -1,0 +1,47 @@
+# Alpha, which writes a field of every type.
+name: alpha
+period: 10_000_000 # 100Hz
+enums:
+  - name: Mode
+    members:
+      - Idle
+      - Run
+      - Halt
+dispatch:
+  - block: Cycle
+    bind:
+      Spin: true
+      Period: period
+  - commands: alpha_commands
+  # beta1 -> alpha
+  - share_rx: { node: beta1, share: beta_to_alpha }
+  - machine: seq
+  - block: Descend
+    bind:
+      Grid: grid
+      Modes: modes
+      Ramp: ramp
+      Pairs.low: pairs.low
+      Pairs.count: pairs.count
+      Level: level
+      Go: go
+      Lag: lag
+  - block: Counter
+    name: Trim
+    bind:
+      Count: trim.count
+  - block: Counter
+    name: Tally
+    bind:
+      Step: 2
+      Count: all.pose.tally
+  # alpha -> beta1
+  - share_tx: { node: beta1, share: alpha_to_beta }
+  # alpha -> ground1
+  - share_tx: { node: ground1, share: alpha_to_ground }
+  # alpha -> Telemetry
+  - telemetry: alpha_telemetry
+  # alpha -> Telemetry
+  - telemetry: health
+  # alpha -> Flash
+  - telemetry: alpha_log

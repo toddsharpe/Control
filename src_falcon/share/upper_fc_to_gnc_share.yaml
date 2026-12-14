@@ -1,0 +1,4 @@
+name: upper_fc_to_gnc
+period: 10_000_000
+devices:
+  - { name: flight.enabled.burn, type: bool }

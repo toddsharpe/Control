@@ -1,0 +1,40 @@
+vehicle: falcon9
+nodes:
+  - { node: pad, name: pad1 }
+  - { node: boost_fc, name: s1_fc }
+  - { node: boost_gnc, name: s1_gnc }
+  - node: merlin
+    name: m1
+    overrides:
+      RunCommand:
+        In: s1_fc.flight.engines.center
+  - node: merlin
+    name: m2
+    overrides:
+      RunCommand:
+        In: s1_fc.flight.engines.inner
+  - node: merlin
+    name: m3
+    overrides:
+      RunCommand:
+        In: s1_fc.flight.engines.inner
+  - { node: merlin, name: m4 }
+  - { node: merlin, name: m5 }
+  - { node: merlin, name: m6 }
+  - { node: merlin, name: m7 }
+  - { node: merlin, name: m8 }
+  - { node: merlin, name: m9 }
+  - { node: fin, name: fin1 }
+  - { node: fin, name: fin2 }
+  - { node: boost_mech, name: s1_mech }
+  - { node: afts, name: s1_afts }
+  - { node: upper_fc, name: s2_fc }
+  - { node: upper_gnc, name: s2_gnc }
+  - { node: merlin_vac, name: mvac }
+  - { node: upper_mech, name: s2_mech }
+  - node: afts
+    name: s2_afts
+    overrides:
+      Clear:
+        Threshold: 4000.0
+  - { node: sim, name: sim1 }

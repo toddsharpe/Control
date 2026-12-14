@@ -1,0 +1,9 @@
+# The ignition sequence's state and the igniter's, to fc1.
+name: pyro_to_fc
+imports:
+  - pyro_node
+period: 20_000_000 # 50Hz
+devices:
+  - { name: seq.current_state, type: pyro.seq_State }
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.fired, type: bool }

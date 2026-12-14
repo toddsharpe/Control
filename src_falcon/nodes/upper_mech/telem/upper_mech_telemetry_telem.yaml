@@ -1,0 +1,29 @@
+name: upper_mech_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - upper_mech_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: fairing.current_state, type: upper_mech.fairing_State }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: sense.fairing_gone, type: bool }
+  - { name: sense.fairing_gone_ctrl, type: bool }
+  - { name: sense.fairing_gone_operator, type: bool }
+  - { name: sense.fairing_gone_override, type: bool }
+  - { name: fairing.jettison, type: bool }
+  - { name: fairing.jettison_ctrl, type: bool }
+  - { name: fairing.jettison_operator, type: bool }
+  - { name: fairing.jettison_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

@@ -1,0 +1,3 @@
+# Meters, an altitude in metres.
+types:
+  meters: f32

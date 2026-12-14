@@ -1,0 +1,39 @@
+name: upper_gnc
+imports:
+  - falcon_const
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: upper_gnc_commands
+  - share_rx: { node: s2_fc, share: upper_fc_to_gnc }
+  - block: GncRead
+  - block: UpperGuide
+    bind:
+      Period: period
+      OrbitAltitude: OrbitAltitude
+      Kh: OrbitKh
+      Kv: OrbitKv
+      PitchRate: OrbitPitchRate
+      OrbitSpeed: OrbitSpeed
+      SecoPropellant: SecoPropellant
+      G: G
+      Burn: s2_fc.flight.enabled.burn
+  - block: Pid
+    name: GimbalPid
+    bind:
+      Kp: GimbalKp
+      Kd: GimbalKd
+      Limit: GimbalLimit
+      Period: period
+      Active: guide.burn
+      Setpoint: guide.pitch
+      Measurement: nav.pitch
+      Rate: nav.rate
+      Command: ctrl.gimbal
+  - block: GncWrite
+    bind:
+      Rcs: 0.0
+  - share_tx: { node: s2_fc, share: upper_gnc_to_fc }
+  - telemetry: upper_gnc_telemetry

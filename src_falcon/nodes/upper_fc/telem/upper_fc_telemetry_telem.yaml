@@ -1,0 +1,56 @@
+name: upper_fc_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - units_type
+  - upper_fc_node
+  - boost_fc_node
+  - merlin_vac_node
+  - upper_mech_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: flight.current_state, type: upper_fc.flight_State }
+  - { name: s1_fc.flight.current_state, type: boost_fc.flight_State }
+  - { name: mvac.engine.current_state, type: merlin_vac.engine_State }
+  - { name: mvac.chamber.pressure, type: f32 }
+  - { name: s2_mech.fairing.current_state, type: upper_mech.fairing_State }
+  - { name: s2_gnc.nav.x, type: meters }
+  - { name: s2_gnc.nav.z, type: meters }
+  - { name: s2_gnc.nav.vx, type: f32 }
+  - { name: s2_gnc.nav.vz, type: f32 }
+  - { name: s2_gnc.nav.pitch, type: f32 }
+  - { name: s2_gnc.tank.prop, type: f32 }
+  - { name: s2_gnc.guide.pitch, type: f32 }
+  - { name: s2_gnc.ctrl.gimbal, type: f32 }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: alarm.gnc_link_lost, type: bool }
+  - { name: alarm.engine_fault, type: bool }
+  - { name: alarm.late_cycle, type: bool }
+  - { name: flight.ready, type: bool }
+  - { name: flight.ready_ctrl, type: bool }
+  - { name: flight.ready_operator, type: bool }
+  - { name: flight.ready_override, type: bool }
+  - { name: flight.engine.run, type: bool }
+  - { name: flight.engine.run_ctrl, type: bool }
+  - { name: flight.engine.run_operator, type: bool }
+  - { name: flight.engine.run_override, type: bool }
+  - { name: flight.fairing.separate, type: bool }
+  - { name: flight.fairing.separate_ctrl, type: bool }
+  - { name: flight.fairing.separate_operator, type: bool }
+  - { name: flight.fairing.separate_override, type: bool }
+  - { name: comms.gnc, type: bool }
+  - { name: comms.gnc_ctrl, type: bool }
+  - { name: comms.gnc_operator, type: bool }
+  - { name: comms.gnc_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

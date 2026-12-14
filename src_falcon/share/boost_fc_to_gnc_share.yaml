@@ -1,0 +1,8 @@
+name: boost_fc_to_gnc
+period: 10_000_000
+devices:
+  - { name: flight.enabled.ascent, type: bool }
+  - { name: flight.enabled.flip, type: bool }
+  - { name: flight.enabled.entry, type: bool }
+  - { name: flight.enabled.aero, type: bool }
+  - { name: flight.enabled.landing, type: bool }

@@ -1,0 +1,34 @@
+# The flight computer's control loop, a PID per axis.
+name: fc_ctrl
+imports:
+  - rocket_const
+period: 1_000_000 # 1000Hz
+dispatch:
+  # fc -> fc_ctrl
+  - share_rx: { node: fc, share: fc_to_fc_ctrl }
+  - block: Pid
+    name: PitchPid
+    bind:
+      Kp: PidKp
+      Kd: PidKd
+      Limit: GimbalLimit
+      Period: period
+      Active: flight.enabled.Guide
+      Setpoint: fc_gnc1.gnc.target.pitch
+      Measurement: fc_gnc1.nav.angle.pitch
+      Rate: fc_gnc1.nav.rate.pitch
+      Command: gnc.gimbal.pitch
+  - block: Pid
+    name: YawPid
+    bind:
+      Kp: PidKp
+      Kd: PidKd
+      Limit: GimbalLimit
+      Period: period
+      Active: flight.enabled.Guide
+      Setpoint: fc_gnc1.gnc.target.yaw
+      Measurement: fc_gnc1.nav.angle.yaw
+      Rate: fc_gnc1.nav.rate.yaw
+      Command: gnc.gimbal.yaw
+  # fc_ctrl -> fc
+  - share_tx: { node: fc, share: fc_ctrl_to_fc }

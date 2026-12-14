@@ -1,0 +1,4 @@
+name: merlin_commands
+imports:
+  - services_svc
+service: cmd_merlin

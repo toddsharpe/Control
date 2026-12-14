@@ -1,0 +1,17 @@
+name: fin
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: fin_commands
+  - share_rx: { node: s1_fc, share: boost_to_fin }
+  - machine: fins
+  - block: FinRead
+  - block: FinWrite
+    bind:
+      Deploy: fins.deploy
+      Track: fins.enabled.track
+      Command: s1_fc.s1_gnc.ctrl.fin
+  - share_tx: { node: s1_fc, share: fin_to_boost }
+  - telemetry: fin_telemetry

@@ -1,0 +1,95 @@
+name: boost_fc_telemetry
+imports:
+  - services_svc
+  - falcon_const
+  - units_type
+  - boost_fc_node
+  - merlin_node
+  - fin_node
+  - boost_mech_node
+  - pad_node
+  - upper_fc_node
+period: TelemetryPeriod
+service: telem_general
+devices:
+  - { name: flight.current_state, type: boost_fc.flight_State }
+  - { name: flight.current_phase, type: boost_fc.flight_Phase }
+  - { name: pad1.countdown.current_state, type: pad.countdown_State }
+  - { name: s2_fc.flight.current_state, type: upper_fc.flight_State }
+  - { name: s1_gnc.nav.x, type: meters }
+  - { name: s1_gnc.nav.z, type: meters }
+  - { name: s1_gnc.nav.vx, type: f32 }
+  - { name: s1_gnc.nav.vz, type: f32 }
+  - { name: s1_gnc.nav.pitch, type: f32 }
+  - { name: s1_gnc.nav.rate, type: f32 }
+  - { name: s1_gnc.tank.prop, type: f32 }
+  - { name: s1_gnc.guide.pitch, type: f32 }
+  - { name: s1_gnc.guide.throttle, type: f32 }
+  - { name: s1_gnc.ctrl.gimbal, type: f32 }
+  - { name: s1_gnc.ctrl.fin, type: f32 }
+  - { name: m1.engine.current_state, type: merlin.engine_State }
+  - { name: m2.engine.current_state, type: merlin.engine_State }
+  - { name: m3.engine.current_state, type: merlin.engine_State }
+  - { name: m4.engine.current_state, type: merlin.engine_State }
+  - { name: m5.engine.current_state, type: merlin.engine_State }
+  - { name: m6.engine.current_state, type: merlin.engine_State }
+  - { name: m7.engine.current_state, type: merlin.engine_State }
+  - { name: m8.engine.current_state, type: merlin.engine_State }
+  - { name: m9.engine.current_state, type: merlin.engine_State }
+  - { name: m1.chamber.pressure, type: f32 }
+  - { name: m2.chamber.pressure, type: f32 }
+  - { name: m3.chamber.pressure, type: f32 }
+  - { name: m4.chamber.pressure, type: f32 }
+  - { name: m5.chamber.pressure, type: f32 }
+  - { name: m6.chamber.pressure, type: f32 }
+  - { name: m7.chamber.pressure, type: f32 }
+  - { name: m8.chamber.pressure, type: f32 }
+  - { name: m9.chamber.pressure, type: f32 }
+  - { name: fin1.fins.current_state, type: fin.fins_State }
+  - { name: fin2.fins.current_state, type: fin.fins_State }
+  - { name: s1_mech.mech.current_state, type: boost_mech.mech_State }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: SkippedCycles_ctrl, type: u32 }
+  - { name: SkippedCycles_operator, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: Latency_ctrl, type: i64 }
+  - { name: Latency_operator, type: i64 }
+  - { name: s1_mech.sense.contact, type: bool }
+  - { name: alarm.gnc_link_lost, type: bool }
+  - { name: alarm.engine_out, type: bool }
+  - { name: alarm.low_propellant, type: bool }
+  - { name: alarm.late_cycle, type: bool }
+  - { name: health.engines_ready, type: bool }
+  - { name: health.engines_ready_ctrl, type: bool }
+  - { name: health.engines_ready_operator, type: bool }
+  - { name: health.engines_ready_override, type: bool }
+  - { name: health.thrust_ok, type: bool }
+  - { name: health.thrust_ok_ctrl, type: bool }
+  - { name: health.thrust_ok_operator, type: bool }
+  - { name: health.thrust_ok_override, type: bool }
+  - { name: comms.pad, type: bool }
+  - { name: comms.pad_ctrl, type: bool }
+  - { name: comms.pad_operator, type: bool }
+  - { name: comms.pad_override, type: bool }
+  - { name: comms.gnc, type: bool }
+  - { name: comms.gnc_ctrl, type: bool }
+  - { name: comms.gnc_operator, type: bool }
+  - { name: comms.gnc_override, type: bool }
+  - { name: flight.engines.center, type: bool }
+  - { name: flight.engines.center_ctrl, type: bool }
+  - { name: flight.engines.center_operator, type: bool }
+  - { name: flight.engines.center_override, type: bool }
+  - { name: flight.engines.inner, type: bool }
+  - { name: flight.engines.inner_ctrl, type: bool }
+  - { name: flight.engines.inner_operator, type: bool }
+  - { name: flight.engines.inner_override, type: bool }
+  - { name: flight.engines.outer, type: bool }
+  - { name: flight.engines.outer_ctrl, type: bool }
+  - { name: flight.engines.outer_operator, type: bool }
+  - { name: flight.engines.outer_override, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: SkippedCycles_override, type: bool }
+  - { name: Latency_override, type: bool }

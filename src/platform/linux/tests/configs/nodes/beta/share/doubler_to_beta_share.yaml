@@ -1,0 +1,5 @@
+# The doubled total, from doubler to beta.
+name: doubler_to_beta
+period: 20_000_000 # 50Hz
+devices:
+  - { name: doubled, type: u32 }

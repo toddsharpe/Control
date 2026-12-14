@@ -1,0 +1,3 @@
+name: PadWrite
+inputs:
+  - { name: Release, type: bool }

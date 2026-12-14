@@ -1,0 +1,7 @@
+name: mech_to_upper
+imports:
+  - upper_mech_node
+period: 10_000_000
+devices:
+  - { name: fairing.current_state, type: upper_mech.fairing_State }
+  - { name: sense.fairing_gone, type: bool }

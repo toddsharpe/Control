@@ -1,0 +1,27 @@
+name: upper_fc
+imports:
+  - falcon_const
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: upper_fc_commands
+  - share_rx: { node: s1_fc, share: boost_to_upper }
+  - share_rx: { node: s2_gnc, share: upper_gnc_to_fc }
+  - share_rx: { node: mvac, share: vac_to_upper }
+  - share_rx: { node: s2_mech, share: mech_to_upper }
+  - alarms: upper_fc_alarms
+  - machine: flight
+  - block: Fresh
+    name: GncLink
+    bind:
+      Within: CommsTimeout
+      Count: rx.s2_gnc.upper_gnc_to_fc.count
+      Time: rx.s2_gnc.upper_gnc_to_fc.time
+      Fresh: comms.gnc
+  - share_tx: { node: s1_fc, share: upper_to_boost }
+  - share_tx: { node: s2_gnc, share: upper_fc_to_gnc }
+  - share_tx: { node: mvac, share: upper_to_vac }
+  - share_tx: { node: s2_mech, share: upper_to_mech }
+  - telemetry: upper_fc_telemetry

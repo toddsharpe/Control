@@ -1,0 +1,12 @@
+name: upper_fc_alarms
+alarms:
+  - name: gnc_link_lost
+    when_all:
+      - { value1: comms.gnc, op: eq, value2: false, persistence: 3 }
+  - name: engine_fault
+    when_all:
+      - { value1: mvac.engine.current_state, op: eq, value2: Fault, persistence: 1 }
+  - name: late_cycle
+    when_1:
+      - { value1: Latency, op: gt, value2: period / 2, persistence: 1 }
+      - { value1: SkippedCycles, op: gt, value2: 0, persistence: 1 }

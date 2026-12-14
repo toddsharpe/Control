@@ -1,0 +1,4 @@
+name: upper_to_mech
+period: 10_000_000
+devices:
+  - { name: flight.fairing.separate, type: bool }

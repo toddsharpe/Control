@@ -1,0 +1,21 @@
+# The flight computer's second core, which navigates and guides.
+name: fc_gnc
+period: 10_000_000 # 100Hz
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: fc_gnc_commands
+  # fc1 -> fc_gnc
+  - share_rx: { node: fc1, share: fc_to_fc_gnc }
+  - block: Nav
+    bind:
+      Period: period
+      baro.altitude: fc1.baro.altitude
+      imu.gyro: fc1.imu.gyro
+  - block: Guide
+    bind:
+      Period: period
+      Active: fc1.flight.enabled.Guide
+  # fc_gnc -> fc1
+  - share_tx: { node: fc1, share: fc_gnc_to_fc }

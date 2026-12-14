@@ -1,0 +1,12 @@
+name: Rcs
+params:
+  - { name: Accel, type: f32 }
+  - { name: MaxRate, type: f32 }
+  - { name: Band, type: f32 }
+inputs:
+  - { name: Active, type: bool }
+  - { name: Setpoint, type: f32 }
+  - { name: Measurement, type: f32 }
+  - { name: Rate, type: f32 }
+outputs:
+  - { name: Command, type: f32 }

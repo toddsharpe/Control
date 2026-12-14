@@ -1,0 +1,8 @@
+# The operator's commands to the pad.
+name: pad_commands
+imports:
+  - services_svc
+service: cmd_pad
+commands:
+  - { name: cmd.arm, type: bool }
+  - { name: cmd.launch, type: bool }

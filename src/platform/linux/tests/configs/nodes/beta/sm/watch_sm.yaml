@@ -1,0 +1,18 @@
+# Beta's watch machine.
+name: watch
+triggers:
+  - name: seen
+    command: SEEN
+    when_all:
+      - seen == true
+      - alpha1.all.pose.height > 0
+  - name: lost
+    command: LOST
+    when_all:
+      - alpha1.seq.current_state == Safed
+states:
+  - name: Waiting
+    transitions: { SEEN: Watching }
+  - name: Watching
+    transitions: { LOST: Done }
+  - name: Done

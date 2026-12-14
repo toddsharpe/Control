@@ -1,0 +1,7 @@
+name: Pick
+types:
+  - T
+inputs:
+  - { name: In, type: T }
+outputs:
+  - { name: Out, type: T }

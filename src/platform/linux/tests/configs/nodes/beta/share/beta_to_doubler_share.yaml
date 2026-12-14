@@ -1,0 +1,7 @@
+# Beta's total and alpha's ramp, from beta to doubler.
+name: beta_to_doubler
+period: 20_000_000 # 50Hz
+devices:
+  - { name: total, type: u32 }
+  - { name: CycleTime, type: i64 }
+  - { name: alpha1.ramp, type: "u16[4]" }

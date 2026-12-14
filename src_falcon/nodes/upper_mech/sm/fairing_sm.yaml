@@ -1,0 +1,22 @@
+name: fairing
+outputs:
+  - { name: jettison, type: bool }
+triggers:
+  - name: separate
+    command: SEPARATE
+    when_all:
+      - s2_fc.flight.fairing.separate == true
+  - name: gone
+    command: GONE
+    when_all:
+      - sense.fairing_gone == true
+states:
+  - name: Closed
+    transitions: { SEPARATE: Jettison }
+    sequence:
+      - { time: 0, set: { jettison: false } }
+  - name: Jettison
+    transitions: { GONE: Open }
+    sequence:
+      - { time: 0, set: { jettison: true } }
+  - name: Open

@@ -1,0 +1,15 @@
+# Navigation and guidance from fc_gnc1 to fc1.
+name: fc_gnc_to_fc
+imports:
+  - units_type
+period: 10_000_000 # 100Hz
+devices:
+  - { name: nav.altitude, type: meters }
+  - { name: nav.velocity, type: f32 }
+  - { name: nav.angle.pitch, type: f32 }
+  - { name: nav.angle.yaw, type: f32 }
+  - { name: nav.rate.pitch, type: f32 }
+  - { name: nav.rate.yaw, type: f32 }
+  - { name: stats.apogee, type: meters }
+  - { name: gnc.target.pitch, type: f32 }
+  - { name: gnc.target.yaw, type: f32 }

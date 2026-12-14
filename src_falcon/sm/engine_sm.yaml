@@ -1,0 +1,44 @@
+name: engine
+outputs:
+  - { name: ready, type: bool }
+  - { name: valve, type: bool }
+  - { name: igniter, type: bool }
+triggers:
+  - name: start
+    command: START
+    when_all:
+      - cmd.run == true
+  - name: lit
+    command: LIT
+    when_all:
+      - chamber.lit == true
+  - name: stop
+    command: STOP
+    when_all:
+      - cmd.run == false
+  - name: flameout
+    command: FLAMEOUT
+    when_all:
+      - chamber.lit == false
+states:
+  - name: Off
+    transitions: { START: Startup }
+    sequence:
+      - { time: 0, set: { ready: true, valve: false, igniter: false } }
+  - name: Startup
+    transitions: { LIT: Running, STOP: Shutdown, NOLIGHT: Fault }
+    sequence:
+      - { time: 0, set: { ready: false, valve: true, igniter: true } }
+      - { time: 1_500_000_000, timeout: NOLIGHT }
+  - name: Running
+    transitions: { STOP: Shutdown, FLAMEOUT: Fault }
+    sequence:
+      - { time: 0, set: { igniter: false } }
+  - name: Shutdown
+    transitions: { DONE: Off }
+    sequence:
+      - { time: 0, set: { valve: false, igniter: false } }
+      - { time: 500_000_000, timeout: DONE }
+  - name: Fault
+    sequence:
+      - { time: 0, set: { ready: false, valve: false, igniter: false } }

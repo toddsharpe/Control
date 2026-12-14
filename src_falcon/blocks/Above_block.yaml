@@ -1,0 +1,7 @@
+name: Above
+params:
+  - { name: Threshold, type: f32 }
+inputs:
+  - { name: Value, type: f32 }
+outputs:
+  - { name: Result, type: bool }

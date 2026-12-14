@@ -1,0 +1,11 @@
+# Notes how many alpha_to_beta frames beta1 has taken.
+name: Notice
+imports:
+  - units_type
+inputs:
+  - { name: rx.alpha1.alpha_to_beta.count, type: u32 }
+  - { name: Height, type: meters }
+outputs:
+  - { name: Count, type: u32 }
+  - { name: Seen, type: bool }
+  - { name: Top, type: meters }

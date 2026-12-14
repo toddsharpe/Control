@@ -1,0 +1,15 @@
+name: upper_mech
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: upper_mech_commands
+  - share_rx: { node: s2_fc, share: upper_to_mech }
+  - machine: fairing
+  - block: FairingRead
+  - block: FairingWrite
+    bind:
+      Jettison: fairing.jettison
+  - share_tx: { node: s2_fc, share: mech_to_upper }
+  - telemetry: upper_mech_telemetry

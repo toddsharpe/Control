@@ -1,0 +1,48 @@
+name: afts
+imports:
+  - falcon_const
+outputs:
+  - { name: armed, type: bool }
+  - { name: destruct, type: bool }
+triggers:
+  - name: arm
+    command: ARM
+    when_all:
+      - pad1.countdown.arm_afts == true
+  - name: disarm
+    command: DISARM
+    when_all:
+      - pad1.countdown.arm_afts == false
+  - name: liftoff
+    command: LIFTOFF
+    when_all:
+      - sense.thrusting == true
+      - nav.altitude > LiftoffAltitude
+  - name: violation
+    command: TERMINATE
+    when_1:
+      - alarm.tumbling == true
+      - alarm.off_course == true
+      - alarm.falling == true
+  - name: cutoff
+    command: SAFE
+    when_all:
+      - sense.thrusting == false
+      - sense.clear == true
+states:
+  - name: Safe
+    transitions: { ARM: Armed }
+    sequence:
+      - { time: 0, set: { armed: false, destruct: false } }
+  - name: Armed
+    transitions: { LIFTOFF: Flight, DISARM: Safe }
+    sequence:
+      - { time: 0, set: { armed: true } }
+  - name: Flight
+    transitions: { TERMINATE: Terminated, SAFE: Safed }
+  - name: Terminated
+    sequence:
+      - { time: 0, set: { destruct: true } }
+  - name: Safed
+    sequence:
+      - { time: 0, set: { armed: false } }

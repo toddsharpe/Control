@@ -1,0 +1,12 @@
+# Starts a cycle
+name: Cycle
+params:
+  - { name: Spin, type: bool, default: false }
+  - { name: Period, type: i64 }
+state:
+  - { name: LastCycleTime, type: i64 }
+outputs:
+  - { name: CycleTime, type: i64 }
+  - { name: SkippedCycles, type: u32 }
+  - { name: Latency, type: i64 }
+  - { name: CycleDuration, type: i64}

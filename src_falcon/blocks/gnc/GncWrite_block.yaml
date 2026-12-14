@@ -1,0 +1,3 @@
+name: GncWrite
+inputs:
+  - { name: Rcs, type: f32 }

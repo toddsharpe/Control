@@ -1,0 +1,77 @@
+name: boost_gnc
+imports:
+  - falcon_const
+period: 10_000_000
+dispatch:
+  - block: Cycle
+    bind:
+      Period: period
+  - commands: boost_gnc_commands
+  - share_rx: { node: s1_fc, share: boost_fc_to_gnc }
+  - block: GncRead
+  - block: BoostGuide
+    bind:
+      Period: period
+      PitchStart: PitchStart
+      PitchEnd: PitchEnd
+      PitchFinal: PitchFinal
+      MecoReserve: MecoReserve
+      MecoSpeed: MecoSpeed
+      EntryAltitude: EntryAltitude
+      EntryEndSpeed: EntryEndSpeed
+      LandCeiling: LandCeiling
+      LandPlan: LandPlan
+      LandTouchdown: LandTouchdown
+      LandDelay: LandDelay
+      LandDrag: LandDrag
+      LandKv: LandKv
+      LandUpright: LandUpright
+      LandTilt: LandTilt
+      MinThrottle: MinThrottle
+      G: G
+      DryMass: BoostDry
+      Thrust: MerlinThrust
+      Ascent: s1_fc.flight.enabled.ascent
+      Flip: s1_fc.flight.enabled.flip
+      Entry: s1_fc.flight.enabled.entry
+      Aero: s1_fc.flight.enabled.aero
+      Landing: s1_fc.flight.enabled.landing
+  - block: Pid
+    name: GimbalPid
+    bind:
+      Kp: GimbalKp
+      Kd: GimbalKd
+      Limit: GimbalLimit
+      Period: period
+      Active: guide.burn
+      Setpoint: guide.pitch
+      Measurement: nav.pitch
+      Rate: nav.rate
+      Command: ctrl.gimbal
+  - block: Pid
+    name: FinPid
+    bind:
+      Kp: FinKp
+      Kd: FinKd
+      Limit: FinLimit
+      Period: period
+      Active: guide.steer
+      Setpoint: guide.pitch
+      Measurement: nav.pitch
+      Rate: nav.rate
+      Command: ctrl.fin
+  - block: Rcs
+    bind:
+      Accel: RcsAccel
+      MaxRate: RcsRate
+      Band: RcsBand
+      Active: guide.rcs
+      Setpoint: guide.pitch
+      Measurement: nav.pitch
+      Rate: nav.rate
+      Command: ctrl.rcs
+  - block: GncWrite
+    bind:
+      Rcs: ctrl.rcs
+  - share_tx: { node: s1_fc, share: boost_gnc_to_fc }
+  - telemetry: boost_gnc_telemetry

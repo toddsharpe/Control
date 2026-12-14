@@ -1,0 +1,48 @@
+name: BoostGuide
+imports:
+  - units_type
+params:
+  - { name: Period, type: i64 }
+  - { name: PitchStart, type: f32 }
+  - { name: PitchEnd, type: f32 }
+  - { name: PitchFinal, type: f32 }
+  - { name: MecoReserve, type: f32 }
+  - { name: MecoSpeed, type: f32 }
+  - { name: EntryAltitude, type: f32 }
+  - { name: EntryEndSpeed, type: f32 }
+  - { name: LandCeiling, type: f32 }
+  - { name: LandPlan, type: f32 }
+  - { name: LandTouchdown, type: f32 }
+  - { name: LandDelay, type: f32 }
+  - { name: LandDrag, type: f32 }
+  - { name: LandKv, type: f32 }
+  - { name: LandUpright, type: f32 }
+  - { name: LandTilt, type: f32 }
+  - { name: MinThrottle, type: f32 }
+  - { name: G, type: f32 }
+  - { name: DryMass, type: f32 }
+  - { name: Thrust, type: f32 }
+inputs:
+  - { name: Ascent, type: bool }
+  - { name: Flip, type: bool }
+  - { name: Entry, type: bool }
+  - { name: Aero, type: bool }
+  - { name: Landing, type: bool }
+  - { name: nav.z, type: meters }
+  - { name: nav.vx, type: f32 }
+  - { name: nav.vz, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.accel, type: f32 }
+  - { name: tank.prop, type: f32 }
+outputs:
+  - { name: guide.pitch, type: f32 }
+  - { name: guide.throttle, type: f32 }
+  - { name: guide.burn, type: bool }
+  - { name: guide.steer, type: bool }
+  - { name: guide.rcs, type: bool }
+  - { name: guide.meco, type: bool }
+  - { name: guide.entry, type: bool }
+  - { name: guide.entry_done, type: bool }
+  - { name: guide.landing, type: bool }
+state:
+  - { name: Elapsed, type: f32 }
