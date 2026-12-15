@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.Extensions.Logging;
 using ctrlgen.Phases;
 
@@ -19,7 +20,15 @@ namespace ctrlgen
 				if (failed != null)
 					return null;
 				log?.LogInformation("{Phase}", name);
-				T result = run();
+				T result = null;
+				try
+				{
+					result = run();
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					errors.Add(null, $"the model cannot be read: {e.Message}");
+				}
 				if (errors.Any)
 					failed = name;
 				return errors.Any ? null : result;

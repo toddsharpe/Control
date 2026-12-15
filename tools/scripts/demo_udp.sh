@@ -25,7 +25,12 @@ if [ "${2:-}" = "--decode" ]; then
 	python3 "$root/tools/decode.py" --node fc1 --frames 5 &
 	pids+=($!)
 fi
-for node in "$root"/build/exe/demo/*; do
+nodes=("$root"/build/exe/demo/*)
+if [ ! -x "${nodes[0]}" ]; then
+	echo "no node programs in build/exe/demo; run ./build.sh" >&2
+	exit 1
+fi
+for node in "${nodes[@]}"; do
 	"$node" &
 	pids+=($!)
 done

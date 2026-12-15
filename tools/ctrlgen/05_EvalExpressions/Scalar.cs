@@ -25,6 +25,8 @@ namespace ctrlgen.EvalExpressions
 		private static readonly string[] Symbols = [">=", "<=", "==", "!=", "[", "]", ",", "<", ">", "+", "-", "*", "/", "%", "(", ")"];
 		private static readonly HashSet<string> Comparisons = ["==", "!=", "<", "<=", ">", ">="];
 
+		private const int MaxTokens = 256;
+
 		private readonly List<Token> _tokens = [];
 		private int _at;
 
@@ -64,6 +66,8 @@ namespace ctrlgen.EvalExpressions
 			}
 			if (_tokens.Count == 0)
 				throw new ScalarError($"expected {what}");
+			if (_tokens.Count > MaxTokens)
+				throw new ScalarError($"{what} runs to {_tokens.Count} names, numbers and symbols; one takes {MaxTokens} at most");
 		}
 
 		public static Expr Expression(string text, string what)

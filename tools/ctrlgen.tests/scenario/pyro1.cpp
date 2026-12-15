@@ -39,7 +39,7 @@ namespace
 	}
 }
 
-bool Control::Platform::UdpRx::Init(const Net::endpoint_t& endpoint, const size_t)
+bool Control::Platform::UdpRx::Init(const Net::endpoint_t& endpoint, const size_t, const size_t)
 {
 	if (refuse)
 		return false;
@@ -160,8 +160,8 @@ int main()
 	Control::Platform::UdpRx telemetry;
 	Control::Platform::UdpRx share;
 	Control::Platform::UdpTx fc1;
-	telemetry.Init({ Net::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4096);
-	share.Init({ Net::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4096);
+	telemetry.Init({ Net::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
+	share.Init({ Net::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
 	fc1.Init({ Net::ipv4_addr_t(239, 255, 48, 5), 47304 });
 	operator_udp.Init({ Net::ipv4_addr_t(239, 255, 49, 2), 47401 });
 
@@ -220,7 +220,7 @@ int main()
 	Order("board.in.bus_override", true);
 	cycle();
 	Check(!state.igniter.fired && state.igniter.fired_ctrl, "the operator overrides a bool while its writer keeps writing");
-	Check(state.rx.commands.valid == 3 && !state.board.in.bus_override, "a cycle takes two frames at most from a service, so the other two commands wait");
+	Check(state.rx.commands.valid == 5 && state.board.in.bus_override, "a cycle takes a burst of commands whole, up to as many as the service's nodes have commands");
 	cycle();
 	Check(state.board.in.bus == 3.3f && state.board.in.bus_ctrl == 7.4f, "the operator overrides a float");
 

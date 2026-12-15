@@ -67,7 +67,7 @@ namespace ctrlgen.CreateBlocks
 	{
 		public const int Own = 5;
 	}
-	public record DefinedBlock(string Name, E.BlockInstance Instance, List<Port> Outputs, string Gate);
+	public record DefinedBlock(string Name, E.BlockInstance Instance, List<Port> Outputs, List<string> Gates);
 	public record MuxBlock(string Name, string Field, E.DataType Type, E.BlockDefinition Definition);
 	public record SendBlock(string Name, string Peer, Message Message, E.Service Service, P.Source At);
 	public record AlarmValue(string Input, string Output, string Field, E.DataType Type, E.Untyped Value, P.Source At);

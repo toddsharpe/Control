@@ -77,7 +77,7 @@ bool demo::pyro1::Node::Init()
 	RET_IF_NOT(::demo::Block::Mux<uint32_t>::Init(views.SkippedCycles_mux_in, views.SkippedCycles_mux_out), false);
 	RET_IF_NOT(::demo::Block::Mux<int64_t>::Init(views.Latency_mux_in, views.Latency_mux_out), false);
 	RET_IF_NOT(::demo::Block::Mux<int64_t>::Init(views.CycleDuration_mux_in, views.CycleDuration_mux_out), false);
-	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::demo::pyro1::NODE_NAME, ::demo::Service::cmd_pyro, 2 }>(views.Commands_in, views.Commands_out)), false);
+	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::demo::pyro1::NODE_NAME, ::demo::Service::cmd_pyro, 21 }>(views.Commands_in, views.Commands_out)), false);
 	RET_IF_NOT((::demo::Share::fc_to_pyro::Rx::Init<::demo::Share::fc_to_pyro::Rx::Params{ { 'f', 'c', '1', 0, 0, 0, 0 }, ::demo::Service::fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out)), false);
 	RET_IF_NOT(::demo::pyro1::seq::Init(views.seq_in, views.seq_out), false);
 	RET_IF_NOT(::demo::Block::Mux<bool>::Init(views.seq_igniter_arm_mux_in, views.seq_igniter_arm_mux_out), false);
@@ -101,7 +101,7 @@ void demo::pyro1::Node::Dispatch()
 	::demo::Block::Mux<uint32_t>::Run(views.SkippedCycles_mux_in, views.SkippedCycles_mux_out);
 	::demo::Block::Mux<int64_t>::Run(views.Latency_mux_in, views.Latency_mux_out);
 	::demo::Block::Mux<int64_t>::Run(views.CycleDuration_mux_in, views.CycleDuration_mux_out);
-	::Control::Commands::Run<::Control::Commands::Params{ ::demo::pyro1::NODE_NAME, ::demo::Service::cmd_pyro, 2 }>(views.Commands_in, views.Commands_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::demo::pyro1::NODE_NAME, ::demo::Service::cmd_pyro, 21 }>(views.Commands_in, views.Commands_out);
 	::demo::Share::fc_to_pyro::Rx::Run<::demo::Share::fc_to_pyro::Rx::Params{ { 'f', 'c', '1', 0, 0, 0, 0 }, ::demo::Service::fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out);
 	::demo::pyro1::seq::Run(views.seq_in, views.seq_out);
 	::demo::Block::Mux<bool>::Run(views.seq_igniter_arm_mux_in, views.seq_igniter_arm_mux_out);

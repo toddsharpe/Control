@@ -33,7 +33,7 @@ A command is 32 bytes.
 
 ### What the block does each cycle
 
-1. It reads up to two frames from its service.
+1. It reads the frames that wait on its service, up to one for every command of every node on that service. Its socket holds as many, so a burst that sets each command once arrives whole; a longer one is cut short without a count.
 2. A frame that is not a command adds one to `rx.rejected`.
 3. A command for another node is ignored. Nodes of one kind share a service, so each sees the others' commands.
 4. A command whose hash is one of the node's fields, and whose type code is that field's, sets the field and adds one to `rx.commands.valid`. An enum's value must also be one of its members.
@@ -109,10 +109,10 @@ An entry takes its type from the field it names, so a table cannot give a field 
 { 763825184u, state.alarm.engine_out_1_value2_operator, 12u },
 ```
 
-The node runs the block with its own name, its commands service and the two frames a cycle may take:
+The node runs the block with its own name, its commands service and the frames a cycle may take, one for each command on the service:
 
 ```cpp
-::Control::Commands::Run<::Control::Commands::Params{ ::falcon::pad1::NODE_NAME, ::falcon::Service::cmd_pad, 2 }>(views.Commands_in, views.Commands_out);
+::Control::Commands::Run<::Control::Commands::Params{ ::falcon::pad1::NODE_NAME, ::falcon::Service::cmd_pad, 19 }>(views.Commands_in, views.Commands_out);
 ```
 
 The block finds a frame's hash in the table and stores the value as the entry's type:
@@ -216,7 +216,7 @@ CycleTime_override           bool
 CycleTime_operator           i64
 ```
 
-`tools/command.py` sends the same frame from a shell. It reads the service and each command's type from that listing:
+`tools/command.py` sends the same frame from a shell. It reads the service and each command's type from that listing, and checks every command of a call before it sends the first, so a call with a mistake in it sends nothing:
 
 ```
 $ python3 tools/command.py -n falcon pad1 cmd.start=true

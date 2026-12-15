@@ -61,7 +61,7 @@ The sender:
 
 The receiver:
 
-1. Reads up to two frames.
+1. Reads up to twice the frames that reach its service in a cycle, two when the share rides alone. Its socket holds as many, so a share that rides a service with others still gets its own frame every cycle.
 2. Rejects a frame whose length, sender or schema hash is not this share's.
 3. Copies each device into its field and notes the sender's timestamp.
 4. Updates the receipt.

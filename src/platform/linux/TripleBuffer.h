@@ -9,12 +9,23 @@ namespace Control::Linux
 {
 	struct TripleState
 	{
+		static constexpr uint8_t SLOT = 0x3;
+		static constexpr uint8_t FRESH = 0x4;
+
 		uint32_t magic;
+		uint32_t size;
 		std::atomic<uint8_t> middle;
 		uint8_t back;
 		uint8_t front;
 	};
 
+	/**
+	 * Maps the named shared memory object a triple buffer lives in, setting its state up when the object is new, was left by a buffer of another size, or no longer gives each side a slot of its own.
+	 *
+	 * @param name The object's name.
+	 * @param size The buffer's size, state and slots, in bytes.
+	 * @return The mapped state, or null when the object could not be mapped.
+	 */
 	TripleState* MapTriple(const char* name, size_t size);
 
 	/**
@@ -80,8 +91,8 @@ namespace Control::Linux
 		}
 
 	private:
-		static constexpr uint8_t SLOT = 0x3;
-		static constexpr uint8_t FRESH = 0x4;
+		static constexpr uint8_t SLOT = TripleState::SLOT;
+		static constexpr uint8_t FRESH = TripleState::FRESH;
 
 		struct Shared
 		{

@@ -15,7 +15,6 @@ import decode
 HERE = os.path.dirname(os.path.abspath(__file__))
 TELEMETRY = [("239.255.47.2", 27201), ("239.255.47.3", 27202)]
 PAD_COMMANDS = ("239.255.49.1", 27401)
-INTERFACE = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
 STATES = [("pad1", "countdown.current_state", "pad"), ("s1_fc", "flight.current_state", "stage 1"), ("s2_fc", "flight.current_state", "stage 2"),
           ("s1_afts", "afts.current_state", "stage 1 afts"), ("s2_afts", "afts.current_state", "stage 2 afts")]
 FLAGS = ["flag.liftoff", "flag.separated", "flag.fairing", "flag.orbit", "flag.landed", "flag.crashed", "s1.destroyed", "s2.destroyed"]
@@ -26,7 +25,7 @@ def listen(group, port):
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 22)
     sock.bind(("", port))
-    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(group) + socket.inet_aton(INTERFACE))
+    sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, socket.inet_aton(group) + command.interface())
     sock.setblocking(False)
     return sock
 
@@ -84,6 +83,10 @@ class Stream:
         return out
 
 
+def stop(number, frame):
+    sys.exit(128 + number)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Fly the Falcon 9 demo: start every node in build/exe/falcon, start the pad's countdown, and report the flight from telemetry until stage 1 is down and stage 2 has cut off.")
     parser.add_argument("--exe", default=os.path.join(HERE, "..", "build", "exe", "falcon"), help="the folder of node programs")
@@ -92,21 +95,25 @@ def main():
     parser.add_argument("--log", help="a folder for each node's output")
     args = parser.parse_args()
 
-    names = sorted(os.listdir(args.exe))
+    names = sorted(os.listdir(args.exe)) if os.path.isdir(args.exe) else []
     if not names:
         sys.exit(f"no node programs in {args.exe}; run ./build.sh")
+    if args.log:
+        os.makedirs(args.log, exist_ok=True)
 
-    sockets = [listen(group, port) for group, port in TELEMETRY]
-    sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(INTERFACE))
-    sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 0)
+    interface = command.interface()
+    try:
+        sockets = [listen(group, port) for group, port in TELEMETRY]
+        sender = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, interface)
+        sender.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 0)
+    except OSError as error:
+        sys.exit(f"cannot join the telemetry groups on {socket.inet_ntoa(interface)}: {error.strerror}")
 
+    signalled = []
+    signal.signal(signal.SIGTERM, lambda number, frame: signalled.append(number))
+    signal.signal(signal.SIGHUP, lambda number, frame: signalled.append(number))
     processes = []
-    for name in names:
-        output = open(os.path.join(args.log, name + ".log"), "w") if args.log else subprocess.DEVNULL
-        processes.append(subprocess.Popen([os.path.join(args.exe, name)], stdout=output, stderr=subprocess.STDOUT))
-    print(f"started {len(processes)} nodes: {' '.join(names)}")
-
     streams = {}
     nodes = {}
     shown = {}
@@ -118,6 +125,20 @@ def main():
     worst = {}
     ended = None
     try:
+        for name in names:
+            output = open(os.path.join(args.log, name + ".log"), "w") if args.log else subprocess.DEVNULL
+            try:
+                processes.append(subprocess.Popen([os.path.join(args.exe, name)], stdout=output, stderr=subprocess.STDOUT))
+            except OSError as error:
+                sys.exit(f"cannot start {name}: {error.strerror}")
+            if signalled:
+                sys.exit(128 + signalled[0])
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGHUP, stop)
+        if signalled:
+            sys.exit(128 + signalled[0])
+        print(f"started {len(processes)} nodes: {' '.join(names)}")
+
         while time.monotonic() - start < args.timeout:
             dead = [name for name, process in zip(names, processes) if process.poll() is not None]
             if dead:
@@ -183,6 +204,8 @@ def main():
         else:
             print("timed out")
     finally:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
         for process in processes:
             if process.poll() is None:
                 process.send_signal(signal.SIGTERM)

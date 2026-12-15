@@ -12,6 +12,8 @@ namespace ctrlgen.Phases
 	{
 		public const int NameSize = 7;
 
+		private static readonly HashSet<string> Declared = ["INDEX", "NAME", "Node", "NODE_NAME", "PERIOD", "Program", "State", "Views"];
+
 		public static Vehicle Run(Symbols symbols, Errors errors)
 		{
 			Files files = symbols.Files;
@@ -49,6 +51,16 @@ namespace ctrlgen.Phases
 					File taskFile = files.Find(definition.Path, "task", listed.Value);
 					if (taskFile?.Model is not P.NodeTask task)
 						continue;
+					if (tasks.Any(i => i.Name == task.Name.Value))
+					{
+						errors.Add(listed.At, $"{node.Name.Value} lists task '{task.Name.Value}' twice");
+						continue;
+					}
+					if (task.Name.Value.Length > NameSize)
+					{
+						errors.Add(task.Name.At, $"'{task.Name.Value}' is not a task's name: a name of at most {NameSize} characters, which every frame's header carries");
+						continue;
+					}
 					string beside = node.Name.Value;
 					(string Peer, bool Task)? Host(P.Text peer)
 					{
@@ -77,6 +89,13 @@ namespace ctrlgen.Phases
 				}
 
 				List<Block> dispatch = Blocks(files, definition.Path, node.Dispatch.Concat(entry.Dispatch).ToList(), entry.Overrides, name, Peer, errors);
+				foreach (Node task in tasks)
+				{
+					if (Declared.Contains(task.Name))
+						errors.Add(task.At, $"task '{task.Name}' takes a name {name}'s generated code declares for itself; name it apart");
+					else if (dispatch.Any(i => (i is MachineInstance m && m.Name == task.Name) || (i is AlarmsBlock a && a.Name == task.Name)))
+						errors.Add(task.At, $"task '{task.Name}' takes the name of a block of {name}, the node it runs beside; name one of them apart");
+				}
 				nodes.Add(new Node(name, node.Name.Value, null, definition, node.Period, files.Find(definition.Path, "block", TransformInputs.Mux), dispatch, tasks, entry.At));
 			}
 
@@ -204,6 +223,8 @@ namespace ctrlgen.Phases
 				};
 				if (name == own)
 					errors.Add(at, $"{node}'s block '{name}' takes the node's own name, and with it the name of the node's generated file; name one of them apart");
+				else if (name != null && Declared.Contains(name))
+					errors.Add(at, $"{node}'s block '{name}' takes a name the node's generated code declares for itself; name it apart");
 			}
 			foreach (P.Override replaced in overrides)
 			{

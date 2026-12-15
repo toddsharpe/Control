@@ -13,6 +13,8 @@ An enum command takes a member's name, or its ordinal, and travels as its u32 or
 Each goes to the node's commands service, read with each command's type from the node's node_commands.txt. A multicast service is sent on CONTROL_MULTICAST_IF
 (127.0.0.1 when unset) with a TTL of CONTROL_MULTICAST_TTL (0 when unset), as the nodes join it, so by default
 nothing leaves the host.
+
+Every command is read before the first is sent, so one that the node does not take, or a value that is not of its type, sends none of them.
 """
 import argparse
 import os
@@ -43,9 +45,10 @@ def value_of(text, code, members=None):
         if text.lower() in ("0", "false", "no", "off"):
             return False
         raise ValueError(f"'{text}' is not a bool")
-    if code >= 9:
-        return float(text)
-    return int(text, 0)
+    try:
+        return float(text) if code >= 9 else int(text, 0)
+    except ValueError:
+        raise ValueError(f"'{text}' is not a {'number' if code >= 9 else 'whole number'}") from None
 
 
 def frame(node, name, code, value):
@@ -70,6 +73,23 @@ def listed(path):
     return (address, int(port)), commands
 
 
+def interface():
+    """The interface multicast leaves and arrives on, as the nodes take it: CONTROL_MULTICAST_IF's IPv4 address, the loopback's when unset."""
+    named = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
+    try:
+        return socket.inet_pton(socket.AF_INET, named)
+    except OSError:
+        sys.exit(f"CONTROL_MULTICAST_IF: '{named}' is not an interface's IPv4 address")
+
+
+def hops():
+    """The TTL multicast is sent with: CONTROL_MULTICAST_TTL, 0 when unset."""
+    named = os.environ.get("CONTROL_MULTICAST_TTL") or "0"
+    if not named.isdigit() or int(named) > 255:
+        sys.exit(f"CONTROL_MULTICAST_TTL: '{named}' is not a TTL, a whole number up to 255")
+    return int(named)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     parser = argparse.ArgumentParser(description="send commands to a node of a Control model")
@@ -86,19 +106,32 @@ def main():
     except FileNotFoundError:
         sys.exit(f"{args.node} takes no commands: ctrlgen listed none for it in {args.gen}")
 
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    if 224 <= int(endpoint[0].split(".")[0]) <= 239:
-        interface = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(interface))
-        sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, int(os.environ.get("CONTROL_MULTICAST_TTL") or 0))
+    frames = []
     for item in args.commands:
-        name, _, text = item.partition("=")
+        name, equals, text = item.partition("=")
+        if not equals:
+            sys.exit(f"'{item}' is not a command and its value, as cmd.arm=1")
         if name not in commands:
             sys.exit(f"{args.node} takes no command '{name}'")
         type_name, members = commands[name]
-        value = value_of(text, CODES[type_name], members)
-        sock.sendto(frame(args.node, name, CODES[type_name], value), endpoint)
-        print(f"{args.node}: {name} = {members[value] if members else value} ({type_name}) -> {endpoint[0]}:{endpoint[1]}")
+        try:
+            value = value_of(text, CODES[type_name], members)
+            frames.append((name, type_name, members[value] if members else value, frame(args.node, name, CODES[type_name], value)))
+        except ValueError as error:
+            sys.exit(f"{name}: {error}")
+        except (OverflowError, struct.error):
+            sys.exit(f"{name}: '{text}' does not fit a {type_name}")
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        if 224 <= int(endpoint[0].split(".")[0]) <= 239:
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, interface())
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, hops())
+        for name, type_name, value, data in frames:
+            sock.sendto(data, endpoint)
+            print(f"{args.node}: {name} = {value} ({type_name}) -> {endpoint[0]}:{endpoint[1]}")
+    except OSError as error:
+        sys.exit(f"cannot send to {endpoint[0]}:{endpoint[1]}: {error.strerror}")
     return 0
 
 

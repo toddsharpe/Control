@@ -42,27 +42,62 @@ namespace ctrlgen.Phases
 				_ => null
 			};
 
+			private static string Named(C.Block block) => block switch
+			{
+				C.CommandsBlock s => s.Name,
+				C.ReceiveBlock s => s.Name,
+				C.MachineBlock s => s.Name,
+				C.DefinedBlock s => s.Name,
+				C.MuxBlock s => s.Name,
+				C.SendBlock s => s.Name,
+				C.AlarmsBlock s => s.Name,
+				_ => null
+			};
+
+			private static bool Chosen(C.Block block) => block is C.MachineBlock || block is C.DefinedBlock || block is C.AlarmsBlock;
+
+			private static bool Counts(C.Block block) => block is C.CommandsBlock || block is C.ReceiveBlock;
+
+			private static P.Source Where(C.Block block, Table table, C.Node node) => block switch
+			{
+				C.ReceiveBlock s => s.At,
+				C.MachineBlock s => s.Machine.At,
+				C.DefinedBlock s => s.Instance.At,
+				C.MuxBlock s => table.ByName.TryGetValue(s.Field, out (Field Field, int Written, string Peer) found) ? found.Field.At : node.At,
+				C.SendBlock s => s.At,
+				C.AlarmsBlock s => s.Alarms.At,
+				_ => node.At
+			};
+
 			private Node Node(C.Node node, int index, C.Node host)
 			{
 				string full = host == null ? node.Name : $"{host.Name}.{node.Name}";
 				Table table = new();
 				int commandsAt = node.Blocks.FindIndex(i => i is C.CommandsBlock);
 
-				void Declare(C.Port output, int at, C.Block block, int written)
+				Dictionary<string, (C.Block Block, string Whole, string Said)> writers = [];
+
+				bool Declare(C.Port output, C.Block block, int written, string whole, string said)
 				{
 					string peer = block is C.ReceiveBlock receive ? receive.Peer : null;
-					if (table.ByName.TryGetValue(output.Field, out (Field Field, int Written, string Peer) known))
+					if (!table.ByName.TryGetValue(output.Field, out (Field Field, int Written, string Peer) known))
 					{
-						bool shared = output.Field == "rx.rejected" || (peer != null && known.Peer == peer && known.Field.Type.Same(output.Type));
-						if (!shared)
-							errors.Add(output.At, $"{full}'s field '{output.Field}' is written by both {known.Field.Writer} and {Said(block)}; each field has one writer");
-						else
-							table.ByName[output.Field] = (known.Field, Math.Max(known.Written, written), known.Peer);
-						return;
+						Field field = new(output.Field, output.Type, Said(block), output.At);
+						table.Fields.Add(field);
+						table.ByName[output.Field] = (field, written, peer);
+						writers[output.Field] = (block, whole, said);
+						return true;
 					}
-					Field field = new(output.Field, output.Type, Said(block), output.At);
-					table.Fields.Add(field);
-					table.ByName[output.Field] = (field, written, peer);
+					(C.Block Block, string Whole, string Said) first = writers[output.Field];
+					bool counted = output.Field == "rx.rejected" && Counts(first.Block) && Counts(block);
+					if (counted || (peer != null && known.Peer == peer && known.Field.Type.Same(output.Type)))
+					{
+						table.ByName[output.Field] = (known.Field, Math.Max(known.Written, written), known.Peer);
+						return true;
+					}
+					string name = output.Companions.Count > 0 && first.Whole == whole ? whole : output.Field;
+					errors.Add(output.At, $"{full}'s field '{name}' is written by both {first.Said} and {said}; each field has one writer");
+					return false;
 				}
 
 				for (int i = 0; i < node.Blocks.Count; i++)
@@ -79,14 +114,18 @@ namespace ctrlgen.Phases
 					};
 					foreach (C.Port output in outputs)
 					{
-						Declare(output, i, block, i);
 						if (output.Companions.Count == 0)
+						{
+							Declare(output, block, i, null, Said(block));
 							continue;
+						}
 						string field = output.Companions[2].Field;
+						if (!Declare(output, block, i, field, Said(block)))
+							continue;
 						int mux = node.Blocks.FindIndex(j => j is C.MuxBlock m && m.Field == field);
-						Declare(output.Companions[0], i, node.Blocks[commandsAt], commandsAt);
-						Declare(output.Companions[1], i, node.Blocks[commandsAt], commandsAt);
-						Declare(output.Companions[2], i, node.Blocks[mux], mux);
+						Declare(output.Companions[0], node.Blocks[commandsAt], commandsAt, field, $"the commands overriding {field}");
+						Declare(output.Companions[1], node.Blocks[commandsAt], commandsAt, field, $"the commands overriding {field}");
+						Declare(output.Companions[2], node.Blocks[mux], mux, field, Said(block));
 					}
 				}
 
@@ -95,8 +134,28 @@ namespace ctrlgen.Phases
 					Field under = table.Fields.FirstOrDefault(i => i.Name.StartsWith(field.Name + ".", StringComparison.Ordinal));
 					if (under != null)
 						errors.Add(under.At, $"{full}'s field '{under.Name}' sits under '{field.Name}', which is itself a field; a field holds one value, so name one of them apart");
-					if (!field.Name.Split('.').All(Spelling.Identifier))
+					string[] parts = field.Name.Split('.');
+					string kept = parts.Select((i, at) => Spelling.Taken(i, true) ?? (at < parts.Length - 1 ? Spelling.Group(i) : null)).FirstOrDefault(i => i != null);
+					int twice = Enumerable.Range(0, Math.Max(0, parts.Length - 2)).FirstOrDefault(i => parts[i] == parts[i + 1], -1);
+					if (!parts.All(Spelling.Identifier))
 						errors.Add(field.At, $"'{field.Name}' is not a field's name: names joined by dots");
+					else if (kept != null)
+						errors.Add(field.At, $"'{field.Name}' is not a field's name: {kept}");
+					else if (twice >= 0)
+						errors.Add(field.At, $"{full}'s fields under '{string.Join('.', parts.Take(twice + 2))}' keep a group '{parts[twice]}' straight inside a group of the same name, which C++ does not allow; name one of them apart");
+				}
+
+				foreach (IGrouping<string, C.Block> same in node.Blocks.GroupBy(Named).Where(i => i.Count() > 1))
+				{
+					C.Block first = same.First();
+					C.Block second = same.ElementAt(1);
+					if (first is C.MuxBlock one && second is C.MuxBlock other && one.Field == other.Field)
+						continue;
+					(C.Block named, C.Block made) = Chosen(first) ? (first, second) : (second, first);
+					if (Chosen(named))
+						errors.Add(Where(named, table, node), $"{full}'s block '{same.Key}' takes the name ctrlgen gives {Said(made)}; name it apart");
+					else
+						errors.Add(Where(second, table, node), $"on {full}, {Said(first)} and {Said(second)} both make a block named '{same.Key}'; name one of them apart");
 				}
 
 				HashSet<string> read = [];
@@ -121,7 +180,7 @@ namespace ctrlgen.Phases
 				}
 
 				C.CommandsBlock commands = commandsAt < 0 ? null : node.Blocks[commandsAt] is C.CommandsBlock taken ? taken : null;
-				foreach (IGrouping<uint, C.Command> same in (commands?.Commands ?? []).GroupBy(i => i.Hash).Where(i => i.Count() > 1))
+				foreach (IGrouping<uint, C.Command> same in (commands?.Commands ?? []).GroupBy(i => i.Hash).Where(i => i.Select(j => j.Field).Distinct().Count() > 1))
 					errors.Add(same.Last().At, $"{full}'s commands '{same.First().Field}' and '{same.Last().Field}' have the same hash, so a frame could mean either; rename one");
 
 				List<Node> tasks = node.Tasks.Select(i => Node(i, 0, node)).ToList();
@@ -470,6 +529,8 @@ namespace ctrlgen.Phases
 							sound = false;
 							continue;
 						}
+						foreach (E.Bind nested in items.Where(i => i.Items != null))
+							errors.Add(nested.At, $"block '{definition.Name}' list input '{input.Name}' takes a field or a value in each place, not a list inside its list");
 						List<Binding> bound = items.Select(i => i.Items != null ? null : One(input, input.Type.Element(), i, i.Path, i.Indices, i.Value, i.At)).ToList();
 						if (bound.Any(i => i == null))
 							sound = false;
@@ -521,8 +582,7 @@ namespace ctrlgen.Phases
 				}
 
 				List<Binding> outputs = block.Outputs.Select(i => new Binding(i.Local, i.Type, i.Field, [], null, null)).ToList();
-				List<string> gates = block.Gate == null ? [] : [block.Gate];
-				return sound ? new Block(block.Name, block, inputs, outputs, null, gates) : null;
+				return sound ? new Block(block.Name, block, inputs, outputs, null, block.Gates) : null;
 			}
 		}
 	}

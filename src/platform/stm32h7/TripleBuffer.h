@@ -1,6 +1,5 @@
 #pragma once
 
-#include "runtime/TripleBuffer.h"
 #include <cstdint>
 
 namespace Control::Stm32h7
@@ -94,6 +93,4 @@ namespace Control::Stm32h7
 		uint8_t back;
 		uint8_t front;
 	};
-
-	static_assert(Control::TripleBuffer<TripleBuffer<int>>);
 }

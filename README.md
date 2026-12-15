@@ -312,7 +312,7 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 2 }>(views.Commands_in, views.Commands_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
 	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ { 's', '1', '_', 'f', 'c', 0, 0 }, ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	...

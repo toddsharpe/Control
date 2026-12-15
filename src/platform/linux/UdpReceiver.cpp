@@ -10,18 +10,25 @@
 
 namespace
 {
+	/**
+	 * What the kernel charges a socket for a frame from the loopback beyond twice its length, in bytes: it counts the buffer a frame arrives in, not the frame, and a network interface's buffers are larger.
+	 */
+	constexpr size_t CHARGED = 1024;
+
 	bool is_multicast(const Net::endpoint_t& endpoint)
 	{
 		return (endpoint.addr.addr >> 28) == 0xE;
 	}
 
-	in_addr multicast_interface()
+	bool multicast_interface(in_addr& in)
 	{
-		in_addr in;
-		const char* const named = getenv("CONTROL_MULTICAST_IF");
-		if (named == nullptr || *named == '\0' || inet_pton(AF_INET, named, &in) != 1)
-			inet_pton(AF_INET, "127.0.0.1", &in);
-		return in;
+		const char* named = getenv("CONTROL_MULTICAST_IF");
+		if (named == nullptr || *named == '\0')
+			named = "127.0.0.1";
+		if (inet_pton(AF_INET, named, &in) == 1)
+			return true;
+		fprintf(stderr, "CONTROL_MULTICAST_IF: '%s' is not an interface's IPv4 address\n", named);
+		return false;
 	}
 
 	bool option(const int fd, const int level, const int name, const void* const value, const socklen_t length, const char* const what)
@@ -44,7 +51,7 @@ Control::Linux::UdpReceiver::~UdpReceiver()
 		close(fd);
 }
 
-bool Control::Linux::UdpReceiver::Init(const Net::endpoint_t& endpoint, const size_t size)
+bool Control::Linux::UdpReceiver::Init(const Net::endpoint_t& endpoint, const size_t frames, const size_t size)
 {
 	if (fd >= 0)
 		close(fd);
@@ -56,10 +63,15 @@ bool Control::Linux::UdpReceiver::Init(const Net::endpoint_t& endpoint, const si
 	}
 
 	const int on = 1;
-	const int held = static_cast<int>(size / 2);
+	const int held = static_cast<int>(frames * (2 * size + CHARGED) / 2);
 	if (!option(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on), "SO_REUSEADDR") ||
 		!option(fd, SOL_SOCKET, SO_RCVBUF, &held, sizeof(held), "SO_RCVBUF"))
 		return false;
+
+	int given = 0;
+	socklen_t length = sizeof(given);
+	if (getsockopt(fd, SOL_SOCKET, SO_RCVBUF, &given, &length) == 0 && given / 2 < held)
+		fprintf(stderr, "SO_RCVBUF: port %u is given %d of the %d bytes its frames take, so a cycle full of them loses some; raise net.core.rmem_max\n", endpoint.port, given / 2, held);
 
 	const bool multicast = is_multicast(endpoint);
 	sockaddr_in address = {};
@@ -76,9 +88,9 @@ bool Control::Linux::UdpReceiver::Init(const Net::endpoint_t& endpoint, const si
 	{
 		ip_mreq membership = {};
 		membership.imr_multiaddr.s_addr = htonl(endpoint.addr.addr);
-		membership.imr_interface = multicast_interface();
 		const int off = 0;
-		if (!option(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &membership, sizeof(membership), "IP_ADD_MEMBERSHIP") ||
+		if (!multicast_interface(membership.imr_interface) ||
+			!option(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &membership, sizeof(membership), "IP_ADD_MEMBERSHIP") ||
 			!option(fd, IPPROTO_IP, IP_MULTICAST_ALL, &off, sizeof(off), "IP_MULTICAST_ALL"))
 			return false;
 	}

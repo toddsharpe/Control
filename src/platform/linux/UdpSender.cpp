@@ -15,13 +15,15 @@ namespace
 		return (endpoint.addr.addr >> 28) == 0xE;
 	}
 
-	in_addr multicast_interface()
+	bool multicast_interface(in_addr& in)
 	{
-		in_addr in;
-		const char* const named = getenv("CONTROL_MULTICAST_IF");
-		if (named == nullptr || *named == '\0' || inet_pton(AF_INET, named, &in) != 1)
-			inet_pton(AF_INET, "127.0.0.1", &in);
-		return in;
+		const char* named = getenv("CONTROL_MULTICAST_IF");
+		if (named == nullptr || *named == '\0')
+			named = "127.0.0.1";
+		if (inet_pton(AF_INET, named, &in) == 1)
+			return true;
+		fprintf(stderr, "CONTROL_MULTICAST_IF: '%s' is not an interface's IPv4 address\n", named);
+		return false;
 	}
 
 	int multicast_ttl()
@@ -63,10 +65,11 @@ bool Control::Linux::UdpSender::Init(const Net::endpoint_t& endpoint)
 
 	if (is_multicast(endpoint))
 	{
-		const in_addr interface = multicast_interface();
+		in_addr interface;
 		const int ttl = multicast_ttl();
 		const int on = 1;
-		if (!option(fd, IPPROTO_IP, IP_MULTICAST_IF, &interface, sizeof(interface), "IP_MULTICAST_IF") ||
+		if (!multicast_interface(interface) ||
+			!option(fd, IPPROTO_IP, IP_MULTICAST_IF, &interface, sizeof(interface), "IP_MULTICAST_IF") ||
 			!option(fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, sizeof(ttl), "IP_MULTICAST_TTL") ||
 			!option(fd, IPPROTO_IP, IP_MULTICAST_LOOP, &on, sizeof(on), "IP_MULTICAST_LOOP"))
 			return false;

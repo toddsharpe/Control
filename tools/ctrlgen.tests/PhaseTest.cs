@@ -357,8 +357,8 @@ namespace ctrlgen.tests
 			string source = result.Files["v/a1/a1.cpp"];
 			StringAssert.Contains(source, "\t.Commands_table\n\t{\n\t\t{ 791078332u, state.cmd.go },\n");
 			StringAssert.Contains(source, "\t\t{ " + C.Schema.Crc32("x_operator") + "u, state.x_operator }\n\t},\n\t.Commands_in{},\n\t.Commands_out{ views.Commands_table, { state.rx.commands.valid, state.rx.commands.invalid }, state.rx.rejected },\n");
-			StringAssert.Contains(source, "\t::Control::Commands::Run<::Control::Commands::Params{ ::v::a1::NODE_NAME, ::v::Service::cmd_a, 2 }>(views.Commands_in, views.Commands_out);\n");
-			StringAssert.Contains(source, "RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::v::a1::NODE_NAME, ::v::Service::cmd_a, 2 }>(views.Commands_in, views.Commands_out)), false);");
+			StringAssert.Contains(source, "\t::Control::Commands::Run<::Control::Commands::Params{ ::v::a1::NODE_NAME, ::v::Service::cmd_a, 5 }>(views.Commands_in, views.Commands_out);\n");
+			StringAssert.Contains(source, "RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::v::a1::NODE_NAME, ::v::Service::cmd_a, 5 }>(views.Commands_in, views.Commands_out)), false);");
 			StringAssert.Matches(result.Files["v/a1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"^" + System.Text.RegularExpressions.Regex.Escape(Phases.Emit.Banner) + @"\ncmd_a 239\.1\.1\.2:5002\ncmd\.go +bool\nCycleTime_override +bool\nCycleTime_operator +i64\nx_override +bool\nx_operator +u8\n$"));
 			Assert.IsFalse(result.Files.ContainsKey("v/b1/node_commands.txt"));
 		}
@@ -1062,6 +1062,455 @@ namespace ctrlgen.tests
 			Assert.AreEqual("EvalExpressions", result.Failed);
 			Assert.AreEqual(2, result.Problems.Count);
 			Assert.IsNull(result.Files);
+		}
+
+		[TestMethod]
+		public void ParseConfigRefusesANameThatCppKeepsForItselfOrThatIsNoNameAtAll()
+		{
+			string services = Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text;
+			(string, string) importing = (Definition, "name: W\nimports:\n  - k\noutputs:\n  - { name: x, type: u8 }\n");
+			Harness.Fails("FindDeps", "W_block.yaml:4: error: 'class' cannot name an output: class is a word C++ keeps for itself", (Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: class, type: u8 }\n"));
+			Harness.Fails("FindDeps", "'g.NULL' cannot name an output: NULL is a macro, which the compiler rewrites wherever it is written, and a field's name is such names joined by dots",
+				(Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: g.NULL, type: u8 }\n"));
+			Harness.Fails("FindDeps", "'2nd' cannot name a param: a name is a letter or an underscore, then letters, digits and underscores",
+				(Definition, "name: W\nparams:\n  - { name: 2nd, type: u8, default: 1 }\noutputs:\n  - { name: x, type: u8 }\n"));
+			Harness.Fails("FindDeps", "'switch' cannot name a block: switch is a word C++ keeps for itself", (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n    name: switch\n")));
+			Harness.Fails("FindDeps", "'Net' cannot name a service: Net is a namespace the generated code reads from", ("svc/s_svc.yaml", services + "  - { name: Net, address: 239.1.1.9, port: 5009 }\n"));
+			Harness.Fails("FindDeps", "'delete' cannot name a command: delete is a word C++ keeps for itself", Machine("LEAVE", "delete"));
+			Harness.Fails("FindDeps", "'std' cannot name a physical node: std is a namespace the generated code reads from", ("v_manifest.yaml", Harness.Replace("v_manifest.yaml", "name: b1", "name: std")));
+			Harness.Fails("FindDeps", "'true' cannot name a constant: true is a word C++ keeps for itself", ("const/k_const.yaml", "constants:\n  \"true\": 1\n"), (importing.Item1, importing.Item2.Replace("- k\n", "- k_const\n")));
+			Harness.Fails("FindDeps", "'bool' cannot name a typedef: bool is a word C++ keeps for itself", ("type/k_type.yaml", "types:\n  bool: u8\n"), (importing.Item1, importing.Item2.Replace("- k\n", "- k_type\n")));
+			Harness.Fails("FindDeps", "'not' cannot name an enum's member: not is a word C++ keeps for itself", ("enum/k_enum.yaml", "name: k\nmembers:\n  - not\n"), (importing.Item1, importing.Item2.Replace("- k\n", "- k_enum\n")));
+			Harness.Fails("FindDeps", "'assert' cannot name a constant: assert is a macro, which the compiler rewrites wherever it is written", ("const/k_const.yaml", "constants:\n  assert: 1\n"), (importing.Item1, importing.Item2.Replace("- k\n", "- k_const\n")));
+			Harness.Fails("FindDeps", "'uint8.y' cannot name an output: the fields under uint8 are kept in a type named uint8_t, which the generated code is written with",
+				(Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: uint8.y, type: u16 }\n"));
+			Harness.Fails("FindDeps", "'g.int32_t' cannot name an output: int32_t is a type the generated code is written with", (Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: g.int32_t, type: u16 }\n"));
+		}
+
+		[TestMethod]
+		public void ANameThatOnlyEverNamesAMemberMayBeANamespaceOrACallTheGeneratedCodeReadsAndCompiles()
+		{
+			if (!Harness.Has("g++"))
+				Assert.Inconclusive("no g++");
+			const string fields = "  - { name: pose.std, type: u8 }\n  - { name: std.assert, type: \"u8[4]\" }\n  - { name: Net, type: u8 }\n  - { name: uint8, type: u16 }\n";
+			Result result = Harness.Clean(
+				(Definition, "name: W\nimports:\n  - k_enum\nparams:\n  - { name: std, type: u8, default: 1 }\n  - { name: assert, type: u8, default: 2 }\noutputs:\n  - { name: x, type: u8 }\n" + fields
+					+ "  - { name: offsetof, type: k }\n  - { name: Control.x, type: \"u8[2]\" }\n"),
+				("share/a_to_b_share.yaml", Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text + fields),
+				("enum/k_enum.yaml", "name: k\nmembers:\n  - std\n  - assert\n  - Net\n  - Control\n  - offsetof\n"),
+				(MachineFile, MachineText.Replace("Idle", "std").Replace("LEAVE", "assert").Replace("GO", "Net").Replace("Done", "Control")),
+				(Node, Harness.Replace(Node, "  - block: W\n", "  - machine: m\n  - block: W\n")));
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-gen-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				Phases.Emit.Save(result.Files, folder, true);
+				string tests = Path.Combine(Harness.Root, "tools", "ctrlgen.tests");
+				string[] sources = result.Files.Keys.Where(i => i.EndsWith(".cpp")).ToArray();
+				Assert.IsTrue(sources.Length >= 3, string.Join(" ", sources));
+				foreach (string source in sources)
+				{
+					(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -fsyntax-only -I \"{tests}\" -I \"{folder}\" \"{source}\"", folder);
+					Assert.AreEqual(0, exit, $"{source}:\n{output}");
+				}
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod]
+		public void EvalExpressionsRefusesATypedefAnEnumOrABlocksTypeNamedAsATypeEveryModelHas()
+		{
+			(string, string) Importing(params string[] files) => (Definition, $"name: W\nimports:\n{string.Concat(files.Select(i => $"  - {i}\n"))}outputs:\n  - {{ name: x, type: u8 }}\n");
+			(string, string) Typed(string type) => (Node, Harness.Replace(Node, "  - block: W\n", $"  - block: W\n    types:\n      {type}: u8\n"));
+			Harness.Fails("EvalExpressions", "typedef 'f32' takes the name of a type every model has; name it apart", ("type/t_type.yaml", "types:\n  f32: u8\n"), Importing("t_type"));
+			Harness.Fails("EvalExpressions", "enum 'u8' takes the name of a type every model has; name it apart", ("enum/u8_enum.yaml", "name: u8\nmembers:\n  - On\n"), Importing("u8_enum"));
+			Harness.Fails("EvalExpressions", "enum 'Mode' takes the name of the typedef at", ("enum/Mode_enum.yaml", "name: Mode\nmembers:\n  - On\n"), ("type/t_type.yaml", "types:\n  Mode: u8\n"), Importing("Mode_enum", "t_type"));
+			Harness.Fails("EvalExpressions", "block W's type 'f32' takes the name of a type every model has; name it apart, as T", (Definition, "name: W\ntypes:\n  - f32\noutputs:\n  - { name: x, type: f32 }\n"), Typed("f32"));
+			Harness.Fails("EvalExpressions", "block W names type 'T' twice", (Definition, "name: W\ntypes:\n  - T\n  - T\noutputs:\n  - { name: x, type: T }\n"), Typed("T"));
+		}
+
+		[TestMethod]
+		public void GatherTypesRefusesAMachinesCommandOrPhaseNamedAsTheOneThatMeansNone()
+		{
+			Harness.Fails("GatherTypes", "machine m has a command named 'NoCmd', which is the name of no command at all; name it apart", Machine("LEAVE", "NoCmd"));
+			Harness.Fails("GatherTypes", "machine m has a phase named 'None', which is the name of no phase at all; name it apart",
+				Machine("states:\n  - name: Boot\n", "phases:\n  None:\n    - W\nstates:\n  - name: Boot\n    phase: None\n"));
+		}
+
+		[TestMethod]
+		public void GatherTypesRefusesAMachineWithNoStatesAStateNamedTwiceAndANodesEnumNamedAsTheMachinesOwn()
+		{
+			Harness.Fails("GatherTypes", "machine m has no states; a machine is always in one, so give it one at least", (MachineFile, "name: m\n"), Machine()[1]);
+			Harness.Fails("GatherTypes", "machine m names state 'Idle' twice", Machine("  - name: Done\n", "  - name: Idle\n"));
+			(string, string)[] own = Machine();
+			own[1] = (Node, own[1].Item2.Replace("period: 10_000_000\n", "period: 10_000_000\nenums:\n  - name: m_State\n    members:\n      - Up\n"));
+			Harness.Fails("GatherTypes", "a's enum 'm_State' takes the name of an enum that machine m makes for itself; name one of them apart", own);
+		}
+
+		[TestMethod]
+		public void EvalExpressionsRefusesAMachinesOutputNamedAsAFieldEveryMachineKeepsATriggerNamedTwiceAndAPhaseListingABlockTwice()
+		{
+			Harness.Fails("EvalExpressions", "machine m's output 'tick' takes the name of a field every machine keeps, tick; name it apart", Machine("{ name: beat, type: u8 }", "{ name: tick, type: u8 }"));
+			Harness.Fails("EvalExpressions", "machine m names trigger 'either' twice", Machine("states:\n", "  - name: either\n    command: LEAVE\n    when_all:\n      - x >= 3\nstates:\n"));
+			Harness.Fails("EvalExpressions", "machine m's phase 'Run' lists block 'W' twice", Machine("states:\n  - name: Boot\n", "phases:\n  Run:\n    - W\n    - W\nstates:\n  - name: Boot\n    phase: Run\n"));
+		}
+
+		[TestMethod]
+		public void EvalExpressionsRefusesASequenceTimePastTheCyclesAStateCountsTo()
+		{
+			Harness.Clean(Machine("{ time: 0, timeout: GO }", "{ time: 42_949_672_940_000_000, timeout: GO }"));
+			Harness.Fails("EvalExpressions", "state Boot's time 42949672950000000 is cycle 4294967295 of the state, past the 4294967294 a state counts to", Machine("{ time: 0, timeout: GO }", "{ time: 42_949_672_950_000_000, timeout: GO }"));
+			Harness.Fails("EvalExpressions", "of the state, past the 4294967294 a state counts to", Machine("{ time: 0, timeout: GO }", "{ time: 10_000_000 * 100_000_000_000_000_000_000_000, timeout: GO }"));
+		}
+
+		[TestMethod]
+		public void EvalExpressionsRefusesAnAlarmNamedAsAFieldAnotherAlarmKeeps()
+		{
+			Harness.Fails("EvalExpressions", "alarm 'hot_alarmed' takes the name of a field that alarm 'hot' keeps, as its hot_alarmed and hot_inhibit; name it apart", Alarms("  - name: either\n", "  - name: hot_alarmed\n"));
+			Harness.Fails("EvalExpressions", "alarm 'hot_1_count' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_1_count\n"));
+			Harness.Clean(Alarms("  - name: either\n", "  - name: hot_count\n"));
+		}
+
+		private static (string, string)[] Task(string name, string listed = null) =>
+		[
+			(Node, Harness.Replace(Node, "period: 10_000_000\n", $"period: 10_000_000\ntasks:\n{listed ?? $"  - {name}\n"}")),
+			($"nodes/a/task/{name}_task.yaml", $"name: {name}\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n")
+		];
+
+		[TestMethod]
+		public void CreateNodesRefusesATaskListedTwiceOrNamedPastSevenCharactersOrAsSomethingItsNodeDeclares()
+		{
+			Harness.Clean(Task("t"));
+			Harness.Fails("CreateNodes", "a lists task 't' twice", Task("t", "  - t\n  - t\n"));
+			Harness.Fails("CreateNodes", "'long_name' is not a task's name: a name of at most 7 characters, which every frame's header carries", Task("long_name"));
+			Harness.Fails("CreateNodes", "task 'State' takes a name a1's generated code declares for itself; name it apart", Task("State"));
+			(string, string)[] beside = [.. Task("m"), (MachineFile, MachineText)];
+			beside[0] = (Node, beside[0].Item2.Replace("  - block: W\n", "  - machine: m\n  - block: W\n"));
+			Harness.Fails("CreateNodes", "task 'm' takes the name of a block of a1, the node it runs beside; name one of them apart", beside);
+			Harness.Fails("CreateNodes", "a1's block 'Views' takes a name the node's generated code declares for itself; name it apart",
+				("nodes/a/sm/Views_sm.yaml", MachineText.Replace("name: m\n", "name: Views\n")), (Node, Harness.Replace(Node, "  - block: W\n", "  - machine: Views\n  - block: W\n")));
+		}
+
+		[TestMethod]
+		public void EvalExpressionsRefusesAConstantItCannotSettleOrOneNamedPeriod()
+		{
+			(string, string) importing = (Definition, "name: W\nimports:\n  - k_const\noutputs:\n  - { name: x, type: u8 }\n");
+			Harness.Fails("EvalExpressions", "constant 'K' is 'Nope', which names no constant and no enum's member", ("const/k_const.yaml", "constants:\n  K: Nope\n"), importing);
+			Harness.Fails("EvalExpressions", "constant 'Big' is 18446744073709551616, which no integer type holds; a constant is from i64's least to u64's most", ("const/k_const.yaml", "constants:\n  Big: 18446744073709551615 + 1\n"), importing);
+			Harness.Fails("EvalExpressions", "constant 'period' takes the name a node's own period goes by; name it apart", ("const/k_const.yaml", "constants:\n  period: 5\n"), importing);
+		}
+
+		[TestMethod]
+		public void EvalExpressionsHoldsAnArrayToAMillionElementsAndAnExpressionToAFewHundredSymbols()
+		{
+			Harness.Fails("EvalExpressions", "'u8[65535,65535]' holds 4294836225 elements, past the 1048576 an array may", (Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: y, type: \"u8[65535,65535]\" }\n"));
+			string sum = string.Concat(Enumerable.Repeat("1 + ", 200)) + "1";
+			Harness.Fails("EvalExpressions", "runs to 401 names, numbers and symbols; one takes 256 at most", (Definition, $"name: W\nparams:\n  - {{ name: Count, type: u32, default: {sum} }}\noutputs:\n  - {{ name: x, type: u8 }}\n"));
+			string nested = new string('(', 5000) + "1" + new string(')', 5000);
+			Harness.Fails("EvalExpressions", "names, numbers and symbols; one takes 256 at most", (Definition, $"name: W\nparams:\n  - {{ name: Count, type: u32, default: \"{nested}\" }}\noutputs:\n  - {{ name: x, type: u8 }}\n"));
+		}
+
+		[TestMethod]
+		public void ANumberAtItsTypesEdgeIsTakenAndRendersAsCppReadsIt()
+		{
+			Result result = Harness.Alone("const/k_const.yaml", ("const/k_const.yaml", "constants:\n  Low: -9223372036854775808\n"));
+			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
+			StringAssert.Contains(result.Files[result.Alone], "inline constexpr int64_t Low = (-9223372036854775807LL - 1);");
+			Harness.Clean((Definition, "name: W\nparams:\n  - { name: Gain, type: f32, default: 3.4028235e38 }\noutputs:\n  - { name: x, type: u8 }\n"));
+			Harness.Fails("EvalExpressions", "is not a finite f32", (Definition, "name: W\nparams:\n  - { name: Gain, type: f32, default: 3.5e38 }\noutputs:\n  - { name: x, type: u8 }\n"));
+			Harness.Fails("EvalExpressions", "'0x' is not a number", (Definition, "name: W\nparams:\n  - { name: Count, type: u8, default: 0x }\noutputs:\n  - { name: x, type: u8 }\n"));
+		}
+
+		[TestMethod]
+		public void ParseConfigNamesTheLineOfATabOrAnAliasWithNoAnchor()
+		{
+			Harness.Fails("FindDeps", "W_block.yaml:3: error: not YAML: a tab indents this line, and YAML indents with spaces", (Definition, "name: W\noutputs:\n\t- { name: x, type: u8 }\n"));
+			Harness.Fails("FindDeps", "W_block.yaml:3: error: not YAML: a tab indents this line, and YAML indents with spaces", (Definition, "name: W\routputs:\r\t- { name: x, type: u8 }\r"));
+			Harness.Fails("FindDeps", "W_block.yaml:3: error: not YAML: a tab indents this line, and YAML indents with spaces", (Definition, "name: W\r\noutputs:\r\n\t- { name: x, type: u8 }\r\n"));
+			Harness.Fails("FindDeps", "W_block.yaml:3: error: not YAML: *t is an alias, and no &t anchors a value for it to stand for", (Definition, "name: W\noutputs:\n  - { name: x, type: *t }\n"));
+		}
+
+		[TestMethod]
+		public void ParseConfigRefusesAnAliasOfWhatHoldsItAndAFileThatIsTooDeepOrTooBigOnceItsAliasesAreWrittenOut()
+		{
+			Harness.Fails("FindDeps", "an alias may not refer to what holds it", (Definition, "name: W\noutputs: &a [*a]\n"));
+			Harness.Fails("FindDeps", "lists and mappings are nested more than 64 deep here; no model file needs that", (Definition, $"name: W\noutputs: {new string('[', 3000)}{new string(']', 3000)}\n"));
+			string laughs = "a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n" + string.Concat(Enumerable.Range(1, 9).Select(i => $"a{i}: &a{i} [{string.Join(", ", Enumerable.Repeat($"*a{i - 1}", 10))}]\n"));
+			Harness.Fails("FindDeps", "the file holds more than 100000 values once its aliases are written out; no model file needs that", (Definition, "name: W\n" + laughs + "outputs:\n  - { name: x, type: u8 }\n"));
+		}
+
+		[TestMethod]
+		public void EvalExpressionsHoldsASocketServiceToTheBytesAReceiverTakesAndItsAddressToPlainOctets()
+		{
+			Harness.Fails("EvalExpressions", "a frame of 4000 bytes at most: a service's frames hold the 52-byte header and fit the 1472 bytes a receiver takes", ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5001 }", "port: 5001, max: 4000 }")));
+			Harness.Clean(("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "{ name: a1_to_b1, address: 239.1.1.3, port: 5003 }", "{ name: a1_to_b1, shared: true, max: 4000 }")));
+			Harness.Fails("EvalExpressions", "expected an IPv4 address such as 239.255.47.1, found '0239.1.1.1'", ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "address: 239.1.1.1,", "address: 0239.1.1.1,")));
+		}
+
+		[TestMethod]
+		public void AMachineEntersItsFirstStateAtItsFirstCyclesTimeAndItsTickStopsAtTheMostItHolds()
+		{
+			if (!Harness.Has("g++"))
+				Assert.Inconclusive("no g++");
+			Result result = Harness.Clean(Machine());
+			StringAssert.Contains(result.Files["v/a1/m.cpp"], "{\n\tif (out.tick == 0u)\n\t\tout.state_entry_time = in.CycleTime;\n\n\tswitch (out.current_state)\n");
+			StringAssert.Contains(result.Files["v/a1/m.cpp"], "\tif (out.tick < UINT32_MAX)\n\t\tout.tick++;\n}\n");
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-gen-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				Phases.Emit.Save(result.Files, folder, true);
+				File.WriteAllText(Path.Combine(folder, "main.cpp"), """
+					#include "v/a1/m.h"
+					#include <cstdio>
+
+					int main()
+					{
+						int64_t time = 5'000'000'000;
+						bool go = false;
+						uint8_t x = 0;
+						v::a::m_State state = {};
+						v::a::m_State previous = {};
+						v::a::m_Command pending = {};
+						uint32_t tick = 0;
+						int64_t entry = 0;
+						bool lamp = false;
+						uint8_t beat = 0;
+						const v::a1::m::Inputs in = { time, { go }, x };
+						const v::a1::m::Outputs out = { state, previous, pending, tick, entry, lamp, beat };
+						int failures = 0;
+						const auto check = [&](const bool ok, const char* const what)
+						{
+							if (!ok)
+							{
+								printf("FAIL %s\n", what);
+								failures++;
+							}
+						};
+
+						v::a1::m::Run(in, out);
+						check(state == v::a::m_State::Boot && entry == 5'000'000'000 && tick == 1, "the first state is entered at the first cycle's time, whatever the clock reads then");
+						time += 10'000'000;
+						v::a1::m::Run(in, out);
+						check(state == v::a::m_State::Idle && entry == 5'010'000'000 && tick == 1 && beat == 1, "the next state is entered at the time of the cycle that moves to it");
+
+						beat = 0;
+						tick = UINT32_MAX;
+						time += 10'000'000;
+						v::a1::m::Run(in, out);
+						check(state == v::a::m_State::Idle && tick == UINT32_MAX && beat == 0 && entry == 5'010'000'000, "a tick at the most it holds stays there, so no time 0 entry runs again");
+						time += 10'000'000;
+						v::a1::m::Run(in, out);
+						check(state == v::a::m_State::Idle && tick == UINT32_MAX && beat == 0 && entry == 5'010'000'000, "and stays the cycle after");
+						x = 9;
+						v::a1::m::Run(in, out);
+						check(state == v::a::m_State::Done && tick == 1 && entry == 5'030'000'000, "and the state still moves on its command, to count again from 0");
+
+						printf("%d failed\n", failures);
+						return failures;
+					}
+					""");
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
+				Assert.AreEqual(0, built, errors);
+				(int exit, string output) = Harness.Shell(Path.Combine(folder, "machine"), "", folder);
+				Assert.AreEqual(0, exit, output);
+				StringAssert.Contains(output, "0 failed");
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod]
+		public void ABlockThatTwoMachinesListRunsWhileBothEnableIt()
+		{
+			Result result = Harness.Clean(
+				("nodes/a/sm/m1_sm.yaml", "name: m1\nstates:\n  - name: On\n    phase: Active\n    transitions: { T: Off }\n    sequence:\n      - { time: 30_000_000, timeout: T }\n  - name: Off\nphases:\n  Active: [W]\n"),
+				("nodes/a/sm/m2_sm.yaml", "name: m2\nstates:\n  - name: Hold\n    transitions: { T: Go }\n    sequence:\n      - { time: 10_000_000, timeout: T }\n  - name: Go\n    phase: Running\nphases:\n  Running: [W]\n"),
+				(Node, Harness.Replace(Node, "  - block: W\n", "  - machine: m1\n  - machine: m2\n  - block: W\n")));
+			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "\tif (state.m1.enabled.W && state.m2.enabled.W)\n\t\t::v::Block::W::Run(views.W_in, views.W_out);\n");
+		}
+
+		private const string Peer = "nodes/b/b_node.yaml";
+
+		[TestMethod]
+		public void AShareReceiverHoldsEveryFrameItsServiceBringsInACycleAndTheLargestOfThem()
+		{
+			string alone = Harness.Clean().Files["v/share/a_to_b_share.h"];
+			StringAssert.Contains(alone, "RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, ::v::Message::a_to_b::SIZE), false);");
+			StringAssert.Contains(alone, "static constexpr size_t FRAMES = 2;");
+
+			Result result = Harness.Clean(
+				("share/more_share.yaml", "name: more\nperiod: 10_000_000\ndevices:\n  - { name: CycleTime, type: i64 }\n  - { name: x, type: u8 }\n"),
+				(Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "  - share_tx: { node: b1, share: a_to_b }\n  - share_tx: { node: b1, share: more }\n")),
+				(Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - share_rx: { node: a1, share: more }\n"));
+			string small = result.Files["v/share/a_to_b_share.h"];
+			StringAssert.Contains(small, "static constexpr size_t SIZE = 53;");
+			StringAssert.Contains(small, "RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, 61), false);");
+			StringAssert.Contains(small, "static constexpr size_t FRAMES = 4;");
+			string large = result.Files["v/share/more_share.h"];
+			StringAssert.Contains(large, "static constexpr size_t SIZE = 61;");
+			StringAssert.Contains(large, "RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, ::v::Message::more::SIZE), false);");
+			StringAssert.Contains(large, "static constexpr size_t FRAMES = 4;");
+		}
+
+		[TestMethod]
+		public void CommandsReadEveryCommandTheirServiceCarriesInACycle()
+		{
+			Result result = Harness.Clean(
+				("commands/b_commands.yaml", "name: b_commands\nimports:\n  - s_svc\nservice: cmd_a\ncommands:\n  - { name: cmd.stop, type: bool }\n  - { name: cmd.level, type: u8 }\n"),
+				(Peer, Harness.Replace(Peer, "  - block: Cycle\n", "  - block: Cycle\n  - commands: b_commands\n")));
+			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::Control::Commands::Params{ ::v::a1::NODE_NAME, ::v::Service::cmd_a, 9 }");
+			StringAssert.Contains(result.Files["v/b1/b1.cpp"], "::Control::Commands::Params{ ::v::b1::NODE_NAME, ::v::Service::cmd_a, 9 }");
+		}
+
+		[TestMethod]
+		public void BuildModelReportsASecondWriterOnceAndByTheFieldItWrites()
+		{
+			Result result = Harness.Run(("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: x, type: u8 }\n"), (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - block: W2\n")));
+			Assert.AreEqual("BuildModel", result.Failed);
+			Assert.AreEqual(1, result.Problems.Count, string.Join("\n", result.Problems));
+			StringAssert.Contains(result.Problems[0].ToString(), "W2_block.yaml:3: error: a1's field 'x' is written by both block W and block W2; each field has one writer");
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesABlockThatWritesTheCountOfRejectedFrames()
+		{
+			(string, string) counts = ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n");
+			Harness.Fails("BuildModel", "a1's field 'rx.rejected' is written by both its commands and block W2; each field has one writer",
+				counts, (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - block: W2\n    bind:\n      Out: rx.rejected\n")));
+			Harness.Fails("BuildModel", "b1's field 'rx.rejected' is written by both the share_rx block taking a_to_b from a1 and block W2; each field has one writer",
+				counts, (Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - block: W2\n    bind:\n      Out: rx.rejected\n"));
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesABlockNamedAsOneThatCtrlgenMakes()
+		{
+			Harness.Fails("BuildModel", "a1's block 'Commands' takes the name ctrlgen gives its commands; name it apart", (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n    name: Commands\n")));
+			Harness.Fails("BuildModel", "a1's block 'x_mux' takes the name ctrlgen gives the override of x; name it apart", (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n    name: x_mux\n")));
+			Harness.Fails("BuildModel", "a1's block 'Tx_a_tm' takes the name ctrlgen gives the block sending a_tm; name it apart", (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n    name: Tx_a_tm\n")));
+			Harness.Fails("BuildModel", "b1's block 'Rx_a1_a_to_b' takes the name ctrlgen gives the share_rx block taking a_to_b from a1; name it apart",
+				("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: y, type: u8 }\n"), (Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - block: W2\n    name: Rx_a1_a_to_b\n"));
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesABoundFieldThatCppCannotName()
+		{
+			(string, string) two = (Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: y, type: u8 }\n");
+			(string, string) Bound(string field) => (Node, Harness.Replace(Node, "  - block: W\n", $"  - block: W\n    bind:\n      y: {field}\n"));
+			Harness.Fails("BuildModel", "a_node.yaml:8: error: 'g.class' is not a field's name: class is a word C++ keeps for itself", two, Bound("g.class"));
+			Harness.Fails("BuildModel", "a1's fields under 'g.g' keep a group 'g' straight inside a group of the same name, which C++ does not allow; name one of them apart", two, Bound("g.g.y"));
+			Harness.Clean(two, Bound("g.y.y"));
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesAListInsideAListInputsList()
+		{
+			(string, string) list = ("blocks/Q_block.yaml", "name: Q\ninputs:\n  - { name: L, type: \"u8[]\" }\noutputs:\n  - { name: q, type: u8 }\n");
+			(string, string) Bound(string items) => (Node, Harness.Replace(Node, "  - block: W\n", $"  - block: W\n  - block: Q\n    bind:\n      L: {items}\n"));
+			Harness.Clean(list, Bound("[x, 1]"));
+			Harness.Fails("BuildModel", "a_node.yaml:9: error: block 'Q' list input 'L' takes a field or a value in each place, not a list inside its list", list, Bound("[[x, 1], [2]]"));
+		}
+
+		[TestMethod]
+		public void CheckModelRefusesAShareThatItsTwoNodesFindInTwoFiles()
+		{
+			Result result = Harness.Run(("nodes/a/share/a_to_b_share.yaml", Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text));
+			string all = string.Join("\n", result.Problems);
+			Assert.AreEqual("CheckModel", result.Failed, all);
+			StringAssert.Contains(all, "a_node.yaml:7: error: a1 sends the a_to_b of ");
+			StringAssert.Contains(all, $"{Path.Combine("nodes", "a", "share", "a_to_b_share.yaml")} and b1 takes the one of ");
+			StringAssert.Contains(all, "; two files make two shares, so keep one where both nodes find it");
+		}
+
+		[TestMethod]
+		public void CheckModelNamesBothMessagesWhoseFramesNoNodeCouldTellApart()
+		{
+			Harness.Fails("CheckModel", "b_tm_telem.yaml:1: error: a1's a_tm and b_tm carry the same devices, so no node can tell their frames apart",
+				("telem/b_tm_telem.yaml", Harness.Replace(Telemetry, "name: a_tm\n", "name: b_tm\n")), (Node, Harness.Base.First(i => i.Path == Node).Text + "  - telemetry: b_tm\n"));
+		}
+
+		[TestMethod]
+		public void ANodeTakesAnImportFromItsOwnImportsFolderBeforeTheModels()
+		{
+			(string, string) gain = (Definition, "name: W\nparams:\n  - { name: Gain, type: u8, default: 1 }\noutputs:\n  - { name: x, type: u8 }\n");
+			(string, string) node = (Node, Harness.Replace(Node, "name: a\n", "name: a\nimports:\n  - k_const\n").Replace("  - block: W\n", "  - block: W\n    bind:\n      Gain: K\n"));
+			(string, string) own = ("nodes/a/imports/k_const.yaml", "constants:\n  K: 7\n");
+			StringAssert.Contains(Harness.Clean(gain, node, own).Files["v/a1/a1.cpp"], "::v::Block::W::Params{ 7u }");
+			StringAssert.Contains(Harness.Clean(gain, node, own, ("imports/k_const.yaml", "constants:\n  K: 2\n")).Files["v/a1/a1.cpp"], "::v::Block::W::Params{ 7u }");
+		}
+
+		[TestMethod]
+		public void CreateBlocksRefusesAMessageNamedAsAFrameOfOneThatIsSplit()
+		{
+			string Sent(string name, string devices) => $"name: {name}\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n{devices}";
+			Harness.Fails("CreateBlocks", "big_1_telem.yaml:1: error: big_1 takes the name of a frame of big, which goes as big_1 to big_2; name it apart",
+				(Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: wide, type: \"u8[1400]\" }\n  - { name: more, type: \"u8[1400]\" }\n"),
+				("telem/big_telem.yaml", Sent("big", "  - { name: wide, type: \"u8[1400]\" }\n  - { name: more, type: \"u8[1400]\" }\n")),
+				("telem/big_1_telem.yaml", Sent("big_1", "  - { name: CycleTime, type: i64 }\n")),
+				(Node, Harness.Base.First(i => i.Path == Node).Text + "  - telemetry: big\n  - telemetry: big_1\n"));
+		}
+
+		[TestMethod]
+		public void CreateBlocksRefusesAShareDeviceNamedAsWhatItsReceiverCounts()
+		{
+			string share = Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text;
+			Harness.Fails("CreateBlocks", "a_to_b_share.yaml:5: error: a_to_b's device 'Rejected' takes a name its receiver keeps for what it counts, Rejected and Receipt; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: Rejected, type: u8 }\n"));
+			Harness.Fails("CreateBlocks", "a_to_b's device 'Receipt.count' takes a name its receiver keeps for what it counts, Rejected and Receipt; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: Receipt.count, type: u8 }\n"));
+		}
+
+		[TestMethod]
+		public void EveryGeneratedFileBeginsWithTheBannerThatLetsAStaleOneBeRemoved()
+		{
+			(string, string)[] changes = [.. Machine(), ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5001 }", "port: 5001, limit: show }"))];
+			Result result = Harness.Clean(changes);
+			Assert.IsTrue(result.Files.ContainsKey("v/a1/m.dot"));
+			Assert.IsTrue(result.Files.ContainsKey("v/budget.txt"));
+			foreach ((string path, string text) in result.Files)
+				StringAssert.StartsWith(text, Phases.Emit.Banner + "\n", path);
+		}
+
+		[TestMethod]
+		public void FindDepsRefusesALinkUnderBlocksThatLeadsBackUp()
+		{
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				foreach ((string path, string text) in Harness.Base)
+				{
+					Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, path)));
+					File.WriteAllText(Path.Combine(folder, path), text);
+				}
+				try
+				{
+					Directory.CreateSymbolicLink(Path.Combine(folder, "blocks", "up"), folder);
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					Assert.Inconclusive("no links here");
+				}
+				Result result = Pipeline.Run(Path.Combine(folder, "v_manifest.yaml"), "v", Frame.DefaultMtu, null, null);
+				string all = string.Join("\n", result.Problems);
+				Assert.AreEqual("FindDeps", result.Failed, all);
+				StringAssert.Contains(all, "a folder that holds it; a link under blocks/ may not lead back up, since the search for blocks would never end");
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod]
+		public void TheProgramExitsWith2OnACommandLineItCannotUse()
+		{
+			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out"]));
+			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "v", "--nope"]));
+			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "class"]));
+			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "std"]));
+			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "v", "--mtu", "51"]));
+			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "v", "--mtu", "1473"]));
 		}
 	}
 }

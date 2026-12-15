@@ -54,6 +54,8 @@ namespace ctrlgen.EvalExpressions
 		public bool IsScalar => !IsArray && !IsList;
 		public bool IsBool => IsScalar && Enum == null && Primitive == Primitive.Bool;
 		public bool IsFloat => Enum == null && (Primitive == Primitive.F32 || Primitive == Primitive.F64);
+		public const int MostElements = 1 << 20;
+
 		public int Count => Extents.Aggregate(1, (i, j) => i * j);
 		public int ElementSize => Enum != null ? 4 : Primitives.Size(Primitive);
 		public int Size => ElementSize * Count;
@@ -103,7 +105,7 @@ namespace ctrlgen.EvalExpressions
 					double d => d,
 					_ => double.NaN
 				};
-				if (!double.IsFinite(number) || (primitive == Primitive.F32 && Math.Abs(number) > float.MaxValue))
+				if (!double.IsFinite(number) || (primitive == Primitive.F32 && !float.IsFinite((float)number)))
 				{
 					error = $"'{text}' is not a finite {Primitives.Name(primitive)}";
 					return null;

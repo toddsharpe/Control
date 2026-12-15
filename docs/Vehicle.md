@@ -30,7 +30,7 @@ Each folder exists in two places: under a node, `nodes/<node>/<folder>/`, for wh
 
 A node file describes a kind of node. The manifest lists each physical node of that kind by its own name, at most seven characters because every frame carries it. Nine engines are nine entries of the node `merlin`.
 
-Each physical node gets code of its own for its state, its dispatch, its machines and its alarms, so `m1` and `m2` each get theirs. Its commands are a table in that code, which one block of the runtime reads. A share or a telemetry is generated once, from its file, and each node that runs it gives it its own name. An `overrides:` entry changes what one physical node binds to a block's ports and params; here the centre engine and the two beside it each take a different run command, and stage 2's flight termination system a different altitude.
+Each physical node gets code of its own for its state, its dispatch, its machines and its alarms, so `m1` and `m2` each get theirs. Its commands are a table in that code, which one block of the runtime reads. A share or a telemetry is generated once, from its file, and each node that runs it gives it its own name. An `overrides:` entry changes what one physical node binds to a block's ports and params; here the centre engine and the two beside it each take a different run command, and stage 2's flight termination system a different altitude. A `dispatch:` entry adds steps that are one physical node's own, written as in a node file and run after its node's dispatch.
 
 ### Services
 

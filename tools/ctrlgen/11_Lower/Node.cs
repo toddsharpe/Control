@@ -44,7 +44,7 @@ namespace ctrlgen.Phases
 						break;
 					case C.CommandsBlock commands:
 						type = CommandsBlock;
-						arguments = $"<{type}::Params{{ ::{space}::NODE_NAME, ::{ns}::Service::{commands.Service.Name}, {Frames} }}>";
+						arguments = $"<{type}::Params{{ ::{space}::NODE_NAME, ::{ns}::Service::{commands.Service.Name}, {Burst(commands)} }}>";
 						includes.Add("runtime/Command.h");
 						includes.Add(Header(files.ByPath[commands.Service.At.File]));
 						break;
@@ -138,7 +138,7 @@ namespace ctrlgen.Phases
 				Item run = L($"{type}::Run{arguments}(views.{name}_in, views.{name}_out);");
 				if (block.Source is C.DefinedBlock gated && block.Gates.Count > 0)
 				{
-					runs.Add(L($"if (state.{block.Gates[0]})"));
+					runs.Add(L($"if ({string.Join(" && ", block.Gates.Select(i => $"state.{i}"))})"));
 					runs.Add(new Indent([run]));
 				}
 				else
