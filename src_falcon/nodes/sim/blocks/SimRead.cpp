@@ -3,7 +3,7 @@
 
 bool falcon::Block::SimRead::Init(const Inputs&, const Outputs&)
 {
-	return true;
+	return falcon::SimBoard::Init();
 }
 
 void falcon::Block::SimRead::Run(const Inputs&, const Outputs& out)

@@ -25,6 +25,12 @@ namespace ctrlgen.Phases
 					Alone(vehicle.Messages.FirstOrDefault(i => i.File == rides.Value.File), rides.Value.Service);
 				foreach (E.Message message in vehicle.Messages)
 					Message(message, null);
+				foreach (Message split in _messages.Values.Where(i => i.Frames.Count > 1))
+				{
+					Message other = _messages.Values.FirstOrDefault(i => i != split && FindDeps.OwnerOf(i.File) == FindDeps.OwnerOf(split.File) && split.Frames.Any(j => i.Name == j.Name || i.Frames.Any(k => k != j && k.Name == j.Name)));
+					if (other != null)
+						errors.Add(other.At, $"{other.Name} takes the name of a frame of {split.Name}, which goes as {split.Frames[0].Name} to {split.Frames[^1].Name}; name it apart");
+				}
 				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, _messages.Values.ToList(), nodes);
 			}
 
@@ -64,6 +70,10 @@ namespace ctrlgen.Phases
 					E.Field big = sections.First(i => Schema.FrameSize(i, packBools) > limit)[0];
 					errors.Add(big.At, $"{message.Name}'s device '{big.Name}' alone makes a {Schema.FrameSize([big], packBools)}-byte frame, past the {limit} bytes its service carries");
 				}
+
+				string[] kept = [C.Message.Rejected, C.Message.Receipt[0].Local.Split('.')[0]];
+				foreach (E.Field device in message.Devices.Where(i => !message.Telemetry && kept.Contains(i.Name.Split('.')[0])))
+					errors.Add(device.At, $"{message.Name}'s device '{device.Name}' takes a name its receiver keeps for what it counts, {kept[0]} and {kept[1]}; name it apart");
 
 				List<Definition> frames = [];
 				for (int i = 0; i < sections.Count; i++)
@@ -219,8 +229,8 @@ namespace ctrlgen.Phases
 								outputs.Add(Out(output.Name, bind?.Path ?? output.Name, output.Type, bind?.At ?? output.At));
 							}
 							outputs.AddRange(instance.Resolved.State.Select(i => Out(i.Name, $"{instance.Name}.{i.Name}", i.Type, i.At)));
-							E.Machine gating = machines.FirstOrDefault(i => i.Phases.Any(j => j.Blocks.Contains(instance.Name)));
-							blocks.Add(new DefinedBlock(instance.Name, instance, outputs, gating == null ? null : $"{gating.Name}.enabled.{instance.Name}"));
+							List<string> gates = machines.Where(i => i.Phases.Any(j => j.Blocks.Contains(instance.Name))).Select(i => $"{i.Name}.enabled.{instance.Name}").ToList();
+							blocks.Add(new DefinedBlock(instance.Name, instance, outputs, gates));
 							break;
 						}
 					}

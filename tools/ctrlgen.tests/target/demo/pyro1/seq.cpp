@@ -8,6 +8,9 @@ bool demo::pyro1::seq::Init(const Inputs&, const Outputs&)
 
 void demo::pyro1::seq::Run(const Inputs& in, const Outputs& out)
 {
+	if (out.tick == 0u)
+		out.state_entry_time = in.CycleTime;
+
 	switch (out.current_state)
 	{
 		case ::demo::pyro::seq_State::Safe:
@@ -92,5 +95,6 @@ void demo::pyro1::seq::Run(const Inputs& in, const Outputs& out)
 			break;
 	}
 
-	out.tick++;
+	if (out.tick < UINT32_MAX)
+		out.tick++;
 }

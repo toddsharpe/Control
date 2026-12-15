@@ -29,6 +29,21 @@ namespace ctrlgen.Phases
 			public Vehicle Run()
 			{
 				_evaluator.Settle();
+				foreach (G.Constant constant in _symbols.Constants.Values)
+				{
+					object value = _evaluator.Settled(constant.Name.Value);
+					if (value is Name unknown && !_symbols.Enums.Any(i => i.Members.Contains(unknown.Text)))
+						errors.Add(constant.Name.At, $"constant '{constant.Name.Value}' is '{unknown.Text}', which names no constant and no enum's member{Spelling.Suggest(unknown.Text, _symbols.Constants.Keys.Concat(_symbols.Enums.SelectMany(i => i.Members)))}");
+					else if (value is BigInteger whole && (whole < long.MinValue || whole > ulong.MaxValue))
+						errors.Add(constant.Name.At, $"constant '{constant.Name.Value}' is {whole}, which no integer type holds; a constant is from i64's least to u64's most");
+				}
+				foreach (G.EnumType e in _symbols.Enums)
+				{
+					if (Primitives.ByName.ContainsKey(e.Name) || e.Name == DataType.ServiceName)
+						errors.Add(e.At, $"enum '{e.Name}' takes the name of a type every model has; name it apart");
+					else if (_symbols.Typedefs.TryGetValue(e.Name, out G.Typedef hides))
+						errors.Add(e.At, $"enum '{e.Name}' takes the name of the typedef at {hides.Name.At.File}:{hides.Name.At.Line}, which is what a field of that type would be; name one of them apart");
+				}
 				foreach (D.File file in _symbols.Files.Of("svc"))
 				{
 					foreach (P.Service service in (file.Model as P.ServicesFile)?.Services ?? [])
@@ -64,7 +79,7 @@ namespace ctrlgen.Phases
 					string[] octets = s.Address.Value.Split('.');
 					bool valid = octets.Length == 4;
 					for (int i = 0; valid && i < 4; i++)
-						valid = byte.TryParse(octets[i], NumberStyles.None, CultureInfo.InvariantCulture, out address[i]);
+						valid = byte.TryParse(octets[i], NumberStyles.None, CultureInfo.InvariantCulture, out address[i]) && address[i].ToString(CultureInfo.InvariantCulture) == octets[i];
 					if (!valid)
 					{
 						errors.Add(s.Address.At, $"expected an IPv4 address such as 239.255.47.1, found '{s.Address.Value}'");
@@ -83,9 +98,9 @@ namespace ctrlgen.Phases
 				{
 					if (!Integer(s.Max, "the most bytes a frame on it may have", out max))
 						return;
-					if (max < Frame.HeaderSize || max > 65507)
+					if (max < Frame.HeaderSize || (!shared && max > Frame.DefaultMtu))
 					{
-						errors.Add(s.Max.At, $"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit a datagram's 65507");
+						errors.Add(s.Max.At, $"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit the {Frame.DefaultMtu} bytes a receiver takes");
 						return;
 					}
 				}
@@ -143,6 +158,11 @@ namespace ctrlgen.Phases
 				if (_typedefs.TryGetValue(name, out Typedef known))
 					return known;
 				G.Typedef declared = _symbols.Typedefs[name];
+				if (Primitives.ByName.ContainsKey(name) || name == DataType.ServiceName)
+				{
+					errors.Add(declared.Name.At, $"typedef '{name}' takes the name of a type every model has; name it apart");
+					return _typedefs[name] = null;
+				}
 				if (!_resolving.Add(name))
 				{
 					errors.Add(declared.Name.At, $"typedef '{name}' is defined in terms of itself");
@@ -240,6 +260,12 @@ namespace ctrlgen.Phases
 					}
 					sizes.Add((int)size);
 				}
+				BigInteger count = sizes.Aggregate(BigInteger.One, (i, j) => i * j);
+				if (count > DataType.MostElements)
+				{
+					errors.Add(text.At, $"'{text.Value}' holds {count} elements, past the {DataType.MostElements} an array may");
+					return null;
+				}
 				return element with { Extents = sizes, IsList = isList };
 			}
 
@@ -278,6 +304,13 @@ namespace ctrlgen.Phases
 				string name = definition.Name.Value;
 				HashSet<string> names = [];
 				List<string> types = definition.Types.Select(i => i.Value).ToList();
+				for (int i = 0; i < types.Count; i++)
+				{
+					if (Primitives.ByName.ContainsKey(types[i]) || types[i] == DataType.ServiceName)
+						errors.Add(definition.Types[i].At, $"block {name}'s type '{types[i]}' takes the name of a type every model has; name it apart, as T");
+					else if (types.IndexOf(types[i]) != i)
+						errors.Add(definition.Types[i].At, $"block {name} names type '{types[i]}' twice");
+				}
 				if (types.Count > 0 && definition.Params.Count > 0)
 					errors.Add(definition.Params[0].At, $"block {name} takes types, {string.Join(", ", types)}, so it takes no params");
 				List<Param> parameters = [];
@@ -433,10 +466,20 @@ namespace ctrlgen.Phases
 				string file = instance.Machine.Path;
 				string name = machine.Name.Value;
 				List<Field> outputs = Fields(machine.Outputs, file, owner, [], $"machine {name}");
+				List<string> kept = ["current_state", "previous_state", "pending", "tick", "state_entry_time"];
+				if (machine.Phases.Count > 0)
+					kept.AddRange(["current_phase", "enabled"]);
+				foreach (P.Field output in machine.Outputs.Where(i => kept.Contains(i.Name.Value.Split('.')[0])))
+					errors.Add(output.Name.At, $"machine {name}'s output '{output.Name.Value}' takes the name of a field every machine keeps, {output.Name.Value.Split('.')[0]}; name it apart");
 
 				List<Trigger> triggers = [];
 				foreach (P.Trigger trigger in machine.Triggers)
 				{
+					if (triggers.Any(i => i.Name == trigger.Name.Value))
+					{
+						errors.Add(trigger.Name.At, $"machine {name} names trigger '{trigger.Name.Value}' twice");
+						continue;
+					}
 					List<Condition> conditions = [];
 					foreach (P.Text when in trigger.WhenAll ?? trigger.When1)
 					{
@@ -469,6 +512,11 @@ namespace ctrlgen.Phases
 								errors.Add(entry.Time.At, $"state {state.Name.Value}'s time {time} is not a whole number of {node}'s cycles of {period} ns");
 								continue;
 							}
+							if (time / period >= uint.MaxValue)
+							{
+								errors.Add(entry.Time.At, $"state {state.Name.Value}'s time {time} is cycle {time / period} of the state, past the {uint.MaxValue - 1} a state counts to");
+								continue;
+							}
 							tick = (long)(time.Value / period);
 						}
 						else if (entry.Timeout != null)
@@ -494,10 +542,17 @@ namespace ctrlgen.Phases
 					states.Add(new State(state.Name.Value, state.Phase?.Value, state.Transitions.Select(i => new Transition(i.Command.Value, i.State.Value, i.Command.At)).ToList(), events, state.At));
 				}
 
+				foreach (P.Phase phase in machine.Phases)
+				{
+					foreach (IGrouping<string, P.Text> same in phase.Blocks.GroupBy(i => i.Value).Where(i => i.Count() > 1))
+						errors.Add(same.ElementAt(1).At, $"machine {name}'s phase '{phase.Name.Value}' lists block '{same.Key}' twice");
+				}
 				List<Phase> phases = machine.Phases.Select(i => new Phase(i.Name.Value, i.Blocks.Select(j => j.Value).ToList(), i.Name.At)).ToList();
 				bool trace = Flag(machine.Trace, "trace");
 				return new Machine(name, trace, outputs, triggers, states, phases, _symbols.Enum(owner, $"{name}_State"), _symbols.Enum(owner, $"{name}_Command"), _symbols.Enum(owner, $"{name}_Phase"), file, instance.Source.At);
 			}
+
+			private static bool Kept(string suffix) => suffix == "alarmed" || suffix == "inhibit" || (suffix.Length > "_count".Length && suffix.EndsWith("_count", StringComparison.Ordinal) && suffix[..^"_count".Length].All(char.IsAsciiDigit));
 
 			private AlarmSet Alarms(C.AlarmsBlock block, string node)
 			{
@@ -520,6 +575,12 @@ namespace ctrlgen.Phases
 					if (alarms.Any(i => i.Name == name))
 					{
 						errors.Add(alarm.Name.At, $"{set.Name.Value} names alarm '{name}' twice");
+						continue;
+					}
+					string root = set.Alarms.Select(i => i.Name.Value).FirstOrDefault(i => name.StartsWith(i + "_", StringComparison.Ordinal) && Kept(name[(i.Length + 1)..]));
+					if (root != null)
+					{
+						errors.Add(alarm.Name.At, $"alarm '{name}' takes the name of a field that alarm '{root}' keeps, as its {root}_alarmed and {root}_inhibit; name it apart");
 						continue;
 					}
 					List<AlarmCondition> conditions = [];

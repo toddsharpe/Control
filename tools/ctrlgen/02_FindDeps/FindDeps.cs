@@ -42,10 +42,13 @@ namespace ctrlgen.Phases
 				yield break;
 			}
 			string folder = kind == Block ? Blocks : kind;
+			bool importable = ParseConfig.Importable.Contains(kind);
 			if (node != null)
 				yield return $"nodes/{node}/{folder}/{file}";
+			if (node != null && importable)
+				yield return $"nodes/{node}/imports/{file}";
 			yield return $"{folder}/{file}";
-			if (ParseConfig.Importable.Contains(kind))
+			if (importable)
 				yield return $"imports/{file}";
 		}
 
@@ -58,20 +61,39 @@ namespace ctrlgen.Phases
 			return KindOf(name) == "node" ? name[..^"_node.yaml".Length] : null;
 		}
 
-		private static Dictionary<string, List<string>> BlockFiles(string configs)
+		private static Dictionary<string, List<string>> BlockFiles(string configs, Func<string, string> show, Errors errors)
 		{
 			List<string> files = [];
-			void Under(string folder, SearchOption depth)
+			void Under(string folder, List<string> held)
 			{
-				if (Directory.Exists(Path.Combine(configs, folder)))
-					files.AddRange(Directory.GetFiles(Path.Combine(configs, folder), $"*_{Block}.yaml", depth).Select(i => Path.GetRelativePath(configs, i).Replace('\\', '/')));
+				string full = Path.Combine(configs, folder);
+				try
+				{
+					string real = Path.TrimEndingDirectorySeparator(new DirectoryInfo(full).ResolveLinkTarget(true)?.FullName ?? (held.Count == 0 ? Path.GetFullPath(full) : Path.Combine(held[^1], Path.GetFileName(folder))));
+					if (held.Any(i => i == real || i.StartsWith(real + Path.DirectorySeparatorChar)))
+					{
+						errors.Add(null, $"{show(folder)} leads to {Path.GetRelativePath(Environment.CurrentDirectory, real)}, a folder that holds it; a link under {Blocks}/ may not lead back up, since the search for blocks would never end");
+						return;
+					}
+					files.AddRange(Directory.GetFiles(full, $"*_{Block}.yaml").Select(i => $"{folder}/{Path.GetFileName(i)}"));
+					foreach (string inner in Directory.GetDirectories(full).Select(Path.GetFileName).OrderBy(i => i, StringComparer.Ordinal))
+						Under($"{folder}/{inner}", [.. held, real]);
+				}
+				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+				{
+					errors.Add(null, $"{show(folder)} cannot be searched for blocks: {e.Message}");
+				}
 			}
 
-			Under(Blocks, SearchOption.AllDirectories);
+			if (Directory.Exists(Path.Combine(configs, Blocks)))
+				Under(Blocks, []);
 			if (Directory.Exists(Path.Combine(configs, "nodes")))
 			{
 				foreach (string node in Directory.GetDirectories(Path.Combine(configs, "nodes")).Select(Path.GetFileName).OrderBy(i => i, StringComparer.Ordinal))
-					Under($"nodes/{node}/{Blocks}", SearchOption.AllDirectories);
+				{
+					if (Directory.Exists(Path.Combine(configs, "nodes", node, Blocks)))
+						Under($"nodes/{node}/{Blocks}", []);
+				}
 			}
 			return files.OrderBy(i => i, StringComparer.Ordinal).GroupBy(i => Path.GetFileName(i)[..^$"_{Block}.yaml".Length]).ToDictionary(i => i.Key, i => i.ToList());
 		}
@@ -99,7 +121,7 @@ namespace ctrlgen.Phases
 		{
 			List<string> folders = ["svc", "imports"];
 			if (Directory.Exists(Path.Combine(configs, "nodes")))
-				folders.AddRange(Directory.GetDirectories(Path.Combine(configs, "nodes")).Select(i => $"nodes/{Path.GetFileName(i)}/svc"));
+				folders.AddRange(Directory.GetDirectories(Path.Combine(configs, "nodes")).SelectMany(i => (string[])[$"nodes/{Path.GetFileName(i)}/svc", $"nodes/{Path.GetFileName(i)}/imports"]));
 			return folders.Where(i => Directory.Exists(Path.Combine(configs, i)))
 				.SelectMany(i => Directory.GetFiles(Path.Combine(configs, i), "*_svc.yaml").Select(j => $"{i}/{Path.GetFileName(j)}"))
 				.OrderBy(i => i, StringComparer.Ordinal);
@@ -128,7 +150,7 @@ namespace ctrlgen.Phases
 
 			string Show(string path) => Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(configs, path));
 
-			Dictionary<string, List<string>> blocks = BlockFiles(configs);
+			Dictionary<string, List<string>> blocks = BlockFiles(configs, Show, errors);
 			foreach ((string twice, List<string> paths) in blocks.Where(i => i.Value.Count > 1).OrderBy(i => i.Key, StringComparer.Ordinal))
 			{
 				foreach (string other in paths.Skip(1))

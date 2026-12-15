@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using ctrlgen.Emit;
@@ -163,6 +164,9 @@ namespace ctrlgen.Phases
 			string time = BuildModel.CycleTime;
 			List<Item> endpoint = [L("Control::node_name_t Sender;"), L("Net::endpoint_t Service;")];
 			List<Item> open = [L("static constexpr Net::endpoint_t ENDPOINT = param.Service;")];
+			List<C.Definition> arriving = Arriving(message);
+			int largest = arriving.Select(i => i.Size).Append(layout.Size).Max();
+			string held = largest > layout.Size ? $"{largest}" : $"{frame}::SIZE";
 
 			List<Item> send =
 			[
@@ -205,10 +209,10 @@ namespace ctrlgen.Phases
 			];
 			List<Item> rx =
 			[
-				.. Members(Views([(time, E.DataType.I64)], message.Taken(false)), endpoint, [.. open, L(Check($"udp<param>.Init(ENDPOINT, FRAMES * {frame}::SIZE)")), L("return true;")], receive, true),
+				.. Members(Views([(time, E.DataType.I64)], message.Taken(false)), endpoint, [.. open, L(Check($"udp<param>.Init(ENDPOINT, FRAMES, {held})")), L("return true;")], receive, true),
 				Gap,
 				new Label("private:"),
-				L($"static constexpr size_t FRAMES = {Frames};"),
+				L($"static constexpr size_t FRAMES = {Frames * Math.Max(1, arriving.Count)};"),
 				Gap,
 				L(Template),
 				L("static inline Control::Platform::UdpRx udp;")

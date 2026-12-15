@@ -1,6 +1,8 @@
 #include "boards/Sim.h"
 #include "platform/linux/boards/falcon/SimLink.h"
 #include <arpa/inet.h>
+#include <cerrno>
+#include <cstdio>
 #include <cstring>
 #include <netinet/in.h>
 #include <sys/socket.h>
@@ -11,6 +13,16 @@ namespace
 	using namespace falcon::SimBoard;
 
 	constexpr int BOARDS = ENGINES + FINS + STAGES + 1 + 1 + STAGES + 1;
+
+	/**
+	 * How many frames of each board the socket holds, so a read that comes cycles late still finds the newest.
+	 */
+	constexpr int WAITING = 16;
+
+	/**
+	 * What the kernel charges the socket for one board's frame, in bytes; it grants a socket twice the room asked for.
+	 */
+	constexpr int CHARGED = 1024;
 
 	constexpr const char* ENGINE[ENGINES] = { "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "mvac" };
 
@@ -54,7 +66,13 @@ namespace
 
 		fd = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK, 0);
 		if (fd < 0)
+		{
+			perror("socket");
 			return false;
+		}
+
+		const int held = BOARDS * WAITING * CHARGED / 2;
+		setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &held, sizeof(held));
 
 		sockaddr_in local = {};
 		local.sin_family = AF_INET;
@@ -62,11 +80,17 @@ namespace
 		local.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
 		if (bind(fd, reinterpret_cast<const sockaddr*>(&local), sizeof(local)) != 0)
 		{
+			fprintf(stderr, "bind port %u: %s\n", Control::Linux::SimLink::PORT, strerror(errno));
 			close(fd);
 			fd = -1;
 		}
 		return fd >= 0;
 	}
+}
+
+bool falcon::SimBoard::Init()
+{
+	return Open();
 }
 
 bool falcon::SimBoard::Read(Inputs& in)

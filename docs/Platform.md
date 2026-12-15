@@ -41,16 +41,16 @@ The three types are aliases in `Control::Platform` to the platform's own classes
 
 Each networked block owns one socket object and opens it in `Init` with the service's address and port. A share or telemetry block is generated once, the commands block is the runtime's, and each is run by several nodes, so it holds one socket for each node that runs it.
 
-- **`UdpRx`**: `Init(endpoint, size)` binds to the port, joins the group if the address is multicast, and sizes the socket's buffer for `size` bytes. Generated code asks for two frames. `Read` never blocks and returns 0 when nothing waits.
+- **`UdpRx`**: `Init(endpoint, frames, size)` binds to the port, joins the group if the address is multicast, and sizes the socket to hold `frames` frames of up to `size` bytes; a frame that arrives past them is dropped. Generated code asks for the frames that can wait between two reads. On Linux the kernel holds a socket to `net.core.rmem_max`, and `Init` says so on stderr when that is less than the frames take. `Read` never blocks and returns 0 when nothing waits.
 - **`UdpTx`**: `Init(endpoint)`, then `Write(frame, length)`.
 
-Multicast goes out on the loopback interface unless `CONTROL_MULTICAST_IF` names another, with a TTL of 0 unless `CONTROL_MULTICAST_TTL` gives one. So a whole vehicle runs on one host with no setup.
+Multicast goes out on the loopback interface unless `CONTROL_MULTICAST_IF` names another by its IPv4 address, with a TTL of 0 unless `CONTROL_MULTICAST_TTL` gives one. So a whole vehicle runs on one host with no setup. A node, and each tool, stops with a message when `CONTROL_MULTICAST_IF` is not an interface's address.
 
 ### Shared memory
 
 `TripleBuffer<T>` holds three slots. The writer fills `Back()` and calls `Publish()`; the reader calls `Take()`, which reports whether something new arrived, and reads `Front()`. Neither ever waits for the other.
 
-A service marked `shared: true` gets one triple buffer, held in the header of the share it carries, and each end calls its `Init` with the service's name. On Linux `Init` maps a shared memory object of that name, `/dev/shm/control.<namespace>.<service>`, which holds the three slots and which slot each side has. Two programs that map it share one buffer, so a flight computer and its guidance run as two processes on two cores. The first to map it sets it up, under a file lock. The object outlives the programs; a receiver drops whatever an earlier run left in it.
+A service marked `shared: true` gets one triple buffer, held in the header of the share it carries, and each end calls its `Init` with the service's name. On Linux `Init` maps a shared memory object of that name, `/dev/shm/control.<namespace>.<service>`, which holds the three slots and which slot each side has. Two programs that map it share one buffer, so a flight computer and its guidance run as two processes on two cores. The first to map it sets it up, under a file lock. The object outlives the programs; a receiver drops whatever an earlier run left in it, and `Init` sets the object up again when it was left by a buffer of another size or with one slot held by two sides, as two writers at once leave it.
 
 ### Boards
 

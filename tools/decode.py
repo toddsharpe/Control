@@ -171,20 +171,20 @@ def collect(group, port, wanted, only_node=None):
         # OS makes, so on a host with more than one adapter they can differ and every frame is missed.
         # Control's nodes join on the loopback unless told otherwise, so by default this does too.
         named = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
-        interface = struct.pack("=l", socket.INADDR_ANY)
-        if named:
-            try:
-                interface = socket.inet_aton(named)
-            except OSError:
-                # Reported and fallen back on, exactly as Linux.cpp does, so the two ends stay in step.
-                named = ""
-                print("CONTROL_MULTICAST_IF is not an IPv4 address; letting the OS choose", file=sys.stderr)
+        try:
+            interface = socket.inet_pton(socket.AF_INET, named)
+        except OSError:
+            # Refused, exactly as the nodes refuse it, so the two ends stay in step.
+            sys.exit("CONTROL_MULTICAST_IF: '%s' is not an interface's IPv4 address" % named)
 
-        sock.setsockopt(
-            socket.IPPROTO_IP,
-            socket.IP_ADD_MEMBERSHIP,
-            socket.inet_aton(group) + interface,
-        )
+        try:
+            sock.setsockopt(
+                socket.IPPROTO_IP,
+                socket.IP_ADD_MEMBERSHIP,
+                socket.inet_aton(group) + interface,
+            )
+        except OSError as error:
+            sys.exit("cannot join %s on %s: %s" % (group, named, error.strerror or error))
     sock.settimeout(15.0)
 
     # Flushed, because this line is a readiness handshake: it is printed AFTER the join, so a script

@@ -38,6 +38,8 @@ namespace falcon::SimBoard
 		PadBoard::Inputs pad;
 	};
 
+	bool Init();
+
 	bool Read(Inputs& in);
 
 	bool Write(const Outputs& out);

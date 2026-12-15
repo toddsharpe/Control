@@ -20,15 +20,26 @@ COMPILE = $(CXX) -I. -I../inc -I../src -I$(GEN) -MMD -MP -O2 -g -Wall -Wextra -s
 
 MAKEFLAGS += --no-builtin-rules
 .PRECIOUS: $(OBJ)/main/%.o
-.PHONY: all nodes clean
+.PHONY: all nodes clean FORCE
 
-# Generation: the model again whenever one of its files or ctrlgen's sources change; ctrlgen leaves an unchanged file's timestamp alone, so only what includes a changed header recompiles. Make then runs itself again to read what was generated, so nothing compiles before generation is done.
+# Writes a list to the file being made when the file does not hold it already, so what depends on the file is made again only when the list changes: a file deleted is in no list of what is newer.
+define record
+$(shell mkdir -p $(@D))$(file >$@.new,$(1))
+@if cmp -s $@.new $@; then rm $@.new; else mv $@.new $@; fi
+endef
+
+# Generation: the model again whenever one of its files or ctrlgen's sources change, or one is added or deleted; ctrlgen leaves an unchanged file's timestamp alone, so only what includes a changed header recompiles. Make then runs itself again to read what was generated, so nothing compiles before generation is done.
+MODEL := $(shell find . ../tools/ctrlgen -name '*.yaml' -o -name '*.cs' -o -name '*.csproj')
+
 all: $(GEN)/$(NAMESPACE).stamp
 	@$(MAKE) --no-print-directory nodes
 
-$(GEN)/$(NAMESPACE).stamp: $(shell find . ../tools/ctrlgen -name '*.yaml' -o -name '*.cs' -o -name '*.csproj')
-	../tools/scripts/ctrlgen.sh $(abspath $(MANIFEST)) -o build/gen -n $(NAMESPACE)
+$(GEN)/$(NAMESPACE).stamp: $(MODEL) $(OBJ)/model.list
+	../tools/scripts/ctrlgen.sh "$(CURDIR)/$(MANIFEST)" -o build/gen -n $(NAMESPACE)
 	@touch $@
+
+$(OBJ)/model.list: FORCE
+	$(call record,$(MODEL))
 
 clean:
 	rm -rf $(GEN)/$(NAMESPACE) $(GEN)/$(NAMESPACE).stamp $(OBJ) $(EXE) ../compile_commands.json
@@ -40,16 +51,30 @@ GENERATED := $(shell find $(GEN)/$(NAMESPACE) -name '*.cpp' 2>/dev/null)
 NODES := $(patsubst $(GEN)/$(NAMESPACE)/%/Program.h,%,$(wildcard $(GEN)/$(NAMESPACE)/*/Program.h))
 OBJECTS := $(SOURCES:%.cpp=$(OBJ)/%.o) $(SHARED:$(PLATFORM)/%.cpp=$(OBJ)/platform/%.o) $(GENERATED:$(GEN)/%.cpp=$(OBJ)/gen/%.o)
 
+# The exe folder holds the vehicle's nodes and nothing else, since what flies the vehicle runs every program in it: a node renamed or dropped from the manifest loses its program.
 nodes: $(NODES:%=$(EXE)/%) ../compile_commands.json
+	@[ -z "$(NODES)" ] || for f in $(EXE)/* $(OBJ)/main/*; do case " $(NODES:%=$(EXE)/%) $(NODES:%=$(OBJ)/main/%.o) $(NODES:%=$(OBJ)/main/%.d) " in *" $$f "*) ;; *) [ ! -f "$$f" ] || rm -f "$$f" ;; esac; done
 
 # Each node's exe links one library of every source, from which the linker takes what the node runs, and its own main, compiled with the node's folder on the include path so Program.h is its own.
 $(EXE)/%: $(OBJ)/main/%.o $(OBJ)/$(NAMESPACE).a
 	@mkdir -p $(@D)
 	$(CXX) $^ -o $@
 
-$(OBJ)/$(NAMESPACE).a: $(OBJECTS)
+# The library is made again when a source is added or deleted, so it never holds what a deleted source left.
+$(OBJ)/$(NAMESPACE).a: $(OBJECTS) $(OBJ)/objects.list
 	@rm -f $@
-	$(AR) rcs $@ $^
+	$(AR) rcs $@ $(OBJECTS)
+
+$(OBJ)/objects.list: FORCE
+	$(call record,$(OBJECTS))
+
+# Everything compiles again when the compiler or its flags change.
+$(OBJECTS) $(NODES:%=$(OBJ)/main/%.o): $(OBJ)/compile.flags
+
+$(OBJ)/compile.flags: FORCE
+	$(call record,$(COMPILE))
+
+FORCE:
 
 $(OBJ)/main/%.o: $(PLATFORM)/Main.cpp
 	@mkdir -p $(@D)

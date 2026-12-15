@@ -43,7 +43,7 @@ namespace ctrlgen.Phases
 					budget.Append(CultureInfo.InvariantCulture, $"\t{node}.{frame.Name}: {frame.Size} bytes every {frame.Period} ns, {Bits(frame):0} bit/s\n");
 			}
 			if (budget.Length > 0)
-				files[$"{ns}/budget.txt"] = budget.ToString();
+				files[$"{ns}/budget.txt"] = $"{Emit.Banner}\n{budget}";
 			return files;
 		}
 
@@ -223,7 +223,7 @@ namespace ctrlgen.Phases
 
 		private static string Diagram(E.Machine machine)
 		{
-			StringBuilder text = new();
+			StringBuilder text = new($"{Emit.Banner}\n");
 			text.Append($"digraph {machine.Name}\n{{\n");
 			foreach (E.State state in machine.States)
 			{

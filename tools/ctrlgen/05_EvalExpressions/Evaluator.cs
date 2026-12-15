@@ -26,6 +26,8 @@ namespace ctrlgen.EvalExpressions
 
 		public void Settle()
 		{
+			if (symbols.Constants.TryGetValue(Period, out GatherTypes.Constant taken))
+				errors.Add(taken.Name.At, $"constant '{Period}' takes the name a node's own period goes by; name it apart");
 			foreach (string name in symbols.Constants.Keys.ToList())
 				Lookup(name, out _);
 		}
@@ -239,7 +241,7 @@ namespace ctrlgen.EvalExpressions
 			string plain = text.Replace("_", "");
 			if (plain.StartsWith("0x") || plain.StartsWith("0X"))
 			{
-				if (BigInteger.TryParse("0" + plain[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out BigInteger hex))
+				if (plain.Length > 2 && BigInteger.TryParse("0" + plain[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out BigInteger hex))
 					return hex;
 				error = $"'{text}' is not a number";
 				return null;

@@ -33,7 +33,9 @@ public static class Program
 
 		RootCommand root = new("Generates a vehicle's code from its model, or one file's.") { file, output, ns, mtu, service };
 		root.SetAction(result => Generate(result.GetValue(file), result.GetValue(output), result.GetValue(ns), result.GetValue(mtu), result.GetValue(service)));
-		return root.Parse(args).Invoke();
+		ParseResult parsed = root.Parse(args);
+		int code = parsed.Invoke();
+		return parsed.Errors.Count > 0 ? 2 : code;
 	}
 
 	private static int Generate(string file, string output, string ns, int mtu, string service)
@@ -41,6 +43,16 @@ public static class Program
 		if (!Spelling.Identifier(ns))
 		{
 			Console.Error.WriteLine($"ctrlgen: namespace '{ns}' is not a name: a letter, then letters, digits and underscores");
+			return 2;
+		}
+		if (Spelling.Reserved(ns))
+		{
+			Console.Error.WriteLine($"ctrlgen: namespace '{ns}': {Spelling.Taken(ns)}");
+			return 2;
+		}
+		if (mtu < Frame.HeaderSize || mtu > Frame.DefaultMtu)
+		{
+			Console.Error.WriteLine($"ctrlgen: --mtu {mtu} is not between {Frame.HeaderSize}, a frame's header, and {Frame.DefaultMtu}, the most a receiver holds");
 			return 2;
 		}
 

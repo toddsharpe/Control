@@ -23,7 +23,12 @@ namespace ctrlgen.Phases
 
 			List<Item> Switch(List<Item> cases, bool all) => [new Braces("switch (out.current_state)", all ? cases : [.. cases, L("default:"), new Indent([L("break;")])])];
 
-			List<Item> run = [];
+			List<Item> run =
+			[
+				L("if (out.tick == 0u)"),
+				new Indent([L($"out.state_entry_time = in.{BuildModel.CycleTime};")]),
+				Gap
+			];
 			List<Item> raise = [];
 			foreach (E.State state in machine.States)
 			{
@@ -139,7 +144,8 @@ namespace ctrlgen.Phases
 				run.AddRange(Switch(apply, false));
 				run.Add(Gap);
 			}
-			run.Add(L("out.tick++;"));
+			run.Add(L("if (out.tick < UINT32_MAX)"));
+			run.Add(new Indent([L("out.tick++;")]));
 
 			List<Item> text =
 			[

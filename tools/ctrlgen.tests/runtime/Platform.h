@@ -11,7 +11,7 @@ namespace Control::Platform
 	class UdpRx
 	{
 	public:
-		bool Init(const Net::endpoint_t& endpoint, size_t size);
+		bool Init(const Net::endpoint_t& endpoint, size_t frames, size_t size);
 		size_t Read(uint8_t* buffer, size_t length);
 
 		std::deque<std::vector<uint8_t>> queue;

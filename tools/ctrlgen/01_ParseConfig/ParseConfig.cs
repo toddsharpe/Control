@@ -16,6 +16,10 @@ namespace ctrlgen.Phases
 			{
 				return read(new Reader(Yaml.Load(File.ReadAllText(path), display), display, errors));
 			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				errors.Add(new Source(display, 1), $"this file cannot be read: {e.Message}");
+			}
 			catch (YamlError e)
 			{
 				errors.Add(e.At, e.Message);
@@ -67,7 +71,7 @@ namespace ctrlgen.Phases
 			{
 				YamlMap p = Root("a constants file", "constants");
 				Demand(p, "constants", "a constants file");
-				List<Constant> constants = Named(p.Get("constants"), p.Where("constants"), "constants are a mapping of each name to its value", (name, value) => new Constant(name, Scalar(value, $"constant '{name.Value}'")));
+				List<Constant> constants = Named(p.Get("constants"), p.Where("constants"), "constants are a mapping of each name to its value", (name, value) => new Constant(Name(name, "a constant"), Scalar(value, $"constant '{name.Value}'")));
 				return new ConstantsFile(constants, Imports(), root.At);
 			}
 
@@ -75,7 +79,7 @@ namespace ctrlgen.Phases
 			{
 				YamlMap p = Root("a types file", "types");
 				Demand(p, "types", "a types file");
-				List<Typedef> types = Named(p.Get("types"), p.Where("types"), "types are a mapping of each name to the type it stands for", (name, value) => new Typedef(name, Scalar(value, "a type")));
+				List<Typedef> types = Named(p.Get("types"), p.Where("types"), "types are a mapping of each name to the type it stands for", (name, value) => new Typedef(Name(name, "a typedef"), Scalar(value, "a type")));
 				return new TypesFile(types, Imports(), root.At);
 			}
 
@@ -131,7 +135,7 @@ namespace ctrlgen.Phases
 				List<Trigger> triggers = List(p, "triggers", "its triggers", Trigger);
 				List<State> states = List(p, "states", "its states", State);
 				List<Phase> phases = !p.Has("phases") ? [] : Named(p.Get("phases"), p.Where("phases"), "its phases are a mapping of each phase to the blocks it enables",
-					(phase, blocks) => new Phase(phase, Items(blocks, phase.At, $"phase {phase.Value}'s blocks").Select(i => Scalar(i, "a block's name")).ToList()));
+					(phase, blocks) => new Phase(Name(phase, "a phase"), Items(blocks, phase.At, $"phase {phase.Value}'s blocks").Select(i => Scalar(i, "a block's name")).ToList()));
 				return new Machine(name, trace, outputs, triggers, states, phases, Imports(), root.At);
 			}
 
@@ -146,6 +150,8 @@ namespace ctrlgen.Phases
 			{
 				YamlMap p = Props(item, "an alarm", "name", "when_all", "when_1");
 				Text name = Need(p, "name", "an alarm", "the alarm's name");
+				if (Spelling.Reserved(name.Value))
+					Name(name, "an alarm");
 				if (p.Has("when_all") && p.Has("when_1"))
 					Fail(p.Where("when_1"), $"alarm {name.Value} has when_all and when_1 both; an alarm takes one of them");
 				List<AlarmCondition> Conditions(string key) => !p.Has(key) ? null : List(p, key, $"alarm {name.Value}'s conditions", AlarmCondition);
@@ -173,7 +179,7 @@ namespace ctrlgen.Phases
 			{
 				YamlMap p = Root("a block", "name", "types", "params", "inputs", "outputs", "state");
 				Text name = Named(p, "a block", "block");
-				List<Text> types = List(p, "types", "its types", i => Scalar(i, "a type's name, as T"));
+				List<Text> types = List(p, "types", "its types", i => Name(Scalar(i, "a type's name, as T"), "a block's type"));
 				List<Param> parameters = List(p, "params", "its params", Param);
 				List<Input> inputs = List(p, "inputs", "its inputs", Input);
 				return new BlockDefinition(name, types, parameters, inputs, Fields(p, "outputs", "its outputs", "an output"), Fields(p, "state", "its state", "a state"), Imports(), root.At);
@@ -184,6 +190,8 @@ namespace ctrlgen.Phases
 				YamlMap p = Props(item, "a manifest's node", "node", "name", "overrides", "dispatch");
 				Text node = Need(p, "node", "a manifest's node", "the node the physical node is");
 				Text name = Need(p, "name", "a manifest's node", "the physical node's name");
+				if (Spelling.Reserved(name.Value))
+					Name(name, "a physical node");
 				List<Override> overrides = !p.Has("overrides") ? [] : Named(p.Get("overrides"), p.Where("overrides"), "overrides are a mapping of blocks, each to its binds",
 					(instance, binds) => new Override(instance, Binds(binds, instance.At, $"the overrides of {instance.Value} are a mapping of its locals, each to a field or a value")));
 				return new Entry(node, name, overrides, Dispatch(p, "a manifest's node"), p.At);
@@ -237,6 +245,8 @@ namespace ctrlgen.Phases
 					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, commands: <Commands>, alarms: <Alarms>, telemetry: <Telemetry>, share_tx: { node, share } or share_rx: { node, share }");
 				Text definition = Need(block, "block", "a dispatch's block", "the block's name");
 				Text name = Opt(block, "name", "its name");
+				if (name != null)
+					Name(name, "a block");
 				List<TypeArg> types = !block.Has("types") ? [] : Named(block.Get("types"), block.Where("types"), $"the types {(name ?? definition).Value} is given are a mapping of each of its definition's types to a type, as T: f32",
 					(type, given) => new TypeArg(type, Scalar(given, "a type")));
 				List<Bind> binds = block.Has("bind") ? Binds(block.Get("bind"), block.Where("bind"), $"what {(name ?? definition).Value} binds is a mapping of its locals, each to a field or a value") : [];
@@ -248,16 +258,16 @@ namespace ctrlgen.Phases
 			private Enumeration NodeEnum(object item)
 			{
 				YamlMap p = Props(item, "a node's enum", "name", "members");
-				Text name = Need(p, "name", "a node's enum", "the enum's name");
+				Text name = Name(Need(p, "name", "a node's enum", "the enum's name"), "an enum");
 				return new Enumeration(name, Members(p, name), [], p.At);
 			}
 
-			private List<Text> Members(YamlMap p, Text name) => List(p, "members", $"enum {name.Value}'s members", i => Scalar(i, "an enum member"));
+			private List<Text> Members(YamlMap p, Text name) => List(p, "members", $"enum {name.Value}'s members", i => Name(Scalar(i, "an enum member"), "an enum's member", member: true));
 
 			private Service Service(object item)
 			{
 				YamlMap p = Props(item, "a service", "name", "address", "port", "max", "shared", "limit");
-				Text name = Need(p, "name", "a service", "a service's name");
+				Text name = Name(Need(p, "name", "a service", "a service's name"), "a service");
 				return new Service(name, Opt(p, "address", "an IPv4 address such as 239.255.47.1"), Opt(p, "port", "a port"), Opt(p, "max", "the most bytes a frame on it may have"),
 					Opt(p, "shared", "shared, true or false"), Opt(p, "limit", $"service {name.Value}'s limit"), p.At);
 			}
@@ -273,6 +283,7 @@ namespace ctrlgen.Phases
 				Text name = Need(p, "name", "a device", "the device's name");
 				if (name.Value.Contains('*'))
 					Fail(name.At, $"'{name.Value}': a telemetry or share names each field it carries, so write the fields out");
+				Name(name, "a device", true);
 				if (!p.Has("type"))
 					Fail(p.At, $"device '{name.Value}' has no type; a telemetry or share gives each device its type and name, so the file stands alone");
 				return new Device(name, Need(p, "type", "a device", "a type"), p.At);
@@ -285,7 +296,7 @@ namespace ctrlgen.Phases
 			private List<Field> Fields(YamlMap p, string key, string list, string what) => List(p, key, list, item =>
 			{
 				YamlMap f = Props(item, what, "name", "type", "default");
-				Text name = Need(f, "name", what, $"{what}'s name");
+				Text name = Name(Need(f, "name", what, $"{what}'s name"), what, true);
 				if (f.Has("default"))
 					Fail(f.Where("default"), $"'{name.Value}' takes no default: a field starts at zero, and what writes it sets anything else");
 				return new Field(name, Need(f, "type", what, "a type"), f.At);
@@ -294,7 +305,7 @@ namespace ctrlgen.Phases
 			private Param Param(object item)
 			{
 				YamlMap p = Props(item, "a param", "name", "type", "default");
-				Text name = Need(p, "name", "a param", "the param's name");
+				Text name = Name(Need(p, "name", "a param", "the param's name"), "a param", member: true);
 				Text type = Need(p, "type", "a param", "a type");
 				return new Param(name, type, p.Has("default") ? ValueOf(p.Get("default"), p.Where("default"), "a value") : null, p.At);
 			}
@@ -302,7 +313,7 @@ namespace ctrlgen.Phases
 			private Input Input(object item)
 			{
 				YamlMap p = Props(item, "an input", "name", "type", "prev", "default");
-				Text name = Need(p, "name", "an input", "the input's name");
+				Text name = Name(Need(p, "name", "an input", "the input's name"), "an input", true);
 				if (p.Has("default"))
 					Fail(p.Where("default"), $"'{name.Value}' is read from the field another writer owns, so an input takes no default");
 				return new Input(name, Need(p, "type", "an input", "a type"), Opt(p, "prev", "prev, true or false"), p.At);
@@ -312,7 +323,7 @@ namespace ctrlgen.Phases
 			{
 				YamlMap p = Props(item, "a trigger", "name", "command", "when_all", "when_1", "when");
 				Text name = Need(p, "name", "a trigger", "the trigger's name");
-				Text command = Need(p, "command", "a trigger", "the command it raises");
+				Text command = Name(Need(p, "command", "a trigger", "the command it raises"), "a command", member: true);
 				if (p.Has("when"))
 					Fail(p.Where("when"), $"trigger {name.Value}'s conditions are when_all, every one holding, or when_1, any one holding; 'when' is neither");
 				if (p.Has("when_all") && p.Has("when_1"))
@@ -328,10 +339,10 @@ namespace ctrlgen.Phases
 			private State State(object item)
 			{
 				YamlMap p = Props(item, "a state", "name", "phase", "transitions", "sequence");
-				Text name = Need(p, "name", "a state", "the state's name");
+				Text name = Name(Need(p, "name", "a state", "the state's name"), "a state", member: true);
 				Text phase = Opt(p, "phase", "the state's phase");
 				List<Transition> transitions = !p.Has("transitions") ? [] : Named(p.Get("transitions"), p.Where("transitions"), $"state {name.Value}'s transitions are a mapping of each command to the state it moves to",
-					(command, target) => new Transition(command, Scalar(target, "the state it moves to")));
+					(command, target) => new Transition(Name(command, "a command", member: true), Scalar(target, "the state it moves to")));
 				return new State(name, phase, transitions, List(p, "sequence", $"state {name.Value}'s sequence", SequenceEntry), p.At);
 			}
 
@@ -342,7 +353,10 @@ namespace ctrlgen.Phases
 				if (!p.Has("set") && !p.Has("timeout"))
 					Fail(p.At, "a sequence's entry sets outputs at its time, or ends the state with a timeout");
 				List<Set> sets = !p.Has("set") ? [] : Named(p.Get("set"), p.Where("set"), "the outputs it sets are a mapping of each output to its value", (output, value) => new Set(output, ValueOf(value, output.At, "a value")));
-				return new SequenceEntry(time, sets, Opt(p, "timeout", "the command the timeout raises"), p.At);
+				Text timeout = Opt(p, "timeout", "the command the timeout raises");
+				if (timeout != null)
+					Name(timeout, "a command", member: true);
+				return new SequenceEntry(time, sets, timeout, p.At);
 			}
 
 			private List<Text> Imports() => List(root, "imports", "its imports", item =>
@@ -396,7 +410,16 @@ namespace ctrlgen.Phases
 				string stem = whole ? fileName[..^".yaml".Length] : fileName[..^suffix.Length];
 				if (name.Value != stem)
 					errors.Add(name.At, $"'{name.Value}' is not its file's name; {fileName} defines {stem}, since a file is found by the name it defines");
-				return name with { Value = stem };
+				return Name(name with { Value = stem }, what);
+			}
+
+			private Text Name(Text name, string what, bool dotted = false, bool member = false)
+			{
+				string[] parts = dotted ? name.Value.Split('.') : [name.Value];
+				string fault = parts.Select((i, at) => Spelling.Fault(i, dotted || member) ?? (at < parts.Length - 1 ? Spelling.Group(i) : null)).FirstOrDefault(i => i != null);
+				if (fault != null)
+					errors.Add(name.At, $"'{name.Value}' cannot name {what}: {fault}{(dotted && name.Value.Contains('.') ? ", and a field's name is such names joined by dots" : "")}");
+				return name;
 			}
 
 			private Text Scalar(object node, string expected)

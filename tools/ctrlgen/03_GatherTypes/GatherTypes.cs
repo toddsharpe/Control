@@ -90,16 +90,34 @@ namespace ctrlgen.Phases
 						errors.Add(e.Name.At, $"{owner}'s enum '{e.Name.Value}' takes the name of one of the model's own, which it would hide");
 					Add(owner, e.Name.Value, e.Members.Select(i => i.Value).ToList(), file.Path, e.At);
 				}
+				HashSet<string> machines = [];
 				foreach (P.Block block in dispatch)
 				{
 					if (block is not P.MachineBlock listed || files.Find(file.Path, "sm", listed.Machine.Value)?.Model is not P.Machine machine)
 						continue;
 					string name = machine.Name.Value;
-					if (enums.Any(i => i.Owner == owner && i.Name == $"{name}_State"))
+					if (!machines.Add(name))
 					{
 						errors.Add(listed.At, $"{owner} lists machine '{name}' twice");
 						continue;
 					}
+					P.Enumeration taken = own.FirstOrDefault(i => i.Name.Value == $"{name}_State" || i.Name.Value == $"{name}_Command" || (machine.Phases.Count > 0 && i.Name.Value == $"{name}_Phase"));
+					if (taken != null)
+					{
+						errors.Add(taken.Name.At, $"{owner}'s enum '{taken.Name.Value}' takes the name of an enum that machine {name} makes for itself; name one of them apart");
+						continue;
+					}
+					if (machine.States.Count == 0)
+					{
+						errors.Add(machine.At, $"machine {name} has no states; a machine is always in one, so give it one at least");
+						continue;
+					}
+					foreach (IGrouping<string, P.State> same in machine.States.GroupBy(i => i.Name.Value).Where(i => i.Count() > 1))
+						errors.Add(same.ElementAt(1).Name.At, $"machine {name} names state '{same.Key}' twice");
+					foreach (P.Text command in machine.Triggers.Select(i => i.Command).Concat(machine.States.SelectMany(i => i.Transitions).Select(i => i.Command)).Where(i => i.Value == "NoCmd"))
+						errors.Add(command.At, $"machine {name} has a command named 'NoCmd', which is the name of no command at all; name it apart");
+					foreach (P.Text phase in machine.Phases.Select(i => i.Name).Concat(machine.States.Select(i => i.Phase).Where(i => i != null)).Where(i => i.Value == "None"))
+						errors.Add(phase.At, $"machine {name} has a phase named 'None', which is the name of no phase at all; name it apart");
 					List<string> commands = ["NoCmd"];
 					foreach (string command in machine.Triggers.Select(i => i.Command.Value).Concat(machine.States.SelectMany(i => i.Transitions).Select(i => i.Command.Value)))
 					{

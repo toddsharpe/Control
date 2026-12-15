@@ -17,18 +17,26 @@ namespace ctrlgen.Phases
 
 			foreach ((string node, C.SendBlock send) in sends.Where(i => i.Block.Peer != null))
 			{
-				if (!receives.Any(i => i.Node == send.Peer && i.Block.Peer == node && i.Block.Message == send.Message))
+				if (receives.Any(i => i.Node == send.Peer && i.Block.Peer == node && i.Block.Message == send.Message))
+					continue;
+				C.ReceiveBlock named = receives.Where(i => i.Node == send.Peer && i.Block.Peer == node && i.Block.Message.Name == send.Message.Name).Select(i => i.Block).FirstOrDefault();
+				if (named != null)
+					errors.Add(send.At, $"{node} sends the {send.Message.Name} of {send.Message.File} and {send.Peer} takes the one of {named.Message.File}; two files make two shares, so keep one where both nodes find it");
+				else
 					errors.Add(send.At, $"{node} sends {send.Message.Name} to {send.Peer}, which does not take it; add share_rx: {{ node: {node}, share: {send.Message.Name} }} to {send.Peer}'s shares");
 			}
 			foreach ((string node, C.ReceiveBlock receive) in receives)
 			{
-				if (!sends.Any(i => i.Node == receive.Peer && i.Block.Peer == node && i.Block.Message == receive.Message))
+				if (!sends.Any(i => i.Node == receive.Peer && i.Block.Peer == node && i.Block.Message.Name == receive.Message.Name))
 					errors.Add(receive.At, $"{node} takes {receive.Message.Name} from {receive.Peer}, which does not send it; add share_tx: {{ node: {node}, share: {receive.Message.Name} }} to {receive.Peer}'s shares");
 			}
 
 			List<(string Node, C.SendBlock Block, C.Definition Frame)> frames = sends.SelectMany(i => i.Block.Message.Frames.Select(j => (i.Node, i.Block, j))).ToList();
 			foreach (IGrouping<string, (string Node, C.SendBlock Block, C.Definition Frame)> same in frames.GroupBy(i => $"{i.Node}:{Convert.ToHexString(i.Frame.Hash)}").Where(i => i.Select(j => j.Frame.Name).Distinct().Count() > 1))
-				errors.Add(same.Last().Block.At, $"{same.First().Node}'s {same.First().Frame.Name} and {same.Last().Frame.Name} carry the same devices, so no node can tell their frames apart");
+			{
+				List<string> names = same.Select(i => i.Frame.Name).Distinct().ToList();
+				errors.Add(same.First(i => i.Frame.Name == names[1]).Block.At, $"{same.First().Node}'s {names[0]} and {names[1]} carry the same devices, so no node can tell their frames apart");
+			}
 
 			foreach (E.Service service in vehicle.Services.Where(i => i.Shared))
 			{

@@ -129,7 +129,7 @@ namespace demo::Share
 			static bool Init(const Inputs&, const Outputs&)
 			{
 				static constexpr Net::endpoint_t ENDPOINT = param.Service;
-				RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES * ::demo::Message::pyro_to_fc::SIZE), false);
+				RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, ::demo::Message::pyro_to_fc::SIZE), false);
 				return true;
 			}
 

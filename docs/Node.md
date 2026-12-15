@@ -58,7 +58,7 @@ A task is a second dispatch that belongs to a node, with its own period and its 
 - It is listed in the node's `tasks:` and its file sits in `nodes/<node>/task/`.
 - It exchanges fields with its node only through shares, over shared memory.
 - It takes no commands and sends no telemetry.
-- It has no `Cycle` block. On Linux the platform's `main` runs each task once after its node's cycle, and the task takes `CycleTime` from its node through a share.
+- It has no `Cycle` block. On Linux the platform's `main` runs each task once after its node's cycle, whatever the task's own `period`, and the task takes `CycleTime` from its node through a share.
 
 The rocket in `src_demo` has one task, `fc_ctrl`, its flight computer's 1 kHz control loop. The Falcon 9 has none: each stage's guidance is a node of its own, a second program on the flight computer.
 
@@ -177,7 +177,7 @@ bool falcon::m1::Node::Init()
 {
 	RET_IF_NOT((::falcon::Block::Cycle::Init<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out)), false);
 	// ...
-	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 2 }>(views.Commands_in, views.Commands_out)), false);
+	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out)), false);
 	// ...
 	return true;
 }
@@ -186,7 +186,7 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	// ...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 2 }>(views.Commands_in, views.Commands_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
 	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ { 's', '1', '_', 'f', 'c', 0, 0 }, ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	// ...

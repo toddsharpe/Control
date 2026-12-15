@@ -30,7 +30,7 @@ A state has a `name`, an optional `phase`, `transitions` that map a command to t
 - `set`: give outputs values;
 - `timeout`: raise a command.
 
-`time` is nanoseconds since the state was entered, a whole number of the node's cycles. `time: "*"` means every cycle in the state; the star must be quoted, and a timeout cannot use it.
+`time` is nanoseconds since the state was entered, a whole number of the node's cycles and fewer than 4294967295 of them. `time: "*"` means every cycle in the state; the star must be quoted, and a timeout cannot use it.
 
 ### Its fields
 
@@ -40,8 +40,8 @@ All sit under the machine's name, as `engine.current_state`.
 |---|---|
 | `current_state`, `previous_state` | where it is and where it was |
 | `pending` | the command buffer; `NoCmd` when empty |
-| `tick` | cycles since the state was entered |
-| `state_entry_time` | the cycle time it was entered at |
+| `tick` | cycles since the state was entered; it stops at 4294967295 |
+| `state_entry_time` | the cycle time it was entered at, for the first state the time of the first cycle |
 | each output | as declared |
 | `current_phase`, `enabled.<Name>` | only when the machine has phases |
 
@@ -51,7 +51,7 @@ All sit under the machine's name, as `engine.current_state`.
 2. **Transition.** If the current state has a transition for the buffered command, move to the next state, set `tick` to zero and note the entry time. Then empty the buffer.
 3. **Phases.** Set `current_phase` and every `enabled` flag from the current state's phase.
 4. **Sequence.** Run the current state's entries for this tick. After a transition that is the `time: 0` entries; otherwise it is whichever entries fall on this tick. A timeout puts its command in the buffer, where it waits for the next cycle.
-5. **Tick.** Add one to `tick`.
+5. **Tick.** Add one to `tick`, unless it has reached the most a `u32` holds.
 
 Two consequences:
 
@@ -62,7 +62,7 @@ Two consequences:
 
 `phases:` maps each phase to a list of names. For each name the machine has a bool field, `<machine>.enabled.<Name>`, true while the current state's phase lists that name.
 
-- A name that is a hand-written block of the same node is gated: the node runs it only while its flag is true.
+- A name that is a hand-written block of the same node is gated: the node runs it only while its flag is true. A block that two machines name runs only while both flags are true.
 - Any other name is just a flag for something to read. The build fails if nothing does.
 
 ### Checks
@@ -150,6 +150,9 @@ Its `Run`, `build/gen/falcon/m1/engine.cpp`, shortened to one state per step. At
 ```cpp
 void falcon::m1::engine::Run(const Inputs& in, const Outputs& out)
 {
+	if (out.tick == 0u)
+		out.state_entry_time = in.CycleTime;
+
 	switch (out.current_state)
 	{
 		case ::falcon::merlin::engine_State::Startup:
@@ -192,7 +195,8 @@ void falcon::m1::engine::Run(const Inputs& in, const Outputs& out)
 		// ...
 	}
 
-	out.tick++;
+	if (out.tick < UINT32_MAX)
+		out.tick++;
 }
 ```
 

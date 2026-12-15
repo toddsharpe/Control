@@ -97,7 +97,7 @@ namespace ctrlgen.Phases
 			{
 				E.Primitive.U8 or E.Primitive.U16 or E.Primitive.U32 => digits + "u",
 				E.Primitive.U64 => digits + "ULL",
-				E.Primitive.I64 => digits + "LL",
+				E.Primitive.I64 => (BigInteger)value == long.MinValue ? "(-9223372036854775807LL - 1)" : digits + "LL",
 				_ => digits
 			};
 		}
