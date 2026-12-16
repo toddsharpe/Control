@@ -1,6 +1,8 @@
 #pragma once
 
+#include "runtime/Error.h"
 #include "runtime/Frame.h"
+#include "runtime/Net.h"
 #include "runtime/Platform.h"
 #include "runtime/Time.h"
 #include <cstddef>
@@ -185,5 +187,59 @@ namespace Control
 		nano_t first = 0;
 		size_t held = 0;
 		uint64_t sent = 0;
+	};
+
+	/**
+	 * Sends a multi-sample telemetry on a socket: takes a sample each sample period while its gates are open, and sends what is held at the telemetry's phase, when a frame is full, and when a gate closes.
+	 *
+	 * @tparam M The telemetry as ctrlgen renders it: its constants, the service it goes on among them as SERVICE, the fields its sender reads as Sent, and Pack, which writes them into a frame's payload, here one sample.
+	 */
+	template <typename M>
+	struct Sampled
+	{
+		using Inputs = typename M::Sent;
+
+		struct Outputs
+		{
+		};
+
+		struct Params
+		{
+			node_id_t Sender;
+		};
+
+		template <Params param>
+		static bool Init(const Inputs&, const Outputs&)
+		{
+			RET_IF_NOT(udp<param>.Init(M::SERVICE), false);
+			return true;
+		}
+
+		template <Params param>
+		static void Run(const Inputs& in, const Outputs&)
+		{
+			if (in.CycleTime % M::SAMPLE_PERIOD != M::PHASE % M::SAMPLE_PERIOD)
+				return;
+
+			static constexpr multi_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SAMPLE_PERIOD, M::WIDTHS };
+			if (!Open<M>(in))
+			{
+				samples<param>.Send(SPEC, udp<param>);
+				return;
+			}
+
+			uint8_t sample[M::SIZE - HEADER_SIZE];
+			M::Pack(sample, in);
+			samples<param>.Take(sample, in.CycleTime, SPEC, udp<param>);
+			if (in.CycleTime % M::PERIOD == M::PHASE)
+				samples<param>.Send(SPEC, udp<param>);
+		}
+
+	private:
+		template <Params param>
+		static inline Platform::UdpTx udp;
+
+		template <Params param>
+		static inline Samples<M::SIZE - HEADER_SIZE, M::SAMPLES> samples;
 	};
 }

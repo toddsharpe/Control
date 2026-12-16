@@ -145,13 +145,12 @@ enum class engine_Command : uint32_t
 };
 ```
 
-Its `Run`, `build/gen/falcon/m1/engine.cpp`, shortened to one state per step. At a 10 ms period, `time: 1_500_000_000` is tick 150:
+Its `Run`, `build/gen/falcon/m1/engine.cpp`, shortened to one state per step. At a 10 ms period, `time: 1_500_000_000` is tick 150. What every machine does the same way is the runtime's, `Control::Machine` in `inc/runtime/Machine.h`, and compiles into the `Run` as if it were written there:
 
 ```cpp
 void falcon::m1::engine::Run(const Inputs& in, const Outputs& out)
 {
-	if (out.tick == 0u)
-		out.state_entry_time = in.CycleTime;
+	Control::Machine::Enter(in, out);
 
 	switch (out.current_state)
 	{
@@ -168,12 +167,7 @@ void falcon::m1::engine::Run(const Inputs& in, const Outputs& out)
 	{
 		case ::falcon::merlin::engine_State::Startup:
 			if (out.pending == ::falcon::merlin::engine_Command::LIT)
-			{
-				out.previous_state = out.current_state;
-				out.current_state = ::falcon::merlin::engine_State::Running;
-				out.tick = 0u;
-				out.state_entry_time = in.CycleTime;
-			}
+				Control::Machine::Move(in, out, ::falcon::merlin::engine_State::Running);
 			// ...
 			break;
 		// ...
@@ -195,8 +189,21 @@ void falcon::m1::engine::Run(const Inputs& in, const Outputs& out)
 		// ...
 	}
 
-	if (out.tick < UINT32_MAX)
-		out.tick++;
+	Control::Machine::Tick(out);
+}
+```
+
+`Enter` notes the entry time on a state's first tick, `Move` is the transition, and `Tick` is the last step:
+
+```cpp
+// inc/runtime/Machine.h
+template <typename Inputs, typename Outputs, typename State>
+[[gnu::always_inline]] static void Move(const Inputs& in, const Outputs& out, const State target)
+{
+	out.previous_state = out.current_state;
+	out.current_state = target;
+	out.tick = 0u;
+	out.state_entry_time = in.CycleTime;
 }
 ```
 

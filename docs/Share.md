@@ -2,7 +2,7 @@
 
 ## Overview
 
-A share carries a set of fields from one node to another, every period. The sender lists a `share_tx` block and the receiver a `share_rx` block. `ctrlgen` works out the frame's layout from the share's file and generates both ends, so the two can never disagree about it.
+A share carries a set of fields from one node to another, every period. The sender lists a `share_tx` block and the receiver a `share_rx` block. `ctrlgen` works out the frame's layout from the share's file and renders it once for both ends, so the two can never disagree about it.
 
 ## Details
 
@@ -70,13 +70,13 @@ A `share_tx` must stand after the blocks that write its fields; placed before on
 
 ### Shared memory
 
-A share's file does not name its service, so it does not say which kind it rides. The services it rides say: a share goes by socket or through shared memory, and one that does both in one vehicle is an error, since its file renders one sender and one receiver. Rendered alone, a share is told a service with `--service`:
+A share's file does not name its service, so it does not say which kind it rides. The services it rides say: a share goes by socket or through shared memory, and one that does both in one vehicle is an error, since its header names the sender and receiver of one kind. Rendered alone, a share is told a service with `--service`:
 
 ```
 tools/scripts/ctrlgen.sh src_falcon/share/boost_fc_to_gnc_share.yaml --service s1_fc_to_s1_gnc -n falcon
 ```
 
-On a `shared: true` service there is no socket. The generator declares one triple buffer for the service, and each end opens it by the service's name in `Init`. On Linux that maps a named shared memory object, so the two ends may be two programs. The sender packs the same frame into the buffer's back slot and publishes it; the receiver takes the newest slot and unpacks it. A receiver's `Init` also takes once, to drop a frame left from an earlier run.
+On a `shared: true` service there is no socket. The runtime holds one triple buffer for the service, and each end opens it by the service's name in `Init`. On Linux that maps a named shared memory object, so the two ends may be two programs. The sender packs the same frame into the buffer's back slot and publishes it; the receiver takes the newest slot and unpacks it. A receiver's `Init` also takes once, to drop a frame left from an earlier run.
 
 ## Implementation
 
@@ -95,7 +95,7 @@ devices:
   - { name: chamber.ok, type: bool }
 ```
 
-The file renders to one header, `build/gen/falcon/share/merlin_to_boost_share.h`, which holds the frame and both ends, and is what `ctrlgen` prints when given the file alone with one of its services. The frame holds what both ends need:
+The file renders to one header, `build/gen/falcon/share/merlin_to_boost_share.h`, which holds the frame and names both ends, and is what `ctrlgen` prints when given the file alone with one of its services. The frame holds what both ends need: its constants, the fields each end reaches, and how they are packed and unpacked, each at its offset from the end of the frame's header:
 
 ```cpp
 struct merlin_to_boost
@@ -108,19 +108,62 @@ struct merlin_to_boost
 	static constexpr size_t SIZE = 74;
 	static constexpr Control::nano_t PERIOD = 10000000;
 	static constexpr Control::nano_t PHASE = 0;
+	static constexpr size_t RX_FRAMES = 2;
+	static constexpr size_t RX_SIZE = 74;
+
+	struct Sent
+	{
+		const int64_t& CycleTime;
+		// ... a reference to each field the sender reads
+	};
+
+	struct Taken
+	{
+		// ... a reference to each field the receiver writes
+		Control::receipt_t Receipt;
+		uint32_t& Rejected;
+	};
+
+	[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
+	{
+		Control::Put(&payload[0], in.engine.current_state);
+		Control::Put(&payload[4], in.chamber.pressure);
+		Control::Put(&payload[8], in.engine.ready);
+		Control::Put(&payload[9], in.chamber.ok);
+	}
+
+	[[gnu::always_inline]] static void Unpack(const uint8_t* const payload, const Taken& out)
+	{
+		Control::Get(&payload[0], out.engine.current_state);
+		Control::Get(&payload[4], out.chamber.pressure);
+		Control::Get(&payload[8], out.engine.ready);
+		Control::Get(&payload[9], out.chamber.ok);
+	}
 };
 ```
 
-The sender, `Tx`, is one block for every node that sends the share. What differs from node to node comes as its params: the sender's id, which the header carries, and the service, which is named for the two physical nodes. Each pair of params has a socket of its own:
+A share with `gates` also holds a `Gate`, which says whether all of them are true. `RX_FRAMES` and `RX_SIZE` are how many frames a receiver reads in a cycle and the longest of them, which ctrlgen counts over every share on the service.
+
+Both ends are the runtime's, in `inc/runtime/Share.h`: written once for every share, and compiled for this one's frame by the last lines of the header:
 
 ```cpp
-struct Tx
+namespace falcon::Share
+{
+	using merlin_to_boost = Control::Share<::falcon::Message::merlin_to_boost>;
+}
+```
+
+The sender, `Tx`, is one block for every node that sends the share, and the block that sends a telemetry, `Control::Telemetry` in `inc/runtime/Telemetry.h`. What differs from node to node comes as its params: the sender's id, which the header carries, and the service, which is named for the two physical nodes. Each pair of params has a socket of its own:
+
+```cpp
+template <typename M>
+struct Telemetry
 {
 	// ...
 	struct Params
 	{
-		Control::node_id_t Sender;
-		Net::endpoint_t Service;
+		node_id_t Sender;
+		Net::endpoint_t Service = M::SERVICE;
 	};
 
 	template <Params param>
@@ -134,49 +177,46 @@ struct Tx
 	template <Params param>
 	static void Run(const Inputs& in, const Outputs&)
 	{
-		if (in.CycleTime % ::falcon::Message::merlin_to_boost::PERIOD != ::falcon::Message::merlin_to_boost::PHASE)
+		if (in.CycleTime % M::PERIOD != M::PHASE)
+			return;
+		if (!Open<M>(in))
 			return;
 
-		static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::Message::merlin_to_boost::HASH, ::falcon::Message::merlin_to_boost::SCHEMA, ::falcon::Message::merlin_to_boost::FRAGMENTS, ::falcon::Message::merlin_to_boost::SIZE };
-		alignas(Control::devices_header_t) uint8_t frame[::falcon::Message::merlin_to_boost::SIZE];
-		Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::Message::merlin_to_boost::PERIOD);
-		Control::Put(&frame[64], in.engine.current_state);
-		Control::Put(&frame[68], in.chamber.pressure);
-		Control::Put(&frame[72], in.engine.ready);
-		Control::Put(&frame[73], in.chamber.ok);
-		udp<param>.Write(frame, sizeof(frame));
+		// ...
+		frame_t<M::SIZE> frame;
+		WriteHeader(frame.bytes, SPEC<param>, in.CycleTime, in.CycleTime / M::PERIOD);
+		M::Pack(&frame.bytes[HEADER_SIZE], in);
+		udp<param>.Write(frame.bytes, sizeof(frame.bytes));
 	}
 
 private:
 	template <Params param>
-	static inline Control::Platform::UdpTx udp;
+	static inline Platform::UdpTx udp;
 };
 ```
 
-The receiver, `Rx`, takes the same two params, the sender it expects and the service it listens on:
+`M` is the frame, so `M::Pack` is the four lines above, placed in this `Run` as if they were written in it. A share's sender is always given its service; the default is a telemetry's, which names its own. The receiver, `Rx`, takes the same two params, the sender it expects and the service it listens on:
 
 ```cpp
 template <Params param>
 static void Run(const Inputs& in, const Outputs& out)
 {
-	static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::Message::merlin_to_boost::HASH, ::falcon::Message::merlin_to_boost::SCHEMA, ::falcon::Message::merlin_to_boost::FRAGMENTS, ::falcon::Message::merlin_to_boost::SIZE };
-	alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
+	static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
+	frame_t<MAX_FRAME> frame;
 	bool taken = false;
-	for (size_t i = 0; i < FRAMES; i++)
+	for (size_t i = 0; i < M::RX_FRAMES; i++)
 	{
-		const size_t length = udp<param>.Read(frame, sizeof(frame));
+		const size_t length = udp<param>.Read(frame.bytes, sizeof(frame.bytes));
 		if (length == 0)
 			break;
-		if (!Control::Matches(frame, length, SPEC))
+		if (!Matches(frame.bytes, length, SPEC))
 		{
 			out.Rejected++;
 			continue;
 		}
-		Control::Get(&frame[64], out.engine.current_state);
-		Control::Get(&frame[68], out.chamber.pressure);
-		Control::Get(&frame[72], out.engine.ready);
-		Control::Get(&frame[73], out.chamber.ok);
-		out.Receipt.stamp = Control::GetStamp(frame);
+
+		M::Unpack(&frame.bytes[HEADER_SIZE], out);
+		out.Receipt.stamp = GetStamp(frame.bytes);
 		taken = true;
 	}
 
@@ -186,7 +226,7 @@ static void Run(const Inputs& in, const Outputs& out)
 		out.Receipt.time = in.CycleTime;
 		out.Receipt.connected = true;
 	}
-	if (in.CycleTime - out.Receipt.time >= ::falcon::Message::merlin_to_boost::PERIOD)
+	if (in.CycleTime - out.Receipt.time >= M::PERIOD)
 		out.Receipt.connected = false;
 }
 ```
@@ -203,23 +243,25 @@ Each node's code names the block and gives it its params. `m1` sends under its o
 // ...
 ```
 
-A share that rides a shared-memory service has the same two blocks, `Tx` and `Rx`, built on a triple buffer in place of the socket. Between stage 1's flight computer and its guidance, which are two programs on one computer, each end opens the buffer by the name the services file renders:
+A share that rides a shared-memory service has the same two blocks, `Tx` and `Rx`, built on a triple buffer in place of the socket: its header names `Control::Shared`, and has no `RX_FRAMES`, `RX_SIZE` or `Rejected`. Between stage 1's flight computer and its guidance, which are two programs on one computer, each end opens the buffer by the name the services file renders:
 
 ```cpp
 // build/gen/falcon/svc/services_svc.h
 inline constexpr char s1_fc_to_s1_gnc[] = "falcon.s1_fc_to_s1_gnc";
 
-// build/gen/falcon/share/boost_fc_to_gnc_share.h, the buffer both ends reach, one for each service
+// build/gen/falcon/share/boost_fc_to_gnc_share.h
+using boost_fc_to_gnc = Control::Shared<::falcon::Message::boost_fc_to_gnc>;
+
+// inc/runtime/Share.h, the buffer both ends reach, one for each service
 template <const char* service>
-static inline Control::Platform::TripleBuffer<Control::frame_t<::falcon::Message::boost_fc_to_gnc::SIZE>> link;
+static inline Platform::TripleBuffer<frame_t<M::SIZE>> link;
 
 // Tx
 RET_IF_NOT(link<param.Service>.Init(param.Service), false);
 // ...
 uint8_t* const frame = link<param.Service>.Back().bytes;
-Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::Message::boost_fc_to_gnc::PERIOD);
-Control::Put(&frame[64], in.flight.enabled.ascent);
-// ...
+WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / M::PERIOD);
+M::Pack(&frame[HEADER_SIZE], in);
 link<param.Service>.Publish();
 
 // Rx
@@ -229,7 +271,7 @@ link<param.Service>.Take();
 if (link<param.Service>.Take())
 {
 	const uint8_t* const frame = link<param.Service>.Front().bytes;
-	Control::Get(&frame[64], out.flight.enabled.ascent);
+	M::Unpack(&frame[HEADER_SIZE], out);
 	// ...
 }
 

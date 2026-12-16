@@ -18,7 +18,6 @@ namespace ctrlgen.Phases
 				[new Braces($"namespace {space}", [new Braces($"struct {name}", body, ";")])]));
 
 			List<Item> run = [];
-			bool counted = false;
 			foreach (E.Alarm alarm in source.Alarms.Alarms)
 			{
 				List<string> terms = [];
@@ -32,15 +31,14 @@ namespace ctrlgen.Phases
 						continue;
 					}
 					string count = $"out.{E.AlarmSet.CountLocal(alarm.Name, i + 1)}";
-					run.Add(L($"{count} = {test} ? std::min({count} + 1u, {condition.Persistence}u) : 0u;"));
+					run.Add(L($"{count} = Control::Alarm::Count({test}, {count}, {condition.Persistence}u);"));
 					terms.Add($"{count} >= {condition.Persistence}u");
-					counted = true;
 				}
 				string held = string.Join(alarm.Any ? " || " : " && ", terms);
 				if (source.Inhibit)
 					held = $"!in.{E.AlarmSet.InhibitLocal(alarm.Name)} && {(alarm.Any && terms.Count > 1 ? $"({held})" : held)}";
 				run.Add(L($"out.{E.AlarmSet.Field(alarm.Name)} = {held};"));
-				run.Add(L($"out.{E.AlarmSet.LatchLocal(alarm.Name)} = out.{E.AlarmSet.LatchLocal(alarm.Name)} || out.{E.AlarmSet.Field(alarm.Name)};"));
+				run.Add(L($"Control::Alarm::Latch(out.{E.AlarmSet.Field(alarm.Name)}, out.{E.AlarmSet.LatchLocal(alarm.Name)});"));
 			}
 
 			List<Item> start = block.Outputs.Where(i => i.Constant != null).Select(i => (Item)L($"out.{i.Local} = {Literal(i.Constant, i.Type)};")).ToList();
@@ -50,7 +48,7 @@ namespace ctrlgen.Phases
 				Gap,
 				new Braces($"void {space}::{name}::Run(const Inputs&{(block.Inputs.Count > 0 ? " in" : "")}, const Outputs& out)", run)
 			];
-			_units.Add(new Unit($"{folder}/{name}.cpp", false, [$"{folder}/{name}.h"], counted ? ["algorithm"] : [], text));
+			_units.Add(new Unit($"{folder}/{name}.cpp", false, [$"{folder}/{name}.h", "runtime/Alarm.h"], [], text));
 		}
 	}
 }

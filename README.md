@@ -112,7 +112,7 @@ tools/scripts/ctrlgen.sh src_falcon/share/boost_to_merlin_share.yaml --service s
 
 A share's file does not name the service it rides, since that is named for the two physical nodes, so a share
 rendered alone is told one with `--service`. The service says whether the share goes by socket or through shared
-memory, and its header holds the sender and receiver for that kind.
+memory, and its header names the runtime's sender and receiver for that kind.
 
 The header is the one the vehicle's build writes, byte for byte: a vehicle is each of its files rendered this way,
 and the code of each physical node on top, which names the header and gives it what only a node knows.
@@ -126,8 +126,8 @@ The header sits under the namespace's folder where its file sits in the model, w
 | `<name>_svc.yaml` | a namespace of constants, an endpoint for each service with an address and the name of each shared-memory one |
 | `<name>_const.yaml` | a namespace of constants, a whole number an `int64_t`, any other number a `double`, a flag a `bool` |
 | `<name>_type.yaml`, `<name>_enum.yaml` | its typedefs, or its enum |
-| `<name>_telem.yaml` | its frames, and the one block that sends them, which is given its sender's id |
-| `<name>_share.yaml` | its frame, and a sender and a receiver, which are given the sender's id and the service |
+| `<name>_telem.yaml` | its frames and how they are packed, and the name of the runtime's block that sends them, which is given its sender's id |
+| `<name>_share.yaml` | its frame and how it is packed and unpacked, and the names of the runtime's sender and receiver, which are given the sender's id and the service |
 | `<Name>_block.yaml` | the block's views and params, for its hand-written code |
 
 A telemetry or share kept in a node's folder is in that node's namespace. A state machine and an alarms file do not render alone yet,
@@ -334,22 +334,26 @@ void falcon::m1::Node::Dispatch()
 }
 ```
 
-A share and a telemetry are each one block for every node that runs them, rendered once from their file. The node
-gives each what only it knows, as a block's params: its own id to what it sends, and to a share the sender's id
-and the service, which is named for the two physical nodes.
+A share and a telemetry are each one block for every node that runs them: the runtime's sender or receiver,
+compiled for the frame their file renders once. The node gives each what only it knows, as a block's params: its
+own id to what it sends, and to a share the sender's id and the service, which is named for the two physical nodes.
 
 ### Two programs on one computer
 
 A stage's flight computer and its guidance are two nodes, so two programs, on the two cores of one computer. Their
 shares go on a `shared: true` service: a triple buffer in memory both programs map, with no socket. The header of a
-share that rides one holds a sender and a receiver for the buffer, where another share's holds them for a socket.
-Each end opens the buffer by the service's name, and the receiver takes the newest frame whenever it runs:
+share that rides one names the runtime's sender and receiver for the buffer, `Control::Shared`, where another
+share's names the ones for a socket, `Control::Share`. Each end opens the buffer by the service's name, and the
+receiver takes the newest frame whenever it runs:
 
 ```cpp
 // build/gen/falcon/svc/services_svc.h
 inline constexpr char s1_fc_to_s1_gnc[] = "falcon.s1_fc_to_s1_gnc";
 
 // build/gen/falcon/share/boost_fc_to_gnc_share.h
+using boost_fc_to_gnc = Control::Shared<::falcon::Message::boost_fc_to_gnc>;
+
+// inc/runtime/Share.h
 struct Rx
 {
 	...
@@ -367,9 +371,8 @@ struct Rx
 		if (link<param.Service>.Take())
 		{
 			const uint8_t* const frame = link<param.Service>.Front().bytes;
-			Control::Get(&frame[64], out.flight.enabled.ascent);
-			...
-			out.Receipt.stamp = Control::GetStamp(frame);
+			M::Unpack(&frame[HEADER_SIZE], out);
+			out.Receipt.stamp = GetStamp(frame);
 			out.Receipt.count++;
 			...
 };
@@ -421,53 +424,60 @@ struct merlin_telemetry
 };
 ```
 
-And it holds the block that sends it, which packs the frame from its inputs at the offsets ctrlgen worked out, on
-the cycles it is due. The node that runs it gives its id as the block's param, so nine Merlins share this one:
+It holds how the frame is packed too, from the sender's fields at the offsets ctrlgen worked out, each counted from
+the end of the frame's header:
 
 ```cpp
 struct merlin_telemetry
 {
 	...
-	struct Params
+	[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
 	{
-		Control::node_id_t Sender;
-	};
-
-	template <Params param>
-	static bool Init(const Inputs&, const Outputs&)
-	{
-		RET_IF_NOT(udp<param>.Init(::falcon::Service::telem_general), false);
-		return true;
-	}
-
-	template <Params param>
-	static void Run(const Inputs& in, const Outputs&)
-	{
-		if (in.CycleTime % ::falcon::merlin::Message::merlin_telemetry::PERIOD != ::falcon::merlin::Message::merlin_telemetry::PHASE)
-			return;
-
-		static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::merlin::Message::merlin_telemetry::HASH, ::falcon::merlin::Message::merlin_telemetry::SCHEMA, ::falcon::merlin::Message::merlin_telemetry::FRAGMENTS, ::falcon::merlin::Message::merlin_telemetry::SIZE };
-		alignas(Control::devices_header_t) uint8_t frame[::falcon::merlin::Message::merlin_telemetry::SIZE];
-		Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::merlin::Message::merlin_telemetry::PERIOD);
-		Control::Put(&frame[64], in.engine.current_state);
-		Control::Put(&frame[68], in.chamber.pressure);
-		Control::Put(&frame[72], in.chamber.pressure_ctrl);
+		Control::Put(&payload[0], in.engine.current_state);
+		Control::Put(&payload[4], in.chamber.pressure);
+		Control::Put(&payload[8], in.chamber.pressure_ctrl);
 		...
-		udp<param>.Write(frame, sizeof(frame));
 	}
-	...
 };
+```
+
+The block that sends it is the runtime's, `Control::Telemetry`, written once for every telemetry and compiled for
+this one's frame, with the packing placed in it as if it were written there. The node that runs it gives its id as
+the block's param, so nine Merlins share this one:
+
+```cpp
+// build/gen/falcon/nodes/merlin/telem/merlin_telemetry_telem.h
+using merlin_telemetry = Control::Telemetry<::falcon::merlin::Message::merlin_telemetry>;
+
+// inc/runtime/Telemetry.h
+template <Params param>
+static void Run(const Inputs& in, const Outputs&)
+{
+	if (in.CycleTime % M::PERIOD != M::PHASE)
+		return;
+	...
+	frame_t<M::SIZE> frame;
+	WriteHeader(frame.bytes, SPEC<param>, in.CycleTime, in.CycleTime / M::PERIOD);
+	M::Pack(&frame.bytes[HEADER_SIZE], in);
+	udp<param>.Write(frame.bytes, sizeof(frame.bytes));
+}
 ```
 
 A share is the same frame with a receiver in the model, which unpacks it into its own fields and keeps a receipt:
 
 ```cpp
 // build/gen/falcon/share/merlin_to_boost_share.h
-Control::Get(&frame[64], out.engine.current_state);
-Control::Get(&frame[68], out.chamber.pressure);
-Control::Get(&frame[72], out.engine.ready);
-Control::Get(&frame[73], out.chamber.ok);
-out.Receipt.stamp = Control::GetStamp(frame);
+[[gnu::always_inline]] static void Unpack(const uint8_t* const payload, const Taken& out)
+{
+	Control::Get(&payload[0], out.engine.current_state);
+	Control::Get(&payload[4], out.chamber.pressure);
+	Control::Get(&payload[8], out.engine.ready);
+	Control::Get(&payload[9], out.chamber.ok);
+}
+
+// inc/runtime/Share.h
+M::Unpack(&frame.bytes[HEADER_SIZE], out);
+out.Receipt.stamp = GetStamp(frame.bytes);
 ```
 
 See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [node](docs/Node.md),
@@ -484,7 +494,7 @@ See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [no
 | [src_falcon/](src_falcon) | the Falcon 9: its manifest, services, `imports/`, shared `share/`, `sm/` and `blocks/`, each block's code beside its file |
 | [src_falcon/nodes/](src_falcon/nodes) | a folder per node: its node file, and its own blocks, with their code, commands, alarms, machines and telemetry |
 | [src_falcon/boards/](src_falcon/boards) | each kind of board's interface: what its node reads and drives |
-| [inc/runtime/](inc/runtime) | the portable runtime both vehicles use, twelve headers: wire packing, frames, frames of several samples, commands, file streams, the console and what is printed to it, addresses, the list a block input may be, time, the error macro, and the platform's interface |
+| [inc/runtime/](inc/runtime) | the portable runtime both vehicles use, sixteen headers: wire packing, frames, frames of several samples, what sends a telemetry and what sends and takes a share, commands, file streams, the console and what is printed to it, what every state machine and every alarm does, addresses, the list a block input may be, time, the error macro, and the platform's interface |
 | [src/platform/linux/](src/platform/linux) | the Linux platform both vehicles use: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; each vehicle's boards in `boards/<namespace>/`, the rocket's simulated pyro board and the Falcon 9's links to its sim; and a second, small model in `tests/configs` |
 | [src/platform/stm32h7/](src/platform/stm32h7) | the start of an STM32H7 platform: a triple buffer and an empty pyro board |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |

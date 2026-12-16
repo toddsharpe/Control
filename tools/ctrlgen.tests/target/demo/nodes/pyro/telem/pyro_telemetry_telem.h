@@ -4,9 +4,9 @@
 #include "demo/nodes/fc/fc_node.h"
 #include "demo/nodes/pyro/pyro_node.h"
 #include "demo/svc/services_svc.h"
-#include "runtime/Error.h"
 #include "runtime/Frame.h"
-#include "runtime/Platform.h"
+#include "runtime/Net.h"
+#include "runtime/Telemetry.h"
 #include "runtime/Time.h"
 #include "runtime/Wire.h"
 #include <cstddef>
@@ -47,14 +47,10 @@ namespace demo::pyro::Message
 		static constexpr size_t SIZE = 193;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-	};
-}
+		static constexpr size_t PARTS[] = { 96, 96, 92, 96, 69 };
+		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
 
-namespace demo::pyro::Telemetry
-{
-	struct pyro_telemetry
-	{
-		struct Inputs
+		struct Sent
 		{
 			struct seq_t
 			{
@@ -133,100 +129,71 @@ namespace demo::pyro::Telemetry
 			const bool& Latency_override;
 		};
 
-		struct Outputs
+		[[gnu::always_inline]] static void Pack(Control::part_t<0>, uint8_t* const payload, const Sent& in)
 		{
-		};
-
-		struct Params
-		{
-			Control::node_id_t Sender;
-		};
-
-		template <Params param>
-		static bool Init(const Inputs&, const Outputs&)
-		{
-			RET_IF_NOT(udp<param>.Init(::demo::Service::telem_general), false);
-			return true;
+			Control::Put(&payload[0], in.seq.current_state);
+			Control::Put(&payload[4], in.board.in.bus);
+			Control::Put(&payload[8], in.board.in.bus_ctrl);
+			Control::Put(&payload[12], in.board.in.bus_operator);
+			Control::Put(&payload[16], in.board.in.continuity);
+			Control::Put(&payload[20], in.board.in.continuity_ctrl);
+			Control::Put(&payload[24], in.board.in.continuity_operator);
+			Control::Put(&payload[28], in.fc1.flight.current_state);
 		}
 
-		template <Params param>
-		static void Run(const Inputs& in, const Outputs&)
+		[[gnu::always_inline]] static void Pack(Control::part_t<1>, uint8_t* const payload, const Sent& in)
 		{
-			if (in.CycleTime % ::demo::pyro::Message::pyro_telemetry::PERIOD != ::demo::pyro::Message::pyro_telemetry::PHASE)
-				return;
-
-			static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_telemetry::HASH, ::demo::pyro::Message::pyro_telemetry::SCHEMA, ::demo::pyro::Message::pyro_telemetry::FRAGMENTS, ::demo::pyro::Message::pyro_telemetry::SIZE };
-			{
-				alignas(Control::devices_header_t) uint8_t frame[96];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 0, 5);
-				Control::Put(&frame[64], in.seq.current_state);
-				Control::Put(&frame[68], in.board.in.bus);
-				Control::Put(&frame[72], in.board.in.bus_ctrl);
-				Control::Put(&frame[76], in.board.in.bus_operator);
-				Control::Put(&frame[80], in.board.in.continuity);
-				Control::Put(&frame[84], in.board.in.continuity_ctrl);
-				Control::Put(&frame[88], in.board.in.continuity_operator);
-				Control::Put(&frame[92], in.fc1.flight.current_state);
-				udp<param>.Write(frame, sizeof(frame));
-			}
-			{
-				alignas(Control::devices_header_t) uint8_t frame[96];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 1, 5);
-				Control::Put(&frame[64], in.rx.commands.valid);
-				Control::Put(&frame[68], in.rx.commands.invalid);
-				Control::Put(&frame[72], in.rx.fc1.fc_to_pyro.count);
-				Control::Put(&frame[76], in.rx.rejected);
-				Control::Put(&frame[80], in.CycleTime);
-				Control::Put(&frame[88], in.CycleTime_ctrl);
-				udp<param>.Write(frame, sizeof(frame));
-			}
-			{
-				alignas(Control::devices_header_t) uint8_t frame[92];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 2, 5);
-				Control::Put(&frame[64], in.CycleTime_operator);
-				Control::Put(&frame[72], in.SkippedCycles);
-				Control::Put(&frame[76], in.SkippedCycles_ctrl);
-				Control::Put(&frame[80], in.SkippedCycles_operator);
-				Control::Put(&frame[84], in.Latency);
-				udp<param>.Write(frame, sizeof(frame));
-			}
-			{
-				alignas(Control::devices_header_t) uint8_t frame[96];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 3, 5);
-				Control::Put(&frame[64], in.Latency_ctrl);
-				Control::Put(&frame[72], in.Latency_operator);
-				Control::Put(&frame[80], in.seq.igniter.arm);
-				Control::Put(&frame[81], in.seq.igniter.arm_ctrl);
-				Control::Put(&frame[82], in.seq.igniter.arm_operator);
-				Control::Put(&frame[83], in.seq.igniter.fire);
-				Control::Put(&frame[84], in.seq.igniter.fire_ctrl);
-				Control::Put(&frame[85], in.seq.igniter.fire_operator);
-				Control::Put(&frame[86], in.igniter.continuity);
-				Control::Put(&frame[87], in.igniter.continuity_ctrl);
-				Control::Put(&frame[88], in.igniter.continuity_operator);
-				Control::Put(&frame[89], in.igniter.fired);
-				Control::Put(&frame[90], in.igniter.fired_ctrl);
-				Control::Put(&frame[91], in.igniter.fired_operator);
-				Control::Put(&frame[92], in.board.in.bus_override);
-				Control::Put(&frame[93], in.board.in.continuity_override);
-				Control::Put(&frame[94], in.seq.igniter.arm_override);
-				Control::Put(&frame[95], in.seq.igniter.fire_override);
-				udp<param>.Write(frame, sizeof(frame));
-			}
-			{
-				alignas(Control::devices_header_t) uint8_t frame[69];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 4, 5);
-				Control::Put(&frame[64], in.igniter.continuity_override);
-				Control::Put(&frame[65], in.igniter.fired_override);
-				Control::Put(&frame[66], in.CycleTime_override);
-				Control::Put(&frame[67], in.SkippedCycles_override);
-				Control::Put(&frame[68], in.Latency_override);
-				udp<param>.Write(frame, sizeof(frame));
-			}
+			Control::Put(&payload[0], in.rx.commands.valid);
+			Control::Put(&payload[4], in.rx.commands.invalid);
+			Control::Put(&payload[8], in.rx.fc1.fc_to_pyro.count);
+			Control::Put(&payload[12], in.rx.rejected);
+			Control::Put(&payload[16], in.CycleTime);
+			Control::Put(&payload[24], in.CycleTime_ctrl);
 		}
 
-	private:
-		template <Params param>
-		static inline Control::Platform::UdpTx udp;
+		[[gnu::always_inline]] static void Pack(Control::part_t<2>, uint8_t* const payload, const Sent& in)
+		{
+			Control::Put(&payload[0], in.CycleTime_operator);
+			Control::Put(&payload[8], in.SkippedCycles);
+			Control::Put(&payload[12], in.SkippedCycles_ctrl);
+			Control::Put(&payload[16], in.SkippedCycles_operator);
+			Control::Put(&payload[20], in.Latency);
+		}
+
+		[[gnu::always_inline]] static void Pack(Control::part_t<3>, uint8_t* const payload, const Sent& in)
+		{
+			Control::Put(&payload[0], in.Latency_ctrl);
+			Control::Put(&payload[8], in.Latency_operator);
+			Control::Put(&payload[16], in.seq.igniter.arm);
+			Control::Put(&payload[17], in.seq.igniter.arm_ctrl);
+			Control::Put(&payload[18], in.seq.igniter.arm_operator);
+			Control::Put(&payload[19], in.seq.igniter.fire);
+			Control::Put(&payload[20], in.seq.igniter.fire_ctrl);
+			Control::Put(&payload[21], in.seq.igniter.fire_operator);
+			Control::Put(&payload[22], in.igniter.continuity);
+			Control::Put(&payload[23], in.igniter.continuity_ctrl);
+			Control::Put(&payload[24], in.igniter.continuity_operator);
+			Control::Put(&payload[25], in.igniter.fired);
+			Control::Put(&payload[26], in.igniter.fired_ctrl);
+			Control::Put(&payload[27], in.igniter.fired_operator);
+			Control::Put(&payload[28], in.board.in.bus_override);
+			Control::Put(&payload[29], in.board.in.continuity_override);
+			Control::Put(&payload[30], in.seq.igniter.arm_override);
+			Control::Put(&payload[31], in.seq.igniter.fire_override);
+		}
+
+		[[gnu::always_inline]] static void Pack(Control::part_t<4>, uint8_t* const payload, const Sent& in)
+		{
+			Control::Put(&payload[0], in.igniter.continuity_override);
+			Control::Put(&payload[1], in.igniter.fired_override);
+			Control::Put(&payload[2], in.CycleTime_override);
+			Control::Put(&payload[3], in.SkippedCycles_override);
+			Control::Put(&payload[4], in.Latency_override);
+		}
 	};
+}
+
+namespace demo::pyro::Telemetry
+{
+	using pyro_telemetry = Control::Telemetry<::demo::pyro::Message::pyro_telemetry>;
 }

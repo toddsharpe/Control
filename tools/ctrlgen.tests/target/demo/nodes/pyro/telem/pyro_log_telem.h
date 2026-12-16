@@ -3,10 +3,9 @@
 
 #include "demo/nodes/pyro/pyro_node.h"
 #include "demo/svc/services_svc.h"
-#include "runtime/Error.h"
 #include "runtime/Frame.h"
 #include "runtime/Multi.h"
-#include "runtime/Platform.h"
+#include "runtime/Net.h"
 #include "runtime/Time.h"
 #include "runtime/Wire.h"
 #include <cstddef>
@@ -38,14 +37,9 @@ namespace demo::pyro::Message
 		static constexpr uint32_t SAMPLE_PERIOD = 20000000;
 		static constexpr size_t SAMPLES = 5;
 		static constexpr uint16_t WIDTHS[] = { 4, 8, 8, 8, 4, 4, 4, 1, 1, 1, 1, 1, 1 };
-	};
-}
+		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_log;
 
-namespace demo::pyro::Telemetry
-{
-	struct pyro_log
-	{
-		struct Inputs
+		struct Sent
 		{
 			struct seq_t
 			{
@@ -75,59 +69,31 @@ namespace demo::pyro::Telemetry
 			const bool& CycleTime_override;
 		};
 
-		struct Outputs
+		[[gnu::always_inline]] static bool Gate(const Sent& in)
 		{
-		};
-
-		struct Params
-		{
-			Control::node_id_t Sender;
-		};
-
-		template <Params param>
-		static bool Init(const Inputs&, const Outputs&)
-		{
-			RET_IF_NOT(udp<param>.Init(::demo::Service::telem_log), false);
-			return true;
+			return in.igniter.continuity;
 		}
 
-		template <Params param>
-		static void Run(const Inputs& in, const Outputs&)
+		[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
 		{
-			if (in.CycleTime % ::demo::pyro::Message::pyro_log::SAMPLE_PERIOD != ::demo::pyro::Message::pyro_log::PHASE % ::demo::pyro::Message::pyro_log::SAMPLE_PERIOD)
-				return;
-
-			static constexpr Control::multi_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_log::HASH, ::demo::pyro::Message::pyro_log::SCHEMA, ::demo::pyro::Message::pyro_log::FRAGMENTS, ::demo::pyro::Message::pyro_log::SAMPLE_PERIOD, ::demo::pyro::Message::pyro_log::WIDTHS };
-			if (!(in.igniter.continuity))
-			{
-				samples<param>.Send(SPEC, udp<param>);
-				return;
-			}
-
-			uint8_t sample[::demo::pyro::Message::pyro_log::SIZE - Control::HEADER_SIZE];
-			Control::Put(&sample[0], in.seq.current_state);
-			Control::Put(&sample[4], in.CycleTime);
-			Control::Put(&sample[12], in.CycleTime_ctrl);
-			Control::Put(&sample[20], in.CycleTime_operator);
-			Control::Put(&sample[28], in.board.in.continuity);
-			Control::Put(&sample[32], in.board.in.continuity_ctrl);
-			Control::Put(&sample[36], in.board.in.continuity_operator);
-			Control::Put(&sample[40], in.igniter.fired);
-			Control::Put(&sample[41], in.igniter.fired_ctrl);
-			Control::Put(&sample[42], in.igniter.fired_operator);
-			Control::Put(&sample[43], in.CycleTime_override);
-			Control::Put(&sample[44], in.board.in.continuity_override);
-			Control::Put(&sample[45], in.igniter.fired_override);
-			samples<param>.Take(sample, in.CycleTime, SPEC, udp<param>);
-			if (in.CycleTime % ::demo::pyro::Message::pyro_log::PERIOD == ::demo::pyro::Message::pyro_log::PHASE)
-				samples<param>.Send(SPEC, udp<param>);
+			Control::Put(&payload[0], in.seq.current_state);
+			Control::Put(&payload[4], in.CycleTime);
+			Control::Put(&payload[12], in.CycleTime_ctrl);
+			Control::Put(&payload[20], in.CycleTime_operator);
+			Control::Put(&payload[28], in.board.in.continuity);
+			Control::Put(&payload[32], in.board.in.continuity_ctrl);
+			Control::Put(&payload[36], in.board.in.continuity_operator);
+			Control::Put(&payload[40], in.igniter.fired);
+			Control::Put(&payload[41], in.igniter.fired_ctrl);
+			Control::Put(&payload[42], in.igniter.fired_operator);
+			Control::Put(&payload[43], in.CycleTime_override);
+			Control::Put(&payload[44], in.board.in.continuity_override);
+			Control::Put(&payload[45], in.igniter.fired_override);
 		}
-
-	private:
-		template <Params param>
-		static inline Control::Platform::UdpTx udp;
-
-		template <Params param>
-		static inline Control::Samples<::demo::pyro::Message::pyro_log::SIZE - Control::HEADER_SIZE, ::demo::pyro::Message::pyro_log::SAMPLES> samples;
 	};
+}
+
+namespace demo::pyro::Telemetry
+{
+	using pyro_log = Control::Sampled<::demo::pyro::Message::pyro_log>;
 }

@@ -133,7 +133,7 @@ devices:
   # ...
 ```
 
-The file renders to one header, `build/gen/falcon/nodes/merlin/telem/merlin_telemetry_telem.h`, the same whichever Merlin sends it, and what `ctrlgen` prints when given the file alone. It holds the frame:
+The file renders to one header, `build/gen/falcon/nodes/merlin/telem/merlin_telemetry_telem.h`, the same whichever Merlin sends it, and what `ctrlgen` prints when given the file alone. It holds the frame: its constants, the service the file names among them, the fields the sender reads, and how they are packed, each at its offset from the end of the frame's header:
 
 ```cpp
 struct merlin_telemetry
@@ -146,45 +146,79 @@ struct merlin_telemetry
 	static constexpr size_t SIZE = 177;
 	static constexpr Control::nano_t PERIOD = 100000000;
 	static constexpr Control::nano_t PHASE = 0;
+	static constexpr Net::endpoint_t SERVICE = ::falcon::Service::telem_general;
+
+	struct Sent
+	{
+		const int64_t& CycleTime;
+		// ... a reference to each field the sender reads
+	};
+
+	[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
+	{
+		Control::Put(&payload[0], in.engine.current_state);
+		Control::Put(&payload[4], in.chamber.pressure);
+		Control::Put(&payload[8], in.chamber.pressure_ctrl);
+		// ...
+	}
 };
 ```
 
-And it holds the send block. The service is the one the file names; the sender's id, which only a node knows, is the block's param:
+A telemetry with `gates` also holds a `Gate`, which says whether all of them are true. One that is split holds each part's length in `PARTS`, and a `Pack` for each part in place of the one.
+
+The send block is the runtime's, `Control::Telemetry` in `inc/runtime/Telemetry.h`: written once for every telemetry, and compiled for this one's frame by the last lines of the header. The sender's id, which only a node knows, is the block's param:
 
 ```cpp
-struct merlin_telemetry
+// build/gen/falcon/nodes/merlin/telem/merlin_telemetry_telem.h
+namespace falcon::merlin::Telemetry
+{
+	using merlin_telemetry = Control::Telemetry<::falcon::merlin::Message::merlin_telemetry>;
+}
+
+// inc/runtime/Telemetry.h
+template <typename M>
+struct Telemetry
 {
 	// ...
 	struct Params
 	{
-		Control::node_id_t Sender;
+		node_id_t Sender;
+		Net::endpoint_t Service = M::SERVICE;
 	};
 
 	template <Params param>
 	static bool Init(const Inputs&, const Outputs&)
 	{
-		RET_IF_NOT(udp<param>.Init(::falcon::Service::telem_general), false);
+		static constexpr Net::endpoint_t ENDPOINT = param.Service;
+		RET_IF_NOT(udp<param>.Init(ENDPOINT), false);
 		return true;
 	}
 
 	template <Params param>
 	static void Run(const Inputs& in, const Outputs&)
 	{
-		if (in.CycleTime % ::falcon::merlin::Message::merlin_telemetry::PERIOD != ::falcon::merlin::Message::merlin_telemetry::PHASE)
+		if (in.CycleTime % M::PERIOD != M::PHASE)
+			return;
+		if (!Open<M>(in))
 			return;
 
-		static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::merlin::Message::merlin_telemetry::HASH, ::falcon::merlin::Message::merlin_telemetry::SCHEMA, ::falcon::merlin::Message::merlin_telemetry::FRAGMENTS, ::falcon::merlin::Message::merlin_telemetry::SIZE };
-		alignas(Control::devices_header_t) uint8_t frame[::falcon::merlin::Message::merlin_telemetry::SIZE];
-		Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::merlin::Message::merlin_telemetry::PERIOD);
-		Control::Put(&frame[64], in.engine.current_state);
-		Control::Put(&frame[68], in.chamber.pressure);
-		Control::Put(&frame[72], in.chamber.pressure_ctrl);
-		// ...
-		udp<param>.Write(frame, sizeof(frame));
+		if constexpr (requires { M::PARTS; })
+		{
+			Parts<param>(in, std::make_index_sequence<std::size(M::PARTS)>());
+		}
+		else
+		{
+			frame_t<M::SIZE> frame;
+			WriteHeader(frame.bytes, SPEC<param>, in.CycleTime, in.CycleTime / M::PERIOD);
+			M::Pack(&frame.bytes[HEADER_SIZE], in);
+			udp<param>.Write(frame.bytes, sizeof(frame.bytes));
+		}
 	}
 	// ...
 };
 ```
+
+`M` is the frame, so everything the block asks of it is known when it is compiled: `M::Pack` is the lines above, placed in this `Run` as if they were written in it, and a telemetry with no gates and one part has no trace of either. A share's sender is this block too, told its service by its node, see [Share](Share.md).
 
 Each Merlin runs it under its own id, `build/gen/falcon/m1/m1.cpp`:
 
@@ -244,7 +278,7 @@ devices:
   # ...
 ```
 
-Its frame has three more constants. `SIZE` is still one sample's frame, `SAMPLES` is how many a full frame carries, and `WIDTHS` is each device's bytes in one sample:
+Its frame has three more constants. `SIZE` is still one sample's frame, `SAMPLES` is how many a full frame carries, and `WIDTHS` is each device's bytes in one sample. Its `Gate` is its one gate, and its `Pack` packs a sample as the other packs a payload:
 
 ```cpp
 static constexpr size_t SIZE = 141;
@@ -253,30 +287,45 @@ static constexpr Control::nano_t PHASE = 10000000;
 static constexpr uint32_t SAMPLE_PERIOD = 10000000;
 static constexpr size_t SAMPLES = 10;
 static constexpr uint16_t WIDTHS[] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 12, 8, 4, 4, 4, 1 };
+static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_log;
+
+[[gnu::always_inline]] static bool Gate(const Sent& in)
+{
+	return in.flight.log.record;
+}
+
+[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
+{
+	Control::Put(&payload[0], in.flight.current_state);
+	Control::Put(&payload[4], in.fc_gnc1.nav.altitude);
+	// ...
+}
 ```
 
-Its send block packs a sample as the other packs a payload, and the runtime's `Control::Samples` keeps the samples and writes each frame, a device's values together:
+Its send block is the runtime's `Control::Sampled` in `inc/runtime/Multi.h`, where `Control::Samples` keeps the samples and writes each frame, a device's values together:
 
 ```cpp
+// build/gen/demo/nodes/fc/telem/fc_log_telem.h
+using fc_log = Control::Sampled<::demo::fc::Message::fc_log>;
+
+// inc/runtime/Multi.h
 template <Params param>
 static void Run(const Inputs& in, const Outputs&)
 {
-	if (in.CycleTime % ::demo::fc::Message::fc_log::SAMPLE_PERIOD != ::demo::fc::Message::fc_log::PHASE % ::demo::fc::Message::fc_log::SAMPLE_PERIOD)
+	if (in.CycleTime % M::SAMPLE_PERIOD != M::PHASE % M::SAMPLE_PERIOD)
 		return;
 
-	static constexpr Control::multi_spec_t SPEC = { param.Sender, ::demo::fc::Message::fc_log::HASH, ::demo::fc::Message::fc_log::SCHEMA, ::demo::fc::Message::fc_log::FRAGMENTS, ::demo::fc::Message::fc_log::SAMPLE_PERIOD, ::demo::fc::Message::fc_log::WIDTHS };
-	if (!(in.flight.log.record))
+	static constexpr multi_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SAMPLE_PERIOD, M::WIDTHS };
+	if (!Open<M>(in))
 	{
 		samples<param>.Send(SPEC, udp<param>);
 		return;
 	}
 
-	uint8_t sample[::demo::fc::Message::fc_log::SIZE - Control::HEADER_SIZE];
-	Control::Put(&sample[0], in.flight.current_state);
-	Control::Put(&sample[4], in.fc_gnc1.nav.altitude);
-	// ...
+	uint8_t sample[M::SIZE - HEADER_SIZE];
+	M::Pack(sample, in);
 	samples<param>.Take(sample, in.CycleTime, SPEC, udp<param>);
-	if (in.CycleTime % ::demo::fc::Message::fc_log::PERIOD == ::demo::fc::Message::fc_log::PHASE)
+	if (in.CycleTime % M::PERIOD == M::PHASE)
 		samples<param>.Send(SPEC, udp<param>);
 }
 ```
