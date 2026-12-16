@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using ctrlgen.Emit;
 using ctrlgen.Lower;
 
 namespace ctrlgen.Phases
@@ -86,9 +85,6 @@ namespace ctrlgen.Phases
 						break;
 					case Blank:
 						text.Append('\n');
-						break;
-					case Label label:
-						text.Append(tabs[1..]).Append(label.Text).Append('\n');
 						break;
 					case Indent indent:
 						Write(text, indent.Body, depth + 1);
