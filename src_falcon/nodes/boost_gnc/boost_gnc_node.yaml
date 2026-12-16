@@ -3,10 +3,10 @@ imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: boost_gnc_commands
 share_rx:
   - { node: s1_fc, share: boost_fc_to_gnc }
 dispatch:
-  - commands: boost_gnc_commands
   - block: GncRead
   - block: BoostGuide
     bind:

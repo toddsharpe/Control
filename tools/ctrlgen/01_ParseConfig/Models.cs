@@ -34,7 +34,7 @@ namespace ctrlgen.ParseConfig
 	{
 		public List<Block> All(Steps added = null) => [.. ShareRx, .. added?.ShareRx ?? [], .. Dispatch, .. added?.Dispatch ?? [], .. ShareTx, .. added?.ShareTx ?? [], .. Telemetry, .. added?.Telemetry ?? []];
 	}
-	public record Node(Text Name, Text Period, Text Spin, List<Text> Tasks, List<Enumeration> Enums, Steps Steps, List<Text> Imports, Source At);
+	public record Node(Text Name, Text Period, Text Spin, Text Commands, List<Text> Tasks, List<Enumeration> Enums, Steps Steps, List<Text> Imports, Source At);
 
 	/*
 	 * Task.

@@ -4,6 +4,7 @@ imports:
   - rocket_const
 cycle:
   period: 10_000_000 # 100Hz
+commands: fc_commands
 tasks:
   - fc_ctrl
 share_rx:
@@ -20,7 +21,6 @@ share_rx:
   # pad1 -> fc
   - { node: pad1, share: pad_to_fc }
 dispatch:
-  - commands: fc_commands
   - alarms: fc_alarms
   - machine: flight
   - block: Fresh

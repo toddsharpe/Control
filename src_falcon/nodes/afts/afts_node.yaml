@@ -3,10 +3,10 @@ imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: afts_commands
 share_rx:
   - { node: pad1, share: pad_to_afts }
 dispatch:
-  - commands: afts_commands
   - alarms: afts_alarms
   - machine: afts
   - block: AftsRead

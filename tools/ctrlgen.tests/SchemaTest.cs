@@ -20,7 +20,7 @@ namespace ctrlgen.tests
 		private static readonly (string Kind, string File, Func<Reader, object> Read, string Text)[] Probes =
 		[
 			("manifest", "v_manifest.yaml", r => r.Vehicle(), "vehicle: v\nzz: 1\nnodes:\n  - node: a\n    name: a1\n    zz: 1\n    share_rx:\n      - { node: b1, share: s, zz: 1 }\n    dispatch:\n      - block: W\n        zz: 1\n"),
-			("node", "a_node.yaml", r => r.Node(), "name: a\ncycle:\n  period: 1\n  zz: 1\nzz: 1\n" + Enums + Dispatch),
+			("node", "a_node.yaml", r => r.Node(), "name: a\ncycle:\n  period: 1\n  zz: 1\ncommands: a_commands\nzz: 1\n" + Enums + Dispatch),
 			("task", "t_task.yaml", r => r.Task(), "name: t\nperiod: 1\nzz: 1\n" + Enums + Dispatch),
 			("block", "W_block.yaml", r => r.Block(), "name: W\nzz: 1\nparams:\n  - { name: p, type: u8, zz: 1 }\ninputs:\n  - { name: i, type: u8, zz: 1 }\noutputs:\n  - { name: o, type: u8, zz: 1 }\nstate:\n  - { name: s, type: u8, zz: 1 }\n"),
 			("sm", "m_sm.yaml", r => r.Machine(), "name: m\nzz: 1\noutputs:\n  - { name: o, type: u8, zz: 1 }\ntriggers:\n  - { name: t, command: GO, when_all: [x == 1], zz: 1 }\nstates:\n  - name: A\n    zz: 1\n    sequence:\n      - { time: 0, timeout: GO, zz: 1 }\n"),
@@ -37,8 +37,8 @@ namespace ctrlgen.tests
 
 		private static readonly Dictionary<(string Kind, string What), string[]> Refused = new()
 		{
-			[("manifest", "a dispatch's block")] = ["machine", "commands", "console"],
-			[("task", "a dispatch's block")] = ["commands", "console"],
+			[("manifest", "a dispatch's block")] = ["machine", "console"],
+			[("task", "a dispatch's block")] = ["console"],
 			[("block", "an input")] = ["default"],
 			[("block", "an output")] = ["default"],
 			[("block", "a state")] = ["default"],

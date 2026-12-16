@@ -1,10 +1,10 @@
 name: boost_mech
 cycle:
   period: 10_000_000
+commands: boost_mech_commands
 share_rx:
   - { node: s1_fc, share: boost_to_mech }
 dispatch:
-  - commands: boost_mech_commands
   - machine: mech
   - block: MechRead
   - block: MechWrite

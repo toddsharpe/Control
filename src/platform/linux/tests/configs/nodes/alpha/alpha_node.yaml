@@ -3,6 +3,7 @@ name: alpha
 cycle:
   period: 10_000_000 # 100Hz
   spin: true
+commands: alpha_commands
 enums:
   - name: Mode
     members:
@@ -13,7 +14,6 @@ share_rx:
   # beta1 -> alpha
   - { node: beta1, share: beta_to_alpha }
 dispatch:
-  - commands: alpha_commands
   - machine: seq
   - block: Descend
     bind:

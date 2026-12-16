@@ -4,13 +4,13 @@ imports:
   - rocket_const
 cycle:
   period: 100_000_000 # 10Hz
+commands: pad_commands
 share_rx:
   # fc1 -> pad
   - { node: fc1, share: fc_to_pad }
   # fc1 -> pad
   - { node: fc1, share: fc_radio }
 dispatch:
-  - commands: pad_commands
   - machine: launch
   - block: Fresh
     name: FcLink

@@ -2,10 +2,9 @@
 name: ground
 cycle:
   period: 20_000_000 # 50Hz
+commands: ground_commands
 share_rx:
   # alpha1 -> ground
   - { node: alpha1, share: alpha_to_ground }
   # beta1 -> ground
   - { node: beta1, share: beta_to_ground }
-dispatch:
-  - commands: ground_commands

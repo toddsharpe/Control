@@ -3,12 +3,12 @@ imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: pad_commands
 share_rx:
   - { node: s1_fc, share: boost_to_pad }
   - { node: s1_afts, share: afts_to_pad }
   - { node: s2_afts, share: afts_to_pad }
 dispatch:
-  - commands: pad_commands
   - machine: countdown
   - block: PadRead
   - block: Fresh

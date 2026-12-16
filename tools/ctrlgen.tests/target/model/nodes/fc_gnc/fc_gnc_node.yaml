@@ -2,11 +2,11 @@
 name: fc_gnc
 cycle:
   period: 10_000_000 # 100Hz
+commands: fc_gnc_commands
 share_rx:
   # fc1 -> fc_gnc
   - { node: fc1, share: fc_to_fc_gnc }
 dispatch:
-  - commands: fc_gnc_commands
   - block: Nav
     bind:
       Period: period

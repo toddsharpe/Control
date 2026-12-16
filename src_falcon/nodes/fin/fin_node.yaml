@@ -1,10 +1,10 @@
 name: fin
 cycle:
   period: 10_000_000
+commands: fin_commands
 share_rx:
   - { node: s1_fc, share: boost_to_fin }
 dispatch:
-  - commands: fin_commands
   - machine: fins
   - block: FinRead
   - block: FinWrite

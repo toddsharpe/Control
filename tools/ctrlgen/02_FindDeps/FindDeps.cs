@@ -254,9 +254,6 @@ namespace ctrlgen.Phases
 						case P.TelemetryBlock telemetry:
 							Refer("telem", telemetry.Telemetry, from);
 							break;
-						case P.CommandsBlock commands:
-							Refer("commands", commands.Commands, from);
-							break;
 						case P.AlarmsBlock alarms:
 							Refer("alarms", alarms.Alarms, from);
 							break;
@@ -302,6 +299,7 @@ namespace ctrlgen.Phases
 						Refer("task", task);
 					found.Add(new Reference(null, "block", node.Name with { Value = TransformInputs.Mux }, false, true));
 					found.Add(new Reference(null, "block", node.Name with { Value = CreateNodes.Cycle }, false, false, "; every node runs it first, without its dispatch listing it"));
+					Refer("commands", node.Commands);
 					Blocks(node.Steps.All());
 					return node;
 				}
