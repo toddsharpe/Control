@@ -567,7 +567,7 @@ namespace ctrlgen.Phases
 				return new Machine(name, trace, outputs, triggers, states, phases, _symbols.Enum(owner, $"{name}_State"), _symbols.Enum(owner, $"{name}_Command"), _symbols.Enum(owner, $"{name}_Phase"), file, instance.Source.At);
 			}
 
-			private static bool Kept(string suffix) => suffix == "alarmed" || suffix == "inhibit" || (suffix.Length > "_count".Length && suffix.EndsWith("_count", StringComparison.Ordinal) && suffix[..^"_count".Length].All(char.IsAsciiDigit));
+			private static bool Kept(string suffix) => suffix == "alarmed" || suffix == "inhibit" || suffix == "reset" || suffix == "reset_previous" || (suffix.Length > "_count".Length && suffix.EndsWith("_count", StringComparison.Ordinal) && suffix[..^"_count".Length].All(char.IsAsciiDigit));
 
 			private AlarmSet Alarms(C.AlarmsBlock block, string node)
 			{
@@ -595,7 +595,7 @@ namespace ctrlgen.Phases
 					string root = set.Alarms.Select(i => i.Name.Value).FirstOrDefault(i => name.StartsWith(i + "_", StringComparison.Ordinal) && Kept(name[(i.Length + 1)..]));
 					if (root != null)
 					{
-						errors.Add(alarm.Name.At, $"alarm '{name}' takes the name of a field that alarm '{root}' keeps, as its {root}_alarmed and {root}_inhibit; name it apart");
+						errors.Add(alarm.Name.At, $"alarm '{name}' takes the name of a field that alarm '{root}' keeps, as its {root}_alarmed, {root}_inhibit and {root}_reset; name it apart");
 						continue;
 					}
 					List<AlarmCondition> conditions = [];
