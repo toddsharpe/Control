@@ -1,4 +1,4 @@
-namespace ctrlgen.Emit
+namespace ctrlgen.Lower
 {
 	public static class Error
 	{

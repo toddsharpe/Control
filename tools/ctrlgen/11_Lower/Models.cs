@@ -9,7 +9,6 @@ namespace ctrlgen.Lower
 	public record Line(string Text) : Item;
 	public record Blank : Item;
 	public record Indent(List<Item> Body) : Item;
-	public record Label(string Text) : Item;
 	public record Braces(string Head, List<Item> Body, string Tail = "") : Item;
 
 	/*
