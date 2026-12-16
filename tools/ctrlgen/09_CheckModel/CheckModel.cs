@@ -31,11 +31,11 @@ namespace ctrlgen.Phases
 					errors.Add(receive.At, $"{node} takes {receive.Message.Name} from {receive.Peer}, which does not send it; add share_tx: {{ node: {node}, share: {receive.Message.Name} }} to {receive.Peer}'s shares");
 			}
 
-			List<(string Node, C.SendBlock Block, C.Definition Frame)> frames = sends.SelectMany(i => i.Block.Message.Frames.Select(j => (i.Node, i.Block, j))).ToList();
-			foreach (IGrouping<string, (string Node, C.SendBlock Block, C.Definition Frame)> same in frames.GroupBy(i => $"{i.Node}:{Convert.ToHexString(i.Frame.Hash)}").Where(i => i.Select(j => j.Frame.Name).Distinct().Count() > 1))
+			List<(string Node, C.SendBlock Block)> sent = all.SelectMany(i => i.Node.Blocks.Select(j => j.Source is C.SendBlock s ? (i.Node.Host ?? i.Name, s) : (null, null)).Where(j => j.Item1 != null)).ToList();
+			foreach (IGrouping<string, (string Node, C.SendBlock Block)> same in sent.GroupBy(i => $"{i.Node}:{Convert.ToHexString(i.Block.Message.Hash)}").Where(i => i.Select(j => j.Block.Message.Name).Distinct().Count() > 1))
 			{
-				List<string> names = same.Select(i => i.Frame.Name).Distinct().ToList();
-				errors.Add(same.First(i => i.Frame.Name == names[1]).Block.At, $"{same.First().Node}'s {names[0]} and {names[1]} carry the same devices, so no node can tell their frames apart");
+				List<string> names = same.Select(i => i.Block.Message.Name).Distinct().ToList();
+				errors.Add(same.First(i => i.Block.Message.Name == names[1]).Block.At, $"{same.First().Node}'s {names[0]} and {names[1]} carry the same devices, so no node can tell their frames apart");
 			}
 
 			foreach (E.Service service in vehicle.Services.Where(i => i.Shared))
@@ -47,7 +47,7 @@ namespace ctrlgen.Phases
 
 			foreach (E.Service service in vehicle.Services.Where(i => i.Limit > 0))
 			{
-				double bits = sends.Where(i => i.Block.Service == service).Sum(i => i.Block.Message.Frames.Sum(j => j.Size) * 8.0 * 1e9 / i.Block.Message.Period);
+				double bits = sends.Where(i => i.Block.Service == service).Sum(i => i.Block.Message.Parts.Sum(j => j.Size) * 8.0 * 1e9 / i.Block.Message.Period);
 				if (bits > service.Limit)
 					errors.Add(service.At, $"service '{service.Name}' carries {bits:0} bit/s, past its limit of {service.Limit}");
 			}

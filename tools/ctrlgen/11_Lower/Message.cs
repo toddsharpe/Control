@@ -13,9 +13,11 @@ namespace ctrlgen.Phases
 	{
 		private const string Template = "template <Params param>";
 
+		private const string Aligned = "alignas(Control::devices_header_t)";
+
 		private string Calc(C.Message message) => $"::{Space(files.ByPath[message.File])}::{(message.Telemetry ? "Telemetry" : "Share")}::{message.Name}";
 
-		private static List<Item> Constants(C.Definition frame)
+		private static List<Item> Constants(C.Message frame)
 		{
 			string Bytes(IEnumerable<byte> bytes) => string.Join(", ", bytes.Select(i => $"0x{i:x2}"));
 			return
@@ -33,7 +35,7 @@ namespace ctrlgen.Phases
 			];
 		}
 
-		private static List<Item> Layout(C.Definition frame, bool put)
+		private static List<Item> Layout(C.Part frame, bool put)
 		{
 			List<Item> lines = [];
 			foreach (C.Device device in frame.Devices)
@@ -82,25 +84,16 @@ namespace ctrlgen.Phases
 				return;
 			D.File file = files.ByPath[message.File];
 			string space = Space(file);
-			List<Item> frames = [];
-			foreach (C.Definition frame in message.Frames)
-			{
-				if (frames.Count > 0)
-					frames.Add(Gap);
-				frames.Add(new Braces($"struct {frame.Name}", Constants(frame), ";"));
-			}
-
 			List<string> includes = [.. TypeIncludes(message.Devices.Select(i => i.Type)), Error.Header, "runtime/Frame.h", "runtime/Platform.h", "runtime/Time.h", "runtime/Wire.h"];
 			List<string> system = ["cstddef", "cstdint"];
 			List<Item> calc;
 			if (message.Telemetry)
 			{
 				includes.Add(Header(files.ByPath[message.Service.At.File]));
-				calc = Telemetry(message, $"::{space}::Message");
+				calc = Telemetry(message, $"::{space}::Message::{message.Name}");
 			}
 			else if (message.Shared)
 			{
-				system.Insert(0, "array");
 				calc = Shared(message, $"::{space}::Message::{message.Name}");
 			}
 			else
@@ -110,34 +103,34 @@ namespace ctrlgen.Phases
 			}
 			_units.Add(new Unit(Header(file), true, Sorted(includes), system,
 			[
-				new Braces($"namespace {space}::Message", frames),
+				new Braces($"namespace {space}::Message", [new Braces($"struct {message.Name}", Constants(message), ";")]),
 				Gap,
 				new Braces($"namespace {space}::{(message.Telemetry ? "Telemetry" : "Share")}", [new Braces($"struct {message.Name}", calc, ";")])
 			]));
 		}
 
-		private List<Item> Telemetry(C.Message message, string scope)
+		private List<Item> Telemetry(C.Message message, string frame)
 		{
-			List<Item> run = Due(message, $"{scope}::{message.Frames[0].Name}");
-			foreach (C.Definition frame in message.Frames)
+			string time = BuildModel.CycleTime;
+			List<Item> run = [.. Due(message, frame), Spec(frame)];
+			for (int i = 0; i < message.Parts.Count; i++)
 			{
-				string name = $"{scope}::{frame.Name}";
+				bool whole = message.Parts.Count == 1;
 				List<Item> one =
 				[
-					Spec(name),
-					L($"uint8_t frame[{name}::SIZE];"),
-					L($"Control::WriteHeader(frame, SPEC, in.{BuildModel.CycleTime}, in.{BuildModel.CycleTime} / {name}::PERIOD);"),
-					.. Layout(frame, true),
+					L($"{Aligned} uint8_t frame[{(whole ? $"{frame}::SIZE" : $"{message.Parts[i].Size}")}];"),
+					L($"Control::WriteHeader(frame, SPEC, in.{time}, in.{time} / {frame}::PERIOD{(whole ? "" : $", {i}, {message.Parts.Count}")});"),
+					.. Layout(message.Parts[i], true),
 					L("udp<param>.Write(frame, sizeof(frame));")
 				];
-				if (message.Frames.Count == 1)
+				if (whole)
 					run.AddRange(one);
 				else
 					run.Add(new Braces("", one));
 			}
 			return
 			[
-				.. Members(Views(message.Sent(), []), [L("Control::node_name_t Sender;")], [L(Check($"udp<param>.Init(::{ns}::Service::{message.Service.Name})")), L("return true;")], run, false),
+				.. Members(Views(message.Sent(), []), [L("Control::node_id_t Sender;")], [L(Check($"udp<param>.Init(::{ns}::Service::{message.Service.Name})")), L("return true;")], run, false),
 				Gap,
 				new Label("private:"),
 				L(Template),
@@ -160,11 +153,11 @@ namespace ctrlgen.Phases
 
 		private List<Item> Share(C.Message message, string frame)
 		{
-			C.Definition layout = message.Frames[0];
+			C.Part layout = message.Parts[0];
 			string time = BuildModel.CycleTime;
-			List<Item> endpoint = [L("Control::node_name_t Sender;"), L("Net::endpoint_t Service;")];
+			List<Item> endpoint = [L("Control::node_id_t Sender;"), L("Net::endpoint_t Service;")];
 			List<Item> open = [L("static constexpr Net::endpoint_t ENDPOINT = param.Service;")];
-			List<C.Definition> arriving = Arriving(message);
+			List<C.Part> arriving = Arriving(message);
 			int largest = arriving.Select(i => i.Size).Append(layout.Size).Max();
 			string held = largest > layout.Size ? $"{largest}" : $"{frame}::SIZE";
 
@@ -172,7 +165,7 @@ namespace ctrlgen.Phases
 			[
 				.. Due(message, frame),
 				Spec(frame),
-				L($"uint8_t frame[{frame}::SIZE];"),
+				L($"{Aligned} uint8_t frame[{frame}::SIZE];"),
 				L($"Control::WriteHeader(frame, SPEC, in.{time}, in.{time} / {frame}::PERIOD);"),
 				.. Layout(layout, true),
 				L("udp<param>.Write(frame, sizeof(frame));")
@@ -189,7 +182,7 @@ namespace ctrlgen.Phases
 			List<Item> receive =
 			[
 				Spec(frame),
-				L("uint8_t frame[Control::MAX_FRAME];"),
+				L($"{Aligned} uint8_t frame[Control::MAX_FRAME];"),
 				L("bool taken = false;"),
 				new Braces("for (size_t i = 0; i < FRAMES; i++)",
 				[
@@ -222,7 +215,7 @@ namespace ctrlgen.Phases
 
 		private List<Item> Shared(C.Message message, string frame)
 		{
-			C.Definition layout = message.Frames[0];
+			C.Part layout = message.Parts[0];
 			string time = BuildModel.CycleTime;
 			const string link = "link<param.Service>";
 
@@ -230,18 +223,18 @@ namespace ctrlgen.Phases
 			[
 				.. Due(message, frame),
 				Spec(frame),
-				L($"uint8_t* const frame = {link}.Back().data();"),
+				L($"uint8_t* const frame = {link}.Back().bytes;"),
 				L($"Control::WriteHeader(frame, SPEC, in.{time}, in.{time} / {frame}::PERIOD);"),
 				.. Layout(layout, true),
 				L($"{link}.Publish();")
 			];
-			List<Item> tx = Members(Views(message.Sent(), []), [L("Control::node_name_t Sender;"), L("const char* Service;")],
+			List<Item> tx = Members(Views(message.Sent(), []), [L("Control::node_id_t Sender;"), L("const char* Service;")],
 				[L(Check($"{link}.Init(param.Service)")), L("return true;")], publish, false);
 
 			List<Item> take =
 			[
 				L($"if ({link}.Take())"),
-				new Braces("", [L($"const uint8_t* const frame = {link}.Front().data();"), .. Layout(layout, false), L("out.Receipt.stamp = Control::GetStamp(frame);"), .. Taken(time)]),
+				new Braces("", [L($"const uint8_t* const frame = {link}.Front().bytes;"), .. Layout(layout, false), L("out.Receipt.stamp = Control::GetStamp(frame);"), .. Taken(time)]),
 				.. Stale(time, frame)
 			];
 			List<Item> rx = Members(Views([(time, E.DataType.I64)], message.Taken(true)), [L("const char* Service;")],
@@ -255,7 +248,7 @@ namespace ctrlgen.Phases
 				Gap,
 				new Label("private:"),
 				L("template <const char* service>"),
-				L($"static inline Control::Platform::TripleBuffer<std::array<uint8_t, {frame}::SIZE>> link;")
+				L($"static inline Control::Platform::TripleBuffer<Control::frame_t<{frame}::SIZE>> link;")
 			];
 		}
 	}

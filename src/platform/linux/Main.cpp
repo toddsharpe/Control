@@ -3,7 +3,7 @@
 #include "runtime/Platform.h"
 #include <tuple>
 
-const Control::node_name_t& Control::Linux::NodeName()
+const char* Control::Linux::NodeName()
 {
 	return Program::NAME;
 }

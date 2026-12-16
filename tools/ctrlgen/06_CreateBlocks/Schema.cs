@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -49,17 +50,7 @@ namespace ctrlgen.CreateBlocks
 			return stream;
 		}
 
-		public static uint Crc32(string text)
-		{
-			uint crc = 0xFFFFFFFF;
-			foreach (byte b in Encoding.ASCII.GetBytes(text))
-			{
-				crc ^= b;
-				for (int i = 0; i < 8; i++)
-					crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
-			}
-			return ~crc;
-		}
+		public static ulong CommandHash(string name) => BinaryPrimitives.ReadUInt64LittleEndian(MD5.HashData(Encoding.ASCII.GetBytes(name)));
 
 		public static int FrameSize(IReadOnlyList<E.Field> devices, bool packBools) => Frame.HeaderSize + devices.Where(i => !packBools || !i.Type.IsBool).Sum(i => i.Type.Size) + (packBools ? (devices.Count(i => i.Type.IsBool) + 7) / 8 : 0);
 	}

@@ -25,12 +25,6 @@ namespace ctrlgen.Phases
 					Alone(vehicle.Messages.FirstOrDefault(i => i.File == rides.Value.File), rides.Value.Service);
 				foreach (E.Message message in vehicle.Messages)
 					Message(message, null);
-				foreach (Message split in _messages.Values.Where(i => i.Frames.Count > 1))
-				{
-					Message other = _messages.Values.FirstOrDefault(i => i != split && FindDeps.OwnerOf(i.File) == FindDeps.OwnerOf(split.File) && split.Frames.Any(j => i.Name == j.Name || i.Frames.Any(k => k != j && k.Name == j.Name)));
-					if (other != null)
-						errors.Add(other.At, $"{other.Name} takes the name of a frame of {split.Name}, which goes as {split.Frames[0].Name} to {split.Frames[^1].Name}; name it apart");
-				}
 				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, _messages.Values.ToList(), nodes);
 			}
 
@@ -58,45 +52,55 @@ namespace ctrlgen.Phases
 				bool packBools = message.PackBools;
 				E.Service service = message.Service == null ? carrier : vehicle.Services.First(i => i.Name == message.Service);
 				int limit = message.Service == null ? int.MaxValue : Limit(service);
-				List<List<E.Field>> sections = [[]];
-				foreach (E.Field device in message.Devices)
+				List<Part> parts = [];
+				List<Device> devices = [];
+				int used = 0;
+				void Close()
 				{
-					if (sections[^1].Count > 0 && Schema.FrameSize([.. sections[^1], device], packBools) > limit)
-						sections.Add([]);
-					sections[^1].Add(device);
+					parts.Add(new Part(devices, Frame.HeaderSize + used));
+					devices = [];
+					used = 0;
 				}
-				if (sections.Any(i => Schema.FrameSize(i, packBools) > limit))
+				foreach (E.Field field in message.Devices.Where(i => !packBools || !i.Type.IsBool))
 				{
-					E.Field big = sections.First(i => Schema.FrameSize(i, packBools) > limit)[0];
-					errors.Add(big.At, $"{message.Name}'s device '{big.Name}' alone makes a {Schema.FrameSize([big], packBools)}-byte frame, past the {limit} bytes its service carries");
+					if (used > 0 && used + field.Type.Size > limit - Frame.HeaderSize)
+						Close();
+					devices.Add(new Device(field.Name, field.Type, Frame.HeaderSize + used, -1, field.At));
+					used += field.Type.Size;
 				}
+				List<E.Field> bits = message.Devices.Where(i => packBools && i.Type.IsBool).ToList();
+				int start = -1;
+				for (int i = 0; i < bits.Count; i++)
+				{
+					if (i % 8 == 0 && used > 0 && used >= limit - Frame.HeaderSize)
+					{
+						Close();
+						start = -1;
+					}
+					if (start < 0)
+						start = i / 8;
+					if (i % 8 == 0)
+						used++;
+					devices.Add(new Device(bits[i].Name, bits[i].Type, Frame.HeaderSize + used - 1 - (i / 8 - start), i - 8 * start, bits[i].At));
+				}
+				Close();
+				if (parts.Any(i => i.Size > limit))
+				{
+					Device big = parts.First(i => i.Size > limit).Devices[0];
+					errors.Add(big.At, $"{message.Name}'s device '{big.Name}' alone makes a {Schema.FrameSize([new E.Field(big.Name, big.Type, big.At)], packBools)}-byte frame, past the {limit} bytes its service carries");
+				}
+				if (parts.Count > Frame.MaxParts)
+					errors.Add(message.At, $"{message.Name} goes as {parts.Count} frames, past the {Frame.MaxParts} a set of them holds");
 
 				string[] kept = [C.Message.Rejected, C.Message.Receipt[0].Local.Split('.')[0]];
 				foreach (E.Field device in message.Devices.Where(i => !message.Telemetry && kept.Contains(i.Name.Split('.')[0])))
 					errors.Add(device.At, $"{message.Name}'s device '{device.Name}' takes a name its receiver keeps for what it counts, {kept[0]} and {kept[1]}; name it apart");
 
-				List<Definition> frames = [];
-				for (int i = 0; i < sections.Count; i++)
-				{
-					List<E.Field> fields = sections[i];
-					List<Device> devices = [];
-					int offset = Frame.HeaderSize;
-					foreach (E.Field field in fields.Where(j => !packBools || !j.Type.IsBool))
-					{
-						devices.Add(new Device(field.Name, field.Type, offset, -1, field.At));
-						offset += field.Type.Size;
-					}
-					int bit = 0;
-					foreach (E.Field field in fields.Where(j => packBools && j.Type.IsBool))
-						devices.Add(new Device(field.Name, field.Type, offset, bit++, field.At));
-					string text = Schema.Text(fields, packBools);
-					byte[] stream = Schema.Stream(text);
-					string name = sections.Count == 1 ? message.Name : $"{message.Name}_{i + 1}";
-					if (stream.Length / Frame.FragmentSize > Frame.MaxFragments)
-						errors.Add(message.At, $"{name}'s schema needs {stream.Length / Frame.FragmentSize} fragments, past the {Frame.MaxFragments} a decoder accepts");
-					frames.Add(new Definition(name, message.Period, message.Phase, devices, text, MD5.HashData(Encoding.ASCII.GetBytes(text)), stream, Schema.FrameSize(fields, packBools)));
-				}
-				return _messages[message.File] = new Message(message.Name, message.Telemetry, message.Period, message.Phase, frames, service, message.Gates, message.File, message.At);
+				string text = Schema.Text(message.Devices, packBools);
+				byte[] stream = Schema.Stream(text);
+				if (stream.Length / Frame.FragmentSize > Frame.MaxFragments)
+					errors.Add(message.At, $"{message.Name}'s schema needs {stream.Length / Frame.FragmentSize} fragments, past the {Frame.MaxFragments} a decoder accepts");
+				return _messages[message.File] = new Message(message.Name, message.Telemetry, message.Period, message.Phase, parts, text, MD5.HashData(Encoding.ASCII.GetBytes(text)), stream, Schema.FrameSize(message.Devices, packBools), service, message.Gates, message.File, message.At);
 			}
 
 			private Message Carried(E.Message share, E.Service service, P.Source at)
@@ -109,12 +113,12 @@ namespace ctrlgen.Phases
 					return null;
 				}
 				int limit = Limit(service);
-				if (message.Frames[0].Size <= limit)
+				if (message.Size <= limit)
 					return message;
 				C.Device big = message.Devices.FirstOrDefault(i => Schema.FrameSize([new E.Field(i.Name, i.Type, i.At)], share.PackBools) > limit);
 				errors.Add(big?.At ?? at, big != null
 					? $"{message.Name}'s device '{big.Name}' alone makes a {Schema.FrameSize([new E.Field(big.Name, big.Type, big.At)], share.PackBools)}-byte frame, past the {limit} bytes its service carries"
-					: $"{message.Name} is a {message.Frames[0].Size}-byte frame, past the {limit} bytes its service carries; a share goes whole, so only a telemetry is split");
+					: $"{message.Name} is a {message.Size}-byte frame, past the {limit} bytes its service carries; a share goes whole, so only a telemetry is split");
 				return null;
 			}
 
@@ -168,7 +172,7 @@ namespace ctrlgen.Phases
 						case E.CommandSet commandSet:
 						{
 							E.Service service = vehicle.Services.FirstOrDefault(i => i.Name == commandSet.Service);
-							List<Command> commands = commandSet.Commands.Select(i => new Command(i.Name, i.Type, Schema.Crc32(i.Name), i.At)).ToList();
+							List<Command> commands = commandSet.Commands.Select(i => new Command(i.Name, i.Type, Schema.CommandHash(i.Name), i.At)).ToList();
 							List<Port> outputs = commands.Select(i => Out(i.Field, i.Field, i.Type, i.At)).ToList();
 							outputs.Add(Out("Receipt.valid", "rx.commands.valid", E.DataType.U32, commandSet.At));
 							outputs.Add(Out("Receipt.invalid", "rx.commands.invalid", E.DataType.U32, commandSet.At));

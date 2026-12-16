@@ -17,7 +17,8 @@ namespace ctrlgen.Phases
 			string space = host == null ? $"{ns}::{node.Name}" : $"{ns}::{host.Name}::{node.Name}";
 			string folder = space.Replace("::", "/");
 			string file = $"{folder}/{node.Name}";
-			List<string> includes = ["runtime/Frame.h", "runtime/Time.h"];
+			string physical = host?.Name ?? node.Name;
+			List<string> includes = ["runtime/Frame.h", "runtime/Time.h", Header(files.ByPath[vehicle.Enums.First(i => i.Owner == null && i.Name == Frame.NodeIds).File])];
 			List<Item> members = [];
 			List<Item> binds = [];
 			List<Item> inits = [];
@@ -44,7 +45,7 @@ namespace ctrlgen.Phases
 						break;
 					case C.CommandsBlock commands:
 						type = CommandsBlock;
-						arguments = $"<{type}::Params{{ ::{space}::NODE_NAME, ::{ns}::Service::{commands.Service.Name}, {Burst(commands)} }}>";
+						arguments = $"<{type}::Params{{ ::{space}::NODE_ID, ::{ns}::Service::{commands.Service.Name}, {Burst(commands)} }}>";
 						includes.Add("runtime/Command.h");
 						includes.Add(Header(files.ByPath[commands.Service.At.File]));
 						break;
@@ -52,7 +53,7 @@ namespace ctrlgen.Phases
 					{
 						string service = $"::{ns}::Service::{receive.Service.Name}";
 						type = $"{Calc(receive.Message)}::Rx";
-						arguments = receive.Service.Shared ? $"<{type}::Params{{ {service} }}>" : $"<{type}::Params{{ {NameBytes(receive.Peer)}, {service} }}>";
+						arguments = receive.Service.Shared ? $"<{type}::Params{{ {service} }}>" : $"<{type}::Params{{ {NodeId(host != null || node.Tasks.Any(i => i.Name == receive.Peer) ? physical : receive.Peer)}, {service} }}>";
 						includes.Add(Header(files.ByPath[receive.Message.File]));
 						includes.Add(Header(files.ByPath[receive.Service.At.File]));
 						break;
@@ -60,11 +61,11 @@ namespace ctrlgen.Phases
 					case C.SendBlock send:
 					{
 						type = Calc(send.Message);
-						arguments = $"<{type}::Params{{ ::{space}::NODE_NAME }}>";
+						arguments = $"<{type}::Params{{ ::{space}::NODE_ID }}>";
 						if (send.Peer != null)
 						{
 							type += "::Tx";
-							arguments = $"<{type}::Params{{ ::{space}::NODE_NAME, ::{ns}::Service::{send.Service.Name} }}>";
+							arguments = $"<{type}::Params{{ ::{space}::NODE_ID, ::{ns}::Service::{send.Service.Name} }}>";
 							includes.Add(Header(files.ByPath[send.Service.At.File]));
 						}
 						includes.Add(Header(files.ByPath[send.Message.File]));
@@ -156,7 +157,7 @@ namespace ctrlgen.Phases
 			[
 				L($"inline constexpr const char* NAME = \"{(host == null ? node.Name : $"{host.Name}.{node.Name}")}\";"),
 				Gap,
-				L($"inline constexpr Control::node_name_t NODE_NAME = {NameBytes(node.Name)};"),
+				L($"inline constexpr Control::node_id_t NODE_ID = {NodeId(physical)};"),
 				Gap
 			];
 			if (host == null)
@@ -187,7 +188,7 @@ namespace ctrlgen.Phases
 			_units.Add(new Unit($"{file}.cpp", false, [$"{file}.h", Error.Header], [], source));
 			if (host == null)
 				_units.Add(new Unit($"{folder}/Program.h", true, [$"{file}.h", .. node.Tasks.Select(i => $"{folder}/{i.Name}/{i.Name}.h")], ["tuple"],
-					[new Braces("namespace Program", [L($"inline constexpr Control::node_name_t NAME = ::{space}::NODE_NAME;"), L($"using node_t = ::{space}::Node;"), L($"using tasks_t = std::tuple<{string.Join(", ", node.Tasks.Select(i => $"::{space}::{i.Name}::Node"))}>;")])]));
+					[new Braces("namespace Program", [L($"inline constexpr const char* NAME = ::{space}::NAME;"), L($"using node_t = ::{space}::Node;"), L($"using tasks_t = std::tuple<{string.Join(", ", node.Tasks.Select(i => $"::{space}::{i.Name}::Node"))}>;")])]));
 		}
 	}
 }

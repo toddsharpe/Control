@@ -5,19 +5,31 @@ A frame carries one fragment of the schema, rotating, so a listener that catches
 name and type every byte of the payload without being configured. That is the whole point of the
 format: this program is told a port number and nothing else.
 
-    decode.py [--group 239.255.47.2] [--port 47201] [--frames N] [--node fc]
+    decode.py [--group 239.255.47.2] [--port 47201] [--frames N] [--node fc1] [-n demo]
 
-Every Control frame, telemetry and node-to-node alike, is one telemetry frame, which this decodes from its
+Every frame of devices, telemetry and node-to-node alike, has one header, which this decodes from its
 schema alone, listening on a unicast address or a multicast group. Frame layout, all integers little-endian:
 
-    0   u8        frame type, 0
-    1   7 bytes   the sending node's name, zero-padded
+    0   4 bytes   magic, "NMP1"
+    4   u16       frame type, 1 for devices
+    6   u16       the sending node's id, its place in the model's node_id enum
     8   i64       the sender's timestamp
-    16  u16       schema fragment index
-    18  u16       fragment count
-    20  16 bytes  md5 of the schema TEXT (not of the compressed form)
-    36  16 bytes  one fragment of the DEFLATE'd schema text
-    52            the payload: every device end to end, in schema order, its bools last, a byte each or eight to a byte
+    16  u32       the vehicle's serial
+    20  u16       sequence number, the message's place in its run
+    22  u8        atomic index, the frame's place in its set
+    23  u8        atomic count, the frames in the set: 1 for a message that goes whole
+    24  u32       reserved, zero
+    28  u16       schema fragment index
+    30  u16       fragment count
+    32  16 bytes  md5 of the schema TEXT (not of the compressed form)
+    48  16 bytes  one fragment of the DEFLATE'd schema text
+    64            the payload: every device end to end, in schema order, its bools last, a byte each or eight to a byte
+
+A message past what its service carries in a frame goes as an atomic set: frames of one sequence number, hash
+and schema, whose payloads joined in the order of their atomic index are the whole message's.
+
+A node's id is all a frame says of its sender. Where ctrlgen's node_ids.txt is at hand, --gen's or build/gen/<namespace>'s,
+this names each node by it, and --node takes a name; without it --node takes an id.
 
 Schema text, entries separated by ';', declarations before the devices that use them:
 
@@ -29,6 +41,7 @@ Schema text, entries separated by ';', declarations before the devices that use 
     b:armed                                 a bool device its file packs with pack_bools, in a bit after every other, the first the low bit
 """
 import argparse
+import collections
 import hashlib
 import os
 import socket
@@ -36,11 +49,14 @@ import struct
 import sys
 import zlib
 
-HEADER_LEN = 52
+MAGIC = b"NMP1"
+DEVICES = 1
 FRAG_LEN = 16
-HASH_OFF = 20
-FRAG_OFF = 36
-NODE_OFF, NODE_LEN, TIMESTAMP_OFF, IDX_OFF = 1, 7, 8, 16
+
+# The header, field for field, and its length.
+HEADER = struct.Struct("<4sHHqIHBBIHH16s%ds" % FRAG_LEN)
+HEADER_LEN = HEADER.size
+Header = collections.namedtuple("Header", "magic type node timestamp serial sequence atomic_idx atomic_count reserved fragment_idx fragment_count hash fragment")
 
 # What each primitive occupies on the wire, and how to read it back.
 SIZE = {"bool": 1, "i8": 1, "u8": 1, "i16": 2, "u16": 2, "i32": 4, "u32": 4,
@@ -146,14 +162,60 @@ class Schema:
 
 
 # A schema that needs more fragments than this is not one of ours; the field is being read as
-# something else's bytes. Nothing else in the header can be sanity-checked, so this is the gate.
+# something else's bytes.
 MAX_FRAGMENTS = 4096
 
 
-def collect(group, port, wanted, only_node=None):
-    """Frames off the wire until the schema is whole, then `wanted` more to decode."""
+def header(data):
+    """A frame's header, or None for anything that is not a frame of devices: a port is a port, and anything at all can arrive on it."""
+    if len(data) < HEADER_LEN:
+        return None
+    head = Header._make(HEADER.unpack_from(data))
+    if head.magic != MAGIC or head.type != DEVICES or head.atomic_idx >= head.atomic_count:
+        return None
+    if not 0 < head.fragment_count <= MAX_FRAGMENTS or head.fragment_idx >= head.fragment_count:
+        return None
+    return head
+
+
+class Message:
+    """One sender's frames of one schema, put back into whole payloads: the frames of an atomic set share a sequence number and each names its place in the set."""
+
+    def __init__(self):
+        self.sequence = None
+        self.parts = {}
+
+    def take(self, head, data):
+        """The whole payload a frame completes, or None while its set is short of frames."""
+        if head.sequence != self.sequence:
+            self.sequence, self.parts = head.sequence, {}
+        self.parts[head.atomic_idx] = data[HEADER_LEN:]
+        if not all(i in self.parts for i in range(head.atomic_count)):
+            return None
+        payload = b"".join(self.parts[i] for i in range(head.atomic_count))
+        self.sequence, self.parts = None, {}
+        return payload
+
+
+def node_ids(gen):
+    """Each node's name by its id, as ctrlgen listed the model's node_id enum in the folder it generated a namespace into; none where it listed nothing."""
+    try:
+        with open(os.path.join(gen, "node_ids.txt")) as f:
+            return {int(number): name for number, name in (line.split() for line in f.read().splitlines()[1:])}
+    except FileNotFoundError:
+        return {}
+
+
+def named(node, names):
+    """A node's id as it is printed: with its name, where ctrlgen's listing gives one."""
+    return "%d (%s)" % (node, names[node]) if node in names else str(node)
+
+
+def collect(group, port, wanted, only_node=None, names=None):
+    """Frames off the wire until the schema is whole, then until `wanted` whole messages have come to decode."""
+    names = names or {}
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    named = ""
+    via = ""
 
     # A unicast address is a node's own port: bind it and listen, with no group to join.
     if not 224 <= int(group.split(".")[0]) <= 239:
@@ -170,12 +232,12 @@ def collect(group, port, wanted, only_node=None):
         # The interface to join on. A sender's egress and a receiver's join are two independent choices the
         # OS makes, so on a host with more than one adapter they can differ and every frame is missed.
         # Control's nodes join on the loopback unless told otherwise, so by default this does too.
-        named = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
+        via = os.environ.get("CONTROL_MULTICAST_IF") or "127.0.0.1"
         try:
-            interface = socket.inet_pton(socket.AF_INET, named)
+            interface = socket.inet_pton(socket.AF_INET, via)
         except OSError:
             # Refused, exactly as the nodes refuse it, so the two ends stay in step.
-            sys.exit("CONTROL_MULTICAST_IF: '%s' is not an interface's IPv4 address" % named)
+            sys.exit("CONTROL_MULTICAST_IF: '%s' is not an interface's IPv4 address" % via)
 
         try:
             sock.setsockopt(
@@ -184,17 +246,18 @@ def collect(group, port, wanted, only_node=None):
                 socket.inet_aton(group) + interface,
             )
         except OSError as error:
-            sys.exit("cannot join %s on %s: %s" % (group, named, error.strerror or error))
+            sys.exit("cannot join %s on %s: %s" % (group, via, error.strerror or error))
     sock.settimeout(15.0)
 
     # Flushed, because this line is a readiness handshake: it is printed AFTER the join, so a script
     # that waits for it knows the socket is listening. Redirected to a file, Python would buffer it.
-    print("listening on %s:%d%s" % (group, port, " via " + named if named else ""), flush=True)
+    print("listening on %s:%d%s" % (group, port, " via " + via if via else ""), flush=True)
 
     fragments = {}
-    count = None
-    digest = None
-    frames = []
+    first = None
+    message = Message()
+    messages = []
+    taken = 0
     foreign = 0
 
     while True:
@@ -203,38 +266,32 @@ def collect(group, port, wanted, only_node=None):
         except socket.timeout:
             sys.exit("no frames for 15s; is the demo running and pointed here?")
 
-        if len(data) < HEADER_LEN or data[0] != 0:
+        head = header(data)
+        if head is None or (only_node is not None and head.node != only_node):
             foreign += 1
             continue
 
-        if only_node is not None and data[NODE_OFF:NODE_OFF + NODE_LEN].rstrip(b"\0").decode("ascii", "replace") != only_node:
+        # The first plausible frame fixes what this run is decoding, and every later frame has to agree
+        # with it -- same sender, same schema -- because two programs reporting to one collector is the
+        # normal case, not the exception.
+        if first is not None and (head.node, head.hash, head.fragment_count) != (first.node, first.hash, first.fragment_count):
             foreign += 1
             continue
 
-        index, total = struct.unpack_from("<HH", data, IDX_OFF)
-        hashed = data[HASH_OFF:HASH_OFF + 16]
+        if first is None:
+            first = head
+            print("from %s:%d, node %s, serial %d, schema in %d fragments" % (peer[0], peer[1], named(head.node, names), head.serial, head.fragment_count))
 
-        # A port is a port: anything at all can arrive on it. The first plausible frame fixes what this
-        # run is decoding, and every later frame has to agree with it -- same schema, same size --
-        # because two programs reporting to one collector is the normal case, not the exception.
-        if not 0 < total <= MAX_FRAGMENTS or index >= total:
-            foreign += 1
-            continue
-        if digest is not None and (hashed != digest or len(data) != len(frames[0][1])):
-            foreign += 1
-            continue
+        fragments[head.fragment_idx] = head.fragment
+        taken += 1
+        payload = message.take(head, data)
+        if payload is not None:
+            messages.append((peer, head, payload))
 
-        if digest is None:
-            digest, count = hashed, total
-            node = data[NODE_OFF:NODE_OFF + NODE_LEN].rstrip(b"\0").decode("ascii", "replace")
-            print("from %s:%d, node %s, %d bytes, schema in %d fragments" % (peer[0], peer[1], node, len(data), count))
-
-        fragments[index] = data[FRAG_OFF:FRAG_OFF + FRAG_LEN]
-        frames.append((peer, data))
-
-        if len(fragments) == count and len(frames) >= wanted:
+        if len(fragments) == first.fragment_count and len(messages) >= wanted:
             break
 
+    digest, count = first.hash, first.fragment_count
     stream = b"".join(fragments[i] for i in range(count))
     # Raw DEFLATE: the node ships RFC 1951 with no zlib or gzip wrapper around it.
     text = zlib.decompressobj(-15).decompress(stream).decode("ascii")
@@ -244,9 +301,9 @@ def collect(group, port, wanted, only_node=None):
           % (count, len(stream), len(text)))
     print("md5        %s (%s)" % (digest.hex(), "matches" if actual == digest else
                                   "MISMATCH, decoded " + actual.hex()))
-    print("frames     %d collected%s" % (len(frames), ", %d ignored as another sender's" % foreign if foreign else ""))
+    print("frames     %d collected%s" % (taken, ", %d ignored as another sender's" % foreign if foreign else ""))
 
-    return Schema(text), frames
+    return Schema(text), messages
 
 
 def main():
@@ -254,11 +311,23 @@ def main():
     # The demo's telem_general service, from src_demo/svc/services_svc.yaml.
     parser.add_argument("--port", type=int, default=47201)
     parser.add_argument("--group", default="239.255.47.2", help="a multicast group to join, or a unicast address to bind")
-    parser.add_argument("--frames", type=int, default=1, help="frames to wait for before decoding")
-    parser.add_argument("--node", help="decode only this node's frames; one service now carries several")
+    parser.add_argument("--frames", type=int, default=1, help="whole messages to wait for before decoding")
+    parser.add_argument("--node", help="decode only this node's frames, by its name or its id; one service carries several")
+    parser.add_argument("-n", "--namespace", default="demo", help="the namespace ctrlgen generated the vehicle into, whose node_ids.txt names the nodes: demo, or falcon")
+    parser.add_argument("--gen", help="the folder ctrlgen generated that namespace into; build/gen/<namespace> when left out")
     args = parser.parse_args()
+    if args.gen is None:
+        args.gen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "gen", args.namespace)
 
-    schema, frames = collect(args.group, args.port, args.frames, args.node)
+    names = node_ids(args.gen)
+    only = None
+    if args.node is not None:
+        ids = {name: node for node, name in names.items()}
+        if args.node not in ids and not args.node.isdigit():
+            sys.exit("--node %s: ctrlgen listed no such node in %s; give the node's id, or -n the namespace that has it" % (args.node, os.path.join(args.gen, "node_ids.txt")))
+        only = ids[args.node] if args.node in ids else int(args.node)
+
+    schema, messages = collect(args.group, args.port, args.frames, only, names)
 
     print()
     print("=== schema ===")
@@ -267,16 +336,21 @@ def main():
 
     bools = sum(1 for dtype, _ in schema.devices if dtype == "b")
     payload_len = sum(schema.size(dtype) for dtype, _ in schema.devices if dtype != "b") + (bools + 7) // 8
-    peer, frame = frames[-1]
-    payload = frame[HEADER_LEN:]
+    peer, head, payload = messages[-1]
 
     print()
-    print("=== frame from %s:%d ===" % (peer[0], peer[1]))
-    print("  %d bytes = %d header + %d payload (%d devices)"
-          % (len(frame), HEADER_LEN, payload_len, len(schema.devices)))
+    if head.atomic_count == 1:
+        print("=== frame from %s:%d ===" % (peer[0], peer[1]))
+        print("  %d bytes = %d header + %d payload (%d devices)"
+              % (HEADER_LEN + len(payload), HEADER_LEN, payload_len, len(schema.devices)))
+    else:
+        print("=== %d frames from %s:%d, one atomic set ===" % (head.atomic_count, peer[0], peer[1]))
+        print("  %d bytes of payload, each frame's after its %d-byte header (%d devices)"
+              % (payload_len, HEADER_LEN, len(schema.devices)))
+    print("  node %s, sequence %d, stamped %d ns" % (named(head.node, names), head.sequence, head.timestamp))
     if len(payload) != payload_len:
-        print("  WARNING: frame carries %d payload bytes, schema describes %d"
-              % (len(payload), payload_len))
+        print("  WARNING: %s %d payload bytes, schema describes %d"
+              % ("frame carries" if head.atomic_count == 1 else "frames carry", len(payload), payload_len))
 
     print()
     print("  %-6s %-16s %-12s %s" % ("OFFSET", "DEVICE", "TYPE", "VALUE"))

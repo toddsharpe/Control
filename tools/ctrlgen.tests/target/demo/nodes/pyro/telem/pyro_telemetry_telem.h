@@ -14,84 +14,37 @@
 
 namespace demo::pyro::Message
 {
-	struct pyro_telemetry_1
+	struct pyro_telemetry
 	{
-		static constexpr const char* NAME = "pyro_telemetry_1";
-		static constexpr const char* SCHEMA_TEXT = "e:[Safe|Armed|Firing|Spent]:pyro.seq_State;e:[Init|Pad|Ready|Armed|Ignition|Boost|Coast|Descent|Landed|Abort]:fc.flight_State;pyro.seq_State:seq.current_state;f32:board.in.bus;f32:board.in.bus_ctrl;f32:board.in.bus_operator;f32:board.in.continuity;f32:board.in.continuity_ctrl;f32:board.in.continuity_operator;fc.flight_State:fc1.flight.current_state;u32:rx.commands.valid;u32:rx.commands.invalid;u32:rx.fc1.fc_to_pyro.count";
+		static constexpr const char* NAME = "pyro_telemetry";
+		static constexpr const char* SCHEMA_TEXT = "e:[Safe|Armed|Firing|Spent]:pyro.seq_State;e:[Init|Pad|Ready|Armed|Ignition|Boost|Coast|Descent|Landed|Abort]:fc.flight_State;pyro.seq_State:seq.current_state;f32:board.in.bus;f32:board.in.bus_ctrl;f32:board.in.bus_operator;f32:board.in.continuity;f32:board.in.continuity_ctrl;f32:board.in.continuity_operator;fc.flight_State:fc1.flight.current_state;u32:rx.commands.valid;u32:rx.commands.invalid;u32:rx.fc1.fc_to_pyro.count;u32:rx.rejected;i64:CycleTime;i64:CycleTime_ctrl;i64:CycleTime_operator;u32:SkippedCycles;u32:SkippedCycles_ctrl;u32:SkippedCycles_operator;i64:Latency;i64:Latency_ctrl;i64:Latency_operator;bool:seq.igniter.arm;bool:seq.igniter.arm_ctrl;bool:seq.igniter.arm_operator;bool:seq.igniter.fire;bool:seq.igniter.fire_ctrl;bool:seq.igniter.fire_operator;bool:igniter.continuity;bool:igniter.continuity_ctrl;bool:igniter.continuity_operator;bool:igniter.fired;bool:igniter.fired_ctrl;bool:igniter.fired_operator;bool:board.in.bus_override;bool:board.in.continuity_override;bool:seq.igniter.arm_override;bool:seq.igniter.fire_override;bool:igniter.continuity_override;bool:igniter.fired_override;bool:CycleTime_override;bool:SkippedCycles_override;bool:Latency_override";
 		static constexpr uint8_t SCHEMA[] = {
-			0x75, 0x90, 0x41, 0x4b, 0xc5, 0x30, 0x0c, 0x80, 0xff, 0x51, 0x41, 0xbd, 0xd5, 0xd3, 0x53, 0x11,
-			0x1e, 0x78, 0x10, 0x77, 0x7c, 0x48, 0xe9, 0xda, 0x6c, 0x06, 0xb6, 0x64, 0xa6, 0x99, 0x38, 0xe8,
-			0x8f, 0x37, 0x8c, 0x81, 0xce, 0xe9, 0x25, 0x84, 0x2f, 0xc9, 0xd7, 0x26, 0xe0, 0x2f, 0x4d, 0xec,
-			0xa0, 0x9e, 0x64, 0x84, 0x5c, 0x1f, 0x51, 0x90, 0xfa, 0xda, 0x4c, 0x40, 0xfa, 0xea, 0xa7, 0x45,
-			0xd8, 0x15, 0x78, 0x0f, 0x8d, 0x46, 0x85, 0x5b, 0xf0, 0x97, 0x33, 0xa1, 0xd6, 0xe7, 0x98, 0xeb,
-			0x0b, 0xc4, 0xbc, 0x6c, 0x43, 0xe7, 0xde, 0x28, 0x32, 0xd5, 0x3b, 0xe6, 0xa2, 0xf5, 0x9e, 0xa3,
-			0xc5, 0x07, 0x28, 0xc9, 0x24, 0xf5, 0x29, 0x52, 0xb6, 0x9e, 0x53, 0xcb, 0x62, 0xc6, 0x2e, 0xb9,
-			0x6e, 0xc0, 0xfe, 0x4d, 0x37, 0xe5, 0xfe, 0x05, 0x6f, 0x99, 0x4b, 0xb3, 0x88, 0x0d, 0x86, 0xb2,
-			0x36, 0x74, 0x37, 0xd7, 0xbe, 0xe5, 0x28, 0xd9, 0x21, 0xb9, 0x76, 0x2e, 0x07, 0x10, 0x92, 0xca,
-			0x70, 0xa4, 0x3c, 0x81, 0x44, 0x65, 0xd9, 0x57, 0x12, 0x93, 0x22, 0xcd, 0xa8, 0xcb, 0x7f, 0xfc,
-			0x0f, 0xdd, 0x8f, 0xe2, 0xb7, 0x75, 0xbf, 0x87, 0xed, 0x75, 0xb5, 0x81, 0x5f, 0xff, 0x9f, 0xcd,
-			0x24, 0x9f, 0xe6, 0x18, 0x47, 0x3b, 0x44, 0x71, 0x1f, 0x71, 0xc0, 0x7c, 0xa0, 0x48, 0x3b, 0xbe,
-			0xda, 0x52, 0x50, 0x0e, 0xeb, 0x7d, 0x12, 0xcf, 0xa4, 0x5f, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+			0x75, 0x92, 0xcb, 0x6e, 0x83, 0x30, 0x10, 0x45, 0xff, 0xc8, 0x52, 0x1f, 0xea, 0x82, 0xac, 0xd2,
+			0x54, 0x95, 0x22, 0x65, 0x51, 0x95, 0xee, 0xa2, 0x0a, 0x19, 0x7b, 0x48, 0xa7, 0x05, 0x9b, 0x8e,
+			0x4d, 0x54, 0x24, 0x7f, 0x7c, 0xcd, 0x23, 0x04, 0x07, 0xb3, 0x41, 0x70, 0xae, 0x7d, 0x3c, 0x63,
+			0x06, 0x92, 0x63, 0xca, 0x0b, 0x70, 0x5b, 0xaa, 0x40, 0xba, 0x57, 0x24, 0x54, 0x27, 0x97, 0xd6,
+			0xa0, 0xec, 0x67, 0x52, 0xb7, 0xa4, 0x99, 0x81, 0xdf, 0x2c, 0xb5, 0xdc, 0xc2, 0x06, 0x92, 0xe3,
+			0x5e, 0xa1, 0x75, 0x6f, 0x5c, 0xba, 0x77, 0xe0, 0xb2, 0x1d, 0x37, 0xed, 0x4f, 0x9e, 0xa2, 0x56,
+			0xee, 0x59, 0x6b, 0x63, 0xdd, 0x4e, 0x73, 0xff, 0x7c, 0x01, 0x23, 0xbc, 0xc4, 0x1d, 0xb8, 0x92,
+			0x7e, 0xcd, 0x36, 0xd7, 0xe4, 0x8d, 0x85, 0x60, 0x45, 0x89, 0xa7, 0x2f, 0x3b, 0x2a, 0xc3, 0x13,
+			0x12, 0xff, 0xc6, 0x44, 0x43, 0xe4, 0x37, 0x66, 0xa6, 0x5f, 0x50, 0x3c, 0xdc, 0x27, 0xb9, 0xe6,
+			0x24, 0x19, 0x2a, 0x96, 0x37, 0x66, 0x01, 0x32, 0x61, 0xa9, 0x5c, 0x52, 0x5d, 0x03, 0x71, 0xab,
+			0x29, 0x4c, 0x84, 0x56, 0x16, 0x55, 0x83, 0xb6, 0x5d, 0xe3, 0x11, 0xdd, 0x2c, 0xbc, 0x5a, 0xc3,
+			0x3e, 0x7c, 0x5f, 0x77, 0x23, 0xb8, 0xa9, 0xbf, 0xf1, 0x26, 0xfa, 0xf3, 0x8e, 0xaa, 0xf2, 0x17,
+			0x61, 0xd8, 0x99, 0x97, 0x28, 0x17, 0x14, 0x55, 0xc0, 0x7b, 0x9b, 0xc8, 0xac, 0xce, 0xfa, 0xfb,
+			0x11, 0xba, 0x51, 0xf6, 0x92, 0x11, 0x7c, 0x83, 0xb0, 0x20, 0x37, 0xf8, 0xf4, 0x98, 0xec, 0x5a,
+			0x51, 0xc2, 0x07, 0x56, 0x10, 0x7e, 0x0d, 0x4d, 0x84, 0x68, 0x2a, 0xbd, 0xf3, 0xa4, 0x3f, 0x58,
+			0xd7, 0x20, 0xfb, 0xd4, 0x2c, 0xc9, 0xb0, 0x7f, 0x89, 0x27, 0x47, 0xa7, 0x3e, 0xf8, 0xf6, 0x94,
+			0x68, 0xe7, 0xef, 0xd7, 0x73, 0x2f, 0x60, 0xda, 0x91, 0x6b, 0x5d, 0xf6, 0xbf, 0x17, 0xbb, 0x61,
+			0x01, 0x62, 0x9c, 0xaa, 0x28, 0x1c, 0x1c, 0xd1, 0x64, 0x5d, 0x56, 0x20, 0x41, 0x9c, 0xae, 0xe8,
+			0xfa, 0x28, 0xf4, 0x5d, 0xa2, 0xd9, 0x8c, 0xac, 0xf0, 0x99, 0x33, 0x12, 0xc6, 0xad, 0xdd, 0x81,
+			0x32, 0x82, 0x22, 0xae, 0x81, 0x87, 0x9a, 0x70, 0xb6, 0xcf, 0x40, 0x84, 0x12, 0x6e, 0xa2, 0x79,
+			0x0d, 0xc1, 0x8a, 0xc5, 0x3d, 0xae, 0xa6, 0xc3, 0xb5, 0x04, 0x71, 0xac, 0xc3, 0xe8, 0x82, 0xb1,
+			0xec, 0x20, 0x9b, 0x8d, 0x5f, 0xc0, 0x6f, 0xc6, 0x2a, 0xc8, 0xa6, 0xd1, 0x19, 0xe9, 0x3f, 0x00,
 		};
-		static constexpr Control::hash_t HASH = { 0x20, 0x77, 0xff, 0xa6, 0xf3, 0x2e, 0xf9, 0x1f, 0x16, 0x59, 0x9f, 0x38, 0xfe, 0x8c, 0x7f, 0x12 };
-		static constexpr uint16_t FRAGMENTS = 13;
-		static constexpr size_t SIZE = 96;
-		static constexpr Control::nano_t PERIOD = 100000000;
-		static constexpr Control::nano_t PHASE = 0;
-	};
-
-	struct pyro_telemetry_2
-	{
-		static constexpr const char* NAME = "pyro_telemetry_2";
-		static constexpr const char* SCHEMA_TEXT = "u32:rx.rejected;i64:CycleTime;i64:CycleTime_ctrl;i64:CycleTime_operator;u32:SkippedCycles;u32:SkippedCycles_ctrl;u32:SkippedCycles_operator";
-		static constexpr uint8_t SCHEMA[] = {
-			0x2b, 0x35, 0x36, 0xb2, 0x2a, 0xaa, 0xd0, 0x2b, 0x4a, 0xcd, 0x4a, 0x4d, 0x2e, 0x49, 0x4d, 0xb1,
-			0xce, 0x34, 0x33, 0xb1, 0x72, 0xae, 0x4c, 0xce, 0x49, 0x0d, 0xc9, 0xcc, 0x4d, 0x45, 0xe5, 0xc5,
-			0x27, 0x97, 0x14, 0xe5, 0xa0, 0x09, 0xe5, 0x17, 0xa4, 0x16, 0x25, 0x96, 0xe4, 0x17, 0x59, 0x97,
-			0x02, 0xcd, 0x09, 0xce, 0xce, 0x2c, 0x28, 0x48, 0x4d, 0x01, 0xcb, 0x16, 0x63, 0x8a, 0x40, 0xf4,
-			0x63, 0x0a, 0xc3, 0xcc, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-		};
-		static constexpr Control::hash_t HASH = { 0x5d, 0x27, 0xf8, 0xf8, 0x07, 0xfe, 0x4a, 0x7c, 0x91, 0x25, 0x4d, 0x9e, 0x41, 0xda, 0xcf, 0x61 };
-		static constexpr uint16_t FRAGMENTS = 5;
-		static constexpr size_t SIZE = 92;
-		static constexpr Control::nano_t PERIOD = 100000000;
-		static constexpr Control::nano_t PHASE = 0;
-	};
-
-	struct pyro_telemetry_3
-	{
-		static constexpr const char* NAME = "pyro_telemetry_3";
-		static constexpr const char* SCHEMA_TEXT = "i64:Latency;i64:Latency_ctrl;i64:Latency_operator;bool:seq.igniter.arm;bool:seq.igniter.arm_ctrl;bool:seq.igniter.arm_operator;bool:seq.igniter.fire;bool:seq.igniter.fire_ctrl;bool:seq.igniter.fire_operator;bool:igniter.continuity;bool:igniter.continuity_ctrl;bool:igniter.continuity_operator;bool:igniter.fired;bool:igniter.fired_ctrl;bool:igniter.fired_operator;bool:board.in.bus_override;bool:board.in.continuity_override;bool:seq.igniter.arm_override;bool:seq.igniter.fire_override;bool:igniter.continuity_override;bool:igniter.fired_override;bool:CycleTime_override;bool:SkippedCycles_override";
-		static constexpr uint8_t SCHEMA[] = {
-			0x75, 0x90, 0xbb, 0x0e, 0xc2, 0x30, 0x0c, 0x45, 0xff, 0x28, 0x13, 0x62, 0x68, 0x47, 0x56, 0x36,
-			0xd8, 0xab, 0x3c, 0x0c, 0xb2, 0x48, 0xe3, 0xe0, 0xa6, 0x48, 0xf9, 0x7b, 0x44, 0x03, 0x6a, 0x53,
-			0x9c, 0xcd, 0xba, 0xc7, 0x3a, 0x7e, 0xe0, 0xf1, 0xd0, 0x9d, 0x75, 0x82, 0x60, 0x73, 0x8f, 0x6b,
-			0x3d, 0xd8, 0xc4, 0xbe, 0x0a, 0x28, 0x02, 0xeb, 0x44, 0xdc, 0x1b, 0x22, 0xdf, 0x4d, 0xf0, 0x54,
-			0x78, 0x0f, 0x98, 0x80, 0x95, 0xe6, 0x51, 0x0c, 0x8b, 0x43, 0x24, 0x6d, 0xd9, 0x0d, 0x19, 0xe4,
-			0xb4, 0xa1, 0x5b, 0x50, 0xed, 0xfb, 0x21, 0x4b, 0x21, 0x61, 0x98, 0x31, 0xe5, 0x56, 0xbe, 0x71,
-			0x0a, 0x50, 0xb6, 0x7e, 0x06, 0x3a, 0x21, 0x12, 0x5c, 0x25, 0xaf, 0x35, 0x86, 0x34, 0x3b, 0x85,
-			0x41, 0x99, 0x79, 0x1a, 0xe8, 0x05, 0xcc, 0xe8, 0x60, 0x87, 0xb6, 0x3b, 0x54, 0x1d, 0x7f, 0x7f,
-			0x6c, 0xd2, 0xf2, 0x96, 0x0a, 0x4b, 0x17, 0x8a, 0x0d, 0xdf, 0xb5, 0x2b, 0x76, 0xca, 0xd6, 0xc3,
-			0x15, 0xc7, 0xbd, 0xf4, 0xf2, 0xc0, 0x18, 0xc1, 0x2d, 0x78, 0xbd, 0xe7, 0x0d, 0x00, 0x00, 0x00,
-		};
-		static constexpr Control::hash_t HASH = { 0x1a, 0xb6, 0xa0, 0x76, 0x71, 0x8e, 0x26, 0x2e, 0x98, 0xee, 0xdd, 0x9c, 0xfa, 0x06, 0x4e, 0x23 };
-		static constexpr uint16_t FRAGMENTS = 10;
-		static constexpr size_t SIZE = 96;
-		static constexpr Control::nano_t PERIOD = 100000000;
-		static constexpr Control::nano_t PHASE = 0;
-	};
-
-	struct pyro_telemetry_4
-	{
-		static constexpr const char* NAME = "pyro_telemetry_4";
-		static constexpr const char* SCHEMA_TEXT = "bool:Latency_override";
-		static constexpr uint8_t SCHEMA[] = {
-			0x4b, 0xca, 0xcf, 0xcf, 0xb1, 0xf2, 0x49, 0x2c, 0x49, 0xcd, 0x4b, 0xae, 0x8c, 0xcf, 0x2f, 0x4b,
-			0x2d, 0x2a, 0xca, 0x4c, 0x49, 0x05, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-		};
-		static constexpr Control::hash_t HASH = { 0xad, 0xd9, 0x70, 0xe4, 0x76, 0x54, 0x01, 0x4a, 0x48, 0xb1, 0x10, 0x72, 0xf5, 0x91, 0x9d, 0xae };
-		static constexpr uint16_t FRAGMENTS = 2;
-		static constexpr size_t SIZE = 53;
+		static constexpr Control::hash_t HASH = { 0x35, 0x5d, 0x0b, 0x4e, 0x60, 0x2e, 0x31, 0x71, 0xd9, 0x4c, 0xe0, 0x98, 0xbd, 0xe8, 0x33, 0xa2 };
+		static constexpr uint16_t FRAGMENTS = 22;
+		static constexpr size_t SIZE = 193;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
 	};
@@ -186,7 +139,7 @@ namespace demo::pyro::Telemetry
 
 		struct Params
 		{
-			Control::node_name_t Sender;
+			Control::node_id_t Sender;
 		};
 
 		template <Params param>
@@ -199,73 +152,75 @@ namespace demo::pyro::Telemetry
 		template <Params param>
 		static void Run(const Inputs& in, const Outputs&)
 		{
-			if (in.CycleTime % ::demo::pyro::Message::pyro_telemetry_1::PERIOD != ::demo::pyro::Message::pyro_telemetry_1::PHASE)
+			if (in.CycleTime % ::demo::pyro::Message::pyro_telemetry::PERIOD != ::demo::pyro::Message::pyro_telemetry::PHASE)
 				return;
 
+			static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_telemetry::HASH, ::demo::pyro::Message::pyro_telemetry::SCHEMA, ::demo::pyro::Message::pyro_telemetry::FRAGMENTS, ::demo::pyro::Message::pyro_telemetry::SIZE };
 			{
-				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_telemetry_1::HASH, ::demo::pyro::Message::pyro_telemetry_1::SCHEMA, ::demo::pyro::Message::pyro_telemetry_1::FRAGMENTS, ::demo::pyro::Message::pyro_telemetry_1::SIZE };
-				uint8_t frame[::demo::pyro::Message::pyro_telemetry_1::SIZE];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry_1::PERIOD);
-				Control::Put(&frame[52], in.seq.current_state);
-				Control::Put(&frame[56], in.board.in.bus);
-				Control::Put(&frame[60], in.board.in.bus_ctrl);
-				Control::Put(&frame[64], in.board.in.bus_operator);
-				Control::Put(&frame[68], in.board.in.continuity);
-				Control::Put(&frame[72], in.board.in.continuity_ctrl);
-				Control::Put(&frame[76], in.board.in.continuity_operator);
-				Control::Put(&frame[80], in.fc1.flight.current_state);
-				Control::Put(&frame[84], in.rx.commands.valid);
-				Control::Put(&frame[88], in.rx.commands.invalid);
-				Control::Put(&frame[92], in.rx.fc1.fc_to_pyro.count);
+				alignas(Control::devices_header_t) uint8_t frame[96];
+				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 0, 5);
+				Control::Put(&frame[64], in.seq.current_state);
+				Control::Put(&frame[68], in.board.in.bus);
+				Control::Put(&frame[72], in.board.in.bus_ctrl);
+				Control::Put(&frame[76], in.board.in.bus_operator);
+				Control::Put(&frame[80], in.board.in.continuity);
+				Control::Put(&frame[84], in.board.in.continuity_ctrl);
+				Control::Put(&frame[88], in.board.in.continuity_operator);
+				Control::Put(&frame[92], in.fc1.flight.current_state);
 				udp<param>.Write(frame, sizeof(frame));
 			}
 			{
-				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_telemetry_2::HASH, ::demo::pyro::Message::pyro_telemetry_2::SCHEMA, ::demo::pyro::Message::pyro_telemetry_2::FRAGMENTS, ::demo::pyro::Message::pyro_telemetry_2::SIZE };
-				uint8_t frame[::demo::pyro::Message::pyro_telemetry_2::SIZE];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry_2::PERIOD);
-				Control::Put(&frame[52], in.rx.rejected);
-				Control::Put(&frame[56], in.CycleTime);
-				Control::Put(&frame[64], in.CycleTime_ctrl);
-				Control::Put(&frame[72], in.CycleTime_operator);
-				Control::Put(&frame[80], in.SkippedCycles);
-				Control::Put(&frame[84], in.SkippedCycles_ctrl);
-				Control::Put(&frame[88], in.SkippedCycles_operator);
+				alignas(Control::devices_header_t) uint8_t frame[96];
+				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 1, 5);
+				Control::Put(&frame[64], in.rx.commands.valid);
+				Control::Put(&frame[68], in.rx.commands.invalid);
+				Control::Put(&frame[72], in.rx.fc1.fc_to_pyro.count);
+				Control::Put(&frame[76], in.rx.rejected);
+				Control::Put(&frame[80], in.CycleTime);
+				Control::Put(&frame[88], in.CycleTime_ctrl);
 				udp<param>.Write(frame, sizeof(frame));
 			}
 			{
-				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_telemetry_3::HASH, ::demo::pyro::Message::pyro_telemetry_3::SCHEMA, ::demo::pyro::Message::pyro_telemetry_3::FRAGMENTS, ::demo::pyro::Message::pyro_telemetry_3::SIZE };
-				uint8_t frame[::demo::pyro::Message::pyro_telemetry_3::SIZE];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry_3::PERIOD);
-				Control::Put(&frame[52], in.Latency);
-				Control::Put(&frame[60], in.Latency_ctrl);
-				Control::Put(&frame[68], in.Latency_operator);
-				Control::Put(&frame[76], in.seq.igniter.arm);
-				Control::Put(&frame[77], in.seq.igniter.arm_ctrl);
-				Control::Put(&frame[78], in.seq.igniter.arm_operator);
-				Control::Put(&frame[79], in.seq.igniter.fire);
-				Control::Put(&frame[80], in.seq.igniter.fire_ctrl);
-				Control::Put(&frame[81], in.seq.igniter.fire_operator);
-				Control::Put(&frame[82], in.igniter.continuity);
-				Control::Put(&frame[83], in.igniter.continuity_ctrl);
-				Control::Put(&frame[84], in.igniter.continuity_operator);
-				Control::Put(&frame[85], in.igniter.fired);
-				Control::Put(&frame[86], in.igniter.fired_ctrl);
-				Control::Put(&frame[87], in.igniter.fired_operator);
-				Control::Put(&frame[88], in.board.in.bus_override);
-				Control::Put(&frame[89], in.board.in.continuity_override);
-				Control::Put(&frame[90], in.seq.igniter.arm_override);
-				Control::Put(&frame[91], in.seq.igniter.fire_override);
-				Control::Put(&frame[92], in.igniter.continuity_override);
-				Control::Put(&frame[93], in.igniter.fired_override);
-				Control::Put(&frame[94], in.CycleTime_override);
-				Control::Put(&frame[95], in.SkippedCycles_override);
+				alignas(Control::devices_header_t) uint8_t frame[92];
+				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 2, 5);
+				Control::Put(&frame[64], in.CycleTime_operator);
+				Control::Put(&frame[72], in.SkippedCycles);
+				Control::Put(&frame[76], in.SkippedCycles_ctrl);
+				Control::Put(&frame[80], in.SkippedCycles_operator);
+				Control::Put(&frame[84], in.Latency);
 				udp<param>.Write(frame, sizeof(frame));
 			}
 			{
-				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::pyro::Message::pyro_telemetry_4::HASH, ::demo::pyro::Message::pyro_telemetry_4::SCHEMA, ::demo::pyro::Message::pyro_telemetry_4::FRAGMENTS, ::demo::pyro::Message::pyro_telemetry_4::SIZE };
-				uint8_t frame[::demo::pyro::Message::pyro_telemetry_4::SIZE];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry_4::PERIOD);
-				Control::Put(&frame[52], in.Latency_override);
+				alignas(Control::devices_header_t) uint8_t frame[96];
+				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 3, 5);
+				Control::Put(&frame[64], in.Latency_ctrl);
+				Control::Put(&frame[72], in.Latency_operator);
+				Control::Put(&frame[80], in.seq.igniter.arm);
+				Control::Put(&frame[81], in.seq.igniter.arm_ctrl);
+				Control::Put(&frame[82], in.seq.igniter.arm_operator);
+				Control::Put(&frame[83], in.seq.igniter.fire);
+				Control::Put(&frame[84], in.seq.igniter.fire_ctrl);
+				Control::Put(&frame[85], in.seq.igniter.fire_operator);
+				Control::Put(&frame[86], in.igniter.continuity);
+				Control::Put(&frame[87], in.igniter.continuity_ctrl);
+				Control::Put(&frame[88], in.igniter.continuity_operator);
+				Control::Put(&frame[89], in.igniter.fired);
+				Control::Put(&frame[90], in.igniter.fired_ctrl);
+				Control::Put(&frame[91], in.igniter.fired_operator);
+				Control::Put(&frame[92], in.board.in.bus_override);
+				Control::Put(&frame[93], in.board.in.continuity_override);
+				Control::Put(&frame[94], in.seq.igniter.arm_override);
+				Control::Put(&frame[95], in.seq.igniter.fire_override);
+				udp<param>.Write(frame, sizeof(frame));
+			}
+			{
+				alignas(Control::devices_header_t) uint8_t frame[69];
+				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::pyro::Message::pyro_telemetry::PERIOD, 4, 5);
+				Control::Put(&frame[64], in.igniter.continuity_override);
+				Control::Put(&frame[65], in.igniter.fired_override);
+				Control::Put(&frame[66], in.CycleTime_override);
+				Control::Put(&frame[67], in.SkippedCycles_override);
+				Control::Put(&frame[68], in.Latency_override);
 				udp<param>.Write(frame, sizeof(frame));
 			}
 		}

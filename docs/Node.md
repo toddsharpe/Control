@@ -177,7 +177,7 @@ bool falcon::m1::Node::Init()
 {
 	RET_IF_NOT((::falcon::Block::Cycle::Init<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out)), false);
 	// ...
-	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out)), false);
+	RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out)), false);
 	// ...
 	return true;
 }
@@ -186,8 +186,8 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	// ...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
-	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ { 's', '1', '_', 'f', 'c', 0, 0 }, ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
+	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	// ...
 	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);
@@ -198,11 +198,11 @@ void falcon::m1::Node::Dispatch()
 	::falcon::Block::Mux<bool>::Run(views.chamber_lit_mux_in, views.chamber_lit_mux_out);
 	// ...
 	::falcon::Block::EngineWrite::Run(views.EngineWrite_in, views.EngineWrite_out);
-	::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
-	::falcon::merlin::Telemetry::merlin_telemetry::Run<::falcon::merlin::Telemetry::merlin_telemetry::Params{ ::falcon::m1::NODE_NAME }>(views.Tx_merlin_telemetry_in, views.Tx_merlin_telemetry_out);
+	::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
+	::falcon::merlin::Telemetry::merlin_telemetry::Run<::falcon::merlin::Telemetry::merlin_telemetry::Params{ ::falcon::m1::NODE_ID }>(views.Tx_merlin_telemetry_in, views.Tx_merlin_telemetry_out);
 }
 ```
 
-A share and a telemetry are not generated for each node. Each file renders once, to a header every node that runs it includes, and the node's code gives the block what only a node knows: its own name to what it sends, and to a share the sender's name and the service. See [Share](Share.md) and [Telemetry](Telemetry.md). The commands block is not generated at all: it is the runtime's, and the node gives it its name, its commands service and a table of the fields a command may set. See [Commanding](Commanding.md).
+A share and a telemetry are not generated for each node. Each file renders once, to a header every node that runs it includes, and the node's code gives the block what only a node knows: its own id to what it sends, and to a share the sender's id and the service. See [Share](Share.md) and [Telemetry](Telemetry.md). The commands block is not generated at all: it is the runtime's, and the node gives it its id, its commands service and a table of the fields a command may set. See [Commanding](Commanding.md).
 
 The generator also writes what the node is made of, beside its code: `build/gen/falcon/m1/node_graph.dot`, its blocks joined by the fields one writes and another reads, `node_state.txt`, every field with its type, `node_blocks.txt`, each block's inputs, state and outputs, and `node_commands.txt`, each command it takes with its type.

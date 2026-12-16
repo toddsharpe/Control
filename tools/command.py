@@ -6,7 +6,9 @@
   python3 tools/command.py -n falcon m5 cmd.run_operator=false cmd.run_override=true  two datagrams, in the order given
   python3 tools/command.py -n falcon s1_fc alarm.engine_out_inhibit=true              an alarm inhibited
 
-Frame, little-endian: type u8 (2) | node[7] | timestamp i64 | crc32(name) u32 | TypeCode u8 | pad[3] | value[8].
+Frame, 40 bytes, little-endian: magic "NMP1" | type u16 (2) | node id u16 | timestamp i64 | serial u32 | sequence u16 | TypeCode u8 | pad[1] |
+hash u64 | value[8]. The hash is the first eight bytes of the MD5 of the command's name, and the node's id is its place in the model's node_id
+enum, read from the node_ids.txt ctrlgen wrote.
 
 An enum command takes a member's name, or its ordinal, and travels as its u32 ordinal, as a field does.
 
@@ -17,15 +19,18 @@ nothing leaves the host.
 Every command is read before the first is sent, so one that the node does not take, or a value that is not of its type, sends none of them.
 """
 import argparse
+import hashlib
 import os
 import socket
 import struct
 import sys
 import time
-import zlib
 
+MAGIC = b"NMP1"
 FRAME_COMMAND = 2
-NODE_LEN = 7
+
+# The vehicle's serial, which every frame carries.
+SERIAL = 1
 
 # How each TypeCode packs; a value narrower than eight bytes leaves the rest zero.
 FORMATS = ["<?", "<B", "<H", "<I", "<Q", "<b", "<h", "<i", "<q", "<f", "<d"]
@@ -51,10 +56,10 @@ def value_of(text, code, members=None):
         raise ValueError(f"'{text}' is not a {'number' if code >= 9 else 'whole number'}") from None
 
 
-def frame(node, name, code, value):
-    """One command frame, stamped with the monotonic clock the demo's nodes run on."""
-    header = struct.pack("<B", FRAME_COMMAND) + node.encode("ascii").ljust(NODE_LEN, b"\0")[:NODE_LEN]
-    header += struct.pack("<qIB3x", time.monotonic_ns(), zlib.crc32(name.encode("ascii")), code)
+def frame(node, name, code, value, sequence=0):
+    """One command frame for the node of an id, stamped with the monotonic clock the demo's nodes run on."""
+    hashed = int.from_bytes(hashlib.md5(name.encode("ascii")).digest()[:8], "little")
+    header = struct.pack("<4sHHqIHBxQ", MAGIC, FRAME_COMMAND, node, time.monotonic_ns(), SERIAL, sequence & 0xffff, code, hashed)
     return header + struct.pack(FORMATS[code], value).ljust(8, b"\0")
 
 
@@ -71,6 +76,12 @@ def listed(path):
         name, type_name, *members = line.split()
         commands[name] = (type_name, members or None)
     return (address, int(port)), commands
+
+
+def node_ids(gen):
+    """Each node's id by its name, as ctrlgen listed the model's node_id enum in the folder it generated a namespace into."""
+    with open(os.path.join(gen, "node_ids.txt")) as f:
+        return {name: int(number) for number, name in (line.split() for line in f.read().splitlines()[1:])}
 
 
 def interface():
@@ -105,6 +116,10 @@ def main():
         endpoint, commands = listed(os.path.join(args.gen, args.node, "node_commands.txt"))
     except FileNotFoundError:
         sys.exit(f"{args.node} takes no commands: ctrlgen listed none for it in {args.gen}")
+    try:
+        node = node_ids(args.gen)[args.node]
+    except (FileNotFoundError, KeyError):
+        sys.exit(f"{args.node} has no id: ctrlgen listed none for it in {os.path.join(args.gen, 'node_ids.txt')}")
 
     frames = []
     for item in args.commands:
@@ -116,7 +131,7 @@ def main():
         type_name, members = commands[name]
         try:
             value = value_of(text, CODES[type_name], members)
-            frames.append((name, type_name, members[value] if members else value, frame(args.node, name, CODES[type_name], value)))
+            frames.append((name, type_name, members[value] if members else value, frame(node, name, CODES[type_name], value, len(frames))))
         except ValueError as error:
             sys.exit(f"{name}: {error}")
         except (OverflowError, struct.error):

@@ -105,7 +105,7 @@ The Linux `main`, `src/platform/linux/Main.cpp`:
 #include "runtime/Platform.h"
 #include <tuple>
 
-const Control::node_name_t& Control::Linux::NodeName()
+const char* Control::Linux::NodeName()
 {
 	return Program::NAME;
 }

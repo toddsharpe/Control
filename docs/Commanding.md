@@ -20,16 +20,22 @@ A node lists at most one `commands` block. A task lists none.
 
 ### A command frame
 
-A command is 32 bytes.
+A command is 40 bytes, all integers little-endian. Its first 20 bytes are the ones every frame starts with, see [Telemetry](Telemetry.md), and the whole frame is a C struct, `Control::command_frame_t` in `inc/runtime/Command.h`.
 
 | Offset | Bytes | Content |
 |---|---|---|
-| 0 | 1 | the frame's type, a command |
-| 1 | 7 | the name of the physical node it is for |
+| 0 | 4 | the magic, `NMP1` |
+| 4 | 2 | the frame's type, 2 for a command |
+| 6 | 2 | the id of the physical node it is for |
 | 8 | 8 | the sender's timestamp |
-| 16 | 4 | the CRC-32 of the field's name |
-| 20 | 1 | the value's type code |
-| 24 | 8 | the value |
+| 16 | 4 | the vehicle's serial |
+| 20 | 2 | the sender's sequence number |
+| 22 | 1 | the value's type code |
+| 23 | 1 | reserved, zero |
+| 24 | 8 | the hash of the field's name: the first eight bytes of its MD5 |
+| 32 | 8 | the value |
+
+A node checks neither the serial nor the sequence number yet.
 
 ### What the block does each cycle
 
@@ -93,9 +99,9 @@ Every node's commands are taken by one block of the runtime, `Control::Commands`
 // build/gen/falcon/pad1/pad1.cpp
 .Commands_table
 {
-	{ 3540890247u, state.cmd.start },
-	{ 3080869001u, state.CycleTime_override },
-	{ 3792172525u, state.CycleTime_operator },
+	{ 0x18d423171cfad3adu, state.cmd.start },
+	{ 0xc6165ab1c5fcb275u, state.CycleTime_override },
+	{ 0xb2c42ee11cb1c2c7u, state.CycleTime_operator },
 	// ...
 },
 .Commands_in{},
@@ -106,13 +112,13 @@ An entry takes its type from the field it names, so a table cannot give a field 
 
 ```cpp
 // build/gen/falcon/s1_fc/s1_fc.cpp
-{ 763825184u, state.alarm.engine_out_1_value2_operator, 12u },
+{ 0xac04dcb3b6fc6201u, state.alarm.engine_out_1_value2_operator, 12u },
 ```
 
-The node runs the block with its own name, its commands service and the frames a cycle may take, one for each command on the service:
+The node runs the block with its own id, its commands service and the frames a cycle may take, one for each command on the service:
 
 ```cpp
-::Control::Commands::Run<::Control::Commands::Params{ ::falcon::pad1::NODE_NAME, ::falcon::Service::cmd_pad, 19 }>(views.Commands_in, views.Commands_out);
+::Control::Commands::Run<::Control::Commands::Params{ ::falcon::pad1::NODE_ID, ::falcon::Service::cmd_pad, 19 }>(views.Commands_in, views.Commands_out);
 ```
 
 The block finds a frame's hash in the table and stores the value as the entry's type:
@@ -122,8 +128,7 @@ The block finds a frame's hash in the table and stores the value as the entry's 
 template <Params param>
 static void Run(const Inputs&, const Outputs& out)
 {
-	static constexpr node_name_t NODE = param.Node;
-	uint8_t frame[MAX_FRAME];
+	alignas(command_frame_t) uint8_t frame[MAX_FRAME];
 	for (size_t i = 0; i < param.Frames; i++)
 	{
 		const size_t length = udp<param>.Read(frame, sizeof(frame));
@@ -134,10 +139,12 @@ static void Run(const Inputs&, const Outputs& out)
 			out.Rejected++;
 			continue;
 		}
-		if (!IsFor(frame, NODE))
+
+		const command_frame_t& command = *reinterpret_cast<const command_frame_t*>(frame);
+		if (command.node != param.Node)
 			continue;
 
-		if (Take(frame, out.Table))
+		if (Take(command, out.Table))
 			out.Receipt.valid++;
 		else
 			out.Receipt.invalid++;
@@ -198,12 +205,12 @@ void falcon::Block::Mux<T>::Run(const Inputs& in, const Outputs& out)
 }
 ```
 
-A sender packs a command from the CRC-32 of its name and a value of its type:
+A sender packs a command from the hash of its name and a value of its type:
 
 ```cpp
-uint8_t command[Control::COMMAND_SIZE];
-Control::PackCommand(command, falcon::pad1::NODE_NAME, 3540890247u, true, now);
-udp.Write(command, sizeof(command));
+Control::command_frame_t command;
+Control::PackCommand(command, falcon::pad1::NODE_ID, 0x18d423171cfad3adu, true, now);
+udp.Write(reinterpret_cast<const uint8_t*>(&command), sizeof(command));
 ```
 
 The generator lists each node's commands beside its code, in `node_commands.txt`: the commands service with its address, then each command with its type, and an enum's members after it:
@@ -216,7 +223,7 @@ CycleTime_override           bool
 CycleTime_operator           i64
 ```
 
-`tools/command.py` sends the same frame from a shell. It reads the service and each command's type from that listing, and checks every command of a call before it sends the first, so a call with a mistake in it sends nothing:
+`tools/command.py` sends the same frame from a shell. It reads the service and each command's type from that listing and the node's id from `node_ids.txt` beside the nodes' folders, and checks every command of a call before it sends the first, so a call with a mistake in it sends nothing:
 
 ```
 $ python3 tools/command.py -n falcon pad1 cmd.start=true

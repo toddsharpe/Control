@@ -41,8 +41,8 @@ bool Control::Linux::SimLink::Send(const void* const data, const size_t size)
 		return false;
 
 	uint8_t frame[MAX] = {};
-	const node_name_t& node = NodeName();
-	memcpy(frame, node.data(), node.size());
+	const char* const node = NodeName();
+	memcpy(frame, node, strnlen(node, NAME));
 	memcpy(&frame[NAME], data, size);
 	return send(fd, frame, NAME + size, 0) == static_cast<ssize_t>(NAME + size);
 }

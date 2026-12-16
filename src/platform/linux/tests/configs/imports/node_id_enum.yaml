@@ -1,0 +1,6 @@
+# The test model's nodes, each one's place here the id its frames carry.
+name: node_id
+members:
+  - alpha1
+  - beta1
+  - ground1

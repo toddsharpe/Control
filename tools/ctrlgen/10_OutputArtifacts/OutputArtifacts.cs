@@ -7,6 +7,7 @@ using System.Text;
 using ctrlgen.BuildModel;
 using C = ctrlgen.CreateBlocks;
 using E = ctrlgen.EvalExpressions;
+using G = ctrlgen.GatherTypes;
 
 namespace ctrlgen.Phases
 {
@@ -36,18 +37,24 @@ namespace ctrlgen.Phases
 			foreach (E.Service service in vehicle.Services.Where(i => i.Limit != null))
 			{
 				List<(string Node, C.SendBlock Block)> carried = sends.Where(i => i.Block.Service == service).ToList();
-				List<(string Node, C.Definition Frame)> frames = carried.SelectMany(i => i.Block.Message.Frames.Select(j => (i.Node, j))).ToList();
-				double total = frames.Sum(i => Bits(i.Frame));
+				double total = carried.Sum(i => Bits(i.Block.Message));
 				budget.Append(CultureInfo.InvariantCulture, $"{service.Name}: {total:0} bit/s{(service.Limit > 0 ? $" of {service.Limit}" : "")}\n");
-				foreach ((string node, C.Definition frame) in frames)
-					budget.Append(CultureInfo.InvariantCulture, $"\t{node}.{frame.Name}: {frame.Size} bytes every {frame.Period} ns, {Bits(frame):0} bit/s\n");
+				foreach ((string node, C.SendBlock send) in carried)
+				{
+					C.Message message = send.Message;
+					string frames = message.Parts.Count == 1 ? "" : $" in {message.Parts.Count} frames";
+					budget.Append(CultureInfo.InvariantCulture, $"\t{node}.{message.Name}: {message.Parts.Sum(i => i.Size)} bytes{frames} every {message.Period} ns, {Bits(message):0} bit/s\n");
+				}
 			}
 			if (budget.Length > 0)
 				files[$"{ns}/budget.txt"] = $"{Emit.Banner}\n{budget}";
+			G.EnumType ids = vehicle.Enums.FirstOrDefault(i => i.Owner == null && i.Name == Frame.NodeIds);
+			if (ids != null && vehicle.Nodes.Count > 0)
+				files[$"{ns}/node_ids.txt"] = $"{Emit.Banner}\n{string.Concat(ids.Members.Select((name, i) => $"{i} {name}\n"))}";
 			return files;
 		}
 
-		private static double Bits(C.Definition frame) => frame.Size * 8.0 * 1e9 / frame.Period;
+		private static double Bits(C.Message message) => message.Parts.Sum(i => i.Size) * 8.0 * 1e9 / message.Period;
 
 		private sealed record Port(string Name, E.DataType Type, string Local, string Field);
 

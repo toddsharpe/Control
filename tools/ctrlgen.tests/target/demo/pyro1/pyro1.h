@@ -3,6 +3,7 @@
 
 #include "demo/blocks/Cycle_block.h"
 #include "demo/blocks/Mux_block.h"
+#include "demo/imports/node_id_enum.h"
 #include "demo/nodes/fc/fc_node.h"
 #include "demo/nodes/pyro/blocks/BoardRead_block.h"
 #include "demo/nodes/pyro/blocks/BoardWrite_block.h"
@@ -23,7 +24,7 @@ namespace demo::pyro1
 {
 	inline constexpr const char* NAME = "pyro1";
 
-	inline constexpr Control::node_name_t NODE_NAME = { 'p', 'y', 'r', 'o', '1', 0, 0 };
+	inline constexpr Control::node_id_t NODE_ID = static_cast<Control::node_id_t>(::demo::node_id::pyro1);
 
 	inline constexpr size_t INDEX = 5;
 

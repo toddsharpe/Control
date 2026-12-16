@@ -6,7 +6,7 @@
 
 namespace Program
 {
-	inline constexpr Control::node_name_t NAME = ::demo::pyro1::NODE_NAME;
+	inline constexpr const char* NAME = ::demo::pyro1::NAME;
 	using node_t = ::demo::pyro1::Node;
 	using tasks_t = std::tuple<>;
 }

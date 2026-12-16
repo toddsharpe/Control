@@ -11,12 +11,9 @@ namespace ctrlgen.CreateBlocks
 	 */
 	public record Device(string Name, E.DataType Type, int Offset, int Bit, P.Source At);
 
-	public record Definition(string Name, long Period, long Phase, List<Device> Devices, string Schema, byte[] Hash, byte[] Stream, int Size)
-	{
-		public int Fragments => Stream.Length / Frame.FragmentSize;
-	}
+	public record Part(List<Device> Devices, int Size);
 
-	public record Message(string Name, bool Telemetry, long Period, long Phase, List<Definition> Frames, E.Service Service, List<P.Text> Gates, string File, P.Source At)
+	public record Message(string Name, bool Telemetry, long Period, long Phase, List<Part> Parts, string Schema, byte[] Hash, byte[] Stream, int Size, E.Service Service, List<P.Text> Gates, string File, P.Source At)
 	{
 		public const string Rejected = "Rejected";
 
@@ -30,7 +27,9 @@ namespace ctrlgen.CreateBlocks
 
 		public bool Shared => !Telemetry && Service != null && Service.Shared;
 
-		public IEnumerable<Device> Devices => Frames.SelectMany(i => i.Devices);
+		public int Fragments => Stream.Length / Frame.FragmentSize;
+
+		public IEnumerable<Device> Devices => Parts.SelectMany(i => i.Devices);
 
 		public IEnumerable<(string Local, E.DataType Type)> Sent()
 		{
@@ -57,7 +56,7 @@ namespace ctrlgen.CreateBlocks
 	 * Blocks.
 	 */
 	public record Port(string Local, string Field, E.DataType Type, List<Port> Companions, P.Source At);
-	public record Command(string Field, E.DataType Type, uint Hash, P.Source At);
+	public record Command(string Field, E.DataType Type, ulong Hash, P.Source At);
 	public record CommandsBlock(string Name, E.Service Service, List<Command> Commands, List<Port> Outputs)
 	{
 		public const int Receipts = 3;

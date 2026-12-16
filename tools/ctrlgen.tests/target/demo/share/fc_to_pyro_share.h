@@ -28,7 +28,7 @@ namespace demo::Message
 		};
 		static constexpr Control::hash_t HASH = { 0x6e, 0xc5, 0x92, 0x8b, 0x18, 0x27, 0x26, 0x18, 0x97, 0xff, 0x91, 0x91, 0x50, 0x6a, 0x1e, 0x06 };
 		static constexpr uint16_t FRAGMENTS = 7;
-		static constexpr size_t SIZE = 56;
+		static constexpr size_t SIZE = 68;
 		static constexpr Control::nano_t PERIOD = 20000000;
 		static constexpr Control::nano_t PHASE = 0;
 	};
@@ -55,7 +55,7 @@ namespace demo::Share
 
 			struct Params
 			{
-				Control::node_name_t Sender;
+				Control::node_id_t Sender;
 				Net::endpoint_t Service;
 			};
 
@@ -74,9 +74,9 @@ namespace demo::Share
 					return;
 
 				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::Message::fc_to_pyro::HASH, ::demo::Message::fc_to_pyro::SCHEMA, ::demo::Message::fc_to_pyro::FRAGMENTS, ::demo::Message::fc_to_pyro::SIZE };
-				uint8_t frame[::demo::Message::fc_to_pyro::SIZE];
+				alignas(Control::devices_header_t) uint8_t frame[::demo::Message::fc_to_pyro::SIZE];
 				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::Message::fc_to_pyro::PERIOD);
-				Control::Put(&frame[52], in.flight.current_state);
+				Control::Put(&frame[64], in.flight.current_state);
 				udp<param>.Write(frame, sizeof(frame));
 			}
 
@@ -110,7 +110,7 @@ namespace demo::Share
 
 			struct Params
 			{
-				Control::node_name_t Sender;
+				Control::node_id_t Sender;
 				Net::endpoint_t Service;
 			};
 
@@ -126,7 +126,7 @@ namespace demo::Share
 			static void Run(const Inputs& in, const Outputs& out)
 			{
 				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::Message::fc_to_pyro::HASH, ::demo::Message::fc_to_pyro::SCHEMA, ::demo::Message::fc_to_pyro::FRAGMENTS, ::demo::Message::fc_to_pyro::SIZE };
-				uint8_t frame[Control::MAX_FRAME];
+				alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
 				bool taken = false;
 				for (size_t i = 0; i < FRAMES; i++)
 				{
@@ -138,7 +138,7 @@ namespace demo::Share
 						out.Rejected++;
 						continue;
 					}
-					Control::Get(&frame[52], out.flight.current_state);
+					Control::Get(&frame[64], out.flight.current_state);
 					out.Receipt.stamp = Control::GetStamp(frame);
 					taken = true;
 				}
