@@ -1,0 +1,159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "an alarm file",
+  "description": "An alarm file, <node>_alarms.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The file's name, which ends in _alarms."
+    },
+    "alarms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "an alarm",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The alarm's name."
+          },
+          "when_all": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "title": "an alarm's condition",
+              "properties": {
+                "value1": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ],
+                  "description": "One of the two things compared: a channel, which is a field of the node, or a value."
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "gt",
+                    "gte",
+                    "lt",
+                    "lte",
+                    "eq",
+                    "ne"
+                  ],
+                  "description": "How the two compare."
+                },
+                "value2": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ],
+                  "description": "The other of the two things compared."
+                },
+                "persistence": {
+                  "type": [
+                    "number",
+                    "string"
+                  ],
+                  "description": "How many cycles in a row the comparison must be true before the condition is active, 1 or more."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "value1",
+                "op",
+                "value2",
+                "persistence"
+              ]
+            },
+            "description": "Its conditions; the alarm holds when every one is active.",
+            "minItems": 1
+          },
+          "when_1": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "title": "an alarm's condition",
+              "properties": {
+                "value1": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ],
+                  "description": "One of the two things compared: a channel, which is a field of the node, or a value."
+                },
+                "op": {
+                  "type": "string",
+                  "enum": [
+                    "gt",
+                    "gte",
+                    "lt",
+                    "lte",
+                    "eq",
+                    "ne"
+                  ],
+                  "description": "How the two compare."
+                },
+                "value2": {
+                  "type": [
+                    "number",
+                    "string",
+                    "boolean"
+                  ],
+                  "description": "The other of the two things compared."
+                },
+                "persistence": {
+                  "type": [
+                    "number",
+                    "string"
+                  ],
+                  "description": "How many cycles in a row the comparison must be true before the condition is active, 1 or more."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "value1",
+                "op",
+                "value2",
+                "persistence"
+              ]
+            },
+            "description": "Its conditions; the alarm holds when any one is active.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "when_all"
+            ]
+          },
+          {
+            "required": [
+              "when_1"
+            ]
+          }
+        ]
+      },
+      "description": "The node's alarms."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

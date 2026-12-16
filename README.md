@@ -489,5 +489,6 @@ See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [no
 | [src/platform/stm32h7/](src/platform/stm32h7) | the start of an STM32H7 platform: a triple buffer and an empty pyro board |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests, a model fixture and the generated code pinned against it |
+| [tools/schemas/](tools/schemas) | a JSON Schema per kind of model file, for an editor to check a file as it is written |
 | [tools/](tools) | `fly.py`, `decode.py`, `command.py`, `files.py`, and in `scripts/` what the build runs ctrlgen with and what flies the rocket |
 | [src_falcon/Makefile](src_falcon/Makefile), [src_demo/Makefile](src_demo/Makefile) | each vehicle's build, alike but for the manifest and namespace: ctrlgen first, then an exe per node the manifest lists, into `build/exe/<namespace>` |

@@ -1,39 +1,48 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ctrlgen telemetry file, <name>_telem.yaml",
+  "title": "a telemetry",
+  "description": "A telemetry file, <name>_telem.yaml, of a ctrlgen model.",
   "type": "object",
-  "description": "a telemetry",
   "properties": {
     "name": {
       "type": "string",
-      "description": "Its name."
+      "description": "The telemetry's name, which is its file's."
     },
     "period": {
       "type": [
         "number",
-        "string",
-        "boolean"
+        "string"
       ],
       "description": "How often it goes, in nanoseconds, as 20_000_000."
+    },
+    "sample_period": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "The time between the samples a frame carries, in nanoseconds, which divides the period; a frame carries one sample when left out."
     },
     "phase": {
       "type": [
         "number",
-        "string",
-        "boolean"
+        "string"
       ],
-      "description": "How far into each period it goes, in nanoseconds."
+      "description": "The offset within the period at which it goes, in nanoseconds; zero when left out."
     },
     "service": {
       "type": "string",
       "description": "The service it goes on."
+    },
+    "pack_bools": {
+      "type": "boolean",
+      "description": "true packs its bools eight to a byte; each takes a byte when left out."
     },
     "gates": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Bool fields of the sender it goes only while all are true."
+      "description": "Bool fields of the node; it goes only while all are true."
     },
     "devices": {
       "type": "array",
@@ -41,11 +50,11 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "a device",
+            "title": "a device",
             "properties": {
               "name": {
                 "type": "string",
-                "description": "The sender's field it carries, named in full."
+                "description": "The node's field it carries, named in full."
               },
               "type": {
                 "type": "string",
@@ -60,7 +69,7 @@
           },
           {
             "type": "object",
-            "description": "an included device list",
+            "title": "an included device list",
             "properties": {
               "include": {
                 "type": "string",
@@ -74,14 +83,14 @@
           }
         ]
       },
-      "description": "The fields it carries, in frame order, a device list's going where it is included."
+      "description": "The node's fields it carries, in frame order, a device list's going where it is included."
     },
     "imports": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
     }
   },
   "additionalProperties": false,
