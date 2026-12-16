@@ -58,7 +58,7 @@ The send block does three things:
 
 ### Splitting
 
-A telemetry too big for one frame is split by the generator. The limit is the service's `max`, or 1472 bytes when it has none. The devices are divided, in order, into sections named `<name>_1`, `<name>_2` and so on. Each section is a frame of its own with its own schema and hash, and the one send block sends them all on the same cycle.
+A telemetry too big for one frame is split by the generator. The limit is the service's `max`, or 1400 bytes when it has none. The devices are divided, in order, into sections named `<name>_1`, `<name>_2` and so on. Each section is a frame of its own with its own schema and hash, and the one send block sends them all on the same cycle.
 
 ### Overridden fields
 

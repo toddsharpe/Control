@@ -98,9 +98,9 @@ namespace ctrlgen.Phases
 				{
 					if (!Integer(s.Max, "the most bytes a frame on it may have", out max))
 						return;
-					if (max < Frame.HeaderSize || (!shared && max > Frame.DefaultMtu))
+					if (max < Frame.HeaderSize || (!shared && max > Frame.Mtu))
 					{
-						errors.Add(s.Max.At, $"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit the {Frame.DefaultMtu} bytes a receiver takes");
+						errors.Add(s.Max.At, $"a frame of {max} bytes at most: a service's frames hold the {Frame.HeaderSize}-byte header and fit the {Frame.Mtu} bytes a receiver takes");
 						return;
 					}
 				}

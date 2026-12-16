@@ -66,7 +66,7 @@ The receiver:
 3. Copies each device into its field and notes the sender's timestamp.
 4. Updates the receipt.
 
-A `share_tx` must stand after the blocks that write its fields; placed before one, it is an error. A share must fit in one frame, the service's `max` or 1472 bytes.
+A `share_tx` must stand after the blocks that write its fields; placed before one, it is an error. A share must fit in one frame, the service's `max` or 1400 bytes.
 
 ### Shared memory
 

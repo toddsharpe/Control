@@ -85,7 +85,6 @@ tools/scripts/ctrlgen.sh src_falcon/falcon9_manifest.yaml -o build/gen -n falcon
 |---|---|
 | `-o`, `--out` | the directory the generated code goes in, under a folder named for the namespace |
 | `-n`, `--namespace` | the C++ namespace of the generated code |
-| `--mtu` | the most bytes a frame may have on a service that sets no `max` of its own; 1472 when left out |
 | `--service` | the service a share file rides, when the share is rendered alone |
 
 | Writes | What |
