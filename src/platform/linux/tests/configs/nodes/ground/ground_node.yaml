@@ -5,6 +5,7 @@ dispatch:
   - block: Cycle
     bind:
       Period: period
+  - commands: ground_commands
   # alpha1 -> ground
   - share_rx: { node: alpha1, share: alpha_to_ground }
   # beta1 -> ground

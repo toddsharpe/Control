@@ -5,4 +5,4 @@ imports:
 period: 100_000_000 # 10Hz
 service: Telemetry
 devices:
-  - { name: rx.rejected, type: u32 }
+  - { name: commands.rx_rejected, type: u32 }

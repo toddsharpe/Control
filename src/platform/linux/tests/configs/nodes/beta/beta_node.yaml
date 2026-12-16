@@ -22,7 +22,7 @@ dispatch:
   - block: Sum
     bind:
       Counts:
-        - rx.alpha1.alpha_to_beta.count
+        - alpha1.alpha_to_beta.rx_count
         - count
         - alpha1.all.u32
         - 100

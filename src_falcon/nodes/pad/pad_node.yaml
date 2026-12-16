@@ -16,8 +16,8 @@ dispatch:
     name: FcLink
     bind:
       Within: CommsTimeout
-      Count: rx.s1_fc.boost_to_pad.count
-      Time: rx.s1_fc.boost_to_pad.time
+      Count: s1_fc.boost_to_pad.rx_count
+      Time: s1_fc.boost_to_pad.rx_time
       Fresh: comms.fc
   - block: PadWrite
     bind:

@@ -45,7 +45,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void AFileAloneReadsOnlyWhatItReachesSoAnotherFilesMistakeIsNotItsOwn()
 		{
-			(string, string) broken = (Node, "name: a\nperiod: soon\ndispatch:\n  - block: Cycle\n");
+			(string, string) broken = (Node, "name: a\nperiod: soon\ndispatch:\n  - block: Cycle\n  - commands: a_commands\n");
 			Harness.Fails("EvalExpressions", "a's period", broken);
 			Result result = Harness.Rides("share/a_to_b_share.yaml", "a1_to_b1", broken);
 			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
@@ -229,8 +229,9 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void CreateNodesRefusesASecondCommandsBlock()
+		public void CreateNodesRefusesANodeThatListsNoCommandsBlockOrASecondOne()
 		{
+			Harness.Fails("CreateNodes", "a1 needs a commands block in its dispatch, as '- commands: a_commands'; every node takes exactly one command set", (Node, Harness.Replace(Node, "  - commands: a_commands\n", "")));
 			Harness.Fails("CreateNodes", "a1 takes one command set, so its dispatch has one commands block", (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - commands: a_commands\n")));
 		}
 
@@ -246,7 +247,7 @@ namespace ctrlgen.tests
 			Result result = Harness.Clean(
 				("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Spin, type: bool, default: false }\n  - { name: Period, type: i64 }\noutputs:\n  - { name: CycleTime, type: i64 }\n"),
 				(Node, Harness.Replace(Node, "  - block: Cycle\n", "  - block: Cycle\n    bind:\n      Period: period\n")),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 20_000_000\ndispatch:\n  - block: Cycle\n    bind:\n      Spin: true\n      Period: period / 2\n  - share_rx: { node: a1, share: a_to_b }\n"),
+				("nodes/b/b_node.yaml", "name: b\nperiod: 20_000_000\ndispatch:\n  - block: Cycle\n    bind:\n      Spin: true\n      Period: period / 2\n  - commands: b_commands\n  - share_rx: { node: a1, share: a_to_b }\n"),
 				("share/a_to_b_share.yaml", "name: a_to_b\nperiod: 20_000_000\ndevices:\n  - { name: x, type: u8 }\n"));
 			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::v::Block::Cycle::Params{ false, 10000000LL }");
 			StringAssert.Contains(result.Files["v/b1/b1.cpp"], "::v::Block::Cycle::Params{ true, 10000000LL }");
@@ -502,11 +503,11 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files["v/a1/a1.h"], "\t\t::Control::command_t Commands_table[5];\n\t\t::Control::Commands::Inputs Commands_in;\n\t\t::Control::Commands::Outputs Commands_out;\n");
 			string source = result.Files["v/a1/a1.cpp"];
 			StringAssert.Contains(source, "\t.Commands_table\n\t{\n\t\t{ 0x05e7fd7782d1f30cu, state.cmd.go },\n");
-			StringAssert.Contains(source, "\t\t{ 0x" + C.Schema.CommandHash("x_operator").ToString("x16") + "u, state.x_operator }\n\t},\n\t.Commands_in{},\n\t.Commands_out{ views.Commands_table, { state.rx.commands.valid, state.rx.commands.invalid }, state.rx.rejected },\n");
+			StringAssert.Contains(source, "\t\t{ 0x" + C.Schema.CommandHash("x_operator").ToString("x16") + "u, state.x_operator }\n\t},\n\t.Commands_in{},\n\t.Commands_out{ views.Commands_table, state.commands.rx_valid, state.commands.rx_invalid, state.commands.rx_rejected },\n");
 			StringAssert.Contains(source, "\t::Control::Commands::Run<::Control::Commands::Params{ ::v::a1::NODE_ID, ::v::Service::cmd_a, 5 }>(views.Commands_in, views.Commands_out);\n");
 			StringAssert.Contains(source, "RET_IF_NOT((::Control::Commands::Init<::Control::Commands::Params{ ::v::a1::NODE_ID, ::v::Service::cmd_a, 5 }>(views.Commands_in, views.Commands_out)), false);");
 			StringAssert.Matches(result.Files["v/a1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"^" + System.Text.RegularExpressions.Regex.Escape(Phases.Emit.Banner) + @"\ncmd_a 239\.1\.1\.2:5002\ncmd\.go +bool\nCycleTime_override +bool\nCycleTime_operator +i64\nx_override +bool\nx_operator +u8\n$"));
-			Assert.IsFalse(result.Files.ContainsKey("v/b1/node_commands.txt"));
+			StringAssert.Matches(result.Files["v/b1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"\ncmd_b 239\.1\.1\.8:5008\nCycleTime_override +bool\nCycleTime_operator +i64\n$"));
 		}
 
 		[TestMethod]
@@ -515,9 +516,9 @@ namespace ctrlgen.tests
 			(string, string)[] model =
 			[
 				("blocks/Sum_block.yaml", "name: Sum\ninputs:\n  - { name: Terms, type: \"u8[]\" }\n  - { name: Bias, type: u8 }\noutputs:\n  - { name: Total, type: u8 }\n"),
-				("nodes/a/a_node.yaml", "name: a\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - block: W\n  - block: Sum\n    bind:\n      Terms: [x, 5]\n      Bias: 3\n      Total: total\n"),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n"),
-				("share/a_to_b_share.yaml", null), ("telem/a_tm_telem.yaml", null), ("commands/a_commands.yaml", null)
+				("nodes/a/a_node.yaml", "name: a\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: a_commands\n  - block: W\n  - block: Sum\n    bind:\n      Terms: [x, 5]\n      Bias: 3\n      Total: total\n"),
+				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n"),
+				("share/a_to_b_share.yaml", null), ("telem/a_tm_telem.yaml", null)
 			];
 			Result result = Harness.Clean(model);
 			string header = result.Files["v/a1/a1.h"];
@@ -525,7 +526,8 @@ namespace ctrlgen.tests
 			Assert.IsFalse(header.Contains("Views("));
 			string source = result.Files["v/a1/a1.cpp"];
 			StringAssert.Contains(source, "constinit v::a1::State v::a1::Node::state{};\n\nconstinit const v::a1::Views v::a1::Node::views =\n{\n\t.Cycle_in{},\n");
-			StringAssert.Contains(source, "\t.Sum_Terms_list{ &state.x, &Views::Sum_Terms_1_value },\n\t.Sum_in{ views.Sum_Terms_list, Views::Sum_Bias_value },\n\t.Sum_out{ state.total }\n};\n");
+			StringAssert.Contains(source, "\t.Sum_Terms_list{ &state.x, &Views::Sum_Terms_1_value },\n\t.Sum_in{ views.Sum_Terms_list, Views::Sum_Bias_value },\n\t.Sum_out{ state.total_ctrl },\n");
+			StringAssert.Contains(source, "\t.total_mux_out{ state.total }\n};\n");
 
 			if (!Harness.Has("g++") || !Harness.Has("nm"))
 				Assert.Inconclusive("no g++ or no nm");
@@ -536,6 +538,16 @@ namespace ctrlgen.tests
 				File.WriteAllText(Path.Combine(folder, "main.cpp"), """
 					#include "v/a1/a1.h"
 					#include <cstdio>
+
+					bool Control::Platform::UdpRx::Init(const Net::endpoint_t&, size_t, size_t) { return true; }
+					size_t Control::Platform::UdpRx::Read(uint8_t*, size_t) { return 0; }
+
+					template <typename T>
+					bool v::Block::Mux<T>::Init(const Inputs&, const Outputs&) { return true; }
+					template <typename T>
+					void v::Block::Mux<T>::Run(const Inputs& in, const Outputs& out) { out.Value = in.Select ? in.Value2 : in.Value1; }
+
+					#include "v/blocks/instances/Mux_block.h"
 
 					bool v::Block::Cycle::Init(const Inputs&, const Outputs&) { return true; }
 					void v::Block::Cycle::Run(const Inputs&, const Outputs& out) { out.CycleTime++; }
@@ -555,7 +567,7 @@ namespace ctrlgen.tests
 						const bool started = v::a1::Node::Init();
 						v::a1::Node::Dispatch();
 						const v::a1::State& state = v::a1::Node::state;
-						const bool ok = started && state.CycleTime == 1 && state.x == 4 && state.total == 12 && &v::a1::Node::views.Sum_out.Total == &state.total;
+						const bool ok = started && state.CycleTime == 1 && state.x == 4 && state.total == 12 && &v::a1::Node::views.Sum_out.Total == &state.total_ctrl;
 						printf(ok ? "0 failed\n" : "1 failed\n");
 						return ok ? 0 : 1;
 					}
@@ -582,11 +594,11 @@ namespace ctrlgen.tests
 		public void ACommandSetWithNoCommandsOnANodeThatAddsNoneGivesTheRuntimesBlockAnEmptyTable()
 		{
 			Result result = Harness.Clean(("nodes/a/a_node.yaml", "name: a\nperiod: 10_000_000\ndispatch:\n  - commands: a_commands\n"),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n"),
+				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n"),
 				("commands/a_commands.yaml", "name: a_commands\nimports:\n  - s_svc\nservice: cmd_a\n"),
 				("share/a_to_b_share.yaml", null), ("telem/a_tm_telem.yaml", null));
 			Assert.IsFalse(result.Files["v/a1/a1.h"].Contains("Commands_table"));
-			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "\t.Commands_out{ {}, { state.rx.commands.valid, state.rx.commands.invalid }, state.rx.rejected }\n");
+			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "\t.Commands_out{ {}, state.commands.rx_valid, state.commands.rx_invalid, state.commands.rx_rejected }\n");
 			Assert.AreEqual(Phases.Emit.Banner + "\ncmd_a 239.1.1.2:5002\n", result.Files["v/a1/node_commands.txt"]);
 		}
 
@@ -627,14 +639,14 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void TransformInputsLeavesAnArrayAndANodeWithNoCommandsAlone()
+		public void TransformInputsLeavesAnArrayAndATaskAlone()
 		{
-			Result result = Harness.Clean(
+			Result result = Harness.Clean([.. Task("t"),
 				(Definition, "name: W\noutputs:\n  - { name: x, type: \"u8[2]\" }\n  - { name: y, type: \"u8[2]\" }\n"),
 				("share/a_to_b_share.yaml", "name: a_to_b\nperiod: 10_000_000\ndevices:\n  - { name: x, type: \"u8[2]\" }\n"),
-				(Telemetry, "name: a_tm\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n  - { name: x, type: \"u8[2]\" }\n  - { name: y, type: \"u8[2]\" }\n"));
+				(Telemetry, "name: a_tm\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n  - { name: x, type: \"u8[2]\" }\n  - { name: y, type: \"u8[2]\" }\n")]);
 			Assert.IsFalse(A(result).Fields.Any(i => i.Name == "x_ctrl"));
-			Assert.IsFalse(result.Vehicle.Nodes.First(i => i.Name == "b1").Fields.Any(i => i.Name.EndsWith("_ctrl")));
+			CollectionAssert.AreEqual(new[] { "CycleTime" }, A(result).Tasks.Single().Fields.Select(i => i.Name).ToArray());
 		}
 
 		[TestMethod]
@@ -664,8 +676,8 @@ namespace ctrlgen.tests
 		{
 			B.Node a = A(Harness.Clean());
 			Assert.AreEqual(1, a.Blocks.Count(i => i.Name == "Cycle"));
-			Assert.AreEqual(0, Harness.Clean(("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch: []\n"), (Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "")))
-				.Vehicle.Nodes.First(i => i.Name == "b1").Blocks.Count);
+			Result bare = Harness.Clean(("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - commands: b_commands\n"), (Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "")));
+			CollectionAssert.AreEqual(new[] { "Commands" }, bare.Vehicle.Nodes.First(i => i.Name == "b1").Blocks.Select(i => i.Name).ToArray());
 		}
 
 		[TestMethod]
@@ -683,7 +695,7 @@ namespace ctrlgen.tests
 				(Node, "name: a\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - block: W\n  - commands: a_commands\n  - share_rx: { node: b1, share: a_to_b }\n  - telemetry: a_tm\n"),
 				("blocks/V_block.yaml", "name: V\noutputs:\n  - { name: v, type: u8 }\n"),
 				("share/a_to_b_share.yaml", "name: a_to_b\nperiod: 10_000_000\ndevices:\n  - { name: v, type: u8 }\n"),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - block: V\n  - share_tx: { node: a1, share: a_to_b }\n"));
+				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n  - block: V\n  - share_tx: { node: a1, share: a_to_b }\n"));
 			CollectionAssert.AreEqual(new[] { "Cycle", "CycleTime_mux", "W", "x_mux", "Commands", "Rx_b1_a_to_b", "Tx_a_tm" }, A(result).Blocks.Select(i => i.Name).ToArray());
 		}
 
@@ -731,7 +743,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void CheckModelRefusesAShareTheOtherSideDoesNotTake()
 		{
-			Harness.Fails("CheckModel", "a1 sends a_to_b to b1, which does not take it", ("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n"));
+			Harness.Fails("CheckModel", "a1 sends a_to_b to b1, which does not take it", ("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n"));
 		}
 
 		private const string Served = "name: W\nparams:\n  - { name: Service, type: service }\noutputs:\n  - { name: x, type: u8 }\n";
@@ -1033,15 +1045,16 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AnAlarmOnANodeWithNoCommandsHasNoInhibitOrResetAndItsConstantStaysOne()
+		public void AnAlarmOnATaskHasNoInhibitOrResetAndItsConstantStaysOne()
 		{
-			string b = "nodes/b/b_node.yaml";
-			Result result = Harness.Clean(("nodes/b/alarms/b_alarms.yaml", "name: b_alarms\nalarms:\n  - name: far\n    when_all:\n      - { value1: a1.x, op: gt, value2: 5, persistence: 1 }\n"),
-				(b, Harness.Base.First(i => i.Path == b).Text + "  - alarms: b_alarms\n"));
-			StringAssert.Contains(result.Files["v/b1/b_alarms.cpp"], "out.alarm.far = in.far.c1.value1 > in.far.c1.value2;");
-			StringAssert.Contains(result.Files["v/b1/b_alarms.cpp"], "Control::Alarm::Latch(out.alarm.far, out.alarmed.far);");
-			StringAssert.Contains(result.Files["v/b1/b1.h"], "static constexpr uint8_t b_alarms_far_c1_value2_value = 5u;");
-			Assert.IsFalse(result.Files["v/b1/b1.h"].Contains("far_inhibit") || result.Files["v/b1/b1.h"].Contains("far_reset") || result.Files["v/b1/b1.h"].Contains("far_1_value2"));
+			Result result = Harness.Clean(
+				(Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ntasks:\n  - t\n")),
+				("nodes/a/task/t_task.yaml", "name: t\nperiod: 10_000_000\ndispatch:\n  - block: W\n  - alarms: t_alarms\n"),
+				("nodes/a/alarms/t_alarms.yaml", "name: t_alarms\nalarms:\n  - name: far\n    when_all:\n      - { value1: x, op: gt, value2: 5, persistence: 1 }\n"));
+			StringAssert.Contains(result.Files["v/a1/t/t_alarms.cpp"], "out.alarm.far = in.far.c1.value1 > in.far.c1.value2;");
+			StringAssert.Contains(result.Files["v/a1/t/t_alarms.cpp"], "Control::Alarm::Latch(out.alarm.far, out.alarmed.far);");
+			StringAssert.Contains(result.Files["v/a1/t/t.h"], "static constexpr uint8_t t_alarms_far_c1_value2_value = 5u;");
+			Assert.IsFalse(result.Files["v/a1/t/t.h"].Contains("far_inhibit") || result.Files["v/a1/t/t.h"].Contains("far_reset") || result.Files["v/a1/t/t.h"].Contains("far_1_value2"));
 		}
 
 		[TestMethod]
@@ -1203,7 +1216,7 @@ namespace ctrlgen.tests
 			string blocks = result.Files["v/a1/node_blocks.txt"];
 			StringAssert.Matches(blocks, new System.Text.RegularExpressions.Regex(@"\nW: block W\n\tinputs\n\tstate\n\toutputs\n\t\tx_ctrl +u8 +x\n"));
 			StringAssert.Matches(blocks, new System.Text.RegularExpressions.Regex(@"\nx_mux: block Mux\n\tinputs\n\t\tx_ctrl +u8 +Value1\n\t\tx_operator +u8 +Value2\n\t\tx_override +bool +Select\n\tstate\n\toutputs\n\t\tx +u8 +Value\n"));
-			StringAssert.Matches(blocks, new System.Text.RegularExpressions.Regex(@"\nCommands: commands\n\tinputs\n\tstate\n\t\trx\.commands\.valid +u32 +Receipt\.valid\n"));
+			StringAssert.Matches(blocks, new System.Text.RegularExpressions.Regex(@"\nCommands: commands\n\tinputs\n\tstate\n\t\tcommands\.rx_valid +u32 +rx_valid\n\t\tcommands\.rx_invalid +u32 +rx_invalid\n\t\tcommands\.rx_rejected +u32 +rx_rejected\n\toutputs\n"));
 			StringAssert.Contains(blocks, "\nTx_b1_a_to_b: share_tx a_to_b to b1\n\tinputs\n");
 
 			string graph = result.Files["v/a1/node_graph.dot"];
@@ -1522,8 +1535,7 @@ namespace ctrlgen.tests
 		public void CommandsReadEveryCommandTheirServiceCarriesInACycle()
 		{
 			Result result = Harness.Clean(
-				("commands/b_commands.yaml", "name: b_commands\nimports:\n  - s_svc\nservice: cmd_a\ncommands:\n  - { name: cmd.stop, type: bool }\n  - { name: cmd.level, type: u8 }\n"),
-				(Peer, Harness.Replace(Peer, "  - block: Cycle\n", "  - block: Cycle\n  - commands: b_commands\n")));
+				("commands/b_commands.yaml", "name: b_commands\nimports:\n  - s_svc\nservice: cmd_a\ncommands:\n  - { name: cmd.stop, type: bool }\n  - { name: cmd.level, type: u8 }\n"));
 			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::Control::Commands::Params{ ::v::a1::NODE_ID, ::v::Service::cmd_a, 9 }");
 			StringAssert.Contains(result.Files["v/b1/b1.cpp"], "::Control::Commands::Params{ ::v::b1::NODE_ID, ::v::Service::cmd_a, 9 }");
 		}
@@ -1586,7 +1598,7 @@ namespace ctrlgen.tests
 		public void BuildModelRefusesAConsoleWithNoCyclesTimeABlockNamedAsItAndASecondWriterOfWhatItCounts()
 		{
 			Harness.Fails("BuildModel", "its console reads b1's field CycleTime, the cycle's time, an i64, which no block writes; a Cycle block in its dispatch writes it",
-				Con(), (Peer, "name: b\nimports:\n  - s_svc\nperiod: 10_000_000\ndispatch:\n  - share_rx: { node: a1, share: a_to_b }\n  - console: con\n"));
+				Con(), (Peer, "name: b\nimports:\n  - s_svc\nperiod: 10_000_000\ndispatch:\n  - commands: b_commands\n  - share_rx: { node: a1, share: a_to_b }\n  - console: con\n"));
 			Harness.Fails("BuildModel", "a1's block 'Console' takes the name ctrlgen gives its console; name it apart", Con(), (Node, Printing("con").Item2.Replace("  - block: W\n", "  - block: W\n    name: Console\n")));
 			Harness.Fails("BuildModel", "a1's field 'console.dropped' is written by both its console and block W2; each field has one writer",
 				Con(), ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n"), (Node, Printing("con").Item2 + "  - block: W2\n    bind:\n      Out: console.dropped\n"));
@@ -1626,16 +1638,32 @@ namespace ctrlgen.tests
 			Harness.Fails("BuildModel", "a1's field 'alarm.hot_alarmed' is written by both its commands and alarms a_alarms; each field has one writer", [.. Alarms(), Commanding("alarm.hot_alarmed", "bool")]);
 			Harness.Fails("BuildModel", "a1's field 'alarm.hot_reset_previous' is written by both its commands and alarms a_alarms; each field has one writer", [.. Alarms(), Commanding("alarm.hot_reset_previous", "bool")]);
 			Harness.Fails("BuildModel", "a1's field 'x_ctrl' is written by both its commands and block W; each field has one writer", Commanding("x_ctrl", "u8"));
+			Harness.Fails("BuildModel", "a1's field 'commands.rx_valid' is written twice by its commands; each field has one writer", Commanding("commands.rx_valid", "u32"));
 		}
 
 		[TestMethod]
 		public void BuildModelRefusesABlockThatWritesTheCountOfRejectedFrames()
 		{
 			(string, string) counts = ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n");
-			Harness.Fails("BuildModel", "a1's field 'rx.rejected' is written by both its commands and block W2; each field has one writer",
-				counts, (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - block: W2\n    bind:\n      Out: rx.rejected\n")));
-			Harness.Fails("BuildModel", "b1's field 'rx.rejected' is written by both the share_rx block taking a_to_b from a1 and block W2; each field has one writer",
-				counts, (Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - block: W2\n    bind:\n      Out: rx.rejected\n"));
+			Harness.Fails("BuildModel", "a1's field 'commands.rx_rejected' is written by both its commands and block W2; each field has one writer",
+				counts, (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - block: W2\n    bind:\n      Out: commands.rx_rejected\n")));
+			Harness.Fails("BuildModel", "b1's field 'a1.a_to_b.rx_rejected' is written by both the share_rx block taking a_to_b from a1 and block W2; each field has one writer",
+				counts, (Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - block: W2\n    bind:\n      Out: a1.a_to_b.rx_rejected\n"));
+		}
+
+		[TestMethod]
+		public void AShareReceiverKeepsItsReceiptAndItsCountOfRejectedFramesUnderItsSenderAndItsShare()
+		{
+			StringAssert.Contains(Harness.Clean().Files["v/b1/b1.cpp"], "\t.Rx_a1_a_to_b_out{ state.a1.x, { state.a1.a_to_b.rx_count, state.a1.a_to_b.rx_time, state.a1.a_to_b.rx_stamp, state.a1.a_to_b.rx_connected }, state.a1.a_to_b.rx_rejected }");
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesAShareDeviceNamedAsAFieldItsReceiverKeeps()
+		{
+			(string, string) counts = ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n");
+			(string, string) sender = (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - block: W2\n    bind:\n      Out: a_to_b.rx_count\n"));
+			(string, string) share = ("share/a_to_b_share.yaml", Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text + "  - { name: a_to_b.rx_count, type: u32 }\n");
+			Harness.Fails("BuildModel", "b1's field 'a1.a_to_b.rx_count' is written twice by the share_rx block taking a_to_b from a1; each field has one writer", counts, sender, share);
 		}
 
 		[TestMethod]

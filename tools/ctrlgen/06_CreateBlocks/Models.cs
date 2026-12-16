@@ -72,7 +72,9 @@ namespace ctrlgen.CreateBlocks
 	public record Command(string Field, E.DataType Type, ulong Hash, P.Source At);
 	public record CommandsBlock(string Name, E.Service Service, List<Command> Commands, List<Port> Outputs)
 	{
-		public const int Receipts = 3;
+		public static readonly string[] Counts = ["rx_valid", "rx_invalid", "rx_rejected"];
+
+		public static int At(List<Block> blocks) => Enumerable.Range(0, blocks.Count).Single(i => blocks[i] is CommandsBlock);
 	}
 	public record ReceiveBlock(string Name, string Peer, Message Message, E.Service Service, List<Port> Outputs, P.Source At);
 	public record MachineBlock(string Name, E.Machine Machine, List<Port> Outputs)

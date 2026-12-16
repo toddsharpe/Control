@@ -2,7 +2,7 @@
 
 ## Overview
 
-An operator changes a node's fields by sending commands, one field per frame. A node says which fields it takes in a command set and lists one `commands` block in its dispatch. Listing that block also turns on operator overrides, with nothing more to write: every value a block or a state machine produces on that node can then be replaced by a value the operator sends.
+An operator changes a node's fields by sending commands, one field per frame. Every node takes exactly one command set: the set says which fields of its own the node takes, and the node lists one `commands` block for it in its dispatch. That block also carries the operator's overrides, with nothing more to write: every value a block or a state machine produces on a node can be replaced by a value the operator sends.
 
 ## Details
 
@@ -14,9 +14,9 @@ The file is `nodes/<node>/commands/<node>_commands.yaml`. Its name ends in `_com
 |---|---|
 | `name` | the set's name |
 | `service` | the service its frames arrive on |
-| `commands` | the fields a command may set, each a name and one scalar type |
+| `commands` | the fields a command may set, each a name and one scalar type; left out when the node takes none of its own |
 
-A node lists at most one `commands` block. A task lists none.
+A node lists exactly one `commands` block, as `- commands: <node>_commands`. A node that lists none fails the build, and so does one that lists two. A task lists none.
 
 ### A command frame
 
@@ -40,16 +40,16 @@ A node checks neither the serial nor the sequence number yet.
 ### What the block does each cycle
 
 1. It reads the frames that wait on its service, up to one for every command of every node on that service. Its socket holds as many, so a burst that sets each command once arrives whole; a longer one is cut short without a count.
-2. A frame that is not a command adds one to `rx.rejected`.
+2. A frame that is not a command adds one to `commands.rx_rejected`.
 3. A command for another node is ignored. Nodes of one kind share a service, so each sees the others' commands.
-4. A command whose hash is one of the node's fields, and whose type code is that field's, sets the field and adds one to `rx.commands.valid`. An enum's value must also be one of its members.
-5. Any other command adds one to `rx.commands.invalid`.
+4. A command whose hash is one of the node's fields, and whose type code is that field's, sets the field and adds one to `commands.rx_valid`. An enum's value must also be one of its members.
+5. Any other command adds one to `commands.rx_invalid`.
 
 A command sets its field once. The field keeps that value until another command changes it.
 
 ### Operator overrides
 
-On a node with a `commands` block, each overridable field `X` becomes four fields and two commands:
+On a node, each overridable field `X` becomes four fields and two commands:
 
 | Field | Written by | Meaning |
 |---|---|---|
@@ -71,7 +71,7 @@ What is not: arrays, a block's state, a machine's own state such as `current_sta
 
 A telemetry that carries `X` must also carry `X_ctrl`, `X_operator` and `X_override`, so a listener can always tell a computed value from an overridden one.
 
-A node with no `commands` block gets no overrides.
+A task takes no commands, so its fields get no overrides.
 
 ## Implementation
 
@@ -105,7 +105,7 @@ Every node's commands are taken by one block of the runtime, `Control::Commands`
 	// ...
 },
 .Commands_in{},
-.Commands_out{ views.Commands_table, { state.rx.commands.valid, state.rx.commands.invalid }, state.rx.rejected },
+.Commands_out{ views.Commands_table, state.commands.rx_valid, state.commands.rx_invalid, state.commands.rx_rejected },
 ```
 
 An entry takes its type from the field it names, so a table cannot give a field the wrong one. An entry for an enum also counts the enum's members:
@@ -136,7 +136,7 @@ static void Run(const Inputs&, const Outputs& out)
 			break;
 		if (!IsCommand(frame, length))
 		{
-			out.Rejected++;
+			out.rx_rejected++;
 			continue;
 		}
 
@@ -145,9 +145,9 @@ static void Run(const Inputs&, const Outputs& out)
 			continue;
 
 		if (Take(command, out.Table))
-			out.Receipt.valid++;
+			out.rx_valid++;
 		else
-			out.Receipt.invalid++;
+			out.rx_invalid++;
 	}
 }
 ```

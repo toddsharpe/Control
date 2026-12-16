@@ -24,14 +24,14 @@ Each entry is one block, and each runs where it stands.
 | Entry | Block |
 |---|---|
 | `block: <Name>` | a hand-written block, see [Blocks](Blocks.md) |
-| `commands: <name>` | takes the operator's commands, see [Commanding](Commanding.md) |
+| `commands: <name>` | takes the operator's commands, see [Commanding](Commanding.md); every node lists exactly one |
 | `share_rx:`, `share_tx:` | takes or sends a share, see [Share](Share.md) |
 | `alarms: <name>` | evaluates the node's alarms, see [Alarms](Alarms.md) |
 | `machine: <name>` | runs a state machine, see [State machine](StateMachine.md) |
 | `telemetry: <name>` | sends a telemetry frame, see [Telemetry](Telemetry.md) |
 | `console: <service>` | sends what the program prints, see [Console](Console.md) |
 
-Both vehicles keep one order in every node: `Cycle`, commands, the shares it takes, alarms, the machine, its other blocks, the shares it sends, telemetry, the console. The generator does not enforce it.
+Both vehicles keep one order in every node: `Cycle`, commands, the shares it takes, alarms, the machine, its other blocks, the shares it sends, telemetry, the console. The generator does not enforce the order, only that the `commands` block is there, once.
 
 ### Fields
 

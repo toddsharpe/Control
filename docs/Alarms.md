@@ -51,7 +51,7 @@ That field is overridable like any block output, with `alarm.falling_1_value2_ov
 
 Each field has one writer. The operator's commands write the inhibit and the reset, which the block only reads; the block writes the alarm, its latch and its counts, which no command reaches.
 
-A node with no `commands` block has no operator: its alarms get no inhibit and no reset, so a latch stays set, and their values stay compile-time constants.
+A task takes no commands, so it has no operator: its alarms get no inhibit and no reset, so a latch stays set, and their values stay compile-time constants.
 
 ### Each cycle
 

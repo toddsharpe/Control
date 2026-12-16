@@ -17,15 +17,15 @@ dispatch:
     name: FcLink
     bind:
       Within: CommsTimeout
-      Count: rx.fc1.fc_to_pad.count
-      Time: rx.fc1.fc_to_pad.time
+      Count: fc1.fc_to_pad.rx_count
+      Time: fc1.fc_to_pad.rx_time
       Fresh: comms.fc
   - block: Fresh
     name: RadioLink
     bind:
       Within: CommsTimeout
-      Count: rx.fc1.fc_radio.count
-      Time: rx.fc1.fc_radio.time
+      Count: fc1.fc_radio.rx_count
+      Time: fc1.fc_radio.rx_time
       Fresh: comms.radio
   # pad -> fc1
   - share_tx: { node: fc1, share: pad_to_fc }

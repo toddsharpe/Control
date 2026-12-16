@@ -205,12 +205,9 @@ namespace Control
 		struct Outputs
 		{
 			std::span<const command_t> Table;
-			struct Receipt_t
-			{
-				uint32_t& valid;
-				uint32_t& invalid;
-			} Receipt;
-			uint32_t& Rejected;
+			uint32_t& rx_valid;
+			uint32_t& rx_invalid;
+			uint32_t& rx_rejected;
 		};
 
 		struct Params
@@ -239,7 +236,7 @@ namespace Control
 					break;
 				if (!IsCommand(frame, length))
 				{
-					out.Rejected++;
+					out.rx_rejected++;
 					continue;
 				}
 
@@ -248,9 +245,9 @@ namespace Control
 					continue;
 
 				if (Take(command, out.Table))
-					out.Receipt.valid++;
+					out.rx_valid++;
 				else
-					out.Receipt.invalid++;
+					out.rx_invalid++;
 			}
 		}
 

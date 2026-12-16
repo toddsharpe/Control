@@ -16,10 +16,10 @@ devices:
   - { name: board.in.continuity_ctrl, type: f32 }
   - { name: board.in.continuity_operator, type: f32 }
   - { name: fc1.flight.current_state, type: fc.flight_State }
-  - { name: rx.commands.valid, type: u32 }
-  - { name: rx.commands.invalid, type: u32 }
-  - { name: rx.fc1.fc_to_pyro.count, type: u32 }
-  - { name: rx.rejected, type: u32 }
+  - { name: commands.rx_valid, type: u32 }
+  - { name: commands.rx_invalid, type: u32 }
+  - { name: fc1.fc_to_pyro.rx_count, type: u32 }
+  - { name: fc1.fc_to_pyro.rx_rejected, type: u32 }
   - { name: CycleTime, type: i64 }
   - { name: CycleTime_ctrl, type: i64 }
   - { name: CycleTime_operator, type: i64 }

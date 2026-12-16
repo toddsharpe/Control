@@ -28,8 +28,8 @@ dispatch:
     name: PadLink
     bind:
       Within: CommsTimeout
-      Count: rx.pad1.pad_to_fc.count
-      Time: rx.pad1.pad_to_fc.time
+      Count: pad1.pad_to_fc.rx_count
+      Time: pad1.pad_to_fc.rx_time
       Fresh: comms.pad
   - block: Vehicle
     bind:

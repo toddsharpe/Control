@@ -28,15 +28,15 @@ dispatch:
     name: PadLink
     bind:
       Within: CommsTimeout
-      Count: rx.pad1.pad_to_boost.count
-      Time: rx.pad1.pad_to_boost.time
+      Count: pad1.pad_to_boost.rx_count
+      Time: pad1.pad_to_boost.rx_time
       Fresh: comms.pad
   - block: Fresh
     name: GncLink
     bind:
       Within: CommsTimeout
-      Count: rx.s1_gnc.boost_gnc_to_fc.count
-      Time: rx.s1_gnc.boost_gnc_to_fc.time
+      Count: s1_gnc.boost_gnc_to_fc.rx_count
+      Time: s1_gnc.boost_gnc_to_fc.rx_time
       Fresh: comms.gnc
   - block: All
     name: EnginesReady

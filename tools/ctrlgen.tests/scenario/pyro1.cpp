@@ -326,12 +326,12 @@ int main()
 	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);
 	cycle();
-	Check(state.seq.current_state == pyro::seq_State::Safe && state.rx.commands.valid == 0, "a command for another node is ignored");
-	Check(state.rx.commands.invalid == 1, "an unknown command counts as invalid");
+	Check(state.seq.current_state == pyro::seq_State::Safe && state.commands.rx_valid == 0, "a command for another node is ignored");
+	Check(state.commands.rx_invalid == 1, "an unknown command counts as invalid");
 
 	Order("cmd.arm", true);
 	cycle();
-	Check(state.cmd.arm && state.rx.commands.valid == 1, "cmd.arm is taken");
+	Check(state.cmd.arm && state.commands.rx_valid == 1, "cmd.arm is taken");
 	Check(state.seq.current_state == pyro::seq_State::Armed && state.seq.igniter.arm && armed, "a command acts the cycle it arrives: the machine arms and the board sees it through the mux");
 	Check(state.seq.state_entry_time == state.CycleTime, "the machine stamps its state's entry with the cycle's time");
 
@@ -343,14 +343,14 @@ int main()
 	const uint8_t noise[60] = { 9 };
 	fc1.Write(noise, sizeof(noise));
 	cycle();
-	Check(state.fc1.flight.current_state == fc::flight_State::Ignition && state.rx.fc1.fc_to_pyro.count == 1 && state.rx.fc1.fc_to_pyro.connected, "fc1's share is taken");
-	Check(state.rx.rejected == 1, "a frame nothing sends is rejected");
+	Check(state.fc1.flight.current_state == fc::flight_State::Ignition && state.fc1.fc_to_pyro.rx_count == 1 && state.fc1.fc_to_pyro.rx_connected, "fc1's share is taken");
+	Check(state.fc1.fc_to_pyro.rx_rejected == 1 && state.commands.rx_rejected == 0, "a frame nothing sends is rejected by the share whose service it came on");
 	Check(state.seq.current_state == pyro::seq_State::Firing && fired, "ignition fires the igniter");
 	Check(state.igniter.fired && state.igniter.fired_ctrl, "the latch records the firing");
 	const uint64_t written = state.console.written;
 
 	cycle();
-	Check(!state.rx.fc1.fc_to_pyro.connected, "a share that stops arriving is disconnected");
+	Check(!state.fc1.fc_to_pyro.rx_connected, "a share that stops arriving is disconnected");
 	for (int i = 0; i < 25; i++)
 		cycle();
 	Check(state.seq.current_state == pyro::seq_State::Spent && !fired, "the pulse ends after 25 ticks and the machine is Spent");
@@ -361,7 +361,7 @@ int main()
 	Order("board.in.bus_override", true);
 	cycle();
 	Check(!state.igniter.fired && state.igniter.fired_ctrl, "the operator overrides a bool while its writer keeps writing");
-	Check(state.rx.commands.valid == 5 && state.board.in.bus_override, "a cycle takes a burst of commands whole, up to as many as the service's nodes have commands");
+	Check(state.commands.rx_valid == 5 && state.board.in.bus_override, "a cycle takes a burst of commands whole, up to as many as the service's nodes have commands");
 	Check(Drain(console, printed) > 1 && printed.whole && printed.text.size() == written && printed.last.length == written, "the console's frames are its file's bytes in order, each from the offset the one before ended at, up to all that was printed");
 	Check(printed.text.ends_with("igniter fired\n") && state.console.written == written, "a block's print is in the file as it was printed");
 	cycle();
@@ -486,7 +486,7 @@ int main()
 		uint32_t rejected = 0;
 		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
 		const Control::Commands::Inputs in = {};
-		const Control::Commands::Outputs out = { table, { valid, invalid }, rejected };
+		const Control::Commands::Outputs out = { table, valid, invalid, rejected };
 		Control::Platform::UdpTx sender;
 		sender.Init(SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
