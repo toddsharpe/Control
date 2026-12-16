@@ -482,6 +482,19 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
+		public void TransformInputsGivesEachCommandAFieldThatItsCommandsAloneWrite()
+		{
+			B.Node a = A(Harness.Clean(Alarms()));
+			C.CommandsBlock commands = a.Blocks.Select(i => i.Source is C.CommandsBlock c ? c : null).First(i => i != null);
+			string[] commanded = commands.Commands.Select(i => i.Field).ToArray();
+			CollectionAssert.IsSubsetOf(new[] { "cmd.go", "x_override", "x_operator", "alarm.hot_inhibit", "alarm.hot_reset", "alarm.hot_1_value2_override", "alarm.hot_1_value2_operator" }, commanded);
+			foreach (string field in commanded)
+				Assert.AreEqual("its commands", a.Fields.Single(i => i.Name == field).Writer, field);
+			foreach (B.Block block in a.Blocks.Where(i => i.Source is not C.CommandsBlock))
+				CollectionAssert.AreEqual(Array.Empty<string>(), block.Outputs.Select(i => i.Field).Intersect(commanded).ToArray(), $"{block.Name} writes a field the operator commands");
+		}
+
+		[TestMethod]
 		public void ANodesCommandsAreOneTableTheRuntimesBlockTakesAndAListingOfThem()
 		{
 			Result result = Harness.Clean();
@@ -982,11 +995,12 @@ namespace ctrlgen.tests
 			string run = result.Files["v/a1/a_alarms.cpp"];
 			StringAssert.Contains(run, "out.counts.hot.c1 = Control::Alarm::Count(in.hot.c1.value1 >= in.hot.c1.value2, out.counts.hot.c1, 3u);");
 			StringAssert.Contains(run, "out.alarm.hot = !in.hot.inhibit && out.counts.hot.c1 >= 3u;");
-			StringAssert.Contains(run, "Control::Alarm::Latch(out.alarm.hot, out.alarmed.hot);");
+			StringAssert.Contains(run, "Control::Alarm::Latch(out.alarm.hot, in.hot.reset, out.reset_previous.hot, out.alarmed.hot);");
 			StringAssert.Contains(run, "out.alarm.either = !in.either.inhibit && (in.either.c1.value1 == in.either.c1.value2 || in.either.c2.value1 < in.either.c2.value2);");
 			StringAssert.Contains(result.Files["v/a1/a1.h"], "uint32_t hot_1_count;");
 			StringAssert.Contains(result.Files["v/a1/node_commands.txt"], "\nalarm.hot_inhibit ");
-			StringAssert.Contains(result.Files["v/a1/node_commands.txt"], "\nalarm.hot_alarmed ");
+			StringAssert.Contains(result.Files["v/a1/node_commands.txt"], "\nalarm.hot_reset ");
+			Assert.IsFalse(result.Files["v/a1/node_commands.txt"].Contains("alarm.hot_alarmed") || result.Files["v/a1/node_commands.txt"].Contains("alarm.hot_reset_previous"));
 			Assert.IsFalse(result.Files["v/a1/a1.h"].Contains("hot_alarmed_ctrl") || result.Files["v/a1/a1.h"].Contains("bool hot_ctrl;") || result.Files["v/a1/node_commands.txt"].Contains("alarm.hot_override"));
 		}
 
@@ -1005,7 +1019,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files["v/a1/node_commands.txt"], "\nalarm.hot_1_value2_override ");
 			StringAssert.Contains(result.Files["v/a1/node_commands.txt"], "\nalarm.hot_1_value2_operator ");
 			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::v::Block::Mux<uint8_t>::Run(views.alarm_hot_1_value2_mux_in, views.alarm_hot_1_value2_mux_out);");
-			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "a_alarms_in{ { state.alarm.hot_inhibit, { state.x, state.alarm.hot_1_value2 } }");
+			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "a_alarms_in{ { state.alarm.hot_inhibit, state.alarm.hot_reset, { state.x, state.alarm.hot_1_value2 } }");
 		}
 
 		[TestMethod]
@@ -1019,14 +1033,15 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AnAlarmOnANodeWithNoCommandsHasNoInhibitAndItsConstantStaysOne()
+		public void AnAlarmOnANodeWithNoCommandsHasNoInhibitOrResetAndItsConstantStaysOne()
 		{
 			string b = "nodes/b/b_node.yaml";
 			Result result = Harness.Clean(("nodes/b/alarms/b_alarms.yaml", "name: b_alarms\nalarms:\n  - name: far\n    when_all:\n      - { value1: a1.x, op: gt, value2: 5, persistence: 1 }\n"),
 				(b, Harness.Base.First(i => i.Path == b).Text + "  - alarms: b_alarms\n"));
 			StringAssert.Contains(result.Files["v/b1/b_alarms.cpp"], "out.alarm.far = in.far.c1.value1 > in.far.c1.value2;");
+			StringAssert.Contains(result.Files["v/b1/b_alarms.cpp"], "Control::Alarm::Latch(out.alarm.far, out.alarmed.far);");
 			StringAssert.Contains(result.Files["v/b1/b1.h"], "static constexpr uint8_t b_alarms_far_c1_value2_value = 5u;");
-			Assert.IsFalse(result.Files["v/b1/b1.h"].Contains("far_inhibit") || result.Files["v/b1/b1.h"].Contains("far_1_value2"));
+			Assert.IsFalse(result.Files["v/b1/b1.h"].Contains("far_inhibit") || result.Files["v/b1/b1.h"].Contains("far_reset") || result.Files["v/b1/b1.h"].Contains("far_1_value2"));
 		}
 
 		[TestMethod]
@@ -1046,7 +1061,7 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AnAlarmBlockCountsPersistenceAndObeysInhibitWhereItRuns()
+		public void AnAlarmBlockCountsPersistenceObeysInhibitAndResetsOnARisingEdgeWhereItRuns()
 		{
 			if (!Harness.Has("g++"))
 				Assert.Inconclusive("no g++");
@@ -1062,7 +1077,9 @@ namespace ctrlgen.tests
 					int main()
 					{
 						bool hot_inhibit = false;
+						bool hot_reset = false;
 						bool either_inhibit = false;
+						bool either_reset = false;
 						bool go = false;
 						uint8_t x = 0;
 						uint8_t nine = 9;
@@ -1073,11 +1090,13 @@ namespace ctrlgen.tests
 						bool hot_alarmed = false;
 						bool either_alarmed = false;
 						uint32_t count = 0;
+						bool hot_previous = false;
+						bool either_previous = false;
 						uint8_t nine_start = 0;
 						bool yes_start = false;
 						uint8_t two_hundred_start = 0;
-						const v::a1::a_alarms::Inputs in = { { hot_inhibit, { x, nine } }, { either_inhibit, { go, yes }, { two_hundred, x } } };
-						const v::a1::a_alarms::Outputs out = { { hot, either }, { hot_alarmed, either_alarmed }, { { count } }, { { nine_start }, { yes_start, two_hundred_start } } };
+						const v::a1::a_alarms::Inputs in = { { hot_inhibit, hot_reset, { x, nine } }, { either_inhibit, either_reset, { go, yes }, { two_hundred, x } } };
+						const v::a1::a_alarms::Outputs out = { { hot, either }, { hot_alarmed, either_alarmed }, { { count } }, { hot_previous, either_previous }, { { nine_start }, { yes_start, two_hundred_start } } };
 						int failures = 0;
 						const auto check = [&](const bool ok, const char* const what)
 						{
@@ -1102,22 +1121,31 @@ namespace ctrlgen.tests
 						hot_inhibit = true;
 						v::a1::a_alarms::Run(in, out);
 						check(!hot && hot_alarmed, "an inhibited alarm is false while its conditions hold, its alarmed flag still latched");
-						hot_alarmed = false;
+						hot_reset = true;
 						v::a1::a_alarms::Run(in, out);
-						check(!hot && !hot_alarmed, "an operator's reset of the flag holds while the alarm is not active");
+						check(!hot && !hot_alarmed && hot_previous, "the operator's reset going true clears the flag while the alarm is not active");
 						hot_inhibit = false;
 						v::a1::a_alarms::Run(in, out);
-						check(hot && hot_alarmed, "and true again once the inhibit is lifted, latching again");
-						hot_alarmed = false;
+						check(hot && hot_alarmed, "and true again once the inhibit is lifted, latching again though the reset is still true");
+						hot_reset = false;
 						v::a1::a_alarms::Run(in, out);
-						check(hot_alarmed, "a reset while the alarm is active does not hold");
+						check(hot_alarmed && !hot_previous, "a reset going false clears nothing");
+						hot_reset = true;
+						v::a1::a_alarms::Run(in, out);
+						check(hot_alarmed, "a reset going true while the alarm is active does not clear the flag");
 						x = 8;
 						v::a1::a_alarms::Run(in, out);
-						check(!hot && hot_alarmed && count == 0, "a cycle of the condition false starts the count again, and the flag stays latched");
+						check(!hot && hot_alarmed && count == 0, "a cycle of the condition false starts the count again, and the flag stays latched under a reset that is still true");
+						hot_reset = false;
+						v::a1::a_alarms::Run(in, out);
+						check(hot_alarmed, "as it does when that reset goes false");
+						hot_reset = true;
+						v::a1::a_alarms::Run(in, out);
+						check(!hot_alarmed, "and it clears on the cycle the reset goes true again");
 
 						go = true;
 						v::a1::a_alarms::Run(in, out);
-						check(either, "when_1 holds on its first condition alone");
+						check(either && either_alarmed, "when_1 holds on its first condition alone");
 						either_inhibit = true;
 						v::a1::a_alarms::Run(in, out);
 						check(!either, "and is inhibited like any alarm");
@@ -1129,9 +1157,16 @@ namespace ctrlgen.tests
 						x = 200;
 						v::a1::a_alarms::Run(in, out);
 						check(!either, "and on neither it is false");
+						hot_reset = false;
+						v::a1::a_alarms::Run(in, out);
+						hot_reset = true;
+						v::a1::a_alarms::Run(in, out);
+						check(either_alarmed && !either_previous, "one alarm's reset leaves another's flag latched");
+						either_reset = true;
+						v::a1::a_alarms::Run(in, out);
+						check(!either_alarmed, "which its own reset clears");
 
 						x = 5;
-						hot_alarmed = false;
 						for (int i = 0; i < 3; i++)
 							v::a1::a_alarms::Run(in, out);
 						check(!hot, "a value under the element's does not raise the alarm");
@@ -1295,7 +1330,9 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void EvalExpressionsRefusesAnAlarmNamedAsAFieldAnotherAlarmKeeps()
 		{
-			Harness.Fails("EvalExpressions", "alarm 'hot_alarmed' takes the name of a field that alarm 'hot' keeps, as its hot_alarmed and hot_inhibit; name it apart", Alarms("  - name: either\n", "  - name: hot_alarmed\n"));
+			Harness.Fails("EvalExpressions", "alarm 'hot_alarmed' takes the name of a field that alarm 'hot' keeps, as its hot_alarmed, hot_inhibit and hot_reset; name it apart", Alarms("  - name: either\n", "  - name: hot_alarmed\n"));
+			Harness.Fails("EvalExpressions", "alarm 'hot_reset' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_reset\n"));
+			Harness.Fails("EvalExpressions", "alarm 'hot_reset_previous' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_reset_previous\n"));
 			Harness.Fails("EvalExpressions", "alarm 'hot_1_count' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_1_count\n"));
 			Harness.Clean(Alarms("  - name: either\n", "  - name: hot_count\n"));
 		}
@@ -1579,6 +1616,16 @@ namespace ctrlgen.tests
 			Assert.AreEqual("BuildModel", result.Failed);
 			Assert.AreEqual(1, result.Problems.Count, string.Join("\n", result.Problems));
 			StringAssert.Contains(result.Problems[0].ToString(), "W2_block.yaml:3: error: a1's field 'x' is written by both block W and block W2; each field has one writer");
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesACommandOnAFieldThatABlockWrites()
+		{
+			const string file = "commands/a_commands.yaml";
+			(string, string) Commanding(string field, string type) => (file, Harness.Base.First(i => i.Path == file).Text + $"  - {{ name: {field}, type: {type} }}\n");
+			Harness.Fails("BuildModel", "a1's field 'alarm.hot_alarmed' is written by both its commands and alarms a_alarms; each field has one writer", [.. Alarms(), Commanding("alarm.hot_alarmed", "bool")]);
+			Harness.Fails("BuildModel", "a1's field 'alarm.hot_reset_previous' is written by both its commands and alarms a_alarms; each field has one writer", [.. Alarms(), Commanding("alarm.hot_reset_previous", "bool")]);
+			Harness.Fails("BuildModel", "a1's field 'x_ctrl' is written by both its commands and block W; each field has one writer", Commanding("x_ctrl", "u8"));
 		}
 
 		[TestMethod]

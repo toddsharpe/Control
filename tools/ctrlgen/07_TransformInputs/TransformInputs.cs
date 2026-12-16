@@ -74,6 +74,7 @@ namespace ctrlgen.Phases
 			}
 
 			List<Port> outputs = block.Outputs.ToList();
+			outputs.AddRange(block.Alarms.Alarms.Select(i => new Port(E.AlarmSet.PreviousLocal(i.Name), E.AlarmSet.Previous(i.Name), E.DataType.Bool, [], i.At)));
 			List<AlarmValue> values = [];
 			foreach (E.Alarm alarm in block.Alarms.Alarms)
 			{
@@ -118,7 +119,7 @@ namespace ctrlgen.Phases
 
 			List<Block> blocks = [];
 			List<Command> added = [];
-			List<Command> inhibits = [];
+			List<Command> owned = [];
 			foreach (Block listed in node.Blocks)
 			{
 				Block block = listed is AlarmsBlock held ? Held(held, fields) : listed;
@@ -164,13 +165,16 @@ namespace ctrlgen.Phases
 				{
 					MachineBlock m => m with { Outputs = written },
 					DefinedBlock c => c with { Outputs = written },
-					AlarmsBlock a => a with { Outputs = written, Inhibit = true },
+					AlarmsBlock a => a with { Outputs = written, Commanded = true },
 					_ => block
 				});
 				if (block is AlarmsBlock alarms)
 				{
-					inhibits.AddRange(alarms.Alarms.Alarms.Select(i => new Command(E.AlarmSet.Inhibit(i.Name), E.DataType.Bool, Schema.CommandHash(E.AlarmSet.Inhibit(i.Name)), i.At)));
-					added.AddRange(alarms.Alarms.Alarms.Select(i => new Command(E.AlarmSet.Latch(i.Name), E.DataType.Bool, Schema.CommandHash(E.AlarmSet.Latch(i.Name)), i.At)));
+					foreach (E.Alarm alarm in alarms.Alarms.Alarms)
+					{
+						owned.Add(new Command(E.AlarmSet.Inhibit(alarm.Name), E.DataType.Bool, Schema.CommandHash(E.AlarmSet.Inhibit(alarm.Name)), alarm.At));
+						owned.Add(new Command(E.AlarmSet.Reset(alarm.Name), E.DataType.Bool, Schema.CommandHash(E.AlarmSet.Reset(alarm.Name)), alarm.At));
+					}
 				}
 				blocks.AddRange(muxes.Select(i => (Block)i));
 			}
@@ -185,13 +189,13 @@ namespace ctrlgen.Phases
 				errors.Add(node.Mux.At, $"block {Mux} gives each overridden field its value, so it has one type, T, the inputs {Value1}: T, {Value2}: T and {Select}: bool, and one output, {Value}: T");
 				return node;
 			}
-			if (added.Count + inhibits.Count > 0)
+			if (added.Count + owned.Count > 0)
 			{
 				int at = blocks.FindIndex(i => i is CommandsBlock);
 				CommandsBlock commands = blocks[at] is CommandsBlock c ? c : null;
 				List<Port> ports = commands.Outputs.ToList();
-				ports.InsertRange(ports.Count - CommandsBlock.Receipts, inhibits.Select(i => new Port(i.Field, i.Field, i.Type, [], i.At)));
-				blocks[at] = commands with { Commands = [.. commands.Commands, .. inhibits, .. added], Outputs = ports };
+				ports.InsertRange(ports.Count - CommandsBlock.Receipts, owned.Select(i => new Port(i.Field, i.Field, i.Type, [], i.At)));
+				blocks[at] = commands with { Commands = [.. commands.Commands, .. owned, .. added], Outputs = ports };
 			}
 			return node with { Blocks = blocks };
 		}

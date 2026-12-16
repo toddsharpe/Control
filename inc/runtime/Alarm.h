@@ -25,14 +25,28 @@ namespace Control
 		}
 
 		/**
-		 * Latches an alarm's alarmed flag, which stays true once the alarm clears until an operator resets it.
+		 * Latches an alarm's alarmed flag on a node with no commands, where it stays true once the alarm clears and nothing resets it.
 		 *
 		 * @param alarm The alarm, as this cycle left it.
 		 * @param[out] alarmed The alarm's latch.
 		 */
-		[[gnu::always_inline]] static void Latch(const bool& alarm, bool& alarmed)
+		[[gnu::always_inline]] static void Latch(const bool alarm, bool& alarmed)
 		{
 			alarmed = alarmed || alarm;
+		}
+
+		/**
+		 * Latches an alarm's alarmed flag where an operator commands the node, which stays true once the alarm clears until the cycle the operator's reset goes from false to true.
+		 *
+		 * @param alarm The alarm, as this cycle left it.
+		 * @param reset The operator's reset command.
+		 * @param[in,out] previous The reset command as the cycle before found it.
+		 * @param[out] alarmed The alarm's latch.
+		 */
+		[[gnu::always_inline]] static void Latch(const bool alarm, const bool reset, bool& previous, bool& alarmed)
+		{
+			alarmed = alarm || (alarmed && (!reset || previous));
+			previous = reset;
 		}
 	};
 }

@@ -259,8 +259,11 @@ namespace ctrlgen.Phases
 				bool sound = true;
 				foreach (E.Alarm alarm in block.Alarms.Alarms)
 				{
-					if (block.Inhibit)
+					if (block.Commanded)
+					{
 						inputs.Add(Bound(E.AlarmSet.InhibitLocal(alarm.Name), table.ByName[E.AlarmSet.Inhibit(alarm.Name)].Field));
+						inputs.Add(Bound(E.AlarmSet.ResetLocal(alarm.Name), table.ByName[E.AlarmSet.Reset(alarm.Name)].Field));
+					}
 					for (int i = 0; i < alarm.Conditions.Count; i++)
 					{
 						E.AlarmCondition condition = alarm.Conditions[i];

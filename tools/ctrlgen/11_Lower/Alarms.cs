@@ -35,10 +35,11 @@ namespace ctrlgen.Phases
 					terms.Add($"{count} >= {condition.Persistence}u");
 				}
 				string held = string.Join(alarm.Any ? " || " : " && ", terms);
-				if (source.Inhibit)
+				if (source.Commanded)
 					held = $"!in.{E.AlarmSet.InhibitLocal(alarm.Name)} && {(alarm.Any && terms.Count > 1 ? $"({held})" : held)}";
 				run.Add(L($"out.{E.AlarmSet.Field(alarm.Name)} = {held};"));
-				run.Add(L($"Control::Alarm::Latch(out.{E.AlarmSet.Field(alarm.Name)}, out.{E.AlarmSet.LatchLocal(alarm.Name)});"));
+				string reset = source.Commanded ? $"in.{E.AlarmSet.ResetLocal(alarm.Name)}, out.{E.AlarmSet.PreviousLocal(alarm.Name)}, " : "";
+				run.Add(L($"Control::Alarm::Latch(out.{E.AlarmSet.Field(alarm.Name)}, {reset}out.{E.AlarmSet.LatchLocal(alarm.Name)});"));
 			}
 
 			List<Item> start = block.Outputs.Where(i => i.Constant != null).Select(i => (Item)L($"out.{i.Local} = {Literal(i.Constant, i.Type)};")).ToList();

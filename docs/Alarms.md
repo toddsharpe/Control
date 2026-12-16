@@ -2,7 +2,7 @@
 
 ## Overview
 
-An alarm is a named bool that is true while a set of conditions holds. A node lists its alarms in one file and one `alarms` block in its dispatch. Each alarm can be inhibited by the operator, latches a flag when it trips, and lets the operator change the limits it compares against.
+An alarm is a named bool that is true while a set of conditions holds. A node lists its alarms in one file and one `alarms` block in its dispatch. Each alarm can be inhibited by the operator, latches a flag when it trips until the operator resets it, and lets the operator change the limits it compares against.
 
 ## Details
 
@@ -39,7 +39,9 @@ For an alarm named `falling`:
 |---|---|---|
 | `alarm.falling` | no | the alarm |
 | `alarm.falling_inhibit` | yes | while true, the alarm is held false |
-| `alarm.falling_alarmed` | yes | latches true when the alarm is true; commanded false to reset |
+| `alarm.falling_reset` | yes | clears the latch on the cycle it goes from false to true |
+| `alarm.falling_alarmed` | no | the latch: true once the alarm is true, until a reset |
+| `alarm.falling_reset_previous` | no | the reset as the cycle before found it, which is how the block sees it go true |
 | `alarm.falling_<n>_count` | no | condition `n`'s run of true cycles, when its persistence is over 1 |
 | `alarm.falling_<n>_value<1 or 2>` | by override | the value condition `n` compares against, when it is not a channel |
 
@@ -47,7 +49,9 @@ Conditions are numbered from 1. A value's field is named for the condition and f
 
 That field is overridable like any block output, with `alarm.falling_1_value2_override` and `alarm.falling_1_value2_operator`, so the operator can change a limit while the node runs. See [Commanding](Commanding.md).
 
-A node with no `commands` block has no operator: its alarms get no inhibit and no reset command, and their values stay compile-time constants.
+Each field has one writer. The operator's commands write the inhibit and the reset, which the block only reads; the block writes the alarm, its latch and its counts, which no command reaches.
+
+A node with no `commands` block has no operator: its alarms get no inhibit and no reset, so a latch stays set, and their values stay compile-time constants.
 
 ### Each cycle
 
@@ -55,13 +59,15 @@ For each alarm, in the order listed:
 
 1. Each condition with a persistence over 1 updates its count: one more while its comparison is true, up to the persistence, and zero as soon as it is false.
 2. The alarm is set: not inhibited, and all (or any) of its conditions active. A condition is active when its comparison is true, or when its count has reached its persistence.
-3. The latch is set if the alarm is true. Nothing in the block clears it.
+3. The latch is cleared if the reset is true and was false the cycle before, and set if the alarm is true.
 
-Three consequences:
+Five consequences:
 
 - An inhibited alarm does not latch.
 - Counts keep running while an alarm is inhibited, so it returns at once when the inhibit is lifted.
-- A reset does not hold while the alarm is still true: the latch sets again in the same cycle.
+- A reset works on its rising edge only. One left true clears the latch once, and the latch sets again the next time the alarm is true.
+- To reset again, the operator commands the reset false and then true.
+- A reset that goes true while the alarm is still true does nothing, and is spent: the latch stays set until a later reset.
 
 A channel written later in the dispatch is read as last cycle's value. An overridden limit takes effect one cycle after the command arrives.
 
@@ -114,6 +120,7 @@ The fields in the node's state, `build/gen/falcon/s1_afts/s1_afts.h`:
 struct alarm_t
 {
 	bool tumbling_inhibit;
+	bool tumbling_reset;
 	// ...
 	bool tumbling;
 	// ...
@@ -121,6 +128,8 @@ struct alarm_t
 	// ...
 	uint32_t tumbling_1_count;
 	uint32_t tumbling_2_count;
+	// ...
+	bool tumbling_reset_previous;
 	// ...
 	float tumbling_1_value2_ctrl;
 	bool tumbling_1_value2_override;
@@ -146,11 +155,11 @@ void falcon::s1_afts::afts_alarms::Run(const Inputs& in, const Outputs& out)
 	out.counts.tumbling.c1 = Control::Alarm::Count(in.tumbling.c1.value1 > in.tumbling.c1.value2, out.counts.tumbling.c1, 10u);
 	out.counts.tumbling.c2 = Control::Alarm::Count(in.tumbling.c2.value1 < in.tumbling.c2.value2, out.counts.tumbling.c2, 10u);
 	out.alarm.tumbling = !in.tumbling.inhibit && (out.counts.tumbling.c1 >= 10u || out.counts.tumbling.c2 >= 10u);
-	Control::Alarm::Latch(out.alarm.tumbling, out.alarmed.tumbling);
+	Control::Alarm::Latch(out.alarm.tumbling, in.tumbling.reset, out.reset_previous.tumbling, out.alarmed.tumbling);
 	// ...
 	out.counts.falling.c1 = Control::Alarm::Count(in.falling.c1.value1 < in.falling.c1.value2, out.counts.falling.c1, 20u);
 	out.alarm.falling = !in.falling.inhibit && out.counts.falling.c1 >= 20u;
-	Control::Alarm::Latch(out.alarm.falling, out.alarmed.falling);
+	Control::Alarm::Latch(out.alarm.falling, in.falling.reset, out.reset_previous.falling, out.alarmed.falling);
 }
 
 // inc/runtime/Alarm.h
@@ -159,15 +168,16 @@ void falcon::s1_afts::afts_alarms::Run(const Inputs& in, const Outputs& out)
 	return held ? std::min(count + 1u, persistence) : 0u;
 }
 
-[[gnu::always_inline]] static void Latch(const bool& alarm, bool& alarmed)
+[[gnu::always_inline]] static void Latch(const bool alarm, const bool reset, bool& previous, bool& alarmed)
 {
-	alarmed = alarmed || alarm;
+	alarmed = alarm || (alarmed && (!reset || previous));
+	previous = reset;
 }
 ```
 
 The commands these add to the node, each listed in `build/gen/falcon/s1_afts/node_commands.txt`:
 
-- `alarm.tumbling_inhibit`, `alarm.tumbling_alarmed`
+- `alarm.tumbling_inhibit`, `alarm.tumbling_reset`
 - `alarm.tumbling_1_value2_override`, `alarm.tumbling_1_value2_operator`
 - `alarm.tumbling_2_value2_override`, `alarm.tumbling_2_value2_operator`
 - and the same for `off_course` and `falling`

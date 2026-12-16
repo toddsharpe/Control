@@ -193,11 +193,19 @@ namespace ctrlgen.EvalExpressions
 
 		public static string Inhibit(string alarm) => $"alarm.{alarm}_inhibit";
 
+		public static string Reset(string alarm) => $"alarm.{alarm}_reset";
+
 		public static string Latch(string alarm) => $"alarm.{alarm}_alarmed";
+
+		public static string Previous(string alarm) => $"alarm.{alarm}_reset_previous";
 
 		public static string LatchLocal(string alarm) => $"alarmed.{alarm}";
 
+		public static string PreviousLocal(string alarm) => $"reset_previous.{alarm}";
+
 		public static string InhibitLocal(string alarm) => $"{alarm}.inhibit";
+
+		public static string ResetLocal(string alarm) => $"{alarm}.reset";
 
 		public static string CountLocal(string alarm, int condition) => $"counts.{alarm}.c{condition}";
 
