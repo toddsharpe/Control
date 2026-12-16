@@ -1,39 +1,41 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ctrlgen share file, <name>_share.yaml",
+  "title": "a share",
+  "description": "A share file, <name>_share.yaml, of a ctrlgen model.",
   "type": "object",
-  "description": "a share",
   "properties": {
     "name": {
       "type": "string",
-      "description": "Its name."
+      "description": "The share's name, which is its file's."
     },
     "period": {
       "type": [
         "number",
-        "string",
-        "boolean"
+        "string"
       ],
       "description": "How often it goes, in nanoseconds, as 20_000_000."
     },
     "phase": {
       "type": [
         "number",
-        "string",
-        "boolean"
+        "string"
       ],
-      "description": "How far into each period it goes, in nanoseconds."
+      "description": "The offset within the period at which it goes, in nanoseconds; zero when left out."
+    },
+    "link": {
+      "type": "string",
+      "description": "A second route between the same two nodes, as radio, which ends its service's name, <sender>_to_<receiver>_radio."
+    },
+    "pack_bools": {
+      "type": "boolean",
+      "description": "true packs its bools eight to a byte; each takes a byte when left out."
     },
     "gates": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Bool fields of the sender it goes only while all are true."
-    },
-    "link": {
-      "type": "string",
-      "description": "The link it goes over when not the usual one, as radio, which ends its services' names, <sender>_to_<receiver>_radio."
+      "description": "Bool fields of the sender; it goes only while all are true."
     },
     "devices": {
       "type": "array",
@@ -41,7 +43,7 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "a device",
+            "title": "a device",
             "properties": {
               "name": {
                 "type": "string",
@@ -60,7 +62,7 @@
           },
           {
             "type": "object",
-            "description": "an included device list",
+            "title": "an included device list",
             "properties": {
               "include": {
                 "type": "string",
@@ -74,14 +76,14 @@
           }
         ]
       },
-      "description": "The fields it carries, in frame order, a device list's going where it is included."
+      "description": "The sender's fields it carries, in frame order, a device list's going where it is included."
     },
     "imports": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
     }
   },
   "additionalProperties": false,

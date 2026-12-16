@@ -1,44 +1,52 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ctrlgen services file, <name>_svc.yaml",
+  "title": "a services file",
+  "description": "A services file, <name>_svc.yaml, of a ctrlgen model.",
   "type": "object",
-  "description": "a services file",
   "properties": {
     "services": {
       "type": "array",
       "items": {
         "type": "object",
-        "description": "a service",
+        "title": "a service",
         "properties": {
           "name": {
             "type": "string",
-            "description": "The service's name, which files name it by."
+            "description": "The service's name, which files name it by; a share's is named for its two ends, <sender>_to_<receiver>."
           },
           "address": {
             "type": "string",
             "pattern": "^\\d+\\.\\d+\\.\\d+\\.\\d+$",
-            "description": "The IPv4 address its frames go to: a multicast group, or a unicast address one node binds; every service but a shared one has one."
+            "description": "The IPv4 address its frames go to; every service but a shared one has one."
           },
           "port": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "pattern": "^[0-9_]+$",
             "description": "The port its frames go to, a port of its own; every service but a shared one has one."
           },
           "max": {
-            "type": "integer",
-            "description": "The most bytes a frame on it may have, its header included."
+            "type": [
+              "integer",
+              "string"
+            ],
+            "pattern": "^[0-9_]+$",
+            "description": "The most bytes a frame on it may have; 1400 when left out."
           },
           "shared": {
             "type": "boolean",
-            "description": "Whether it is shared memory between two nodes of one machine, as a dual-core part's two cores, which keeps the newest frame of the one share it carries in a triple buffer, with no address or port."
+            "description": "true for memory that two programs on one computer both map, which has no address or port."
           },
           "limit": {
             "type": [
-              "string",
-              "integer"
+              "integer",
+              "string"
             ],
-            "pattern": "^show$",
+            "pattern": "^(show|[0-9_]+)$",
             "minimum": 1,
-            "description": "Its link budget, which ctrlgen --budget works out: show to report it, or the bits per second it carries at most, as 10000000 for 10 Mbit/s, which a budget past it fails."
+            "description": "Its link budget: show to report it, or the bits per second it carries at most, as 9600, which the build fails past."
           }
         },
         "additionalProperties": false,
@@ -53,7 +61,7 @@
       "items": {
         "type": "string"
       },
-      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
     }
   },
   "additionalProperties": false,

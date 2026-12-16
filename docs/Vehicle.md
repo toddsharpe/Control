@@ -19,12 +19,38 @@ Each kind of file has a fixed name and a fixed place, so a file is found by its 
 | state machine | `<name>_sm.yaml` | `sm/` |
 | telemetry | `<name>_telem.yaml` | `telem/` |
 | share | `<name>_share.yaml` | `share/` |
+| device list | `<name>_devices.yaml` | `devices/` |
 | commands | `<node>_commands.yaml` | `commands/` |
 | alarms | `<node>_alarms.yaml` | `alarms/` |
 | services | `<name>_svc.yaml` | `svc/` |
 | constants, types, enum | `<name>_const.yaml`, `<name>_type.yaml`, `<name>_enum.yaml` | `imports/` |
 
 Each folder exists in two places: under a node, `nodes/<node>/<folder>/`, for what is that node's own, and at the model's root for what nodes share. The node's own folder is searched first, then the shared one. `imports/` holds only what a file can import: constants, types, enums and services.
+
+### Schemas
+
+`tools/schemas/` holds a JSON Schema for each kind of file, named for the kind as the file is: `telem.schema.json` is for `<name>_telem.yaml`. An editor that takes schemas for YAML flags a key the kind does not take, and says what each key means, as the file is written. VS Code's YAML extension takes them from the workspace's settings:
+
+```json
+"yaml.schemas": {
+  "tools/schemas/manifest.schema.json": "**/*_manifest.yaml",
+  "tools/schemas/node.schema.json": "**/*_node.yaml",
+  "tools/schemas/task.schema.json": "**/*_task.yaml",
+  "tools/schemas/block.schema.json": "**/*_block.yaml",
+  "tools/schemas/sm.schema.json": "**/*_sm.yaml",
+  "tools/schemas/telem.schema.json": "**/*_telem.yaml",
+  "tools/schemas/share.schema.json": "**/*_share.yaml",
+  "tools/schemas/devices.schema.json": "**/*_devices.yaml",
+  "tools/schemas/commands.schema.json": "**/*_commands.yaml",
+  "tools/schemas/alarms.schema.json": "**/*_alarms.yaml",
+  "tools/schemas/svc.schema.json": "**/*_svc.yaml",
+  "tools/schemas/const.schema.json": "**/*_const.yaml",
+  "tools/schemas/type.schema.json": "**/*_type.yaml",
+  "tools/schemas/enum.schema.json": "**/*_enum.yaml"
+}
+```
+
+A schema checks a file's shape, not its names: only `ctrlgen` knows whether a field, a type or a service exists. The generator's tests fail when a schema's keys are not the ones `ctrlgen` takes.
 
 ### Physical nodes
 

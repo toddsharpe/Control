@@ -1,18 +1,18 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ctrlgen manifest file, <name>_manifest.yaml",
+  "title": "a vehicle manifest",
+  "description": "A manifest file, <vehicle>_manifest.yaml, of a ctrlgen model.",
   "type": "object",
-  "description": "a manifest",
   "properties": {
     "vehicle": {
       "type": "string",
-      "description": "The vehicle's name, the namespace a run writes unless -n names another."
+      "description": "The vehicle's name."
     },
     "nodes": {
       "type": "array",
       "items": {
         "type": "object",
-        "description": "a manifest's node",
+        "title": "a manifest's node",
         "properties": {
           "node": {
             "type": "string",
@@ -20,50 +20,72 @@
           },
           "name": {
             "type": "string",
-            "description": "The physical node's own name, which the rest of the model names it by, as motor1."
+            "description": "The physical node's own name, a member of the node_id enum, which the rest of the model names it by, as m1."
           },
           "overrides": {
             "type": "object",
             "additionalProperties": {
               "type": "object",
-              "additionalProperties": {}
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "string",
+                  "boolean",
+                  "array"
+                ]
+              }
             },
-            "description": "Each calc instance's bindings the entry replaces or adds, by instance and local name."
+            "description": "What the physical node binds apart from its node: each block by its instance's name, with the ports and params it binds anew."
           },
           "dispatch": {
             "type": "array",
             "items": {
               "type": "object",
-              "description": "a dispatch's step",
+              "title": "a dispatch's block",
               "properties": {
-                "machine": {
+                "block": {
                   "type": "string",
-                  "description": "A machine the node runs, by name."
-                },
-                "calc": {
-                  "type": "string",
-                  "description": "A calc the step instances, by name."
+                  "description": "The block definition it makes an instance of, by name."
                 },
                 "name": {
                   "type": "string",
-                  "description": "The instance's name, needed to instance a calc twice."
+                  "description": "The instance's name, the definition's when left out."
+                },
+                "types": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "A type for each of the definition's type names, as T: f32."
                 },
                 "bind": {
                   "type": "object",
-                  "additionalProperties": {},
-                  "description": "Each port wired to a field, a list input to a list of them, and each param set to a value."
+                  "additionalProperties": {
+                    "type": [
+                      "number",
+                      "string",
+                      "boolean",
+                      "array"
+                    ]
+                  },
+                  "description": "What each port and param is bound to: a field, a value, or a list of them."
                 },
                 "telemetry": {
                   "type": "string",
-                  "description": "A telemetry the node sends here on the cycles it is due, by name."
+                  "description": "A telemetry it sends, by name."
+                },
+                "alarms": {
+                  "type": "string",
+                  "description": "The alarm file it evaluates, by name."
                 },
                 "share_tx": {
                   "type": "object",
-                  "description": "A share the node sends here on the cycles it is due, to the node on the other end, on the service named for the two, <sender>_to_<receiver>.",
+                  "title": "a share block",
+                  "description": "A share it sends to the node on the other end, on the service named for the two, <sender>_to_<receiver>.",
                   "properties": {
                     "node": {
                       "type": "string",
-                      "description": "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+                      "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
                     },
                     "share": {
                       "type": "string",
@@ -78,11 +100,12 @@
                 },
                 "share_rx": {
                   "type": "object",
-                  "description": "A share the node takes here, the newest of what came from the node on the other end since it last took one.",
+                  "title": "a share block",
+                  "description": "A share it takes, the newest frame from the node on the other end.",
                   "properties": {
                     "node": {
                       "type": "string",
-                      "description": "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+                      "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
                     },
                     "share": {
                       "type": "string",
@@ -96,9 +119,33 @@
                   ]
                 }
               },
-              "additionalProperties": false
+              "additionalProperties": false,
+              "minProperties": 1,
+              "dependencies": {
+                "telemetry": {
+                  "maxProperties": 1
+                },
+                "alarms": {
+                  "maxProperties": 1
+                },
+                "share_tx": {
+                  "maxProperties": 1
+                },
+                "share_rx": {
+                  "maxProperties": 1
+                },
+                "name": [
+                  "block"
+                ],
+                "types": [
+                  "block"
+                ],
+                "bind": [
+                  "block"
+                ]
+              }
             },
-            "description": "Calc instances, telemetry and shares of the entry's own, run after its node's dispatch."
+            "description": "Blocks of the physical node's own, written as in a node file and run after its node's dispatch."
           }
         },
         "additionalProperties": false,
@@ -107,14 +154,14 @@
           "name"
         ]
       },
-      "description": "The physical nodes, each by its node and its own name, in order."
+      "description": "The physical nodes, each the node it is and its own name."
     },
     "imports": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
     }
   },
   "additionalProperties": false,

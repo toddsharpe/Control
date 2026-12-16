@@ -1,22 +1,22 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ctrlgen types file, <name>_type.yaml",
+  "title": "a types file",
+  "description": "A types file, <name>_type.yaml, of a ctrlgen model.",
   "type": "object",
-  "description": "a types file",
   "properties": {
     "types": {
       "type": "object",
       "additionalProperties": {
         "type": "string"
       },
-      "description": "Each typedef's name and the type it is another name for."
+      "description": "Each typedef's name and the type it stands for."
     },
     "imports": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
     }
   },
   "additionalProperties": false,

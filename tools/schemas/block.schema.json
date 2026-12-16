@@ -1,0 +1,135 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a block",
+  "description": "A block file, <Name>_block.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The block's name, which is its file's."
+    },
+    "types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Type names, such as T, that its ports may use."
+    },
+    "params": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a param",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The param's name."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: bool, u8 to u64, i8 to i64, f32, f64, a type or enum of the model, or an array of one, as f32[3], or service, which takes a service's name."
+          },
+          "default": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "array"
+            ],
+            "description": "The value it takes when an instance binds none; a param without one must be bound."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "Values fixed where the block is instanced."
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "an input",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The input's name, which is the field it reads when an instance binds none."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: bool, u8 to u64, i8 to i64, f32, f64, a type or enum of the model, or an array of one, as f32[3], or a list, as bool[], which takes however many fields an instance binds."
+          },
+          "prev": {
+            "type": "boolean",
+            "description": "true to read last cycle's value, which an input whose field is written later in the dispatch needs."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "What it reads."
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "an output",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The output's name, which is the field it writes when an instance binds none."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: bool, u8 to u64, i8 to i64, f32, f64, a type or enum of the model, or an array of one, as f32[3]."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "What it writes."
+    },
+    "state": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a state",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The state field's name."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: bool, u8 to u64, i8 to i64, f32, f64, a type or enum of the model, or an array of one, as f32[3]."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "What it keeps between cycles."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

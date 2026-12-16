@@ -1,26 +1,25 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "ctrlgen task file, <name>_task.yaml",
+  "title": "a task",
+  "description": "A task file, <name>_task.yaml, of a ctrlgen model.",
   "type": "object",
-  "description": "a task",
   "properties": {
     "name": {
       "type": "string",
-      "description": "The task's name."
+      "description": "The task's name, which is its file's."
     },
     "period": {
       "type": [
         "number",
-        "string",
-        "boolean"
+        "string"
       ],
-      "description": "How long each cycle is, in nanoseconds, as 1_000_000 for 1000 a second, which whatever runs it, a timer's interrupt or a thread, keeps."
+      "description": "How long each cycle is, in nanoseconds, as 1_000_000 for 1000 a second."
     },
     "enums": {
       "type": "array",
       "items": {
         "type": "object",
-        "description": "an enum",
+        "title": "a node's enum",
         "properties": {
           "name": {
             "type": "string",
@@ -31,7 +30,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Its members, in ordinal order."
+            "description": "Its members, in order, the first being 0."
           }
         },
         "additionalProperties": false,
@@ -39,42 +38,57 @@
           "name"
         ]
       },
-      "description": "Its own enums, which every node running it shares."
+      "description": "Enums of its own."
     },
     "dispatch": {
       "type": "array",
       "items": {
         "type": "object",
-        "description": "a dispatch's step",
+        "title": "a dispatch's block",
         "properties": {
           "machine": {
             "type": "string",
-            "description": "A machine the node runs, by name."
+            "description": "A state machine it runs, by name."
           },
-          "calc": {
+          "block": {
             "type": "string",
-            "description": "A calc the step instances, by name."
+            "description": "The block definition it makes an instance of, by name."
           },
           "name": {
             "type": "string",
-            "description": "The instance's name, needed to instance a calc twice."
+            "description": "The instance's name, the definition's when left out."
+          },
+          "types": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "A type for each of the definition's type names, as T: f32."
           },
           "bind": {
             "type": "object",
-            "additionalProperties": {},
-            "description": "Each port wired to a field, a list input to a list of them, and each param set to a value."
+            "additionalProperties": {
+              "type": [
+                "number",
+                "string",
+                "boolean",
+                "array"
+              ]
+            },
+            "description": "What each port and param is bound to: a field, a value, or a list of them."
           },
-          "telemetry": {
+          "alarms": {
             "type": "string",
-            "description": "A telemetry the node sends here on the cycles it is due, by name."
+            "description": "The alarm file it evaluates, by name."
           },
           "share_tx": {
             "type": "object",
-            "description": "A share the node sends here on the cycles it is due, to the node on the other end, on the service named for the two, <sender>_to_<receiver>.",
+            "title": "a share block",
+            "description": "A share it sends to the node on the other end, on the service named for the two, <sender>_to_<receiver>.",
             "properties": {
               "node": {
                 "type": "string",
-                "description": "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+                "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
               },
               "share": {
                 "type": "string",
@@ -89,11 +103,12 @@
           },
           "share_rx": {
             "type": "object",
-            "description": "A share the node takes here, the newest of what came from the node on the other end since it last took one.",
+            "title": "a share block",
+            "description": "A share it takes, the newest frame from the node on the other end.",
             "properties": {
               "node": {
                 "type": "string",
-                "description": "The node on the other end, which it comes from or goes to: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+                "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
               },
               "share": {
                 "type": "string",
@@ -107,16 +122,40 @@
             ]
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "minProperties": 1,
+        "dependencies": {
+          "machine": {
+            "maxProperties": 1
+          },
+          "alarms": {
+            "maxProperties": 1
+          },
+          "share_tx": {
+            "maxProperties": 1
+          },
+          "share_rx": {
+            "maxProperties": 1
+          },
+          "name": [
+            "block"
+          ],
+          "types": [
+            "block"
+          ],
+          "bind": [
+            "block"
+          ]
+        }
       },
-      "description": "The machines and calc instances it runs and the shares it puts in a triple buffer for its node and takes from one its node fills, each naming its node by its file's name, in the order each cycle runs them."
+      "description": "Its blocks, in the order each cycle runs them."
     },
     "imports": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "The services, constants, types, enum, struct and node files whose declarations the file names, each by its name and kind, as Rocket_const."
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
     }
   },
   "additionalProperties": false,
