@@ -12,17 +12,6 @@
 namespace Control
 {
 	/**
-	 * What a share's receiver keeps of the frames it takes: how many cycles took one, when it last took one, the sender's stamp in that frame, and whether one came within the last period.
-	 */
-	struct receipt_t
-	{
-		uint32_t& count;
-		nano_t& time;
-		nano_t& stamp;
-		bool& connected;
-	};
-
-	/**
 	 * A share that goes by socket: Tx sends it as a telemetry is sent, and Rx takes the frames that reach its service and keeps the newest.
 	 *
 	 * @tparam M The share as ctrlgen renders it: its constants, the fields its sender reads as Sent and its receiver writes as Taken, Pack and Unpack, which move them into and out of a frame's payload, and how many frames a receiver reads each cycle and the longest of them, as RX_FRAMES and RX_SIZE.
@@ -68,23 +57,23 @@ namespace Control
 						break;
 					if (!Matches(frame.bytes, length, SPEC))
 					{
-						out.Rejected++;
+						out.rx_rejected++;
 						continue;
 					}
 
 					M::Unpack(&frame.bytes[HEADER_SIZE], out);
-					out.Receipt.stamp = GetStamp(frame.bytes);
+					out.rx_stamp = GetStamp(frame.bytes);
 					taken = true;
 				}
 
 				if (taken)
 				{
-					out.Receipt.count++;
-					out.Receipt.time = in.CycleTime;
-					out.Receipt.connected = true;
+					out.rx_count++;
+					out.rx_time = in.CycleTime;
+					out.rx_connected = true;
 				}
-				if (in.CycleTime - out.Receipt.time >= M::PERIOD)
-					out.Receipt.connected = false;
+				if (in.CycleTime - out.rx_time >= M::PERIOD)
+					out.rx_connected = false;
 			}
 
 		private:
@@ -167,13 +156,13 @@ namespace Control
 				{
 					const uint8_t* const frame = link<param.Service>.Front().bytes;
 					M::Unpack(&frame[HEADER_SIZE], out);
-					out.Receipt.stamp = GetStamp(frame);
-					out.Receipt.count++;
-					out.Receipt.time = in.CycleTime;
-					out.Receipt.connected = true;
+					out.rx_stamp = GetStamp(frame);
+					out.rx_count++;
+					out.rx_time = in.CycleTime;
+					out.rx_connected = true;
 				}
-				if (in.CycleTime - out.Receipt.time >= M::PERIOD)
-					out.Receipt.connected = false;
+				if (in.CycleTime - out.rx_time >= M::PERIOD)
+					out.rx_connected = false;
 			}
 		};
 

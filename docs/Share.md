@@ -125,8 +125,11 @@ struct merlin_to_boost
 	struct Taken
 	{
 		// ... a reference to each field the receiver writes
-		Control::receipt_t Receipt;
-		uint32_t& Rejected;
+		uint32_t& rx_count;
+		int64_t& rx_time;
+		int64_t& rx_stamp;
+		bool& rx_connected;
+		uint32_t& rx_rejected;
 	};
 
 	[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
@@ -216,23 +219,23 @@ static void Run(const Inputs& in, const Outputs& out)
 			break;
 		if (!Matches(frame.bytes, length, SPEC))
 		{
-			out.Rejected++;
+			out.rx_rejected++;
 			continue;
 		}
 
 		M::Unpack(&frame.bytes[HEADER_SIZE], out);
-		out.Receipt.stamp = GetStamp(frame.bytes);
+		out.rx_stamp = GetStamp(frame.bytes);
 		taken = true;
 	}
 
 	if (taken)
 	{
-		out.Receipt.count++;
-		out.Receipt.time = in.CycleTime;
-		out.Receipt.connected = true;
+		out.rx_count++;
+		out.rx_time = in.CycleTime;
+		out.rx_connected = true;
 	}
-	if (in.CycleTime - out.Receipt.time >= M::PERIOD)
-		out.Receipt.connected = false;
+	if (in.CycleTime - out.rx_time >= M::PERIOD)
+		out.rx_connected = false;
 }
 ```
 
@@ -248,7 +251,7 @@ Each node's code names the block and gives it its params. `m1` sends under its o
 // ...
 ```
 
-A share that rides a shared-memory service has the same two blocks, `Tx` and `Rx`, built on a triple buffer in place of the socket: its header names `Control::Shared`, and has no `RX_FRAMES`, `RX_SIZE` or `Rejected`. Between stage 1's flight computer and its guidance, which are two programs on one computer, each end opens the buffer by the name the services file renders:
+A share that rides a shared-memory service has the same two blocks, `Tx` and `Rx`, built on a triple buffer in place of the socket: its header names `Control::Shared`, and has no `RX_FRAMES`, `RX_SIZE` or `rx_rejected`. Between stage 1's flight computer and its guidance, which are two programs on one computer, each end opens the buffer by the name the services file renders:
 
 ```cpp
 // build/gen/falcon/svc/services_svc.h

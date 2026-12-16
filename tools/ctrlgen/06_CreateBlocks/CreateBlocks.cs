@@ -101,9 +101,9 @@ namespace ctrlgen.Phases
 					samples = (int)Math.Clamp(message.Period / message.SamplePeriod, 1, Math.Clamp(fit, 1, ushort.MaxValue));
 				}
 
-				string[] kept = [C.Message.Rejected, C.Message.Receipt[0].Local.Split('.')[0]];
+				string[] kept = [.. C.Message.Health.Select(i => i.Local), C.Message.Rejected];
 				foreach (E.Field device in message.Devices.Where(i => !message.Telemetry && kept.Contains(i.Name.Split('.')[0])))
-					errors.Add(device.At, $"{message.Name}'s device '{device.Name}' takes a name its receiver keeps for what it counts, {kept[0]} and {kept[1]}; name it apart");
+					errors.Add(device.At, $"{message.Name}'s device '{device.Name}' takes a name its receiver keeps for what it counts, {string.Join(", ", kept[..^1])} and {kept[^1]}; name it apart");
 
 				string text = Schema.Text(message.Devices, packBools);
 				byte[] stream = Schema.Stream(text);
@@ -153,11 +153,11 @@ namespace ctrlgen.Phases
 								break;
 							}
 							bool beside = route.Task || host != null;
-							string receipt = $"{route.Peer}.{route.Share.Name}.rx_";
+							string health = $"{route.Peer}.{route.Share.Name}.";
 							List<Port> outputs = message.Devices.Select(i => Out(i.Name, beside ? i.Name : $"{route.Peer}.{i.Name}", i.Type, i.At)).ToList();
-							outputs.AddRange(C.Message.Receipt.Select(i => Out(i.Local, receipt + i.Local.Split('.')[1], i.Type, route.At)));
+							outputs.AddRange(C.Message.Health.Select(i => Out(i.Local, health + i.Local, i.Type, route.At)));
 							if (!service.Shared)
-								outputs.Add(Out(C.Message.Rejected, receipt + "rejected", E.DataType.U32, route.At));
+								outputs.Add(Out(C.Message.Rejected, health + C.Message.Rejected, E.DataType.U32, route.At));
 							blocks.Add(new ReceiveBlock($"Rx_{route.Peer}_{route.Share.Name}", route.Peer, message, service, outputs, route.At));
 							break;
 						}

@@ -116,7 +116,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(text, "#include \"runtime/Share.h\"\n");
 			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b>;\n}\n");
 			StringAssert.Contains(text, "\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
-			StringAssert.Contains(text, "\t\t\tControl::receipt_t Receipt;\n\t\t\tuint32_t& Rejected;\n\t\t};\n");
+			StringAssert.Contains(text, "\t\t\tuint32_t& rx_count;\n\t\t\tint64_t& rx_time;\n\t\t\tint64_t& rx_stamp;\n\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_rejected;\n\t\t};\n");
 			Assert.IsFalse(text.Contains("Control::Shared<"));
 
 			Result memory = Harness.Rides(file, "a1_to_c1", services);
@@ -124,8 +124,8 @@ namespace ctrlgen.tests
 			text = memory.Files["v/share/a_to_b_share.h"];
 			StringAssert.Contains(text, "#include \"runtime/Share.h\"\n");
 			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Shared<::v::Message::a_to_b>;\n}\n");
-			StringAssert.Contains(text, "\t\t\tControl::receipt_t Receipt;\n\t\t};\n");
-			Assert.IsFalse(text.Contains("RX_FRAMES") || text.Contains("RX_SIZE") || text.Contains("endpoint_t") || text.Contains("Rejected"));
+			StringAssert.Contains(text, "\t\t\tuint32_t& rx_count;\n\t\t\tint64_t& rx_time;\n\t\t\tint64_t& rx_stamp;\n\t\t\tbool& rx_connected;\n\t\t};\n");
+			Assert.IsFalse(text.Contains("RX_FRAMES") || text.Contains("RX_SIZE") || text.Contains("endpoint_t") || text.Contains("rx_rejected"));
 		}
 
 		[TestMethod]
@@ -1710,9 +1710,9 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AShareReceiverKeepsItsReceiptAndItsCountOfRejectedFramesUnderItsSenderAndItsShare()
+		public void AShareReceiverKeepsWhatItCountsOfItsFramesUnderItsSenderAndItsShare()
 		{
-			StringAssert.Contains(Harness.Clean().Files["v/b1/b1.cpp"], "\t.Rx_a1_a_to_b_out{ state.a1.x, { state.a1.a_to_b.rx_count, state.a1.a_to_b.rx_time, state.a1.a_to_b.rx_stamp, state.a1.a_to_b.rx_connected }, state.a1.a_to_b.rx_rejected }");
+			StringAssert.Contains(Harness.Clean().Files["v/b1/b1.cpp"], "\t.Rx_a1_a_to_b_out{ state.a1.x, state.a1.a_to_b.rx_count, state.a1.a_to_b.rx_time, state.a1.a_to_b.rx_stamp, state.a1.a_to_b.rx_connected, state.a1.a_to_b.rx_rejected }");
 		}
 
 		[TestMethod]
@@ -1785,8 +1785,8 @@ namespace ctrlgen.tests
 		public void CreateBlocksRefusesAShareDeviceNamedAsWhatItsReceiverCounts()
 		{
 			string share = Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text;
-			Harness.Fails("CreateBlocks", "a_to_b_share.yaml:5: error: a_to_b's device 'Rejected' takes a name its receiver keeps for what it counts, Rejected and Receipt; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: Rejected, type: u8 }\n"));
-			Harness.Fails("CreateBlocks", "a_to_b's device 'Receipt.count' takes a name its receiver keeps for what it counts, Rejected and Receipt; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: Receipt.count, type: u8 }\n"));
+			Harness.Fails("CreateBlocks", "a_to_b_share.yaml:5: error: a_to_b's device 'rx_rejected' takes a name its receiver keeps for what it counts, rx_count, rx_time, rx_stamp, rx_connected and rx_rejected; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: rx_rejected, type: u8 }\n"));
+			Harness.Fails("CreateBlocks", "a_to_b's device 'rx_time.last' takes a name its receiver keeps for what it counts, rx_count, rx_time, rx_stamp, rx_connected and rx_rejected; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: rx_time.last, type: u8 }\n"));
 		}
 
 		[TestMethod]

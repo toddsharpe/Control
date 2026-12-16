@@ -374,8 +374,8 @@ struct Rx
 		{
 			const uint8_t* const frame = link<param.Service>.Front().bytes;
 			M::Unpack(&frame[HEADER_SIZE], out);
-			out.Receipt.stamp = GetStamp(frame);
-			out.Receipt.count++;
+			out.rx_stamp = GetStamp(frame);
+			out.rx_count++;
 			...
 };
 
@@ -479,7 +479,7 @@ A share is the same frame with a receiver in the model, which unpacks it into it
 
 // inc/runtime/Share.h
 M::Unpack(&frame.bytes[HEADER_SIZE], out);
-out.Receipt.stamp = GetStamp(frame.bytes);
+out.rx_stamp = GetStamp(frame.bytes);
 ```
 
 See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [node](docs/Node.md),
