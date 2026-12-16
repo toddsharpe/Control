@@ -9,6 +9,7 @@
 #include "demo/nodes/pyro/blocks/BoardWrite_block.h"
 #include "demo/nodes/pyro/blocks/Latch_block.h"
 #include "demo/nodes/pyro/pyro_node.h"
+#include "demo/nodes/pyro/telem/pyro_log_telem.h"
 #include "demo/nodes/pyro/telem/pyro_telemetry_telem.h"
 #include "demo/pyro1/seq.h"
 #include "demo/share/fc_to_pyro_share.h"
@@ -175,6 +176,8 @@ namespace demo::pyro1
 		::demo::Share::pyro_to_fc::Tx::Outputs Tx_fc1_pyro_to_fc_out;
 		::demo::pyro::Telemetry::pyro_telemetry::Inputs Tx_pyro_telemetry_in;
 		::demo::pyro::Telemetry::pyro_telemetry::Outputs Tx_pyro_telemetry_out;
+		::demo::pyro::Telemetry::pyro_log::Inputs Tx_pyro_log_in;
+		::demo::pyro::Telemetry::pyro_log::Outputs Tx_pyro_log_out;
 		::Control::Console::Inputs Console_in;
 		::Control::Console::Outputs Console_out;
 	};

@@ -47,7 +47,11 @@ class Stream:
             text = zlib.decompressobj(-15).decompress(b"".join(self.fragments[i] for i in range(self.count))).decode("ascii")
             self.schema = decode.Schema(text)
             self.layout = self.plan()
-        return None if payload is None else self.values(payload)
+        if payload is None:
+            return None
+        if head.samples > 1:
+            payload = self.schema.sample(payload, head.samples, head.samples - 1)
+        return self.values(payload)
 
     def plan(self):
         fields = []

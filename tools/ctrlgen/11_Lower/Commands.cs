@@ -22,14 +22,14 @@ namespace ctrlgen.Phases
 		private int Burst(C.CommandsBlock commands) =>
 			Math.Max(Frames, Blocks.Sum(i => i is C.CommandsBlock other && Same(other.Service, commands.Service) ? other.Commands.Count : 0));
 
-		private List<C.Part> Arriving(C.Message message)
+		private List<int> Arriving(C.Message message)
 		{
-			List<C.Part> most = [];
+			List<int> most = [];
 			foreach (C.Block block in Blocks)
 			{
 				if (block is not C.ReceiveBlock receive || receive.Message.File != message.File || receive.Service.Shared)
 					continue;
-				List<C.Part> frames = Blocks.SelectMany(i => i is C.SendBlock send && Same(send.Service, receive.Service) ? send.Message.Parts : []).ToList();
+				List<int> frames = Blocks.SelectMany(i => i is C.SendBlock send && Same(send.Service, receive.Service) ? send.Message.Burst : []).ToList();
 				if (frames.Count > most.Count)
 					most = frames;
 			}

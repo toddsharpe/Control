@@ -3,23 +3,27 @@
 #include "demo/blocks/Cycle_block.h"
 #include "demo/nodes/pyro/blocks/Latch_block.h"
 #include "demo/blocks/Mux_block.h"
+#include "demo/nodes/pyro/telem/pyro_log_telem.h"
 #include "demo/nodes/pyro/telem/pyro_telemetry_telem.h"
 #include "demo/pyro1/pyro1.h"
 #include "demo/share/fc_to_pyro_share.h"
 #include "demo/share/pyro_to_fc_share.h"
 #include "runtime/Command.h"
 #include "runtime/File.h"
+#include "runtime/Multi.h"
 #include "runtime/Platform.h"
 #include "runtime/Print.h"
 #include "runtime/Wire.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 #include <map>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -161,6 +165,17 @@ namespace
 		bool whole;
 	};
 
+	/**
+	 * A multi-sample frame as it was taken: its header, its length, whether it is one by its magic, type and length, and its bytes.
+	 */
+	struct sampled_t
+	{
+		Control::multi_header_t header;
+		size_t size;
+		bool valid;
+		std::vector<uint8_t> bytes;
+	};
+
 	Control::Platform::UdpTx operator_udp;
 
 	constexpr uint64_t Hash(const std::string_view name)
@@ -196,6 +211,50 @@ namespace
 		return frames.size();
 	}
 
+	size_t Drain(Control::Platform::UdpRx& udp, std::vector<sampled_t>& frames)
+	{
+		alignas(Control::multi_header_t) uint8_t frame[Control::MAX_FRAME];
+		frames.clear();
+		for (size_t length = udp.Read(frame, sizeof(frame)); length > 0; length = udp.Read(frame, sizeof(frame)))
+			frames.push_back({ Control::MultiHeader(frame), length, Control::IsMulti(frame, length), { frame, frame + length } });
+		return frames.size();
+	}
+
+	/**
+	 * Whether a multi-sample frame holds these values, one a sample and the oldest first, for the device at this offset in one sample.
+	 */
+	template <typename T>
+	bool Holds(const sampled_t& frame, const size_t offset, const std::initializer_list<T> values)
+	{
+		size_t at = Control::MULTI_HEADER_SIZE + frame.header.sample_count * offset;
+		if (!frame.valid || values.size() != frame.header.sample_count || at + values.size() * sizeof(T) > frame.size)
+			return false;
+		for (const T expected : values)
+		{
+			T value;
+			Control::Get(&frame.bytes[at], value);
+			if (value != expected)
+				return false;
+			at += sizeof(T);
+		}
+		return true;
+	}
+
+	/**
+	 * Whether a multi-sample frame is pyro1's log's with this many samples, the first taken at this cycle, sent under this sequence number.
+	 */
+	bool Logged(const sampled_t& frame, const int64_t first, const uint16_t samples, const uint16_t sequence)
+	{
+		using log_t = pyro::Message::pyro_log;
+		const Control::multi_header_t& header = frame.header;
+		return frame.valid && frame.size == Control::MULTI_HEADER_SIZE + samples * (log_t::SIZE - Control::HEADER_SIZE) &&
+			header.node == pyro1::NODE_ID && header.serial == Control::SERIAL &&
+			header.timestamp == first * pyro1::PERIOD && header.sample_count == samples && header.sample_period == pyro1::PERIOD && header.sequence == sequence &&
+			header.fragment_idx == sequence % log_t::FRAGMENTS && header.fragment_count == log_t::FRAGMENTS &&
+			memcmp(header.hash, log_t::HASH.data(), Control::HASH_SIZE) == 0 &&
+			memcmp(header.fragment, &log_t::SCHEMA[header.fragment_idx * Control::FRAGMENT_SIZE], Control::FRAGMENT_SIZE) == 0;
+	}
+
 	size_t Drain(Control::Platform::UdpRx& udp, printed_t& file)
 	{
 		alignas(Control::file_header_t) uint8_t frame[Control::MAX_FRAME];
@@ -223,10 +282,12 @@ int main()
 	Control::Platform::UdpRx telemetry;
 	Control::Platform::UdpRx share;
 	Control::Platform::UdpRx console;
+	Control::Platform::UdpRx log;
 	Control::Platform::UdpTx fc1;
 	telemetry.Init({ Net::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
 	share.Init({ Net::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
 	console.Init({ Net::ipv4_addr_t(239, 255, 50, 1), 47500 }, 4, Control::MAX_FRAME);
+	log.Init({ Net::ipv4_addr_t(239, 255, 47, 5), 47204 }, 4, Control::MAX_FRAME);
 	fc1.Init({ Net::ipv4_addr_t(239, 255, 48, 5), 47304 });
 	operator_udp.Init({ Net::ipv4_addr_t(239, 255, 49, 2), 47401 });
 
@@ -319,6 +380,98 @@ int main()
 	Control::Get(&frame[68], got_continuity);
 	Control::Get(&frame[69], got_fired);
 	Check(matches && got_state == pyro::seq_State::Spent && got_continuity && !got_fired, "what pyro1 sends reads back, bools included");
+
+	const int64_t P = pyro1::PERIOD;
+	std::vector<sampled_t> logged;
+	Check(Drain(log, logged) == 6 && Logged(logged[0], 13, 3, 0), "the log samples only while its gate is true: its first frame starts at the cycle the igniter had continuity, with the three samples up to its period's end");
+	bool full = logged.size() == 6;
+	for (size_t i = 1; full && i < logged.size(); i++)
+		full = Logged(logged[i], 16 + 5 * (i - 1), 5, i);
+	Check(full, "each frame after holds a period's five samples, stamped with the first's time and their spacing, under the next sequence number and with the schema's next fragment");
+
+	for (int i = 1; i <= 4; i++)
+	{
+		if (i == 3)
+			Order("igniter.fired_operator", true);
+		volts = 2.0f + 0.25f * i;
+		cycle();
+	}
+	Check(Drain(log, logged) == 1 && Logged(logged[0], 41, 5, 6), "a frame goes as its period ends, with the sample of that cycle its last");
+	Check(Holds(logged[0], 0, { pyro::seq_State::Spent, pyro::seq_State::Spent, pyro::seq_State::Spent, pyro::seq_State::Spent, pyro::seq_State::Spent }) && Holds<int64_t>(logged[0], 4, { 41 * P, 42 * P, 43 * P, 44 * P, 45 * P }), "its payload is an array a device, oldest sample first, each starting the device's offset in one sample times the samples in the frame");
+	Check(Holds(logged[0], 28, { 2.0f, 2.25f, 2.5f, 2.75f, 3.0f }) && Holds(logged[0], 32, { 2.0f, 2.25f, 2.5f, 2.75f, 3.0f }), "a float's values are what its field held each cycle");
+	Check(Holds(logged[0], 40, { false, false, false, true, true }) && Holds(logged[0], 41, { true, true, true, true, true }) && Holds(logged[0], 42, { false, false, false, true, true }) && Holds(logged[0], 45, { true, true, true, true, true }), "and each bool's are a byte a sample, after every other device's");
+
+	cycle();
+	cycle();
+	now += P;
+	cycle();
+	Check(Drain(log, logged) == 1 && Logged(logged[0], 46, 2, 7) && Holds<int64_t>(logged[0], 4, { 46 * P, 47 * P }), "no frame spans a cycle the node skipped: the sample after it first sends the two held, a short frame");
+	cycle();
+	Check(Drain(log, logged) == 1 && Logged(logged[0], 49, 2, 8) && Holds<int64_t>(logged[0], 4, { 49 * P, 50 * P }), "and starts the frame its period's end sends");
+
+	cycle();
+	cycle();
+	volts = 0.0f;
+	cycle();
+	Check(Drain(log, logged) == 1 && Logged(logged[0], 51, 2, 9), "a gate turning false sends what is held and takes no sample");
+	cycle();
+	cycle();
+	Check(Drain(log, logged) == 0, "nothing goes while it stays false, as a period ends or not");
+	volts = 2.0f;
+	for (int i = 0; i < 5; i++)
+		cycle();
+	Check(Drain(log, logged) == 1 && Logged(logged[0], 56, 5, 10), "the samples start again the cycle it turns true, under the sequence number after the last frame sent");
+
+	{
+		static constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 255, 47, 9), 47209 };
+		static constexpr uint16_t WIDTHS[] = { 2, 1 };
+		uint8_t schema[2 * Control::FRAGMENT_SIZE];
+		for (size_t i = 0; i < sizeof(schema); i++)
+			schema[i] = static_cast<uint8_t>(i);
+		const Control::multi_spec_t spec = { MOTOR1, { 7 }, schema, 2, 10, WIDTHS };
+		const uint8_t taken[5][3] = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 }, { 10, 11, 12 }, { 13, 14, 15 } };
+		Control::Samples<3, 2> held;
+		Control::Platform::UdpRx taker;
+		Control::Platform::UdpTx sender;
+		taker.Init(SERVICE, 4, Control::MAX_FRAME);
+		sender.Init(SERVICE);
+
+		for (int i = 0; i < 5; i++)
+			held.Take(taken[i], 100 + 10 * i, spec, sender);
+		Check(Drain(taker, logged) == 2 && logged[0].size == 70 && logged[1].size == 70, "the runtime's Samples alone, two samples a frame: a frame goes as it fills, however many samples its period has");
+		held.Send(spec, sender);
+		held.Send(spec, sender);
+		std::vector<sampled_t> rest;
+		Check(Drain(taker, rest) == 1 && rest[0].size == 67 && rest[0].header.sample_count == 1 && rest[0].header.timestamp == 140 && rest[0].header.sequence == 2, "what is left goes when it is sent, one frame, and sending with nothing held sends none");
+		bool stamped = logged.size() == 2;
+		for (size_t i = 0; stamped && i < logged.size(); i++)
+		{
+			const Control::multi_header_t& header = logged[i].header;
+			stamped = logged[i].valid && header.node == MOTOR1 && header.timestamp == static_cast<int64_t>(100 + 20 * i) && header.sample_count == 2 && header.sample_period == 10 && header.sequence == i;
+			stamped = stamped && header.fragment_idx == i && header.fragment_count == 2 && header.hash[0] == 7 && memcmp(header.fragment, &schema[i * Control::FRAGMENT_SIZE], Control::FRAGMENT_SIZE) == 0;
+		}
+		Check(stamped, "each frame stands alone: its own first sample's time, its count, the spacing, a sequence number and a fragment of the schema");
+		const uint8_t first[] = { 1, 2, 4, 5, 3, 6 };
+		const uint8_t second[] = { 7, 8, 10, 11, 9, 12 };
+		const uint8_t last[] = { 13, 14, 15 };
+		Check(stamped && memcmp(&logged[0].bytes[64], first, sizeof(first)) == 0 && memcmp(&logged[1].bytes[64], second, sizeof(second)) == 0 && memcmp(&rest[0].bytes[64], last, sizeof(last)) == 0, "a frame's samples are turned from a sample after a sample into an array a device");
+
+		held.Take(taken[0], 200, spec, sender);
+		held.Take(taken[1], 220, spec, sender);
+		Check(Drain(taker, rest) == 1 && rest[0].header.sample_count == 1 && rest[0].header.timestamp == 200 && rest[0].header.sequence == 3, "a sample that is not one sample period after the last held sends what is held first");
+
+		alignas(Control::multi_header_t) uint8_t frame[70];
+		memcpy(frame, logged[0].bytes.data(), sizeof(frame));
+		Check(Control::IsMulti(frame, 70) && !Control::IsMulti(frame, 69) && !Control::IsMulti(frame, 63), "a multi-sample frame is one by its length: a whole header and a whole number of samples");
+		Control::MultiHeader(frame).sample_count = 0;
+		const bool none = Control::IsMulti(frame, 70);
+		Control::MultiHeader(frame).sample_count = 2;
+		Control::MultiHeader(frame).type = Control::frame_type_e::Devices;
+		const bool devices = Control::IsMulti(frame, 70);
+		Control::MultiHeader(frame).type = Control::frame_type_e::MultiDevices;
+		frame[3] = '0';
+		Check(!none && !devices && !Control::IsMulti(frame, 70), "and by its magic, its type and a count of at least one sample");
+	}
 
 	{
 		enum class color_e : uint32_t { Red, Green, Blue };

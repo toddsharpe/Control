@@ -379,10 +379,10 @@ namespace ctrlgen.Phases
 			{
 				if (_messages.TryGetValue(file.Path, out Message known))
 					return known;
-				(string name, bool telemetry, P.Text periodText, P.Text phaseText, P.Text service, P.Text link, P.Text packText, List<P.Text> gates, List<P.DeviceItem> items, P.Source at) = file.Model switch
+				(string name, bool telemetry, P.Text periodText, P.Text sampleText, P.Text phaseText, P.Text service, P.Text link, P.Text packText, List<P.Text> gates, List<P.DeviceItem> items, P.Source at) = file.Model switch
 				{
-					P.Telemetry t => (t.Name.Value, true, t.Period, t.Phase, t.Service, (P.Text)null, t.PackBools, t.Gates, t.Devices, t.At),
-					P.Share s => (s.Name.Value, false, s.Period, s.Phase, (P.Text)null, s.Link, s.PackBools, s.Gates, s.Devices, s.At),
+					P.Telemetry t => (t.Name.Value, true, t.Period, t.SamplePeriod, t.Phase, t.Service, (P.Text)null, t.PackBools, t.Gates, t.Devices, t.At),
+					P.Share s => (s.Name.Value, false, s.Period, (P.Text)null, s.Phase, (P.Text)null, s.Link, s.PackBools, s.Gates, s.Devices, s.At),
 					_ => default
 				};
 				if (name == null)
@@ -400,6 +400,21 @@ namespace ctrlgen.Phases
 				if (sound && (phase < 0 || phase >= period))
 				{
 					errors.Add(phaseText.At, $"{name}'s phase is {phase}; a phase is a time into its period of {period}, so from 0 to less than it");
+					sound = false;
+				}
+				BigInteger? sample = sampleText == null ? BigInteger.Zero : _evaluator.Whole(sampleText, file.Path, $"{name}'s sample_period");
+				if (sample == null)
+				{
+					sound = false;
+				}
+				else if (sampleText != null && (sample < 1 || sample > uint.MaxValue))
+				{
+					errors.Add(sampleText.At, $"{name}'s sample_period is {sample}; it is the time between two samples in nanoseconds, more than none and at most the {uint.MaxValue} a frame's header holds");
+					sound = false;
+				}
+				else if (sound && sample > 0 && period % sample != 0)
+				{
+					errors.Add(sampleText.At, $"{name}'s period of {period} ns is not a whole number of its sample_period of {sample} ns; a period's samples are that far apart, the last as the period ends");
 					sound = false;
 				}
 				if (service != null)
@@ -436,7 +451,7 @@ namespace ctrlgen.Phases
 					errors.Add(first.At, $"'{first.Name}' is a bool listed before '{after.Name}', which is not; a frame carries its bools last, so list them after every other device");
 					sound = false;
 				}
-				return _messages[file.Path] = sound ? new Message(name, telemetry, (long)period, (long)phase, service?.Value, link?.Value, packBools, gates, devices, file.Path, at) : null;
+				return _messages[file.Path] = sound ? new Message(name, telemetry, (long)period, (long)sample, (long)phase, service?.Value, link?.Value, packBools, gates, devices, file.Path, at) : null;
 			}
 
 			private CommandSet Commands(D.File file)

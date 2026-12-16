@@ -155,7 +155,7 @@ namespace ctrlgen.EvalExpressions
 	/*
 	 * Telemetry and Share.
 	 */
-	public record Message(string Name, bool Telemetry, long Period, long Phase, string Service, string Link, bool PackBools, List<P.Text> Gates, List<Field> Devices, string File, P.Source At);
+	public record Message(string Name, bool Telemetry, long Period, long SamplePeriod, long Phase, string Service, string Link, bool PackBools, List<P.Text> Gates, List<Field> Devices, string File, P.Source At);
 
 	/*
 	 * Commands.

@@ -371,6 +371,92 @@ namespace ctrlgen.tests
 			CollectionAssert.AreEqual(new[] { 1400, 65 }, Frames(1336));
 		}
 
+		private static (string, string) Sampled(string timing, string rest = "") =>
+			(Telemetry, Harness.Replace(Telemetry, "period: 20_000_000\n", timing + rest));
+
+		[TestMethod]
+		public void ATelemetryWithASamplePeriodSendsFramesOfTheSamplesItTookInItsPeriod()
+		{
+			Result result = Harness.Clean(Sampled("period: 40_000_000\nsample_period: 10_000_000\nphase: 10_000_000\n"));
+			C.Message message = result.Vehicle.Messages.Single(i => i.Name == "a_tm");
+			C.Message whole = Harness.Clean().Vehicle.Messages.Single(i => i.Name == "a_tm");
+			Assert.AreEqual((10_000_000L, 4, 1, 68), (message.SamplePeriod, message.Samples, message.Parts.Count, message.Size));
+			Assert.AreEqual(whole.Schema, message.Schema);
+			CollectionAssert.AreEqual(whole.Hash, message.Hash);
+			Assert.AreEqual((0L, 0), (whole.SamplePeriod, whole.Samples));
+
+			string text = result.Files["v/telem/a_tm_telem.h"];
+			const string frame = "::v::Message::a_tm";
+			StringAssert.Contains(text, "#include \"runtime/Multi.h\"\n");
+			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PERIOD = 40000000;\n\t\tstatic constexpr Control::nano_t PHASE = 10000000;\n\t\tstatic constexpr uint32_t SAMPLE_PERIOD = 10000000;\n\t\tstatic constexpr size_t SAMPLES = 4;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n");
+			StringAssert.Contains(text, $"\t\t\tif (in.CycleTime % {frame}::SAMPLE_PERIOD != {frame}::PHASE % {frame}::SAMPLE_PERIOD)\n\t\t\t\treturn;\n\n" +
+				$"\t\t\tstatic constexpr Control::multi_spec_t SPEC = {{ param.Sender, {frame}::HASH, {frame}::SCHEMA, {frame}::FRAGMENTS, {frame}::SAMPLE_PERIOD, {frame}::WIDTHS }};\n\n" +
+				$"\t\t\tuint8_t sample[{frame}::SIZE - Control::HEADER_SIZE];\n\t\t\tControl::Put(&sample[0], in.x);\n\t\t\tControl::Put(&sample[1], in.x_ctrl);\n\t\t\tControl::Put(&sample[2], in.x_operator);\n\t\t\tControl::Put(&sample[3], in.x_override);\n" +
+				$"\t\t\tsamples<param>.Take(sample, in.CycleTime, SPEC, udp<param>);\n\t\t\tif (in.CycleTime % {frame}::PERIOD == {frame}::PHASE)\n\t\t\t\tsamples<param>.Send(SPEC, udp<param>);\n");
+			StringAssert.Contains(text, $"\t\ttemplate <Params param>\n\t\tstatic inline Control::Samples<{frame}::SIZE - Control::HEADER_SIZE, {frame}::SAMPLES> samples;\n");
+			Assert.IsFalse(text.Contains("frame_spec_t") || text.Contains("WriteHeader") || text.Contains("devices_header_t"));
+
+			string plain = Harness.Clean().Files["v/telem/a_tm_telem.h"];
+			Assert.IsFalse(plain.Contains("SAMPLE") || plain.Contains("WIDTHS") || plain.Contains("Multi.h"));
+			Assert.AreEqual(text, Harness.Alone(Telemetry, Sampled("period: 40_000_000\nsample_period: 10_000_000\nphase: 10_000_000\n")).Files["v/telem/a_tm_telem.h"]);
+		}
+
+		[TestMethod]
+		public void ATelemetryWithASamplePeriodSendsWhatItHoldsWhenAGateIsFalseAndPacksItsBoolsInEachSample()
+		{
+			Result result = Harness.Clean(Sampled("period: 20_000_000\nsample_period: 10_000_000\n", "pack_bools: true\ngates:\n  - x_override\n"));
+			string text = result.Files["v/telem/a_tm_telem.h"];
+			StringAssert.Contains(text, "static constexpr size_t SIZE = 68;");
+			StringAssert.Contains(text, "static constexpr size_t SAMPLES = 2;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n");
+			StringAssert.Contains(text, "::v::Message::a_tm::WIDTHS };\n\t\t\tif (!(in.x_override))\n\t\t\t{\n\t\t\t\tsamples<param>.Send(SPEC, udp<param>);\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tuint8_t sample[");
+			StringAssert.Contains(text, "Control::Put(&sample[2], in.x_operator);\n\t\t\tControl::PutBit(&sample[3], 0, in.x_override);\n\t\t\tsamples<param>.Take(");
+
+			string outputs = string.Concat(Enumerable.Range(0, 5).Select(i => $"  - {{ name: b{i}, type: bool }}\n"));
+			string bools = string.Concat(Enumerable.Range(0, 5).SelectMany(i => new[] { "", "_ctrl", "_operator", "_override" }.Select(j => $"  - {{ name: b{i}{j}, type: bool }}\n")));
+			string wide = Harness.Clean(
+				(Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: wide, type: \"u16[3]\" }\n" + outputs),
+				(Telemetry, "name: a_tm\nimports:\n  - s_svc\nperiod: 20_000_000\nsample_period: 20_000_000\nservice: tm\npack_bools: true\ndevices:\n  - { name: wide, type: \"u16[3]\" }\n" + bools)).Files["v/telem/a_tm_telem.h"];
+			StringAssert.Contains(wide, "static constexpr size_t SIZE = 73;");
+			StringAssert.Contains(wide, "static constexpr size_t SAMPLES = 1;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 6, 1, 1, 1 };\n");
+			StringAssert.Contains(wide, "Control::Put(&sample[0], in.wide);\n\t\t\tControl::PutBit(&sample[6], 0, in.b0);");
+			StringAssert.Contains(wide, "Control::PutBit(&sample[6], 19, in.b4_override);\n\t\t\tsamples<param>.Take(");
+		}
+
+		[TestMethod]
+		public void ATelemetryWithASamplePeriodSendsFewerSamplesAFrameWhenItsServiceCarriesFewerBytes()
+		{
+			(string, string) Service(string more) => ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5001 }", $"port: 5001{more} }}"));
+			(string, string) sampled = Sampled("period: 40_000_000\nsample_period: 10_000_000\n");
+
+			Result whole = Harness.Clean(Service(", limit: show"), sampled);
+			Assert.AreEqual(4, whole.Vehicle.Messages.Single(i => i.Name == "a_tm").Samples);
+			StringAssert.Contains(whole.Files["v/budget.txt"], "tm: 16000 bit/s\n\ta1.a_tm: 4 samples, 80 bytes every 40000000 ns, 16000 bit/s\n");
+
+			Result fewer = Harness.Clean(Service(", max: 74, limit: show"), sampled);
+			Assert.AreEqual(2, fewer.Vehicle.Messages.Single(i => i.Name == "a_tm").Samples);
+			StringAssert.Contains(fewer.Files["v/telem/a_tm_telem.h"], "static constexpr size_t SAMPLES = 2;");
+			StringAssert.Contains(fewer.Files["v/budget.txt"], "tm: 28800 bit/s\n\ta1.a_tm: 4 samples, 144 bytes in 2 frames every 40000000 ns, 28800 bit/s\n");
+
+			Result odd = Harness.Clean(Service(", max: 79, limit: show"), sampled);
+			Assert.AreEqual(3, odd.Vehicle.Messages.Single(i => i.Name == "a_tm").Samples);
+			StringAssert.Contains(odd.Files["v/budget.txt"], "\ta1.a_tm: 4 samples, 144 bytes in 2 frames every 40000000 ns, 28800 bit/s\n");
+
+			Harness.Clean(Service(", max: 74, limit: 28800"), sampled);
+			Harness.Fails("CheckModel", "service 'tm' carries 28800 bit/s, past its limit of 28799", Service(", max: 74, limit: 28799"), sampled);
+			Harness.Fails("CreateBlocks", "one sample of a_tm makes a 68-byte frame, past the 67 bytes its service carries; a frame carries whole samples, so only a telemetry with no sample_period is split", Service(", max: 67"), sampled);
+		}
+
+		[TestMethod]
+		public void ASamplePeriodIsATimeThatDividesItsTelemetrysPeriodAndIsAWholeNumberOfItsNodesCycles()
+		{
+			Harness.Fails("EvalExpressions", "a_tm's sample_period is 0; it is the time between two samples in nanoseconds, more than none and at most the 4294967295 a frame's header holds", Sampled("period: 20_000_000\nsample_period: 0\n"));
+			Harness.Fails("EvalExpressions", "a_tm's sample_period is 4294967296;", Sampled("period: 8_589_934_592\nsample_period: 4_294_967_296\n"));
+			Harness.Fails("EvalExpressions", "a_tm's sample_period", Sampled("period: 20_000_000\nsample_period: soon\n"));
+			Harness.Fails("EvalExpressions", "a_tm's period of 20000000 ns is not a whole number of its sample_period of 15000000 ns", Sampled("period: 20_000_000\nsample_period: 15_000_000\n"));
+			Harness.Fails("CreateBlocks", "a_tm takes a sample every 5000000 ns, which is not a whole number of a1's cycles of 10000000 ns", Sampled("period: 20_000_000\nsample_period: 5_000_000\n"));
+			Harness.Fails("FindDeps", "'sample_period' is not one of a share's properties", ("share/a_to_b_share.yaml", Harness.Replace("share/a_to_b_share.yaml", "period: 10_000_000\n", "period: 10_000_000\nsample_period: 10_000_000\n")));
+		}
+
 		[TestMethod]
 		public void CreateBlocksRefusesAShareTooBigForItsServiceSinceAShareGoesWhole()
 		{

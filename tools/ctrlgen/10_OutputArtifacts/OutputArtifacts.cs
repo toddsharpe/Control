@@ -39,13 +39,14 @@ namespace ctrlgen.Phases
 			{
 				List<(string Node, C.SendBlock Block)> carried = sends.Where(i => i.Block.Service == service).ToList();
 				List<(Node Node, C.ConsoleBlock Block)> printed = consoles.Where(i => i.Block.Service == service).ToList();
-				double total = carried.Sum(i => Bits(i.Block.Message)) + printed.Sum(i => Bits(i.Node, i.Block));
+				double total = carried.Sum(i => i.Block.Message.Bits) + printed.Sum(i => Bits(i.Node, i.Block));
 				budget.Append(CultureInfo.InvariantCulture, $"{service.Name}: {total:0} bit/s{(service.Limit > 0 ? $" of {service.Limit}" : "")}\n");
 				foreach ((string node, C.SendBlock send) in carried)
 				{
 					C.Message message = send.Message;
-					string frames = message.Parts.Count == 1 ? "" : $" in {message.Parts.Count} frames";
-					budget.Append(CultureInfo.InvariantCulture, $"\t{node}.{message.Name}: {message.Parts.Sum(i => i.Size)} bytes{frames} every {message.Period} ns, {Bits(message):0} bit/s\n");
+					string frames = message.Frames == 1 ? "" : $" in {message.Frames} frames";
+					string samples = message.Multi ? $"{message.Batch} samples, " : "";
+					budget.Append(CultureInfo.InvariantCulture, $"\t{node}.{message.Name}: {samples}{message.Bytes} bytes{frames} every {message.Period} ns, {message.Bits:0} bit/s\n");
 				}
 				foreach ((Node node, C.ConsoleBlock console) in printed)
 					budget.Append(CultureInfo.InvariantCulture, $"\t{node.Name}'s console: at most {console.Max} bytes every {node.Period} ns, {Bits(node, console):0} bit/s\n");
@@ -57,8 +58,6 @@ namespace ctrlgen.Phases
 				files[$"{ns}/node_ids.txt"] = $"{Emit.Banner}\n{string.Concat(ids.Members.Select((name, i) => $"{i} {name}\n"))}";
 			return files;
 		}
-
-		private static double Bits(C.Message message) => message.Parts.Sum(i => i.Size) * 8.0 * 1e9 / message.Period;
 
 		private static double Bits(Node node, C.ConsoleBlock console) => console.Max * 8.0 * 1e9 / node.Period;
 

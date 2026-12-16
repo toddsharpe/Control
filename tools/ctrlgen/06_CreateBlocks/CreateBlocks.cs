@@ -51,7 +51,8 @@ namespace ctrlgen.Phases
 					return known;
 				bool packBools = message.PackBools;
 				E.Service service = message.Service == null ? carrier : vehicle.Services.First(i => i.Name == message.Service);
-				int limit = message.Service == null ? int.MaxValue : Limit(service);
+				int carried = message.Service == null ? int.MaxValue : Limit(service);
+				int limit = message.SamplePeriod > 0 ? int.MaxValue : carried;
 				List<Part> parts = [];
 				List<Device> devices = [];
 				int used = 0;
@@ -91,6 +92,14 @@ namespace ctrlgen.Phases
 				}
 				if (parts.Count > Frame.MaxParts)
 					errors.Add(message.At, $"{message.Name} goes as {parts.Count} frames, past the {Frame.MaxParts} a set of them holds");
+				int samples = 0;
+				if (message.SamplePeriod > 0)
+				{
+					int fit = (carried - Frame.HeaderSize) / Math.Max(1, parts[0].Size - Frame.HeaderSize);
+					if (fit == 0)
+						errors.Add(message.At, $"one sample of {message.Name} makes a {parts[0].Size}-byte frame, past the {carried} bytes its service carries; a frame carries whole samples, so only a telemetry with no sample_period is split");
+					samples = (int)Math.Clamp(message.Period / message.SamplePeriod, 1, Math.Clamp(fit, 1, ushort.MaxValue));
+				}
 
 				string[] kept = [C.Message.Rejected, C.Message.Receipt[0].Local.Split('.')[0]];
 				foreach (E.Field device in message.Devices.Where(i => !message.Telemetry && kept.Contains(i.Name.Split('.')[0])))
@@ -100,7 +109,7 @@ namespace ctrlgen.Phases
 				byte[] stream = Schema.Stream(text);
 				if (stream.Length / Frame.FragmentSize > Frame.MaxFragments)
 					errors.Add(message.At, $"{message.Name}'s schema needs {stream.Length / Frame.FragmentSize} fragments, past the {Frame.MaxFragments} a decoder accepts");
-				return _messages[message.File] = new Message(message.Name, message.Telemetry, message.Period, message.Phase, parts, text, MD5.HashData(Encoding.ASCII.GetBytes(text)), stream, Schema.FrameSize(message.Devices, packBools), service, message.Gates, message.File, message.At);
+				return _messages[message.File] = new Message(message.Name, message.Telemetry, message.Period, message.Phase, message.SamplePeriod, samples, parts, text, MD5.HashData(Encoding.ASCII.GetBytes(text)), stream, Schema.FrameSize(message.Devices, packBools), service, message.Gates, message.File, message.At);
 			}
 
 			private Message Carried(E.Message share, E.Service service, P.Source at)
@@ -267,6 +276,11 @@ namespace ctrlgen.Phases
 				if (message.Phase % node.Period != 0)
 				{
 					errors.Add(at, $"{message.Name}'s phase of {message.Phase} ns is not a whole number of {full}'s cycles of {node.Period} ns");
+					return false;
+				}
+				if (message.SamplePeriod % node.Period != 0)
+				{
+					errors.Add(at, $"{message.Name} takes a sample every {message.SamplePeriod} ns, which is not a whole number of {full}'s cycles of {node.Period} ns");
 					return false;
 				}
 				return true;

@@ -61,7 +61,7 @@ namespace ctrlgen.Phases
 			foreach (E.Service service in vehicle.Services.Where(i => i.Limit > 0))
 			{
 				double printed = consoles.Where(i => i.Block.Service == service).Sum(i => i.Block.Max * 8.0 * 1e9 / i.Node.Period);
-				double bits = printed + sends.Where(i => i.Block.Service == service).Sum(i => i.Block.Message.Parts.Sum(j => j.Size) * 8.0 * 1e9 / i.Block.Message.Period);
+				double bits = printed + sends.Where(i => i.Block.Service == service).Sum(i => i.Block.Message.Bits);
 				if (bits > service.Limit)
 					errors.Add(service.At, $"service '{service.Name}' carries {bits:0} bit/s, past its limit of {service.Limit}{(printed > 0 ? $"; {printed:0} of that is a console's fullest frame every cycle" : "")}");
 			}

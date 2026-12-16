@@ -15,6 +15,7 @@ The file is `<name>_telem.yaml`, in `nodes/<node>/telem/`, or in `telem/` when s
 | `name` | the telemetry's name |
 | `imports` | the types and enums its devices use, and the services file |
 | `period` | how often it goes, in nanoseconds |
+| `sample_period` | the time between the samples a frame carries, in nanoseconds; a frame carries one when left out, see [Samples](#samples) |
 | `phase` | the offset within the period at which it goes; zero when left out |
 | `service` | the service it goes on |
 | `gates` | bool fields of the node; it goes only while all are true |
@@ -50,7 +51,7 @@ The first 20 bytes are the same in every frame, a command's and a file stream's 
 
 The schema text lists the enums and types the devices use, then each device as `type:name`. It is compressed and cut into 16-byte fragments, and each frame carries the next one. After as many frames as there are fragments, a listener has the whole schema and can check it against the MD5.
 
-A share's frame is the same; a command has the first 20 bytes and its own fields after them, see [Commanding](Commanding.md), and so has a file stream, see [Console](Console.md).
+A share's frame is the same. A telemetry with a `sample_period` has the first 20 bytes and the schema's fields where they are here, see [Samples](#samples); a command has the first 20 bytes and its own fields after them, see [Commanding](Commanding.md), and so has a file stream, see [Console](Console.md).
 
 ### Bools
 
@@ -68,13 +69,48 @@ The send block does three things:
 
 A telemetry too big for one frame is split by the generator. The limit is the service's `max`, or 1400 bytes when it has none. The payload is divided in order, a device whole in one frame and packed bools by the byte, and the one send block sends each part in a frame of its own on the same cycle. The frames are an atomic set: they share the schema, the hash, the cycle time and the sequence number, and each says its place in the set and how many frames the set has. A listener joins their payloads in that order and reads the result as it would one frame's. A set has at most 255 frames.
 
+### Samples
+
+A telemetry with a `sample_period` carries several samples of its devices in a frame: a node that runs at 100 Hz samples every cycle and sends ten samples at 10 Hz. `period` stays how often a frame goes, and `sample_period` is the time from one sample to the next. It divides the period, is a whole number of the node's cycles, and is at most 4294967295. Only a telemetry takes one, not a share.
+
+The frame is a type of its own, with a header the size of the other, `Control::multi_header_t` in `inc/runtime/Multi.h`:
+
+| Offset | Bytes | Content |
+|---|---|---|
+| 0 | 4 | the magic, `NMP1` |
+| 4 | 2 | the frame's type, 3 for samples of devices |
+| 6 | 2 | the sending node's id |
+| 8 | 8 | the cycle time of the first sample |
+| 16 | 4 | the vehicle's serial |
+| 20 | 2 | the sequence number |
+| 22 | 2 | how many samples the frame carries |
+| 24 | 4 | the time from one sample to the next, in nanoseconds |
+| 28 | 2 | which fragment of the schema this frame carries |
+| 30 | 2 | how many fragments the schema has |
+| 32 | 16 | the MD5 of the schema text |
+| 48 | 16 | one fragment of the compressed schema |
+| 64 | | the payload: an array for each device, in the schema's order |
+
+The schema describes one sample, exactly as it would for a frame of devices, so the same devices have the same hash either way. Sample *k* was taken at the timestamp plus *k* sample periods. A device's values sit together, oldest first: in a frame of *n* samples, a device at offset *o* of one sample has its values from 64 + *n* × *o*. Packed bools are a device for each byte. The sequence number counts the telemetry's frames.
+
+Each cycle the send block:
+
+1. Returns unless a sample is due: `CycleTime % sample_period == phase % sample_period`.
+2. Sends what it holds and returns, unless every gate is true.
+3. Packs one sample and keeps it.
+4. Sends what it holds when the frame is full, and when the period ends: `CycleTime % period == phase`.
+
+A frame's samples are always one sample period apart, so its header is true of each. When the node skips a cycle, or a gate turns true partway through a period, the frame is a short one: fewer samples, stamped with its own first sample's time. Nothing is sent late to make up for it.
+
+Each frame stands alone, and there is no atomic set. When a period's samples are more than one frame holds, by the service's `max` or 1400 bytes, a frame carries as many as fit and the period takes several frames, so losing one loses only its samples. One sample must fit in a frame.
+
 ### Overridden fields
 
 A telemetry that carries an overridable field `X` must also carry `X_ctrl`, `X_operator` and `X_override`. See [Commanding](Commanding.md).
 
 ### Link budget
 
-A service with a `limit:` gets a budget: the sum, over every frame sent on it, of frame bytes × 8 ÷ period. `limit: show` only reports it. A number is the most bits per second the service may carry, and the build fails past it. The report is `build/gen/<ns>/budget.txt`. A console on the service counts as its fullest frame every cycle, see [Console](Console.md).
+A service with a `limit:` gets a budget: the sum, over every frame sent on it, of frame bytes × 8 ÷ period. `limit: show` only reports it. A number is the most bits per second the service may carry, and the build fails past it. The report is `build/gen/<ns>/budget.txt`. A telemetry with a `sample_period` counts as a period's samples and the header of each frame they take. A console on the service counts as its fullest frame every cycle, see [Console](Console.md).
 
 ## Implementation
 
@@ -186,3 +222,84 @@ telem_sim: 27680 bit/s
 ```
 
 `tools/fly.py` listens to both services, collects every node's schema the same way, and reports the flight from the fields it decodes.
+
+The small rocket's flight computer runs at 100 Hz and logs every cycle from ignition on, ten samples to a frame:
+
+```yaml
+# src_demo/nodes/fc/telem/fc_log_telem.yaml
+name: fc_log
+imports:
+  - services_svc
+  - units_type
+  - fc_node
+period: 100_000_000 # 10Hz
+sample_period: 10_000_000 # 100Hz
+phase: 10_000_000
+service: telem_log
+gates:
+  - flight.log.record
+devices:
+  - { name: flight.current_state, type: fc.flight_State }
+  - { name: fc_gnc1.nav.altitude, type: meters }
+  # ...
+```
+
+Its frame has three more constants. `SIZE` is still one sample's frame, `SAMPLES` is how many a full frame carries, and `WIDTHS` is each device's bytes in one sample:
+
+```cpp
+static constexpr size_t SIZE = 141;
+static constexpr Control::nano_t PERIOD = 100000000;
+static constexpr Control::nano_t PHASE = 10000000;
+static constexpr uint32_t SAMPLE_PERIOD = 10000000;
+static constexpr size_t SAMPLES = 10;
+static constexpr uint16_t WIDTHS[] = { 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 12, 8, 4, 4, 4, 1 };
+```
+
+Its send block packs a sample as the other packs a payload, and the runtime's `Control::Samples` keeps the samples and writes each frame, a device's values together:
+
+```cpp
+template <Params param>
+static void Run(const Inputs& in, const Outputs&)
+{
+	if (in.CycleTime % ::demo::fc::Message::fc_log::SAMPLE_PERIOD != ::demo::fc::Message::fc_log::PHASE % ::demo::fc::Message::fc_log::SAMPLE_PERIOD)
+		return;
+
+	static constexpr Control::multi_spec_t SPEC = { param.Sender, ::demo::fc::Message::fc_log::HASH, ::demo::fc::Message::fc_log::SCHEMA, ::demo::fc::Message::fc_log::FRAGMENTS, ::demo::fc::Message::fc_log::SAMPLE_PERIOD, ::demo::fc::Message::fc_log::WIDTHS };
+	if (!(in.flight.log.record))
+	{
+		samples<param>.Send(SPEC, udp<param>);
+		return;
+	}
+
+	uint8_t sample[::demo::fc::Message::fc_log::SIZE - Control::HEADER_SIZE];
+	Control::Put(&sample[0], in.flight.current_state);
+	Control::Put(&sample[4], in.fc_gnc1.nav.altitude);
+	// ...
+	samples<param>.Take(sample, in.CycleTime, SPEC, udp<param>);
+	if (in.CycleTime % ::demo::fc::Message::fc_log::PERIOD == ::demo::fc::Message::fc_log::PHASE)
+		samples<param>.Send(SPEC, udp<param>);
+}
+```
+
+`tools/decode.py` prints each device's values across the frame's samples, and `tools/fly.py` takes the newest:
+
+```
+$ python3 tools/decode.py --group 239.255.47.5 --port 47204 --node fc1
+...
+=== frame from 127.0.0.1:47369, 10 samples ===
+  834 bytes = 64 header + 10 samples of 77 bytes (17 devices)
+  node 0 (fc1), sequence 19, first sample stamped 3865816420000000 ns, one every 10000000 ns
+
+  OFFSET DEVICE           TYPE         VALUES
+  0      flight.current_state fc.flight_State Boost (5), Boost (5), Boost (5), Boost (5), Boost (5), Boost (5), Boost (5), Boost (5), Boost (5), Boost (5)
+  40     fc_gnc1.nav.altitude meters       48.329952239990234, 48.86995315551758, 49.4129524230957, 49.95895004272461, ...
+  80     fc_gnc1.nav.velocity f32          53.69987487792969, 54.000091552734375, 54.2999267578125, 54.599761962890625, ...
+  ...
+```
+
+The budget counts the ten samples and the one header, `build/gen/demo/budget.txt`:
+
+```
+telem_log: 66720 bit/s
+	fc1.fc_log: 10 samples, 834 bytes every 100000000 ns, 66720 bit/s
+```

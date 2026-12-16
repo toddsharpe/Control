@@ -68,6 +68,8 @@ constinit const demo::pyro1::Views demo::pyro1::Node::views =
 	.Tx_fc1_pyro_to_fc_out{},
 	.Tx_pyro_telemetry_in{ { state.seq.current_state, { state.seq.igniter.arm, state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator, state.seq.igniter.fire, state.seq.igniter.fire_ctrl, state.seq.igniter.fire_operator, state.seq.igniter.arm_override, state.seq.igniter.fire_override } }, { { state.board.in.bus, state.board.in.bus_ctrl, state.board.in.bus_operator, state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator, state.board.in.bus_override, state.board.in.continuity_override } }, { { state.fc1.flight.current_state } }, { { state.rx.commands.valid, state.rx.commands.invalid }, { { state.rx.fc1.fc_to_pyro.count } }, state.rx.rejected }, state.CycleTime, state.CycleTime_ctrl, state.CycleTime_operator, state.SkippedCycles, state.SkippedCycles_ctrl, state.SkippedCycles_operator, state.Latency, state.Latency_ctrl, state.Latency_operator, { state.igniter.continuity, state.igniter.continuity_ctrl, state.igniter.continuity_operator, state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator, state.igniter.continuity_override, state.igniter.fired_override }, state.CycleTime_override, state.SkippedCycles_override, state.Latency_override },
 	.Tx_pyro_telemetry_out{},
+	.Tx_pyro_log_in{ { state.seq.current_state }, state.CycleTime, state.CycleTime_ctrl, state.CycleTime_operator, { { state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator, state.board.in.continuity_override } }, { state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator, state.igniter.fired_override, state.igniter.continuity }, state.CycleTime_override },
+	.Tx_pyro_log_out{},
 	.Console_in{ state.CycleTime },
 	.Console_out{ state.console.written, state.console.dropped }
 };
@@ -93,6 +95,7 @@ bool demo::pyro1::Node::Init()
 	RET_IF_NOT(::demo::Block::BoardWrite::Init(views.BoardWrite_in, views.BoardWrite_out), false);
 	RET_IF_NOT((::demo::Share::pyro_to_fc::Tx::Init<::demo::Share::pyro_to_fc::Tx::Params{ ::demo::pyro1::NODE_ID, ::demo::Service::pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out)), false);
 	RET_IF_NOT((::demo::pyro::Telemetry::pyro_telemetry::Init<::demo::pyro::Telemetry::pyro_telemetry::Params{ ::demo::pyro1::NODE_ID }>(views.Tx_pyro_telemetry_in, views.Tx_pyro_telemetry_out)), false);
+	RET_IF_NOT((::demo::pyro::Telemetry::pyro_log::Init<::demo::pyro::Telemetry::pyro_log::Params{ ::demo::pyro1::NODE_ID }>(views.Tx_pyro_log_in, views.Tx_pyro_log_out)), false);
 	RET_IF_NOT((::Control::Console::Init<::Control::Console::Params{ ::demo::pyro1::NODE_ID, ::demo::Service::console, 128 }>(views.Console_in, views.Console_out)), false);
 	return true;
 }
@@ -118,5 +121,6 @@ void demo::pyro1::Node::Dispatch()
 	::demo::Block::BoardWrite::Run(views.BoardWrite_in, views.BoardWrite_out);
 	::demo::Share::pyro_to_fc::Tx::Run<::demo::Share::pyro_to_fc::Tx::Params{ ::demo::pyro1::NODE_ID, ::demo::Service::pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out);
 	::demo::pyro::Telemetry::pyro_telemetry::Run<::demo::pyro::Telemetry::pyro_telemetry::Params{ ::demo::pyro1::NODE_ID }>(views.Tx_pyro_telemetry_in, views.Tx_pyro_telemetry_out);
+	::demo::pyro::Telemetry::pyro_log::Run<::demo::pyro::Telemetry::pyro_log::Params{ ::demo::pyro1::NODE_ID }>(views.Tx_pyro_log_in, views.Tx_pyro_log_out);
 	::Control::Console::Run<::Control::Console::Params{ ::demo::pyro1::NODE_ID, ::demo::Service::console, 128 }>(views.Console_in, views.Console_out);
 }
