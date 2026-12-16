@@ -155,8 +155,8 @@ namespace ctrlgen.Phases
 							new Port(null, field, output.Type, [], output.At)
 						]
 					});
-					added.Add(new Command($"{field}_override", E.DataType.Bool, Schema.Crc32($"{field}_override"), output.At));
-					added.Add(new Command($"{field}_operator", output.Type, Schema.Crc32($"{field}_operator"), output.At));
+					added.Add(new Command($"{field}_override", E.DataType.Bool, Schema.CommandHash($"{field}_override"), output.At));
+					added.Add(new Command($"{field}_operator", output.Type, Schema.CommandHash($"{field}_operator"), output.At));
 					muxes.Add(new MuxBlock($"{field.Replace('.', '_')}_mux", field, output.Type, node.Mux));
 				}
 				blocks.Add(block switch
@@ -168,8 +168,8 @@ namespace ctrlgen.Phases
 				});
 				if (block is AlarmsBlock alarms)
 				{
-					inhibits.AddRange(alarms.Alarms.Alarms.Select(i => new Command(E.AlarmSet.Inhibit(i.Name), E.DataType.Bool, Schema.Crc32(E.AlarmSet.Inhibit(i.Name)), i.At)));
-					added.AddRange(alarms.Alarms.Alarms.Select(i => new Command(E.AlarmSet.Latch(i.Name), E.DataType.Bool, Schema.Crc32(E.AlarmSet.Latch(i.Name)), i.At)));
+					inhibits.AddRange(alarms.Alarms.Alarms.Select(i => new Command(E.AlarmSet.Inhibit(i.Name), E.DataType.Bool, Schema.CommandHash(E.AlarmSet.Inhibit(i.Name)), i.At)));
+					added.AddRange(alarms.Alarms.Alarms.Select(i => new Command(E.AlarmSet.Latch(i.Name), E.DataType.Bool, Schema.CommandHash(E.AlarmSet.Latch(i.Name)), i.At)));
 				}
 				blocks.AddRange(muxes.Select(i => (Block)i));
 			}

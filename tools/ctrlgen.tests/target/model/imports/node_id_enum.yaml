@@ -1,0 +1,9 @@
+# The demo rocket's nodes, each one's place here the id its frames carry.
+name: node_id
+members:
+  - fc1
+  - fc_gnc1
+  - pyro1
+  - motor1
+  - motor2
+  - pad1

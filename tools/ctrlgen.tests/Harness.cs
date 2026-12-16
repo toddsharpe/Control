@@ -13,6 +13,7 @@ namespace ctrlgen.tests
 		public static readonly (string Path, string Text)[] Base =
 		[
 			("v_manifest.yaml", "vehicle: v\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n"),
+			("imports/node_id_enum.yaml", "name: node_id\nmembers:\n  - a1\n  - b1\n  - b2\n"),
 			("svc/s_svc.yaml", "services:\n  - { name: tm, address: 239.1.1.1, port: 5001 }\n  - { name: cmd_a, address: 239.1.1.2, port: 5002 }\n  - { name: a1_to_b1, address: 239.1.1.3, port: 5003 }\n"),
 			("blocks/Cycle_block.yaml", "name: Cycle\noutputs:\n  - { name: CycleTime, type: i64 }\n"),
 			("blocks/Mux_block.yaml", "name: Mux\ntypes:\n  - T\ninputs:\n  - { name: Value1, type: T }\n  - { name: Value2, type: T }\n  - { name: Select, type: bool }\noutputs:\n  - { name: Value, type: T }\n"),

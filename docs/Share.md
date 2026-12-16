@@ -56,7 +56,7 @@ The sender:
 
 1. Returns unless the frame is due: `CycleTime % period == phase`.
 2. Returns unless every gate is true.
-3. Writes the 52-byte header, then each device at its fixed offset. Bools go last, a byte each, or eight to a byte in a share that sets `pack_bools`.
+3. Writes the 64-byte header, then each device at its fixed offset. Bools go last, a byte each, or eight to a byte in a share that sets `pack_bools`.
 4. Sends the frame.
 
 The receiver:
@@ -105,13 +105,13 @@ struct merlin_to_boost
 	static constexpr uint8_t SCHEMA[] = { /* the schema text, compressed */ };
 	static constexpr Control::hash_t HASH = { /* the MD5 of the schema text */ };
 	static constexpr uint16_t FRAGMENTS = 7;
-	static constexpr size_t SIZE = 62;
+	static constexpr size_t SIZE = 74;
 	static constexpr Control::nano_t PERIOD = 10000000;
 	static constexpr Control::nano_t PHASE = 0;
 };
 ```
 
-The sender, `Tx`, is one block for every node that sends the share. What differs from node to node comes as its params: the sender's name, which the header carries, and the service, which is named for the two physical nodes. Each pair of params has a socket of its own:
+The sender, `Tx`, is one block for every node that sends the share. What differs from node to node comes as its params: the sender's id, which the header carries, and the service, which is named for the two physical nodes. Each pair of params has a socket of its own:
 
 ```cpp
 struct Tx
@@ -119,7 +119,7 @@ struct Tx
 	// ...
 	struct Params
 	{
-		Control::node_name_t Sender;
+		Control::node_id_t Sender;
 		Net::endpoint_t Service;
 	};
 
@@ -138,12 +138,12 @@ struct Tx
 			return;
 
 		static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::Message::merlin_to_boost::HASH, ::falcon::Message::merlin_to_boost::SCHEMA, ::falcon::Message::merlin_to_boost::FRAGMENTS, ::falcon::Message::merlin_to_boost::SIZE };
-		uint8_t frame[::falcon::Message::merlin_to_boost::SIZE];
+		alignas(Control::devices_header_t) uint8_t frame[::falcon::Message::merlin_to_boost::SIZE];
 		Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::Message::merlin_to_boost::PERIOD);
-		Control::Put(&frame[52], in.engine.current_state);
-		Control::Put(&frame[56], in.chamber.pressure);
-		Control::Put(&frame[60], in.engine.ready);
-		Control::Put(&frame[61], in.chamber.ok);
+		Control::Put(&frame[64], in.engine.current_state);
+		Control::Put(&frame[68], in.chamber.pressure);
+		Control::Put(&frame[72], in.engine.ready);
+		Control::Put(&frame[73], in.chamber.ok);
 		udp<param>.Write(frame, sizeof(frame));
 	}
 
@@ -160,7 +160,7 @@ template <Params param>
 static void Run(const Inputs& in, const Outputs& out)
 {
 	static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::Message::merlin_to_boost::HASH, ::falcon::Message::merlin_to_boost::SCHEMA, ::falcon::Message::merlin_to_boost::FRAGMENTS, ::falcon::Message::merlin_to_boost::SIZE };
-	uint8_t frame[Control::MAX_FRAME];
+	alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
 	bool taken = false;
 	for (size_t i = 0; i < FRAMES; i++)
 	{
@@ -172,10 +172,10 @@ static void Run(const Inputs& in, const Outputs& out)
 			out.Rejected++;
 			continue;
 		}
-		Control::Get(&frame[52], out.engine.current_state);
-		Control::Get(&frame[56], out.chamber.pressure);
-		Control::Get(&frame[60], out.engine.ready);
-		Control::Get(&frame[61], out.chamber.ok);
+		Control::Get(&frame[64], out.engine.current_state);
+		Control::Get(&frame[68], out.chamber.pressure);
+		Control::Get(&frame[72], out.engine.ready);
+		Control::Get(&frame[73], out.chamber.ok);
 		out.Receipt.stamp = Control::GetStamp(frame);
 		taken = true;
 	}
@@ -191,15 +191,15 @@ static void Run(const Inputs& in, const Outputs& out)
 }
 ```
 
-Each node's code names the block and gives it its params. `m1` sends under its own name, and `s1_fc` runs the one receiver nine times, once for each Merlin:
+Each node's code names the block and gives it its params. `m1` sends under its own id, and `s1_fc` runs the one receiver nine times, once for each Merlin's:
 
 ```cpp
 // build/gen/falcon/m1/m1.cpp
-::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
+::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
 
 // build/gen/falcon/s1_fc/s1_fc.cpp
-::falcon::Share::merlin_to_boost::Rx::Run<::falcon::Share::merlin_to_boost::Rx::Params{ { 'm', '1', 0, 0, 0, 0, 0 }, ::falcon::Service::m1_to_s1_fc }>(views.Rx_m1_merlin_to_boost_in, views.Rx_m1_merlin_to_boost_out);
-::falcon::Share::merlin_to_boost::Rx::Run<::falcon::Share::merlin_to_boost::Rx::Params{ { 'm', '2', 0, 0, 0, 0, 0 }, ::falcon::Service::m2_to_s1_fc }>(views.Rx_m2_merlin_to_boost_in, views.Rx_m2_merlin_to_boost_out);
+::falcon::Share::merlin_to_boost::Rx::Run<::falcon::Share::merlin_to_boost::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::m1), ::falcon::Service::m1_to_s1_fc }>(views.Rx_m1_merlin_to_boost_in, views.Rx_m1_merlin_to_boost_out);
+::falcon::Share::merlin_to_boost::Rx::Run<::falcon::Share::merlin_to_boost::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::m2), ::falcon::Service::m2_to_s1_fc }>(views.Rx_m2_merlin_to_boost_in, views.Rx_m2_merlin_to_boost_out);
 // ...
 ```
 
@@ -211,14 +211,14 @@ inline constexpr char s1_fc_to_s1_gnc[] = "falcon.s1_fc_to_s1_gnc";
 
 // build/gen/falcon/share/boost_fc_to_gnc_share.h, the buffer both ends reach, one for each service
 template <const char* service>
-static inline Control::Platform::TripleBuffer<std::array<uint8_t, ::falcon::Message::boost_fc_to_gnc::SIZE>> link;
+static inline Control::Platform::TripleBuffer<Control::frame_t<::falcon::Message::boost_fc_to_gnc::SIZE>> link;
 
 // Tx
 RET_IF_NOT(link<param.Service>.Init(param.Service), false);
 // ...
-uint8_t* const frame = link<param.Service>.Back().data();
+uint8_t* const frame = link<param.Service>.Back().bytes;
 Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::Message::boost_fc_to_gnc::PERIOD);
-Control::Put(&frame[52], in.flight.enabled.ascent);
+Control::Put(&frame[64], in.flight.enabled.ascent);
 // ...
 link<param.Service>.Publish();
 
@@ -228,8 +228,8 @@ link<param.Service>.Take();
 // ...
 if (link<param.Service>.Take())
 {
-	const uint8_t* const frame = link<param.Service>.Front().data();
-	Control::Get(&frame[52], out.flight.enabled.ascent);
+	const uint8_t* const frame = link<param.Service>.Front().bytes;
+	Control::Get(&frame[64], out.flight.enabled.ascent);
 	// ...
 }
 

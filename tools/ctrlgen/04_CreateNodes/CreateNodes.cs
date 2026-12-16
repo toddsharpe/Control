@@ -10,9 +10,7 @@ namespace ctrlgen.Phases
 {
 	public static class CreateNodes
 	{
-		public const int NameSize = 7;
-
-		private static readonly HashSet<string> Declared = ["INDEX", "NAME", "Node", "NODE_NAME", "PERIOD", "Program", "State", "Views"];
+		private static readonly HashSet<string> Declared = ["INDEX", "NAME", "Node", "NODE_ID", "PERIOD", "Program", "State", "Views"];
 
 		public static Vehicle Run(Symbols symbols, Errors errors)
 		{
@@ -22,13 +20,21 @@ namespace ctrlgen.Phases
 			P.Vehicle manifest = (P.Vehicle)files.Manifest.Model;
 			HashSet<string> physical = manifest.Nodes.Select(i => i.Name.Value).ToHashSet();
 			List<Node> nodes = [];
+			EnumType ids = symbols.Enum(null, Frame.NodeIds);
+			if (ids.Members.Count > Frame.MaxNodes)
+				errors.Add(ids.At, $"enum '{ids.Name}' has {ids.Members.Count} members, past the {Frame.MaxNodes} ids a frame's header tells apart");
 
 			foreach (P.Entry entry in manifest.Nodes)
 			{
 				string name = entry.Name.Value;
-				if (!Spelling.Identifier(name) || name.Length > NameSize)
+				if (!Spelling.Identifier(name))
 				{
-					errors.Add(entry.Name.At, $"'{name}' is not a physical node's name: a name of at most {NameSize} characters, which every frame's header carries");
+					errors.Add(entry.Name.At, $"'{name}' is not a physical node's name: a plain name, one of enum {ids.Name}'s members");
+					continue;
+				}
+				if (!ids.Members.Contains(name))
+				{
+					errors.Add(entry.Name.At, $"physical node '{name}' is no member of enum {ids.Name}{Spelling.Suggest(name, ids.Members)}; a node's id, which its frames carry, is the place of its name among that enum's members, so add it to {ids.File}");
 					continue;
 				}
 				if (nodes.Any(i => i.Name == name))
@@ -54,11 +60,6 @@ namespace ctrlgen.Phases
 					if (tasks.Any(i => i.Name == task.Name.Value))
 					{
 						errors.Add(listed.At, $"{node.Name.Value} lists task '{task.Name.Value}' twice");
-						continue;
-					}
-					if (task.Name.Value.Length > NameSize)
-					{
-						errors.Add(task.Name.At, $"'{task.Name.Value}' is not a task's name: a name of at most {NameSize} characters, which every frame's header carries");
 						continue;
 					}
 					string beside = node.Name.Value;

@@ -15,6 +15,8 @@
 #include <cstring>
 #include <limits>
 #include <map>
+#include <string_view>
+#include <utility>
 
 namespace
 {
@@ -116,37 +118,65 @@ namespace
 {
 	using namespace demo;
 
-	constexpr Control::node_name_t PYRO2 = { 'p', 'y', 'r', 'o', '2', 0, 0 };
+	constexpr Control::node_id_t FC1 = static_cast<Control::node_id_t>(node_id::fc1);
+	constexpr Control::node_id_t MOTOR1 = static_cast<Control::node_id_t>(node_id::motor1);
+
+	/**
+	 * The hash a command frame carries for each command the scenario sends: the first eight bytes of the MD5 of its name, as a little-endian u64.
+	 */
+	constexpr std::pair<std::string_view, uint64_t> HASHES[] =
+	{
+		{ "cmd.arm", 0xee161085a877ac81u },
+		{ "cmd.unknown", 0x7d8a16ddc6a464dbu },
+		{ "igniter.fired_operator", 0x9f6c0081fe0c9f16u },
+		{ "igniter.fired_override", 0x33d425dd0f00df85u },
+		{ "board.in.bus_operator", 0x7d8598d6c149fed9u },
+		{ "board.in.bus_override", 0x1e6018f42dd49812u },
+		{ "shade", 0xba84b5135ac79da7u },
+		{ "small", 0x1c2171a899135cebu },
+		{ "wide", 0xf04a2a96a3591eb7u },
+		{ "flag", 0x3859ad04436c7a32u }
+	};
+
+	struct taken_t
+	{
+		Control::devices_header_t header;
+		size_t size;
+	};
 
 	Control::Platform::UdpTx operator_udp;
 
-	constexpr uint32_t Crc32(const char* name)
+	constexpr uint64_t Hash(const std::string_view name)
 	{
-		uint32_t crc = 0xffffffffu;
-		for (; *name != 0; name++)
+		for (const auto& [known, hash] : HASHES)
 		{
-			crc ^= static_cast<uint8_t>(*name);
-			for (int bit = 0; bit < 8; bit++)
-				crc = (crc >> 1) ^ ((crc & 1u) != 0 ? 0xedb88320u : 0u);
+			if (known == name)
+				return hash;
 		}
-		return ~crc;
+		return 0;
 	}
 
 	template <typename T>
-	void Order(const char* const name, const T value, const Control::node_name_t& node = pyro1::NODE_NAME)
+	void Send(Control::Platform::UdpTx& udp, const char* const name, const T value, const Control::node_id_t node)
 	{
-		uint8_t frame[Control::COMMAND_SIZE];
-		Control::PackCommand(frame, node, Crc32(name), value, 0);
-		operator_udp.Write(frame, sizeof(frame));
+		Control::command_frame_t frame;
+		Control::PackCommand(frame, node, Hash(name), value, now);
+		udp.Write(reinterpret_cast<const uint8_t*>(&frame), sizeof(frame));
 	}
 
-	size_t Drain(Control::Platform::UdpRx& udp, std::vector<size_t>& sizes)
+	template <typename T>
+	void Order(const char* const name, const T value, const Control::node_id_t node = pyro1::NODE_ID)
 	{
-		uint8_t frame[Control::MAX_FRAME];
-		sizes.clear();
+		Send(operator_udp, name, value, node);
+	}
+
+	size_t Drain(Control::Platform::UdpRx& udp, std::vector<taken_t>& frames)
+	{
+		alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
+		frames.clear();
 		for (size_t length = udp.Read(frame, sizeof(frame)); length > 0; length = udp.Read(frame, sizeof(frame)))
-			sizes.push_back(length);
-		return sizes.size();
+			frames.push_back({ Control::Header(frame), length });
+		return frames.size();
 	}
 }
 
@@ -167,7 +197,7 @@ int main()
 
 	pyro1::State& state = pyro1::Node::state;
 	auto cycle = [&]() { pyro1::Node::Dispatch(); now += pyro1::PERIOD; };
-	std::vector<size_t> sizes;
+	std::vector<taken_t> frames;
 
 	Check(pyro1::Node::Init(), "Init succeeds");
 	Check(state.board.in.bus == 0.0f && state.seq.current_state == pyro::seq_State::Safe, "every field starts at zero");
@@ -175,15 +205,26 @@ int main()
 	now = 5 * pyro1::PERIOD;
 	cycle();
 	Check(state.CycleTime == 5 * pyro1::PERIOD, "the Cycle block's time reaches the node's CycleTime field through its mux");
-	Check(Drain(telemetry, sizes) == 4 && sizes[0] == pyro::Message::pyro_telemetry_1::SIZE && sizes[0] <= 96 && sizes[1] <= 96 && sizes[2] <= 96 && sizes[3] <= 96, "telemetry goes when the cycle's time is a multiple of its period, as four frames, none past 96 bytes");
+	Check(Drain(telemetry, frames) == 5 && std::all_of(frames.begin(), frames.end(), [](const taken_t& i) { return i.size <= 96; }), "telemetry goes when the cycle's time is a multiple of its period, as five frames, none past 96 bytes");
+	size_t payload = 0;
+	bool set = true;
+	for (size_t i = 0; i < frames.size(); i++)
+	{
+		const Control::devices_header_t& header = frames[i].header;
+		set = set && memcmp(header.magic, "NMP1", 4) == 0 && header.type == Control::frame_type_e::Devices && header.node == pyro1::NODE_ID && header.timestamp == 5 * pyro1::PERIOD && header.serial == Control::SERIAL;
+		set = set && header.sequence == 1 && header.atomic_idx == i && header.atomic_count == 5 && header.fragment_idx == (5 + i) % pyro::Message::pyro_telemetry::FRAGMENTS;
+		payload += frames[i].size - Control::HEADER_SIZE;
+	}
+	Check(set, "the five are one atomic set: one sender, stamp and sequence number, each frame its place among the five and the schema's next fragment");
+	Check(Control::HEADER_SIZE + payload == pyro::Message::pyro_telemetry::SIZE, "and their payloads together are the whole message");
 	for (int i = 0; i < 4; i++)
 		cycle();
-	Check(Drain(telemetry, sizes) == 0, "telemetry waits out the four cycles between");
+	Check(Drain(telemetry, frames) == 0, "telemetry waits out the four cycles between");
 	cycle();
-	Check(Drain(telemetry, sizes) == 4, "every section goes again a period later");
-	Check(Drain(share, sizes) == 6 && sizes[0] == 58, "the share goes every cycle, 58 bytes");
+	Check(Drain(telemetry, frames) == 5 && frames[0].header.sequence == 2 && frames[4].header.sequence == 2, "the whole set goes again a period later, under the next sequence number");
+	Check(Drain(share, frames) == 6 && frames[0].size == 70, "the share goes every cycle, 70 bytes");
 
-	Order("cmd.arm", true, PYRO2);
+	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);
 	cycle();
 	Check(state.seq.current_state == pyro::seq_State::Safe && state.rx.commands.valid == 0, "a command for another node is ignored");
@@ -196,9 +237,9 @@ int main()
 	Check(state.seq.state_entry_time == state.CycleTime, "the machine stamps its state's entry with the cycle's time");
 
 	volts = 2.0f;
-	uint8_t ignition[Message::fc_to_pyro::SIZE];
-	Control::WriteHeader(ignition, { { 'f', 'c', '1', 0, 0, 0, 0 }, Message::fc_to_pyro::HASH, Message::fc_to_pyro::SCHEMA, Message::fc_to_pyro::FRAGMENTS, Message::fc_to_pyro::SIZE }, now, 0);
-	Control::Put(&ignition[52], fc::flight_State::Ignition);
+	alignas(Control::devices_header_t) uint8_t ignition[Message::fc_to_pyro::SIZE];
+	Control::WriteHeader(ignition, { FC1, Message::fc_to_pyro::HASH, Message::fc_to_pyro::SCHEMA, Message::fc_to_pyro::FRAGMENTS, Message::fc_to_pyro::SIZE }, now, 0);
+	Control::Put(&ignition[64], fc::flight_State::Ignition);
 	fc1.Write(ignition, sizeof(ignition));
 	const uint8_t noise[60] = { 9 };
 	fc1.Write(noise, sizeof(noise));
@@ -224,23 +265,23 @@ int main()
 	cycle();
 	Check(state.board.in.bus == 3.3f && state.board.in.bus_ctrl == 7.4f, "the operator overrides a float");
 
-	uint8_t frame[Control::MAX_FRAME];
+	alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
 	size_t last = 0;
 	for (size_t length = share.Read(frame, sizeof(frame)); length > 0; length = share.Read(frame, sizeof(frame)))
 		last = length;
 	pyro::seq_State got_state = pyro::seq_State::Safe;
 	bool got_continuity = false;
 	bool got_fired = true;
-	const bool matches = Control::Matches(frame, last, { pyro1::NODE_NAME, Message::pyro_to_fc::HASH, Message::pyro_to_fc::SCHEMA, Message::pyro_to_fc::FRAGMENTS, Message::pyro_to_fc::SIZE });
-	Control::Get(&frame[52], got_state);
-	Control::Get(&frame[56], got_continuity);
-	Control::Get(&frame[57], got_fired);
+	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, Message::pyro_to_fc::HASH, Message::pyro_to_fc::SCHEMA, Message::pyro_to_fc::FRAGMENTS, Message::pyro_to_fc::SIZE });
+	Control::Get(&frame[64], got_state);
+	Control::Get(&frame[68], got_continuity);
+	Control::Get(&frame[69], got_fired);
 	Check(matches && got_state == pyro::seq_State::Spent && got_continuity && !got_fired, "what pyro1 sends reads back, bools included");
 
 	{
 		enum class color_e : uint32_t { Red, Green, Blue };
 		static constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 255, 49, 9), 47409 };
-		static constexpr Control::Commands::Params PARAM = { PYRO2, SERVICE, 8 };
+		static constexpr Control::Commands::Params PARAM = { MOTOR1, SERVICE, 8 };
 		color_e shade = color_e::Red;
 		uint8_t small = 0;
 		double wide = 0.0;
@@ -248,17 +289,12 @@ int main()
 		uint32_t valid = 0;
 		uint32_t invalid = 0;
 		uint32_t rejected = 0;
-		const Control::command_t table[] = { { Crc32("shade"), shade, 3 }, { Crc32("small"), small }, { Crc32("wide"), wide }, { Crc32("flag"), flag } };
+		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
 		const Control::Commands::Inputs in = {};
 		const Control::Commands::Outputs out = { table, { valid, invalid }, rejected };
 		Control::Platform::UdpTx sender;
 		sender.Init(SERVICE);
-		const auto send = [&](const char* const name, const auto value, const Control::node_name_t& to = PYRO2)
-		{
-			uint8_t command[Control::COMMAND_SIZE];
-			Control::PackCommand(command, to, Crc32(name), value, 0);
-			sender.Write(command, sizeof(command));
-		};
+		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
 
 		Check(Control::Commands::Init<PARAM>(in, out), "the runtime's Commands block starts alone, on a table written by hand");
 		send("shade", color_e::Blue);
@@ -272,11 +308,15 @@ int main()
 		send("small", uint16_t{ 7 });
 		send("wide", 1.5f);
 		send("wide", std::numeric_limits<double>::quiet_NaN());
-		send("flag", false, pyro1::NODE_NAME);
+		send("flag", false, pyro1::NODE_ID);
 		sender.Write(noise, sizeof(noise));
+		Control::command_frame_t stale;
+		Control::PackCommand(stale, MOTOR1, Hash("flag"), false, now);
+		stale.magic[3] = '0';
+		sender.Write(reinterpret_cast<const uint8_t*>(&stale), sizeof(stale));
 		Control::Commands::Run<PARAM>(in, out);
 		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && valid == 4 && invalid == 4, "an ordinal past its enum's members, a value of another type and a NaN are each refused and leave the field");
-		Check(flag && rejected == 1, "another node's command is ignored and a frame that is no command is rejected");
+		Check(flag && rejected == 2, "another node's command is ignored and a frame that is no command, by its length or by its magic, is rejected");
 
 		send("shade", uint32_t{ 1 });
 		Control::Commands::Run<PARAM>(in, out);

@@ -27,7 +27,7 @@ namespace demo::Message
 		};
 		static constexpr Control::hash_t HASH = { 0x30, 0x29, 0x79, 0xed, 0xe0, 0x13, 0x9e, 0x05, 0x47, 0xf0, 0xed, 0x92, 0x06, 0xc4, 0x04, 0x50 };
 		static constexpr uint16_t FRAGMENTS = 6;
-		static constexpr size_t SIZE = 58;
+		static constexpr size_t SIZE = 70;
 		static constexpr Control::nano_t PERIOD = 20000000;
 		static constexpr Control::nano_t PHASE = 0;
 	};
@@ -59,7 +59,7 @@ namespace demo::Share
 
 			struct Params
 			{
-				Control::node_name_t Sender;
+				Control::node_id_t Sender;
 				Net::endpoint_t Service;
 			};
 
@@ -78,11 +78,11 @@ namespace demo::Share
 					return;
 
 				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::Message::pyro_to_fc::HASH, ::demo::Message::pyro_to_fc::SCHEMA, ::demo::Message::pyro_to_fc::FRAGMENTS, ::demo::Message::pyro_to_fc::SIZE };
-				uint8_t frame[::demo::Message::pyro_to_fc::SIZE];
+				alignas(Control::devices_header_t) uint8_t frame[::demo::Message::pyro_to_fc::SIZE];
 				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::Message::pyro_to_fc::PERIOD);
-				Control::Put(&frame[52], in.seq.current_state);
-				Control::Put(&frame[56], in.igniter.continuity);
-				Control::Put(&frame[57], in.igniter.fired);
+				Control::Put(&frame[64], in.seq.current_state);
+				Control::Put(&frame[68], in.igniter.continuity);
+				Control::Put(&frame[69], in.igniter.fired);
 				udp<param>.Write(frame, sizeof(frame));
 			}
 
@@ -121,7 +121,7 @@ namespace demo::Share
 
 			struct Params
 			{
-				Control::node_name_t Sender;
+				Control::node_id_t Sender;
 				Net::endpoint_t Service;
 			};
 
@@ -137,7 +137,7 @@ namespace demo::Share
 			static void Run(const Inputs& in, const Outputs& out)
 			{
 				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::Message::pyro_to_fc::HASH, ::demo::Message::pyro_to_fc::SCHEMA, ::demo::Message::pyro_to_fc::FRAGMENTS, ::demo::Message::pyro_to_fc::SIZE };
-				uint8_t frame[Control::MAX_FRAME];
+				alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
 				bool taken = false;
 				for (size_t i = 0; i < FRAMES; i++)
 				{
@@ -149,9 +149,9 @@ namespace demo::Share
 						out.Rejected++;
 						continue;
 					}
-					Control::Get(&frame[52], out.seq.current_state);
-					Control::Get(&frame[56], out.igniter.continuity);
-					Control::Get(&frame[57], out.igniter.fired);
+					Control::Get(&frame[64], out.seq.current_state);
+					Control::Get(&frame[68], out.igniter.continuity);
+					Control::Get(&frame[69], out.igniter.fired);
 					out.Receipt.stamp = Control::GetStamp(frame);
 					taken = true;
 				}

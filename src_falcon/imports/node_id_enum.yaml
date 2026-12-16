@@ -1,0 +1,25 @@
+# Falcon 9's nodes, each one's place here the id its frames carry.
+name: node_id
+members:
+  - pad1
+  - s1_fc
+  - s1_gnc
+  - m1
+  - m2
+  - m3
+  - m4
+  - m5
+  - m6
+  - m7
+  - m8
+  - m9
+  - fin1
+  - fin2
+  - s1_mech
+  - s1_afts
+  - s2_fc
+  - s2_gnc
+  - mvac
+  - s2_mech
+  - s2_afts
+  - sim1

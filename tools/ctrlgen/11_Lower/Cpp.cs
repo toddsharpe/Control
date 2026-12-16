@@ -143,6 +143,6 @@ namespace ctrlgen.Phases
 
 		private static List<string> Sorted(IEnumerable<string> includes) => includes.Distinct().OrderBy(i => i, StringComparer.Ordinal).ToList();
 
-		private static string NameBytes(string node) => "{ " + string.Join(", ", node.Select(i => $"'{i}'").Concat(Enumerable.Repeat("0", Frame.NodeSize - node.Length))) + " }";
+		private string NodeId(string node) => $"static_cast<Control::node_id_t>(::{ns}::{Frame.NodeIds}::{node})";
 	}
 }

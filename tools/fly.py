@@ -36,17 +36,18 @@ class Stream:
         self.fragments = {}
         self.schema = None
         self.layout = None
+        self.message = decode.Message()
 
-    def take(self, frame):
+    def take(self, head, frame):
+        payload = self.message.take(head, frame)
         if self.schema is None:
-            index = struct.unpack_from("<H", frame, decode.IDX_OFF)[0]
-            self.fragments[index] = frame[decode.FRAG_OFF:decode.FRAG_OFF + decode.FRAG_LEN]
+            self.fragments[head.fragment_idx] = head.fragment
             if len(self.fragments) < self.count:
                 return None
             text = zlib.decompressobj(-15).decompress(b"".join(self.fragments[i] for i in range(self.count))).decode("ascii")
             self.schema = decode.Schema(text)
             self.layout = self.plan()
-        return self.values(frame[decode.HEADER_LEN:])
+        return None if payload is None else self.values(payload)
 
     def plan(self):
         fields = []
@@ -90,6 +91,7 @@ def stop(number, frame):
 def main():
     parser = argparse.ArgumentParser(description="Fly the Falcon 9 demo: start every node in build/exe/falcon, start the pad's countdown, and report the flight from telemetry until stage 1 is down and stage 2 has cut off.")
     parser.add_argument("--exe", default=os.path.join(HERE, "..", "build", "exe", "falcon"), help="the folder of node programs")
+    parser.add_argument("--gen", default=os.path.join(HERE, "..", "build", "gen", "falcon"), help="the folder ctrlgen generated the vehicle into, whose node_ids.txt names each node's id")
     parser.add_argument("--timeout", type=float, default=180.0, help="seconds to fly before giving up")
     parser.add_argument("--every", type=float, default=5.0, help="seconds between position reports")
     parser.add_argument("--log", help="a folder for each node's output")
@@ -98,6 +100,10 @@ def main():
     names = sorted(os.listdir(args.exe)) if os.path.isdir(args.exe) else []
     if not names:
         sys.exit(f"no node programs in {args.exe}; run ./build.sh")
+    ids = decode.node_ids(args.gen)
+    pad = next((node for node, name in ids.items() if name == "pad1"), None)
+    if pad is None:
+        sys.exit(f"no id for pad1 in {os.path.join(args.gen, 'node_ids.txt')}; run ./build.sh")
     if args.log:
         os.makedirs(args.log, exist_ok=True)
 
@@ -153,15 +159,15 @@ def main():
                     except BlockingIOError:
                         break
                     got = True
-                    if len(frame) < decode.HEADER_LEN or frame[0] != 0:
+                    head = decode.header(frame)
+                    if head is None:
                         continue
-                    node = frame[decode.NODE_OFF:decode.NODE_OFF + decode.NODE_LEN].rstrip(b"\0").decode("ascii", "replace")
-                    key = (node, frame[decode.HASH_OFF:decode.HASH_OFF + 16])
+                    key = (head.node, head.hash)
                     if key not in streams:
-                        streams[key] = Stream(struct.unpack_from("<H", frame, decode.IDX_OFF + 2)[0])
-                    values = streams[key].take(frame)
+                        streams[key] = Stream(head.fragment_count)
+                    values = streams[key].take(head, frame)
                     if values is not None:
-                        nodes.setdefault(node, {}).update(values)
+                        nodes.setdefault(ids.get(head.node, str(head.node)), {}).update(values)
             if not got:
                 time.sleep(0.005)
 
@@ -185,7 +191,7 @@ def main():
                     worst[node] = max(worst.get(node, 0), skipped)
 
             if shown.get(("pad1", "countdown.current_state")) == "Idle" and now - commanded > 1.0 and all(key in shown for key in [("s1_fc", "flight.current_state"), ("s2_fc", "flight.current_state")]):
-                sender.sendto(command.frame("pad1", "cmd.start", 0, True), PAD_COMMANDS)
+                sender.sendto(command.frame(pad, "cmd.start", 0, True), PAD_COMMANDS)
                 commanded = now
 
             if sim.get("flag.liftoff") and now - report >= args.every:

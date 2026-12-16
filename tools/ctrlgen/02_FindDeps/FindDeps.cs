@@ -15,7 +15,7 @@ namespace ctrlgen.Phases
 			["telem"] = "telemetry", ["share"] = "share", ["devices"] = "device list", ["commands"] = "commands", ["sm"] = "machine", ["block"] = "block", ["alarms"] = "alarms"
 		};
 
-		private sealed record Reference(string From, string Kind, P.Text Name, bool Import, bool Optional = false);
+		private sealed record Reference(string From, string Kind, P.Text Name, bool Import, bool Optional = false, string Why = "");
 
 		public const string Manifest = "manifest";
 		public const string Block = "block";
@@ -206,7 +206,7 @@ namespace ctrlgen.Phases
 						string none = paths.Length == 1 ? "no such file" : paths.Length == 2 ? "neither" : "none of them";
 						errors.Add(reference.Name.At, reference.Kind == Block
 							? $"{named} would be {name}_{Block}.yaml in {string.Join(" or ", paths.Select(i => Show(Path.GetDirectoryName(i))))}, or in a folder under one, and there is none"
-							: $"{named} would be {string.Join(" or ", paths.Select(Show))}, and there is {none}");
+							: $"{named} would be {string.Join(" or ", paths.Select(Show))}, and there is {none}{reference.Why}");
 						continue;
 					}
 					links[(Show(from), reference.Kind, name)] = Show(target);
@@ -281,6 +281,7 @@ namespace ctrlgen.Phases
 					if (vehicle == null)
 						return null;
 					Imports(vehicle.Imports);
+					found.Add(new Reference(null, "enum", vehicle.Name with { Value = Frame.NodeIds }, false, false, "; a node's id, which its frames carry, is the place of its name among that enum's members"));
 					string configs = Path.GetDirectoryName(path);
 					foreach (P.Entry entry in vehicle.Nodes)
 					{

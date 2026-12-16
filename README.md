@@ -23,7 +23,7 @@ flowchart LR
 ./test.sh                               # ctrlgen's tests, then the build
 python3 tools/fly.py                    # fly the Falcon 9: start every node, start the countdown, report the flight
 tools/scripts/demo_udp.sh               # fly the small rocket: start its nodes, arm it and launch it
-python3 tools/decode.py --port 27201 --node m1          # read one node's telemetry off the wire, from the frames alone
+python3 tools/decode.py -n falcon --port 27201 --node m1   # read one node's telemetry off the wire, from the frames alone
 python3 tools/command.py -n falcon pad1 cmd.start=true  # command a node as an operator
 ```
 
@@ -95,6 +95,7 @@ tools/scripts/ctrlgen.sh src_falcon/falcon9_manifest.yaml -o build/gen -n falcon
 | `<node>/<machine>.dot`, `budget.txt` | a diagram per state machine, and the link budget of each service that names a `limit` |
 | `<node>/node_graph.dot`, `node_state.txt`, `node_blocks.txt` | per node: its data graph, its fields with their types, and each block's inputs, state and outputs |
 | `<node>/node_commands.txt` | per node that takes commands: each command with its type, and the service they arrive on |
+| `node_ids.txt` | every member of the `node_id` enum with its id, which the tools name a frame's sender by |
 
 ### One file alone
 
@@ -123,8 +124,8 @@ The header sits under the namespace's folder where its file sits in the model, w
 | `<name>_svc.yaml` | a namespace of constants, an endpoint for each service with an address and the name of each shared-memory one |
 | `<name>_const.yaml` | a namespace of constants, a whole number an `int64_t`, any other number a `double`, a flag a `bool` |
 | `<name>_type.yaml`, `<name>_enum.yaml` | its typedefs, or its enum |
-| `<name>_telem.yaml` | its frames, and the one block that sends them, which is given its sender's name |
-| `<name>_share.yaml` | its frame, and a sender and a receiver, which are given the sender's name and the service |
+| `<name>_telem.yaml` | its frames, and the one block that sends them, which is given its sender's id |
+| `<name>_share.yaml` | its frame, and a sender and a receiver, which are given the sender's id and the service |
 | `<Name>_block.yaml` | the block's views and params, for its hand-written code |
 
 A telemetry or share kept in a node's folder is in that node's namespace. A state machine and an alarms file do not render alone yet,
@@ -253,6 +254,13 @@ nodes:
   - { node: boost_fc, name: s1_fc }
   - { node: boost_gnc, name: s1_gnc }
   - { node: merlin, name: m4 }
+
+# imports/node_id_enum.yaml: every node the vehicle may have, each one's place here the id its frames carry
+name: node_id
+members:
+  - pad1
+  - s1_fc
+  - s1_gnc
 ```
 
 ### A block
@@ -311,21 +319,21 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
-	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ { 's', '1', '_', 'f', 'c', 0, 0 }, ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
+	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	...
 	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);
 	::falcon::Block::Mux<float>::Run(views.chamber_pressure_mux_in, views.chamber_pressure_mux_out);
 	...
 	::falcon::Block::EngineWrite::Run(views.EngineWrite_in, views.EngineWrite_out);
-	::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_NAME, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
-	::falcon::merlin::Telemetry::merlin_telemetry::Run<::falcon::merlin::Telemetry::merlin_telemetry::Params{ ::falcon::m1::NODE_NAME }>(views.Tx_merlin_telemetry_in, views.Tx_merlin_telemetry_out);
+	::falcon::Share::merlin_to_boost::Tx::Run<::falcon::Share::merlin_to_boost::Tx::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::m1_to_s1_fc }>(views.Tx_s1_fc_merlin_to_boost_in, views.Tx_s1_fc_merlin_to_boost_out);
+	::falcon::merlin::Telemetry::merlin_telemetry::Run<::falcon::merlin::Telemetry::merlin_telemetry::Params{ ::falcon::m1::NODE_ID }>(views.Tx_merlin_telemetry_in, views.Tx_merlin_telemetry_out);
 }
 ```
 
 A share and a telemetry are each one block for every node that runs them, rendered once from their file. The node
-gives each what only it knows, as a block's params: its own name to what it sends, and to a share the sender's name
+gives each what only it knows, as a block's params: its own id to what it sends, and to a share the sender's id
 and the service, which is named for the two physical nodes.
 
 ### Two programs on one computer
@@ -356,8 +364,8 @@ struct Rx
 	{
 		if (link<param.Service>.Take())
 		{
-			const uint8_t* const frame = link<param.Service>.Front().data();
-			Control::Get(&frame[52], out.flight.enabled.ascent);
+			const uint8_t* const frame = link<param.Service>.Front().bytes;
+			Control::Get(&frame[64], out.flight.enabled.ascent);
 			...
 			out.Receipt.stamp = Control::GetStamp(frame);
 			out.Receipt.count++;
@@ -405,14 +413,14 @@ struct merlin_telemetry
 	static constexpr const char* NAME = "merlin_telemetry";
 	static constexpr const char* SCHEMA_TEXT = "...;merlin.engine_State:engine.current_state;f32:chamber.pressure;...";
 	static constexpr Control::hash_t HASH = { 0xe3, 0x13, 0xb1, 0xd7, ... };
-	static constexpr size_t SIZE = 165;
+	static constexpr size_t SIZE = 177;
 	static constexpr Control::nano_t PERIOD = 100000000;
 	...
 };
 ```
 
 And it holds the block that sends it, which packs the frame from its inputs at the offsets ctrlgen worked out, on
-the cycles it is due. The node that runs it gives its name as the block's param, so nine Merlins share this one:
+the cycles it is due. The node that runs it gives its id as the block's param, so nine Merlins share this one:
 
 ```cpp
 struct merlin_telemetry
@@ -420,7 +428,7 @@ struct merlin_telemetry
 	...
 	struct Params
 	{
-		Control::node_name_t Sender;
+		Control::node_id_t Sender;
 	};
 
 	template <Params param>
@@ -437,11 +445,11 @@ struct merlin_telemetry
 			return;
 
 		static constexpr Control::frame_spec_t SPEC = { param.Sender, ::falcon::merlin::Message::merlin_telemetry::HASH, ::falcon::merlin::Message::merlin_telemetry::SCHEMA, ::falcon::merlin::Message::merlin_telemetry::FRAGMENTS, ::falcon::merlin::Message::merlin_telemetry::SIZE };
-		uint8_t frame[::falcon::merlin::Message::merlin_telemetry::SIZE];
+		alignas(Control::devices_header_t) uint8_t frame[::falcon::merlin::Message::merlin_telemetry::SIZE];
 		Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::falcon::merlin::Message::merlin_telemetry::PERIOD);
-		Control::Put(&frame[52], in.engine.current_state);
-		Control::Put(&frame[56], in.chamber.pressure);
-		Control::Put(&frame[60], in.chamber.pressure_ctrl);
+		Control::Put(&frame[64], in.engine.current_state);
+		Control::Put(&frame[68], in.chamber.pressure);
+		Control::Put(&frame[72], in.chamber.pressure_ctrl);
 		...
 		udp<param>.Write(frame, sizeof(frame));
 	}
@@ -453,10 +461,10 @@ A share is the same frame with a receiver in the model, which unpacks it into it
 
 ```cpp
 // build/gen/falcon/share/merlin_to_boost_share.h
-Control::Get(&frame[52], out.engine.current_state);
-Control::Get(&frame[56], out.chamber.pressure);
-Control::Get(&frame[60], out.engine.ready);
-Control::Get(&frame[61], out.chamber.ok);
+Control::Get(&frame[64], out.engine.current_state);
+Control::Get(&frame[68], out.chamber.pressure);
+Control::Get(&frame[72], out.engine.ready);
+Control::Get(&frame[73], out.chamber.ok);
 out.Receipt.stamp = Control::GetStamp(frame);
 ```
 

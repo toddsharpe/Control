@@ -28,9 +28,11 @@ Each folder exists in two places: under a node, `nodes/<node>/<folder>/`, for wh
 
 ### Physical nodes
 
-A node file describes a kind of node. The manifest lists each physical node of that kind by its own name, at most seven characters because every frame carries it. Nine engines are nine entries of the node `merlin`.
+A node file describes a kind of node. The manifest lists each physical node of that kind by its own name. Nine engines are nine entries of the node `merlin`.
 
-Each physical node gets code of its own for its state, its dispatch, its machines and its alarms, so `m1` and `m2` each get theirs. Its commands are a table in that code, which one block of the runtime reads. A share or a telemetry is generated once, from its file, and each node that runs it gives it its own name. An `overrides:` entry changes what one physical node binds to a block's ports and params; here the centre engine and the two beside it each take a different run command, and stage 2's flight termination system a different altitude. A `dispatch:` entry adds steps that are one physical node's own, written as in a node file and run after its node's dispatch.
+A frame carries its sender's id, not its name. The ids are the model's `node_id` enum, `imports/node_id_enum.yaml`, which the manifest reaches without importing it: a node's id is the place of its name among the members, the first being 0. Every name the manifest lists must be a member, and the enum may declare nodes the manifest does not list. A task's frames carry its node's id.
+
+Each physical node gets code of its own for its state, its dispatch, its machines and its alarms, so `m1` and `m2` each get theirs. Its commands are a table in that code, which one block of the runtime reads. A share or a telemetry is generated once, from its file, and each node that runs it gives it its own id. An `overrides:` entry changes what one physical node binds to a block's ports and params; here the centre engine and the two beside it each take a different run command, and stage 2's flight termination system a different altitude. A `dispatch:` entry adds steps that are one physical node's own, written as in a node file and run after its node's dispatch.
 
 ### Services
 
@@ -145,6 +147,17 @@ nodes:
 ```
 
 ```yaml
+# src_falcon/imports/node_id_enum.yaml
+name: node_id
+members:
+  - pad1
+  - s1_fc
+  - s1_gnc
+  - m1
+  # ...
+```
+
+```yaml
 # src_falcon/svc/services_svc.yaml
 services:
   - { name: telem_general, address: 239.255.47.2, port: 27201, limit: show }
@@ -167,7 +180,7 @@ types:
 
 ```
 tools/scripts/ctrlgen.sh src_falcon/falcon9_manifest.yaml -o build/gen -n falcon
-ctrlgen: falcon: vehicle falcon9, 22 physical nodes, 326 files, 326 written, 0 removed
+ctrlgen: falcon: vehicle falcon9, 22 physical nodes, 307 files, 307 written, 0 removed
 ```
 
 What it writes under `build/gen/falcon`:
@@ -184,6 +197,7 @@ What it writes under `build/gen/falcon`:
 | `<node>/node_graph.dot` | the node's data graph: its blocks, joined by the fields one writes and another reads |
 | `<node>/node_state.txt`, `<node>/node_blocks.txt` | the node's fields with their types, and each block's inputs, state and outputs |
 | `<node>/node_commands.txt` | the commands the node takes, each with its type, and the service they arrive on |
+| `node_ids.txt` | every member of the `node_id` enum with its id, which the tools name a frame's sender by |
 
 `Program.h` names the node and its tasks for the platform's `main`:
 
@@ -191,7 +205,7 @@ What it writes under `build/gen/falcon`:
 // build/gen/falcon/s1_fc/Program.h
 namespace Program
 {
-	inline constexpr Control::node_name_t NAME = ::falcon::s1_fc::NODE_NAME;
+	inline constexpr const char* NAME = ::falcon::s1_fc::NAME;
 	using node_t = ::falcon::s1_fc::Node;
 	using tasks_t = std::tuple<>;
 }

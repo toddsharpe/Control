@@ -68,7 +68,7 @@ namespace ctrlgen.tests
 			foreach (string node in new[] { "fc1", "fc_gnc1", "motor1", "motor2", "pad1", "pyro1" })
 			{
 				StringAssert.Contains(result.Files[$"demo/{node}/Program.h"], $"using node_t = ::demo::{node}::Node;");
-				StringAssert.Contains(result.Files[$"demo/{node}/Program.h"], $"inline constexpr Control::node_name_t NAME = ::demo::{node}::NODE_NAME;");
+				StringAssert.Contains(result.Files[$"demo/{node}/Program.h"], $"inline constexpr const char* NAME = ::demo::{node}::NAME;");
 			}
 			StringAssert.Contains(result.Files["demo/fc1/Program.h"], "#include \"demo/fc1/fc_ctrl/fc_ctrl.h\"");
 			StringAssert.Contains(result.Files["demo/fc1/Program.h"], "using tasks_t = std::tuple<::demo::fc1::fc_ctrl::Node>;");
@@ -86,7 +86,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(share, open + "\n\t\t\t\tlink<param.Service>.Take();\n\t\t\t\treturn true;");
 			StringAssert.Contains(result.Files["demo/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
-			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], "::demo::Share::fc_to_fc_gnc::Tx::Params{ ::demo::fc1::NODE_NAME, ::demo::Service::fc1_to_fc_gnc1 }");
+			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], "::demo::Share::fc_to_fc_gnc::Tx::Params{ ::demo::fc1::NODE_ID, ::demo::Service::fc1_to_fc_gnc1 }");
 			StringAssert.Contains(result.Files["demo/fc_gnc1/fc_gnc1.cpp"], "::demo::Share::fc_to_fc_gnc::Rx::Params{ ::demo::Service::fc1_to_fc_gnc1 }");
 		}
 
@@ -97,19 +97,19 @@ namespace ctrlgen.tests
 			const string telemetry = "demo/nodes/pyro/telem/pyro_telemetry_telem.h";
 			Result result = Generate();
 			StringAssert.Contains(result.Files[share], ";bool:igniter.continuity;bool:igniter.fired\"");
-			StringAssert.Contains(result.Files[share], "static constexpr size_t SIZE = 58;");
-			StringAssert.Contains(result.Files[share], "Control::Put(&frame[56], in.igniter.continuity);\n\t\t\t\tControl::Put(&frame[57], in.igniter.fired);");
-			StringAssert.Contains(result.Files[share], "Control::Get(&frame[56], out.igniter.continuity);\n\t\t\t\t\tControl::Get(&frame[57], out.igniter.fired);");
+			StringAssert.Contains(result.Files[share], "static constexpr size_t SIZE = 70;");
+			StringAssert.Contains(result.Files[share], "Control::Put(&frame[68], in.igniter.continuity);\n\t\t\t\tControl::Put(&frame[69], in.igniter.fired);");
+			StringAssert.Contains(result.Files[share], "Control::Get(&frame[68], out.igniter.continuity);\n\t\t\t\t\tControl::Get(&frame[69], out.igniter.fired);");
 			Assert.IsFalse(result.Files.Values.Any(i => i.Contains("PutBit(") || i.Contains("GetBit(")));
-			StringAssert.Contains(result.Files[telemetry], "struct pyro_telemetry_4");
+			StringAssert.Contains(result.Files[telemetry], "::PERIOD, 4, 5);");
 
 			Result packed = Packed();
 			StringAssert.Contains(packed.Files[share], ";b:igniter.continuity;b:igniter.fired\"");
-			StringAssert.Contains(packed.Files[share], "static constexpr size_t SIZE = 57;");
-			StringAssert.Contains(packed.Files[share], "Control::PutBit(&frame[56], 0, in.igniter.continuity);\n\t\t\t\tControl::PutBit(&frame[56], 1, in.igniter.fired);");
-			StringAssert.Contains(packed.Files[share], "Control::GetBit(&frame[56], 0, out.igniter.continuity);\n\t\t\t\t\tControl::GetBit(&frame[56], 1, out.igniter.fired);");
-			StringAssert.Contains(packed.Files[telemetry], "struct pyro_telemetry_3");
-			Assert.IsFalse(packed.Files[telemetry].Contains("struct pyro_telemetry_4"));
+			StringAssert.Contains(packed.Files[share], "static constexpr size_t SIZE = 69;");
+			StringAssert.Contains(packed.Files[share], "Control::PutBit(&frame[68], 0, in.igniter.continuity);\n\t\t\t\tControl::PutBit(&frame[68], 1, in.igniter.fired);");
+			StringAssert.Contains(packed.Files[share], "Control::GetBit(&frame[68], 0, out.igniter.continuity);\n\t\t\t\t\tControl::GetBit(&frame[68], 1, out.igniter.fired);");
+			StringAssert.Contains(packed.Files[telemetry], "::PERIOD, 3, 4);");
+			Assert.IsFalse(packed.Files[telemetry].Contains("::PERIOD, 4, 5);"));
 		}
 
 		[TestMethod]
@@ -235,9 +235,9 @@ namespace ctrlgen.tests
 			foreach (string motor in new[] { "motor1", "motor2" })
 			{
 				string source = result.Files[$"demo/{motor}/{motor}.cpp"];
-				StringAssert.Contains(source, $"::demo::motor::Telemetry::motor_telemetry::Run<::demo::motor::Telemetry::motor_telemetry::Params{{ ::demo::{motor}::NODE_NAME }}>(views.Tx_motor_telemetry_in, views.Tx_motor_telemetry_out);");
-				StringAssert.Contains(source, $"::demo::Share::fc_to_motor::Rx::Run<::demo::Share::fc_to_motor::Rx::Params{{ {{ 'f', 'c', '1', 0, 0, 0, 0 }}, ::demo::Service::fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
-				StringAssert.Contains(source, $"::demo::Share::motor_to_fc::Tx::Run<::demo::Share::motor_to_fc::Tx::Params{{ ::demo::{motor}::NODE_NAME, ::demo::Service::{motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
+				StringAssert.Contains(source, $"::demo::motor::Telemetry::motor_telemetry::Run<::demo::motor::Telemetry::motor_telemetry::Params{{ ::demo::{motor}::NODE_ID }}>(views.Tx_motor_telemetry_in, views.Tx_motor_telemetry_out);");
+				StringAssert.Contains(source, $"::demo::Share::fc_to_motor::Rx::Run<::demo::Share::fc_to_motor::Rx::Params{{ static_cast<Control::node_id_t>(::demo::node_id::fc1), ::demo::Service::fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
+				StringAssert.Contains(source, $"::demo::Share::motor_to_fc::Tx::Run<::demo::Share::motor_to_fc::Tx::Params{{ ::demo::{motor}::NODE_ID, ::demo::Service::{motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
 			}
 		}
 
@@ -246,7 +246,7 @@ namespace ctrlgen.tests
 		{
 			Result result = Generate();
 			const string command = "alarm.armed_unhealthy_1_value2_operator";
-			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], $"\t\t{{ {CreateBlocks.Schema.Crc32(command)}u, state.{command}, 10u }},\n");
+			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], $"\t\t{{ 0x{CreateBlocks.Schema.CommandHash(command):x16}u, state.{command}, 10u }},\n");
 			StringAssert.Contains(result.Files["demo/fc1/node_commands.txt"], $"\n{command}  u32  Init Pad Ready Armed Ignition Boost Coast Descent Landed Abort\n");
 			StringAssert.Matches(result.Files["demo/fc_gnc1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"\nnav\.altitude_operator +f32\n"));
 			StringAssert.Contains(result.Files["demo/fc_gnc1/fc_gnc1.h"], "::demo::meters altitude_operator;");

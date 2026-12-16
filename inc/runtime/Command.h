@@ -16,24 +16,30 @@
 namespace Control
 {
 	/**
-	 * The offset of the CRC-32 of the command's name, a u32: the first of the command frame's own fields.
+	 * A command frame, whole; every field is little-endian and sits on its own alignment, so a frame's bytes are read as one of these in place.
 	 */
-	inline constexpr size_t COMMAND_HASH_OFFSET = 16;
-
-	/**
-	 * The offset of the value's TypeCode, a u8 before three bytes of padding.
-	 */
-	inline constexpr size_t COMMAND_CODE_OFFSET = 20;
-
-	/**
-	 * The value's offset, right after the header.
-	 */
-	inline constexpr size_t COMMAND_VALUE_OFFSET = 24;
+	struct [[gnu::may_alias]] command_frame_t
+	{
+		uint8_t magic[4];
+		frame_type_e type;
+		node_id_t node;
+		nano_t timestamp;
+		uint32_t serial;
+		uint16_t sequence;
+		uint8_t code;
+		uint8_t reserved;
+		uint64_t hash;
+		uint8_t value[8];
+	};
 
 	/**
 	 * A command frame's length: every frame carries eight bytes of value, a narrower one zero-extended.
 	 */
-	inline constexpr size_t COMMAND_SIZE = 32;
+	inline constexpr size_t COMMAND_SIZE = sizeof(command_frame_t);
+
+	static_assert(COMMAND_SIZE == 40 && alignof(command_frame_t) == 8, "a command frame is 40 bytes with no padding");
+	static_assert(offsetof(command_frame_t, type) == 4 && offsetof(command_frame_t, node) == 6 && offsetof(command_frame_t, timestamp) == 8 && offsetof(command_frame_t, serial) == 16, "every frame starts with the same twenty bytes");
+	static_assert(offsetof(command_frame_t, sequence) == 20 && offsetof(command_frame_t, code) == 22 && offsetof(command_frame_t, reserved) == 23 && offsetof(command_frame_t, hash) == 24 && offsetof(command_frame_t, value) == 32, "a command frame's own fields start at byte 20");
 
 	/**
 	 * The TypeCode a command frame gives a primitive; an enum travels as its u32 ordinal, as a field does.
@@ -77,41 +83,15 @@ namespace Control
 	/**
 	 * Checks a frame is a whole command, for whichever node.
 	 *
-	 * @param frame The frame.
+	 * @param frame The frame, aligned as a command frame is.
 	 * @param length The frame's length in bytes.
 	 *
 	 * @return true when the frame is a command.
 	 */
 	inline bool IsCommand(const uint8_t* const frame, const size_t length)
 	{
-		return length == COMMAND_SIZE && frame[0] == static_cast<uint8_t>(frame_type_e::Command);
-	}
-
-	/**
-	 * Checks the node a frame's header names: the commanded node in a command, the sender in any other.
-	 *
-	 * @param frame The frame.
-	 * @param node The node's name as the header carries it.
-	 *
-	 * @return true when the header names the node.
-	 */
-	inline bool IsFor(const uint8_t* const frame, const node_name_t& node)
-	{
-		return memcmp(&frame[NODE_OFFSET], node.data(), NODE_SIZE) == 0;
-	}
-
-	/**
-	 * Reads the CRC-32 of the name of the command a frame sets.
-	 *
-	 * @param frame The command frame.
-	 *
-	 * @return The hash.
-	 */
-	inline uint32_t GetCommandHash(const uint8_t* const frame)
-	{
-		uint32_t hash;
-		Get(&frame[COMMAND_HASH_OFFSET], hash);
-		return hash;
+		const command_frame_t& command = *reinterpret_cast<const command_frame_t*>(frame);
+		return length == COMMAND_SIZE && memcmp(command.magic, MAGIC, sizeof(MAGIC)) == 0 && command.type == frame_type_e::Command;
 	}
 
 	/**
@@ -124,13 +104,13 @@ namespace Control
 	 */
 	template <typename T>
 		requires(!std::is_enum_v<T>)
-	inline bool TakeCommand(const uint8_t* const frame, T& value)
+	inline bool TakeCommand(const command_frame_t& frame, T& value)
 	{
-		if (frame[COMMAND_CODE_OFFSET] != TypeCode<T>())
+		if (frame.code != TypeCode<T>())
 			return false;
 
 		T taken;
-		Get(&frame[COMMAND_VALUE_OFFSET], taken);
+		Get(frame.value, taken);
 		if constexpr (std::is_floating_point_v<T>)
 		{
 			if (!std::isfinite(taken))
@@ -152,7 +132,7 @@ namespace Control
 	 */
 	template <typename T>
 		requires std::is_enum_v<T>
-	inline bool TakeCommand(const uint8_t* const frame, T& value, const uint32_t count)
+	inline bool TakeCommand(const command_frame_t& frame, T& value, const uint32_t count)
 	{
 		std::underlying_type_t<T> ordinal;
 		if (!TakeCommand(frame, ordinal) || ordinal >= count)
@@ -168,29 +148,33 @@ namespace Control
 	 * @tparam T The value's type, the command's own.
 	 * @param[out] frame The frame.
 	 * @param node The node the command is for.
-	 * @param hash The CRC-32 of the command's name.
+	 * @param hash The command's hash: the first eight bytes of the MD5 of its name, as a little-endian u64.
 	 * @param value The value.
 	 * @param now The time the frame is stamped with.
+	 * @param sequence The frame's place among the commands its sender has sent.
 	 */
 	template <typename T>
-	inline void PackCommand(uint8_t (&frame)[COMMAND_SIZE], const node_name_t& node, const uint32_t hash, const T value, const nano_t now)
+	inline void PackCommand(command_frame_t& frame, const node_id_t node, const uint64_t hash, const T value, const nano_t now, const uint16_t sequence = 0)
 	{
-		memset(frame, 0, sizeof(frame));
-		frame[0] = static_cast<uint8_t>(frame_type_e::Command);
-		memcpy(&frame[NODE_OFFSET], node.data(), NODE_SIZE);
-		Put(&frame[STAMP_OFFSET], now);
-		Put(&frame[COMMAND_HASH_OFFSET], hash);
-		frame[COMMAND_CODE_OFFSET] = TypeCode<T>();
-		Put(&frame[COMMAND_VALUE_OFFSET], value);
+		frame = {};
+		memcpy(frame.magic, MAGIC, sizeof(MAGIC));
+		frame.type = frame_type_e::Command;
+		frame.node = node;
+		frame.timestamp = now;
+		frame.serial = SERIAL;
+		frame.sequence = sequence;
+		frame.code = TypeCode<T>();
+		frame.hash = hash;
+		Put(frame.value, value);
 	}
 
 	struct command_t
 	{
 		template <typename T>
 			requires(!std::is_enum_v<T>)
-		constexpr command_t(const uint32_t hash, T& field) :
-			field(&field),
+		constexpr command_t(const uint64_t hash, T& field) :
 			hash(hash),
+			field(&field),
 			count(0),
 			code(TypeCode<T>())
 		{
@@ -198,16 +182,16 @@ namespace Control
 
 		template <typename T>
 			requires std::is_enum_v<T>
-		constexpr command_t(const uint32_t hash, T& field, const uint16_t count) :
-			field(&field),
+		constexpr command_t(const uint64_t hash, T& field, const uint16_t count) :
 			hash(hash),
+			field(&field),
 			count(count),
 			code(TypeCode<T>())
 		{
 		}
 
+		uint64_t hash;
 		void* field;
-		uint32_t hash;
 		uint16_t count;
 		uint8_t code;
 	};
@@ -231,7 +215,7 @@ namespace Control
 
 		struct Params
 		{
-			node_name_t Node;
+			node_id_t Node;
 			Net::endpoint_t Service;
 			size_t Frames;
 		};
@@ -247,8 +231,7 @@ namespace Control
 		template <Params param>
 		static void Run(const Inputs&, const Outputs& out)
 		{
-			static constexpr node_name_t NODE = param.Node;
-			uint8_t frame[MAX_FRAME];
+			alignas(command_frame_t) uint8_t frame[MAX_FRAME];
 			for (size_t i = 0; i < param.Frames; i++)
 			{
 				const size_t length = udp<param>.Read(frame, sizeof(frame));
@@ -259,10 +242,12 @@ namespace Control
 					out.Rejected++;
 					continue;
 				}
-				if (!IsFor(frame, NODE))
+
+				const command_frame_t& command = *reinterpret_cast<const command_frame_t*>(frame);
+				if (command.node != param.Node)
 					continue;
 
-				if (Take(frame, out.Table))
+				if (Take(command, out.Table))
 					out.Receipt.valid++;
 				else
 					out.Receipt.invalid++;
@@ -271,7 +256,7 @@ namespace Control
 
 	private:
 		template <typename T>
-		static bool Store(const uint8_t* const frame, const command_t& command)
+		static bool Store(const command_frame_t& frame, const command_t& command)
 		{
 			T value;
 			if (!TakeCommand(frame, value))
@@ -286,12 +271,11 @@ namespace Control
 			return true;
 		}
 
-		static bool Take(const uint8_t* const frame, const std::span<const command_t> table)
+		static bool Take(const command_frame_t& frame, const std::span<const command_t> table)
 		{
-			const uint32_t hash = GetCommandHash(frame);
 			for (const command_t& command : table)
 			{
-				if (command.hash != hash)
+				if (command.hash != frame.hash)
 					continue;
 
 				switch (command.code)
