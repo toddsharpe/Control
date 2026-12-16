@@ -109,6 +109,7 @@ namespace ctrlgen.Phases
 					MachineBlock s => s.Outputs,
 					DefinedBlock s => s.Outputs,
 					AlarmsBlock s => s.Outputs,
+					ConsoleBlock s => s.Outputs,
 					_ => []
 				};
 				foreach (Port port in ports)

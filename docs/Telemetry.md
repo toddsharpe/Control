@@ -46,11 +46,11 @@ All integers are little-endian, and each field sits on a multiple of its own siz
 | 48 | 16 | one fragment of the compressed schema |
 | 64 | | the payload: every device in order, bools last, a byte each |
 
-The first 20 bytes are the same in every frame, a command's too. The node's id is its place in the vehicle's `node_id` enum, see [Vehicle](Vehicle.md). The serial is one constant of the runtime for now, `Control::SERIAL`. The sequence number is the cycle time over the period, so it goes up by one each time the telemetry is sent.
+The first 20 bytes are the same in every frame, a command's and a file stream's too. The node's id is its place in the vehicle's `node_id` enum, see [Vehicle](Vehicle.md). The serial is one constant of the runtime for now, `Control::SERIAL`. The sequence number is the cycle time over the period, so it goes up by one each time the telemetry is sent.
 
 The schema text lists the enums and types the devices use, then each device as `type:name`. It is compressed and cut into 16-byte fragments, and each frame carries the next one. After as many frames as there are fragments, a listener has the whole schema and can check it against the MD5.
 
-A share's frame is the same; a command has the first 20 bytes and its own fields after them.
+A share's frame is the same; a command has the first 20 bytes and its own fields after them, see [Commanding](Commanding.md), and so has a file stream, see [Console](Console.md).
 
 ### Bools
 
@@ -74,7 +74,7 @@ A telemetry that carries an overridable field `X` must also carry `X_ctrl`, `X_o
 
 ### Link budget
 
-A service with a `limit:` gets a budget: the sum, over every frame sent on it, of frame bytes × 8 ÷ period. `limit: show` only reports it. A number is the most bits per second the service may carry, and the build fails past it. The report is `build/gen/<ns>/budget.txt`.
+A service with a `limit:` gets a budget: the sum, over every frame sent on it, of frame bytes × 8 ÷ period. `limit: show` only reports it. A number is the most bits per second the service may carry, and the build fails past it. The report is `build/gen/<ns>/budget.txt`. A console on the service counts as its fullest frame every cycle, see [Console](Console.md).
 
 ## Implementation
 

@@ -71,7 +71,8 @@ namespace ctrlgen.CreateBlocks
 	public record SendBlock(string Name, string Peer, Message Message, E.Service Service, P.Source At);
 	public record AlarmValue(string Input, string Output, string Field, E.DataType Type, E.Untyped Value, P.Source At);
 	public record AlarmsBlock(string Name, E.AlarmSet Alarms, List<Port> Outputs, bool Inhibit, List<AlarmValue> Values);
-	public union Block(CommandsBlock, ReceiveBlock, MachineBlock, DefinedBlock, MuxBlock, SendBlock, AlarmsBlock);
+	public record ConsoleBlock(string Name, E.Service Service, int Max, List<Port> Outputs, P.Source At);
+	public union Block(CommandsBlock, ReceiveBlock, MachineBlock, DefinedBlock, MuxBlock, SendBlock, AlarmsBlock, ConsoleBlock);
 
 	/*
 	 * Node.

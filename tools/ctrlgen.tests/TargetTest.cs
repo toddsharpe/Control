@@ -224,7 +224,7 @@ namespace ctrlgen.tests
 			string text = result.Files[result.Alone];
 			StringAssert.Contains(text, "namespace demo::Service\n{\n\tinline constexpr Net::endpoint_t telem_general = { Net::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
 			StringAssert.Contains(text, "\tinline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";\n");
-			Assert.AreEqual(20, text.Split('\n').Count(i => i.StartsWith("\tinline constexpr ")));
+			Assert.AreEqual(21, text.Split('\n').Count(i => i.StartsWith("\tinline constexpr ")));
 		}
 
 		[TestMethod]

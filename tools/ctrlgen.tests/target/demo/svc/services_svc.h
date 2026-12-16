@@ -21,6 +21,7 @@ namespace demo::Service
 	inline constexpr Net::endpoint_t cmd_fc = { Net::ipv4_addr_t(239, 255, 49, 3), 47402 };
 	inline constexpr Net::endpoint_t cmd_fc_gnc = { Net::ipv4_addr_t(239, 255, 49, 4), 47403 };
 	inline constexpr Net::endpoint_t cmd_motor = { Net::ipv4_addr_t(239, 255, 49, 5), 47404 };
+	inline constexpr Net::endpoint_t console = { Net::ipv4_addr_t(239, 255, 50, 1), 47500 };
 	inline constexpr char fc1_to_fc_gnc1[] = "demo.fc1_to_fc_gnc1";
 	inline constexpr char fc_gnc1_to_fc1[] = "demo.fc_gnc1_to_fc1";
 	inline constexpr char fc1_to_fc_ctrl[] = "demo.fc1_to_fc_ctrl";

@@ -1,7 +1,8 @@
 # Control
 
 A vehicle's nodes described in YAML: the blocks each runs, the state machines that sequence them, the alarms that
-watch them, the shares nodes send each other, the telemetry they send whatever listens and the commands they take.
+watch them, the shares nodes send each other, the telemetry they send whatever listens, the commands they take and
+the console that carries what they print.
 `ctrlgen` checks the whole vehicle at once and generates the C++ that holds and moves it, so a misspelt field or two
 nodes disagreeing on a type fails the build. Every frame carries its schema, so
 [`tools/decode.py`](tools/decode.py) reads any of them from the frame alone.
@@ -25,6 +26,7 @@ python3 tools/fly.py                    # fly the Falcon 9: start every node, st
 tools/scripts/demo_udp.sh               # fly the small rocket: start its nodes, arm it and launch it
 python3 tools/decode.py -n falcon --port 27201 --node m1   # read one node's telemetry off the wire, from the frames alone
 python3 tools/command.py -n falcon pad1 cmd.start=true  # command a node as an operator
+python3 tools/files.py                  # write out the files the rocket's nodes stream, and print their consoles
 ```
 
 The build needs GNU make, g++ with C++20 and the .NET 11 SDK. The tools need Python 3.
@@ -470,8 +472,8 @@ out.Receipt.stamp = Control::GetStamp(frame);
 
 See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [node](docs/Node.md),
 [blocks](docs/Blocks.md), [commanding](docs/Commanding.md), [shares](docs/Share.md),
-[telemetry](docs/Telemetry.md), [state machines](docs/StateMachine.md), [alarms](docs/Alarms.md) and the
-[platform and boards](docs/Platform.md).
+[telemetry](docs/Telemetry.md), the [console](docs/Console.md), [state machines](docs/StateMachine.md),
+[alarms](docs/Alarms.md) and the [platform and boards](docs/Platform.md).
 
 ## Layout
 
@@ -482,10 +484,10 @@ See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [no
 | [src_falcon/](src_falcon) | the Falcon 9: its manifest, services, `imports/`, shared `share/`, `sm/` and `blocks/`, each block's code beside its file |
 | [src_falcon/nodes/](src_falcon/nodes) | a folder per node: its node file, and its own blocks, with their code, commands, alarms, machines and telemetry |
 | [src_falcon/boards/](src_falcon/boards) | each kind of board's interface: what its node reads and drives |
-| [inc/runtime/](inc/runtime) | the portable runtime both vehicles use, eight headers: wire packing, frames, commands, addresses, the list a block input may be, time, the error macro, and the platform's interface |
+| [inc/runtime/](inc/runtime) | the portable runtime both vehicles use, eleven headers: wire packing, frames, commands, file streams, the console and what is printed to it, addresses, the list a block input may be, time, the error macro, and the platform's interface |
 | [src/platform/linux/](src/platform/linux) | the Linux platform both vehicles use: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; each vehicle's boards in `boards/<namespace>/`, the rocket's simulated pyro board and the Falcon 9's links to its sim; and a second, small model in `tests/configs` |
 | [src/platform/stm32h7/](src/platform/stm32h7) | the start of an STM32H7 platform: a triple buffer and an empty pyro board |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests, a model fixture and the generated code pinned against it |
-| [tools/](tools) | `fly.py`, `decode.py`, `command.py`, and in `scripts/` what the build runs ctrlgen with and what flies the rocket |
+| [tools/](tools) | `fly.py`, `decode.py`, `command.py`, `files.py`, and in `scripts/` what the build runs ctrlgen with and what flies the rocket |
 | [src_falcon/Makefile](src_falcon/Makefile), [src_demo/Makefile](src_demo/Makefile) | each vehicle's build, alike but for the manifest and namespace: ctrlgen first, then an exe per node the manifest lists, into `build/exe/<namespace>` |

@@ -13,6 +13,8 @@ namespace ctrlgen.Phases
 
 		private const string CommandsBlock = "::Control::Commands";
 
+		private const string ConsoleBlock = "::Control::Console";
+
 		private IEnumerable<C.Block> Blocks => vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks).Select(i => i.Source);
 
 		private static bool Same(E.Service one, E.Service other) => !one.Shared && !other.Shared && one.Port == other.Port && one.Address.SequenceEqual(other.Address);

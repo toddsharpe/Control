@@ -166,6 +166,12 @@ namespace ctrlgen.Phases
 							blocks.Add(new CommandsBlock(file, commands.At));
 						break;
 					}
+					case P.ConsoleBlock console:
+						if (blocks.Any(i => i is ConsoleBlock))
+							errors.Add(console.At, $"{node} has one console, so its dispatch has one console block");
+						else
+							blocks.Add(new ConsoleBlock(console.Service, console.At));
+						break;
 					case P.AlarmsBlock alarms:
 					{
 						File file = files.Find(from, "alarms", alarms.Alarms.Value);

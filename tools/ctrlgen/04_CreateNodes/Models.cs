@@ -14,7 +14,8 @@ namespace ctrlgen.CreateNodes
 	public record TelemetryBlock(File Telemetry, P.Source At);
 	public record CommandsBlock(File Commands, P.Source At);
 	public record AlarmsBlock(string Name, File Alarms, List<P.Bind> Overrides, P.Source At);
-	public union Block(BlockInstance, MachineInstance, ShareBlock, TelemetryBlock, CommandsBlock, AlarmsBlock);
+	public record ConsoleBlock(P.Text Service, P.Source At);
+	public union Block(BlockInstance, MachineInstance, ShareBlock, TelemetryBlock, CommandsBlock, AlarmsBlock, ConsoleBlock);
 
 	/*
 	 * Node.

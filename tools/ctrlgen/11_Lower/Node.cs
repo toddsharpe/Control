@@ -49,6 +49,12 @@ namespace ctrlgen.Phases
 						includes.Add("runtime/Command.h");
 						includes.Add(Header(files.ByPath[commands.Service.At.File]));
 						break;
+					case C.ConsoleBlock console:
+						type = ConsoleBlock;
+						arguments = $"<{type}::Params{{ ::{space}::NODE_ID, ::{ns}::Service::{console.Service.Name}, {console.Max} }}>";
+						includes.Add("runtime/Console.h");
+						includes.Add(Header(files.ByPath[console.Service.At.File]));
+						break;
 					case C.ReceiveBlock receive:
 					{
 						string service = $"::{ns}::Service::{receive.Service.Name}";

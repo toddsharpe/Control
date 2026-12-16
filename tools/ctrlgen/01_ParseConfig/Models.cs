@@ -28,7 +28,8 @@ namespace ctrlgen.ParseConfig
 	public record TelemetryBlock(Text Telemetry, Source At);
 	public record CommandsBlock(Text Commands, Source At);
 	public record AlarmsBlock(Text Alarms, Source At);
-	public union Block(DefinedBlock, MachineBlock, ShareRx, ShareTx, TelemetryBlock, CommandsBlock, AlarmsBlock);
+	public record ConsoleBlock(Text Service, Source At);
+	public union Block(DefinedBlock, MachineBlock, ShareRx, ShareTx, TelemetryBlock, CommandsBlock, AlarmsBlock, ConsoleBlock);
 	public record Node(Text Name, Text Period, List<Text> Tasks, List<Enumeration> Enums, List<Block> Dispatch, List<Text> Imports, Source At);
 
 	/*

@@ -1,5 +1,5 @@
 #include "demo/nodes/pyro/blocks/Latch_block.h"
-#include <cstdio>
+#include "runtime/Print.h"
 
 namespace
 {
@@ -30,6 +30,6 @@ void demo::Block::Latch::Run(const Inputs& in, const Outputs& out)
 	if (in.seq.igniter.fire && out.igniter.continuity && !out.igniter.fired)
 	{
 		out.igniter.fired = true;
-		printf("igniter fired\n");
+		Control::Print("igniter fired\n");
 	}
 }
