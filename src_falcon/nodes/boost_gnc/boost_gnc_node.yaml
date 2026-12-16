@@ -1,13 +1,12 @@
 name: boost_gnc
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: s1_fc, share: boost_fc_to_gnc }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: boost_gnc_commands
-  - share_rx: { node: s1_fc, share: boost_fc_to_gnc }
   - block: GncRead
   - block: BoostGuide
     bind:
@@ -73,5 +72,7 @@ dispatch:
   - block: GncWrite
     bind:
       Rcs: ctrl.rcs
-  - share_tx: { node: s1_fc, share: boost_gnc_to_fc }
-  - telemetry: boost_gnc_telemetry
+share_tx:
+  - { node: s1_fc, share: boost_gnc_to_fc }
+telemetry:
+  - boost_gnc_telemetry

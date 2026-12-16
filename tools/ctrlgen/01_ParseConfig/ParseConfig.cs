@@ -43,21 +43,28 @@ namespace ctrlgen.Phases
 
 			public Node Node()
 			{
-				YamlMap p = Root("a node", "name", "period", "tasks", "enums", "dispatch");
+				if (root.Has("period"))
+					Fail(root.Where("period"), "a node's period goes under its cycle, as cycle: { period: 10_000_000 }");
+				YamlMap p = Root("a node", "name", "cycle", "tasks", "enums", "share_rx", "dispatch", "share_tx", "telemetry");
 				Text name = Named(p, "a node", "node");
-				Text period = Need(p, "period", "a node", "its period");
+				Demand(p, "cycle", "a node");
+				YamlMap cycle = Props(p.Get("cycle"), "a node's cycle", "period", "spin");
+				Text period = Need(cycle, "period", "a node's cycle", "its period");
+				Text spin = Opt(cycle, "spin", "true to spin until each cycle starts, or false to sleep");
 				List<Text> tasks = List(p, "tasks", "the tasks a node runs beside it", i => Scalar(i, "a task's name"));
 				List<Enumeration> enums = List(p, "enums", "a node's enums", NodeEnum);
-				return new Node(name, period, tasks, enums, Dispatch(p, "a node"), Imports(), root.At);
+				return new Node(name, period, spin, tasks, enums, Steps(p, "a node"), Imports(), root.At);
 			}
 
 			public NodeTask Task()
 			{
-				YamlMap p = Root("a task", "name", "period", "enums", "dispatch");
+				if (root.Has("telemetry"))
+					Fail(root.Where("telemetry"), "a task sends no telemetry; its node does");
+				YamlMap p = Root("a task", "name", "period", "enums", "share_rx", "dispatch", "share_tx");
 				Text name = Named(p, "a task", "task");
 				Text period = Need(p, "period", "a task", "its period");
 				List<Enumeration> enums = List(p, "enums", "a task's enums", NodeEnum);
-				return new NodeTask(name, period, enums, Dispatch(p, "a task"), Imports(), root.At);
+				return new NodeTask(name, period, enums, Steps(p, "a task"), Imports(), root.At);
 			}
 
 			public ServicesFile Services()
@@ -188,20 +195,44 @@ namespace ctrlgen.Phases
 
 			private Entry Entry(object item)
 			{
-				YamlMap p = Props(item, "a manifest's node", "node", "name", "overrides", "dispatch");
+				YamlMap p = Props(item, "a manifest's node", "node", "name", "overrides", "share_rx", "dispatch", "share_tx", "telemetry");
 				Text node = Need(p, "node", "a manifest's node", "the node the physical node is");
 				Text name = Need(p, "name", "a manifest's node", "the physical node's name");
 				if (Spelling.Reserved(name.Value))
 					Name(name, "a physical node");
 				List<Override> overrides = !p.Has("overrides") ? [] : Named(p.Get("overrides"), p.Where("overrides"), "overrides are a mapping of blocks, each to its binds",
 					(instance, binds) => new Override(instance, Binds(binds, instance.At, $"the overrides of {instance.Value} are a mapping of its locals, each to a field or a value")));
-				return new Entry(node, name, overrides, Dispatch(p, "a manifest's node"), p.At);
+				return new Entry(node, name, overrides, Steps(p, "a manifest's node"), p.At);
 			}
+
+			private Steps Steps(YamlMap p, string holder) => new(Shares(p, "share_rx", holder), Dispatch(p, holder), Shares(p, "share_tx", holder), List<Block>(p, "telemetry", $"{holder}'s telemetry", item =>
+			{
+				Text telemetry = Scalar(item, "a telemetry's name");
+				return new TelemetryBlock(telemetry, telemetry.At);
+			}));
+
+			private List<Block> Shares(YamlMap p, string kind, string holder) => List<Block>(p, kind, $"{holder}'s {kind}", item =>
+			{
+				if (item is Text lone)
+					Fail(lone.At, $"'{lone.Value}': a {kind} entry names the node on the other end and the share, as {{ node: pad1, share: {lone.Value} }}");
+				YamlMap route = Props(item, "a share entry", "node", "share");
+				if (route.Get("node") is YamlList)
+					Fail(route.Where("node"), $"a {kind} entry names one node; a share with two nodes is two entries");
+				Text node = Need(route, "node", $"a {kind} entry", "the node on the other end");
+				Text share = Need(route, "share", $"a {kind} entry", "a share's name");
+				return kind == "share_tx" ? new ShareTx(node, share, route.At) : new ShareRx(node, share, route.At);
+			});
 
 			private List<Block> Dispatch(YamlMap p, string holder) => List<Block>(p, "dispatch", "a node's dispatch", item =>
 			{
-				YamlMap block = Props(item, "a dispatch's block", "machine", "block", "name", "types", "bind", "commands", "telemetry", "alarms", "console", "share_tx", "share_rx");
-				foreach (string kind in (string[])["commands", "telemetry", "alarms", "console", "share_tx", "share_rx"])
+				foreach (string kind in (string[])["share_rx", "share_tx", "telemetry"])
+				{
+					if (item is YamlMap listed && listed.Has(kind))
+						Fail(listed.Where(kind), kind == "telemetry" && holder == "a task" ? "a task sends no telemetry; its node does"
+							: $"'{kind}' is no block of a dispatch; {holder}'s {kind} is a list of its own beside its dispatch, {(kind == "share_rx" ? "taken before it runs" : "sent after it runs")}");
+				}
+				YamlMap block = Props(item, "a dispatch's block", "machine", "block", "name", "types", "bind", "commands", "alarms", "console");
+				foreach (string kind in (string[])["commands", "alarms", "console"])
 				{
 					if (!block.Has(kind))
 						continue;
@@ -215,27 +246,9 @@ namespace ctrlgen.Phases
 					}
 					if (kind == "alarms")
 						return new AlarmsBlock(Need(block, "alarms", "an alarms block", "the alarm file's name"), block.At);
-					if (kind == "console")
-					{
-						if (holder != "a node")
-							Fail(block.At, $"{holder} has no console of its own; a node's console is a block of its own file's dispatch, and what its tasks print goes through it");
-						return new ConsoleBlock(Need(block, "console", "a console block", "the service its frames go on"), block.At);
-					}
-					if (kind == "telemetry")
-					{
-						if (holder == "a task")
-							Fail(block.At, "a task sends no telemetry; its node does");
-						return new TelemetryBlock(Need(block, "telemetry", "a telemetry block", "the telemetry's name"), block.At);
-					}
-					object value = block.Get(kind);
-					if (value is Text lone)
-						Fail(lone.At, $"'{lone.Value}': a {kind} block names the node on the other end and the share, as {kind}: {{ node: pad1, share: {lone.Value} }}");
-					YamlMap route = Props(value, "a share block", "node", "share");
-					if (route.Get("node") is YamlList)
-						Fail(route.Where("node"), $"a {kind} block names one node; a share with two nodes is two blocks");
-					Text node = Need(route, "node", $"a {kind} block", "the node on the other end");
-					Text share = Need(route, "share", $"a {kind} block", "a share's name");
-					return kind == "share_tx" ? new ShareTx(node, share, block.At) : new ShareRx(node, share, block.At);
+					if (holder != "a node")
+						Fail(block.At, $"{holder} has no console of its own; a node's console is a block of its own file's dispatch, and what its tasks print goes through it");
+					return new ConsoleBlock(Need(block, "console", "a console block", "the service its frames go on"), block.At);
 				}
 				if (block.Has("machine"))
 				{
@@ -249,7 +262,7 @@ namespace ctrlgen.Phases
 					return new MachineBlock(machine, block.At);
 				}
 				if (!block.Has("block"))
-					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, commands: <Commands>, alarms: <Alarms>, telemetry: <Telemetry>, console: <service>, share_tx: { node, share } or share_rx: { node, share }");
+					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, commands: <Commands>, alarms: <Alarms> or console: <service>");
 				Text definition = Need(block, "block", "a dispatch's block", "the block's name");
 				Text name = Opt(block, "name", "its name");
 				if (name != null)

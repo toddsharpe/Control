@@ -169,17 +169,16 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# nodes/boost_gnc/boost_gnc_node.yaml: what the node has, and its dispatch: every block it runs each cycle, in order
+# nodes/boost_gnc/boost_gnc_node.yaml: the shares it takes, its dispatch, every block it runs each cycle in order, and what it sends
 name: boost_gnc
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: s1_fc, share: boost_fc_to_gnc }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: boost_gnc_commands
-  - share_rx: { node: s1_fc, share: boost_fc_to_gnc }
   - block: GncRead
   - block: BoostGuide
   - block: Pid
@@ -197,8 +196,10 @@ dispatch:
   - block: GncWrite
     bind:
       Rcs: ctrl.rcs
-  - share_tx: { node: s1_fc, share: boost_gnc_to_fc }
-  - telemetry: boost_gnc_telemetry
+share_tx:
+  - { node: s1_fc, share: boost_gnc_to_fc }
+telemetry:
+  - boost_gnc_telemetry
 
 # imports/falcon_const.yaml and imports/units_type.yaml: a value named once, and a type of the model's
 constants:
@@ -311,9 +312,10 @@ constinit const falcon::s1_gnc::Views falcon::s1_gnc::Node::views =
 
 ### A node's cycle
 
-A node's generated `Dispatch` follows its dispatch list, one call per block. Every block, generated or hand-written,
-has the same shape and reaches the node's fields only through its two views. A `Mux` after a block lets the operator
-override what it wrote, and a block a machine's phase names runs only while that phase is on:
+A node's generated `Dispatch` runs its `Cycle` block, the shares it takes, its dispatch list and then what it sends,
+one call per block. Every block, generated or hand-written, has the same shape and reaches the node's fields only
+through its two views. A `Mux` after a block lets the operator override what it wrote, and a block a machine's phase
+names runs only while that phase is on:
 
 ```cpp
 // build/gen/falcon/m1/m1.cpp
@@ -321,8 +323,8 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
 	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	...
 	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);

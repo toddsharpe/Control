@@ -2,7 +2,7 @@
 
 ## Overview
 
-A share carries a set of fields from one node to another, every period. The sender lists a `share_tx` block and the receiver a `share_rx` block. `ctrlgen` works out the frame's layout from the share's file and renders it once for both ends, so the two can never disagree about it.
+A share carries a set of fields from one node to another, every period. The sender lists it under `share_tx` and the receiver under `share_rx`. `ctrlgen` works out the frame's layout from the share's file and renders it once for both ends, so the two can never disagree about it.
 
 ## Details
 
@@ -24,11 +24,16 @@ The file is `<name>_share.yaml`, in `share/` when it crosses nodes or in `nodes/
 ### The two ends
 
 ```yaml
-- share_tx: { node: s1_fc, share: merlin_to_boost }   # in the sender's dispatch
-- share_rx: { node: m1, share: merlin_to_boost }      # in the receiver's dispatch
+# in the sender's file
+share_tx:
+  - { node: s1_fc, share: merlin_to_boost }
+
+# in the receiver's file
+share_rx:
+  - { node: m1, share: merlin_to_boost }
 ```
 
-`node` is the physical node at the other end. Both ends must list the share, or the build fails and says which entry is missing. A share to two nodes is two `share_tx` blocks.
+`node` is the physical node at the other end. Both ends must list the share, or the build fails and says which entry is missing. A share to two nodes is two `share_tx` entries. A node takes its shares before its dispatch runs and sends its own after it, see [Node](Node.md).
 
 ### The service
 
@@ -66,7 +71,7 @@ The receiver:
 3. Copies each device into its field and notes the sender's timestamp.
 4. Updates the receipt.
 
-A `share_tx` must stand after the blocks that write its fields; placed before one, it is an error. A share must fit in one frame, the service's `max` or 1400 bytes.
+A share must fit in one frame, the service's `max` or 1400 bytes.
 
 ### Shared memory
 

@@ -1,11 +1,9 @@
 name: sim
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: sim_commands
   - block: SimRead
   - block: Actuators
@@ -34,4 +32,5 @@ dispatch:
       MerlinThrust: MerlinThrust
       VacuumThrust: VacuumThrust
       ChamberPressure: ChamberPressure
-  - telemetry: sim_telemetry
+telemetry:
+  - sim_telemetry

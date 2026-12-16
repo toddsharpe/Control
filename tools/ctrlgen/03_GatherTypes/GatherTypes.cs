@@ -78,8 +78,8 @@ namespace ctrlgen.Phases
 			{
 				(string owner, List<P.Enumeration> own, List<P.Block> dispatch) = file.Model switch
 				{
-					P.Node node => (node.Name.Value, node.Enums, node.Dispatch),
-					P.NodeTask task => (task.Name.Value, task.Enums, task.Dispatch),
+					P.Node node => (node.Name.Value, node.Enums, node.Steps.Dispatch),
+					P.NodeTask task => (task.Name.Value, task.Enums, task.Steps.Dispatch),
 					_ => (null, [], [])
 				};
 				if (owner == null)

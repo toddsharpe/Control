@@ -205,7 +205,7 @@ namespace ctrlgen.Phases
 						string named = reference.Import ? $"import '{name}_{reference.Kind}'" : $"{Called[reference.Kind]} '{name}'";
 						string none = paths.Length == 1 ? "no such file" : paths.Length == 2 ? "neither" : "none of them";
 						errors.Add(reference.Name.At, reference.Kind == Block
-							? $"{named} would be {name}_{Block}.yaml in {string.Join(" or ", paths.Select(i => Show(Path.GetDirectoryName(i))))}, or in a folder under one, and there is none"
+							? $"{named} would be {name}_{Block}.yaml in {string.Join(" or ", paths.Select(i => Show(Path.GetDirectoryName(i))))}, or in a folder under one, and there is none{reference.Why}"
 							: $"{named} would be {string.Join(" or ", paths.Select(Show))}, and there is {none}{reference.Why}");
 						continue;
 					}
@@ -288,7 +288,7 @@ namespace ctrlgen.Phases
 						Refer("node", entry.Node);
 						string node = Candidates("node", entry.Node.Value, null).FirstOrDefault(i => System.IO.File.Exists(Path.Combine(configs, i)));
 						if (node != null)
-							Blocks(entry.Dispatch, node);
+							Blocks(entry.Steps.All(), node);
 					}
 					return vehicle;
 				}
@@ -301,7 +301,8 @@ namespace ctrlgen.Phases
 					foreach (P.Text task in node.Tasks)
 						Refer("task", task);
 					found.Add(new Reference(null, "block", node.Name with { Value = TransformInputs.Mux }, false, true));
-					Blocks(node.Dispatch);
+					found.Add(new Reference(null, "block", node.Name with { Value = CreateNodes.Cycle }, false, false, "; every node runs it first, without its dispatch listing it"));
+					Blocks(node.Steps.All());
 					return node;
 				}
 				case "task":
@@ -310,7 +311,7 @@ namespace ctrlgen.Phases
 					if (task == null)
 						return null;
 					Imports(task.Imports);
-					Blocks(task.Dispatch);
+					Blocks(task.Steps.All());
 					return task;
 				}
 				case "telem":

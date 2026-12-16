@@ -1,15 +1,14 @@
 name: pad
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: s1_fc, share: boost_to_pad }
+  - { node: s1_afts, share: afts_to_pad }
+  - { node: s2_afts, share: afts_to_pad }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: pad_commands
-  - share_rx: { node: s1_fc, share: boost_to_pad }
-  - share_rx: { node: s1_afts, share: afts_to_pad }
-  - share_rx: { node: s2_afts, share: afts_to_pad }
   - machine: countdown
   - block: PadRead
   - block: Fresh
@@ -22,7 +21,9 @@ dispatch:
   - block: PadWrite
     bind:
       Release: countdown.release
-  - share_tx: { node: s1_fc, share: pad_to_boost }
-  - share_tx: { node: s1_afts, share: pad_to_afts }
-  - share_tx: { node: s2_afts, share: pad_to_afts }
-  - telemetry: pad_telemetry
+share_tx:
+  - { node: s1_fc, share: pad_to_boost }
+  - { node: s1_afts, share: pad_to_afts }
+  - { node: s2_afts, share: pad_to_afts }
+telemetry:
+  - pad_telemetry

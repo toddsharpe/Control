@@ -10,6 +10,10 @@ namespace ctrlgen.Phases
 {
 	public static class CreateNodes
 	{
+		public const string Cycle = "Cycle";
+		public const string Period = "Period";
+		public const string Spin = "Spin";
+
 		private static readonly HashSet<string> Declared = ["INDEX", "NAME", "Node", "NODE_ID", "PERIOD", "Program", "State", "Views"];
 
 		public static Vehicle Run(Symbols symbols, Errors errors)
@@ -70,7 +74,7 @@ namespace ctrlgen.Phases
 						errors.Add(peer.At, $"task {task.Name.Value} shares only with the node it runs beside, {beside}, not '{peer.Value}'");
 						return null;
 					}
-					List<Block> blocks = Blocks(files, taskFile.Path, task.Dispatch, [], $"{name}.{task.Name.Value}", Host, errors);
+					List<Block> blocks = Blocks(files, taskFile.Path, task.Steps.All(), [], $"{name}.{task.Name.Value}", Host, errors);
 					tasks.Add(new Node(task.Name.Value, task.Name.Value, name, taskFile, task.Period, null, blocks, [], task.At));
 				}
 
@@ -89,8 +93,30 @@ namespace ctrlgen.Phases
 					return null;
 				}
 
-				List<Block> dispatch = Blocks(files, definition.Path, node.Dispatch.Concat(entry.Dispatch).ToList(), entry.Overrides, name, Peer, errors);
-				if (!node.Dispatch.Any(i => i is P.CommandsBlock))
+				foreach (P.Block listed in node.Steps.Dispatch.Concat(entry.Steps.Dispatch))
+				{
+					if (listed is P.DefinedBlock again && again.Definition.Value == Cycle)
+						errors.Add(again.At, $"{name} runs block {Cycle} first without its dispatch listing it; the node's cycle key gives the block its period and whether it spins");
+				}
+				if (node.Spin != null && node.Spin.Value is not ("true" or "false"))
+					errors.Add(node.Spin.At, $"{node.Name.Value}'s spin is true or false, not '{node.Spin.Value}'");
+				if (files.Find(definition.Path, "block", Cycle)?.Model is P.BlockDefinition timing)
+				{
+					foreach ((string param, string type) in new[] { (Period, "i64"), (Spin, "bool") })
+					{
+						if (!timing.Params.Any(i => i.Name.Value == param))
+							errors.Add(node.Period.At, $"{node.Name.Value}'s cycle gives block {Cycle} its params '{Period}' and '{Spin}', and the block has no '{param}'; add it, as {{ name: {param}, type: {type} }}");
+					}
+				}
+				P.Text spin = node.Spin ?? node.Period with { Value = "false" };
+				List<P.Bind> binds =
+				[
+					new(node.Period with { Value = Period }, new P.Value(node.Period with { Value = ctrlgen.EvalExpressions.Evaluator.Period }, null, node.Period.At)),
+					new(spin with { Value = Spin }, new P.Value(spin, null, spin.At))
+				];
+				P.DefinedBlock cycle = new(node.Name with { Value = Cycle }, null, [], binds, node.At);
+				List<Block> dispatch = Blocks(files, definition.Path, [cycle, .. node.Steps.All(entry.Steps).Where(i => i is not P.DefinedBlock again || again.Definition.Value != Cycle)], entry.Overrides, name, Peer, errors);
+				if (!node.Steps.Dispatch.Any(i => i is P.CommandsBlock))
 					errors.Add(node.At, $"{name} needs a commands block in its dispatch, as '- commands: {node.Name.Value}_commands'; every node takes exactly one command set");
 				foreach (Node task in tasks)
 				{

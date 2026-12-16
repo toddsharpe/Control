@@ -18,7 +18,7 @@ dispatch:
 - A node lists at most one, in its own file. A task lists none, and so does a manifest's node entry: a task runs in its node's program, so what it prints goes through its node's console.
 - The service is one of a services file the node's file imports, and has an address. Shared memory carries one share and never a console.
 - No node takes a share or its commands on that service, since each console frame would count there as rejected. A telemetry's service will do, or a service of its own.
-- The node has a `Cycle` block, since a frame is stamped with `CycleTime`.
+- The vehicle's `Cycle` block writes `CycleTime`, since a frame is stamped with it.
 
 A frame is at most the service's `max` bytes, or 1400 when it has none.
 
@@ -85,14 +85,10 @@ The demo's pyro board has a console, on a service of its own:
 name: pyro
 imports:
   - services_svc
-period: 20_000_000 # 50Hz
+cycle:
+  period: 20_000_000 # 50Hz
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   # ...
-  # pyro -> telem_general
-  - telemetry: pyro_telemetry
   # pyro -> console
   - console: console
 ```

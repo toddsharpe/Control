@@ -45,7 +45,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void AFileAloneReadsOnlyWhatItReachesSoAnotherFilesMistakeIsNotItsOwn()
 		{
-			(string, string) broken = (Node, "name: a\nperiod: soon\ndispatch:\n  - block: Cycle\n  - commands: a_commands\n");
+			(string, string) broken = (Node, "name: a\ncycle: { period: soon }\ndispatch:\n  - commands: a_commands\n");
 			Harness.Fails("EvalExpressions", "a's period", broken);
 			Result result = Harness.Rides("share/a_to_b_share.yaml", "a1_to_b1", broken);
 			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
@@ -163,7 +163,7 @@ namespace ctrlgen.tests
 		{
 			Harness.Fails("CreateBlocks", "a_to_b goes by socket on 'a1_to_b1' and through shared memory on 'a1_to_b2'; a share's file renders one sender and one receiver, for one kind of service",
 				("v_manifest.yaml", "vehicle: v\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n  - node: b\n    name: b2\n"),
-				(Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "  - share_tx: { node: b1, share: a_to_b }\n  - share_tx: { node: b2, share: a_to_b }\n")),
+				(Node, Harness.Replace(Node, "  - { node: b1, share: a_to_b }\n", "  - { node: b1, share: a_to_b }\n  - { node: b2, share: a_to_b }\n")),
 				("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: a1_to_b2, shared: true }\n"));
 		}
 
@@ -173,7 +173,7 @@ namespace ctrlgen.tests
 			(string, string)[] second =
 			[
 				("v_manifest.yaml", "vehicle: v\nnodes:\n  - node: a\n    name: a1\n  - node: b\n    name: b1\n  - node: b\n    name: b2\n"),
-				(Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "  - share_tx: { node: b1, share: a_to_b }\n  - share_tx: { node: b2, share: a_to_b }\n"))
+				(Node, Harness.Replace(Node, "  - { node: b1, share: a_to_b }\n", "  - { node: b1, share: a_to_b }\n  - { node: b2, share: a_to_b }\n"))
 			];
 			Harness.Clean([.. second, ("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: a1_to_b2, address: 239.1.1.4, port: 5004 }\n")]);
 			Harness.Fails("CreateBlocks", "a_to_b's device 'x' alone makes a 65-byte frame, past the 64 bytes its service carries",
@@ -208,23 +208,23 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void ParseConfigRefusesABlockThatDoesTwoThings()
 		{
-			Harness.Fails("FindDeps", "a dispatch's block does one thing, so a telemetry block names telemetry alone, not with block", (Node, Harness.Replace(Node, "  - telemetry: a_tm\n", "  - telemetry: a_tm\n    block: W\n")));
+			Harness.Fails("FindDeps", "a dispatch's block does one thing, so a commands block names commands alone, not with block", (Node, Harness.Replace(Node, "  - commands: a_commands\n", "  - commands: a_commands\n    block: W\n")));
 		}
 
 		[TestMethod]
 		public void ParseConfigRefusesATelemetryInATaskSinceItsNodeSendsIt()
 		{
-			Harness.Fails("FindDeps", "a task sends no telemetry; its node does",
-				(Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ntasks:\n  - t\n")),
-				("nodes/a/task/t_task.yaml", "name: t\nperiod: 1_000_000\ndispatch:\n  - telemetry: a_tm\n"));
+			(string, string) node = (Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\ntasks:\n  - t\n"));
+			Harness.Fails("FindDeps", "t_task.yaml:3: error: a task sends no telemetry; its node does", node, ("nodes/a/task/t_task.yaml", "name: t\nperiod: 1_000_000\ntelemetry:\n  - a_tm\n"));
+			Harness.Fails("FindDeps", "t_task.yaml:4: error: a task sends no telemetry; its node does", node, ("nodes/a/task/t_task.yaml", "name: t\nperiod: 1_000_000\ndispatch:\n  - telemetry: a_tm\n"));
 		}
 
 		[TestMethod]
 		public void ParseConfigTakesANodesCommandsAsABlockOfItsDispatchOnly()
 		{
-			Harness.Fails("FindDeps", "'commands' is not one of a node's properties", (Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ncommands: a_commands\n")));
+			Harness.Fails("FindDeps", "'commands' is not one of a node's properties", (Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\ncommands: a_commands\n")));
 			Harness.Fails("FindDeps", "a task takes no commands",
-				(Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ntasks:\n  - t\n")),
+				(Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\ntasks:\n  - t\n")),
 				("nodes/a/task/t_task.yaml", "name: t\nperiod: 1_000_000\ndispatch:\n  - commands: a_commands\n"));
 		}
 
@@ -236,21 +236,40 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void ParseConfigHasNoIsolatedSinceACyclesSpinParamSaysIt()
+		public void ParseConfigHasNoIsolatedSinceACyclesSpinSaysIt()
 		{
-			Harness.Fails("FindDeps", "'isolated' is not one of a node's properties", (Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\nisolated: true\n")));
+			Harness.Fails("FindDeps", "'isolated' is not one of a node's properties", (Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\nisolated: true\n")));
 		}
 
 		[TestMethod]
 		public void EvalExpressionsGivesANodesBindsItsPeriodByName()
 		{
 			Result result = Harness.Clean(
-				("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Spin, type: bool, default: false }\n  - { name: Period, type: i64 }\noutputs:\n  - { name: CycleTime, type: i64 }\n"),
-				(Node, Harness.Replace(Node, "  - block: Cycle\n", "  - block: Cycle\n    bind:\n      Period: period\n")),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 20_000_000\ndispatch:\n  - block: Cycle\n    bind:\n      Spin: true\n      Period: period / 2\n  - commands: b_commands\n  - share_rx: { node: a1, share: a_to_b }\n"),
+				("blocks/W_block.yaml", "name: W\nparams:\n  - { name: Half, type: i64 }\noutputs:\n  - { name: x, type: u8 }\n"),
+				(Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n    bind:\n      Half: period / 2\n")));
+			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::v::Block::W::Params{ 5000000LL }");
+		}
+
+		[TestMethod]
+		public void ParseConfigReadsANodesCycleAsItsPeriodAndWhetherItSpinsOrSleeps()
+		{
+			(string, string) Cycle(string written) => (Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", written));
+			Result result = Harness.Clean(
+				("nodes/b/b_node.yaml", "name: b\ncycle:\n  period: 20_000_000\n  spin: true\nshare_rx:\n  - { node: a1, share: a_to_b }\ndispatch:\n  - commands: b_commands\n"),
 				("share/a_to_b_share.yaml", "name: a_to_b\nperiod: 20_000_000\ndevices:\n  - { name: x, type: u8 }\n"));
 			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::v::Block::Cycle::Params{ false, 10000000LL }");
-			StringAssert.Contains(result.Files["v/b1/b1.cpp"], "::v::Block::Cycle::Params{ true, 10000000LL }");
+			StringAssert.Contains(result.Files["v/b1/b1.cpp"], "::v::Block::Cycle::Params{ true, 20000000LL }");
+			StringAssert.Contains(Harness.Clean(Cycle("cycle: { period: 10_000_000, spin: false }\n")).Files["v/a1/a1.cpp"], "::v::Block::Cycle::Params{ false, 10000000LL }");
+			Result one = Harness.Clean(("v_manifest.yaml", "vehicle: v\nnodes:\n  - node: a\n    name: a1\n    overrides:\n      Cycle:\n        Spin: true\n  - node: b\n    name: b1\n"));
+			StringAssert.Contains(one.Files["v/a1/a1.cpp"], "::v::Block::Cycle::Params{ true, 10000000LL }");
+			StringAssert.Contains(one.Files["v/b1/b1.cpp"], "::v::Block::Cycle::Params{ false, 10000000LL }");
+			Harness.Fails("FindDeps", "a_node.yaml:2: error: a node's period goes under its cycle, as cycle: { period: 10_000_000 }", Cycle("period: 10_000_000\n"));
+			Harness.Fails("FindDeps", "a_node.yaml:1: error: a node needs 'cycle'", Cycle(""));
+			Harness.Fails("FindDeps", "a_node.yaml:2: error: a node's cycle is a mapping of named properties: period, spin", Cycle("cycle: 10_000_000\n"));
+			Harness.Fails("FindDeps", "a_node.yaml:3: error: a node's cycle needs 'period'", Cycle("cycle:\n  spin: true\n"));
+			Harness.Fails("FindDeps", "a_node.yaml:3: error: 'Spin' is not one of a node's cycle's properties: period, spin", Cycle("cycle:\n  Spin: true\n  period: 10_000_000\n"));
+			Harness.Fails("FindDeps", "a_node.yaml:2: error: expected true to spin until each cycle starts, or false to sleep", Cycle("cycle: { period: 10_000_000, spin: [true] }\n"));
+			Harness.Fails("CreateNodes", "a_node.yaml:2: error: a's spin is true or false, not 'yes'", Cycle("cycle: { period: 10_000_000, spin: yes }\n"));
 		}
 
 		[TestMethod]
@@ -367,7 +386,7 @@ namespace ctrlgen.tests
 			int[] Frames(int wide) => Harness.Clean(
 				(Definition, $"name: W\noutputs:\n  - {{ name: x, type: u8 }}\n  - {{ name: wide, type: \"u8[{wide}]\" }}\n  - {{ name: more, type: \"u8[1]\" }}\n"),
 				("telem/big_telem.yaml", $"name: big\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n  - {{ name: wide, type: \"u8[{wide}]\" }}\n  - {{ name: more, type: \"u8[1]\" }}\n"),
-				(Node, Harness.Base.First(i => i.Path == Node).Text + "  - telemetry: big\n")).Vehicle.Messages.Single(i => i.Name == "big").Parts.Select(i => i.Size).ToArray();
+				(Node, Harness.Base.First(i => i.Path == Node).Text + "  - big\n")).Vehicle.Messages.Single(i => i.Name == "big").Parts.Select(i => i.Size).ToArray();
 			CollectionAssert.AreEqual(new[] { 1400 }, Frames(1335));
 			CollectionAssert.AreEqual(new[] { 1400, 65 }, Frames(1336));
 		}
@@ -462,7 +481,7 @@ namespace ctrlgen.tests
 				("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5003 }", "port: 5003, max: 72 }")),
 				(Definition, "name: W\noutputs:\n  - { name: x, type: \"u32[1]\" }\n  - { name: y, type: \"u32[1]\" }\n  - { name: z, type: \"u32[1]\" }\n"),
 				("share/a_to_b_share.yaml", "name: a_to_b\nperiod: 10_000_000\ndevices:\n  - { name: x, type: \"u32[1]\" }\n  - { name: y, type: \"u32[1]\" }\n  - { name: z, type: \"u32[1]\" }\n"),
-				(Telemetry, null), (Node, Harness.Replace(Node, "  - telemetry: a_tm\n", "")));
+				(Telemetry, null), (Node, Harness.Replace(Node, "telemetry:\n  - a_tm\n", "")));
 		}
 
 		[TestMethod]
@@ -516,8 +535,8 @@ namespace ctrlgen.tests
 			(string, string)[] model =
 			[
 				("blocks/Sum_block.yaml", "name: Sum\ninputs:\n  - { name: Terms, type: \"u8[]\" }\n  - { name: Bias, type: u8 }\noutputs:\n  - { name: Total, type: u8 }\n"),
-				("nodes/a/a_node.yaml", "name: a\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: a_commands\n  - block: W\n  - block: Sum\n    bind:\n      Terms: [x, 5]\n      Bias: 3\n      Total: total\n"),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n"),
+				("nodes/a/a_node.yaml", "name: a\ncycle: { period: 10_000_000 }\ndispatch:\n  - commands: a_commands\n  - block: W\n  - block: Sum\n    bind:\n      Terms: [x, 5]\n      Bias: 3\n      Total: total\n"),
+				("nodes/b/b_node.yaml", "name: b\ncycle: { period: 10_000_000 }\ndispatch:\n  - commands: b_commands\n"),
 				("share/a_to_b_share.yaml", null), ("telem/a_tm_telem.yaml", null)
 			];
 			Result result = Harness.Clean(model);
@@ -549,8 +568,13 @@ namespace ctrlgen.tests
 
 					#include "v/blocks/instances/Mux_block.h"
 
+					template <v::Block::Cycle::Params param>
 					bool v::Block::Cycle::Init(const Inputs&, const Outputs&) { return true; }
-					void v::Block::Cycle::Run(const Inputs&, const Outputs& out) { out.CycleTime++; }
+					template <v::Block::Cycle::Params param>
+					void v::Block::Cycle::Run(const Inputs&, const Outputs& out) { out.CycleTime += param.Period; }
+
+					#include "v/blocks/instances/Cycle_block.h"
+
 					bool v::Block::W::Init(const Inputs&, const Outputs&) { return true; }
 					void v::Block::W::Run(const Inputs&, const Outputs& out) { out.x = 4; }
 					bool v::Block::Sum::Init(const Inputs&, const Outputs&) { return true; }
@@ -567,7 +591,7 @@ namespace ctrlgen.tests
 						const bool started = v::a1::Node::Init();
 						v::a1::Node::Dispatch();
 						const v::a1::State& state = v::a1::Node::state;
-						const bool ok = started && state.CycleTime == 1 && state.x == 4 && state.total == 12 && &v::a1::Node::views.Sum_out.Total == &state.total_ctrl;
+						const bool ok = started && state.CycleTime == 10000000 && state.x == 4 && state.total == 12 && &v::a1::Node::views.Sum_out.Total == &state.total_ctrl;
 						printf(ok ? "0 failed\n" : "1 failed\n");
 						return ok ? 0 : 1;
 					}
@@ -593,8 +617,9 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void ACommandSetWithNoCommandsOnANodeThatAddsNoneGivesTheRuntimesBlockAnEmptyTable()
 		{
-			Result result = Harness.Clean(("nodes/a/a_node.yaml", "name: a\nperiod: 10_000_000\ndispatch:\n  - commands: a_commands\n"),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n"),
+			Result result = Harness.Clean(("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Spin, type: bool, default: false }\n  - { name: Period, type: i64 }\n"),
+				("nodes/a/a_node.yaml", "name: a\ncycle: { period: 10_000_000 }\ndispatch:\n  - commands: a_commands\n"),
+				("nodes/b/b_node.yaml", "name: b\ncycle: { period: 10_000_000 }\ndispatch:\n  - commands: b_commands\n"),
 				("commands/a_commands.yaml", "name: a_commands\nimports:\n  - s_svc\nservice: cmd_a\n"),
 				("share/a_to_b_share.yaml", null), ("telem/a_tm_telem.yaml", null));
 			Assert.IsFalse(result.Files["v/a1/a1.h"].Contains("Commands_table"));
@@ -668,16 +693,25 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void BuildModelFailsABlockThatReadsTheCyclesTimeWhenNothingWritesIt()
 		{
-			Harness.Fails("BuildModel", "reads b1's field CycleTime, the cycle's time, an i64, which no block writes", ("nodes/b/b_node.yaml", Harness.Replace("nodes/b/b_node.yaml", "  - block: Cycle\n", "")));
+			Harness.Fails("BuildModel", "the share_rx block taking a_to_b reads b1's field CycleTime, the cycle's time, an i64, which no block writes; a node's Cycle block writes it, and a task takes it from its node in a share",
+				("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Spin, type: bool, default: false }\n  - { name: Period, type: i64 }\n"));
 		}
 
 		[TestMethod]
-		public void BuildModelNeverAddsTheCycleBlockItself()
+		public void CreateNodesRunsTheCycleBlockFirstOnEveryNodeWithItsPeriodAndSpinBoundAndNoDispatchListingIt()
 		{
-			B.Node a = A(Harness.Clean());
-			Assert.AreEqual(1, a.Blocks.Count(i => i.Name == "Cycle"));
-			Result bare = Harness.Clean(("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - commands: b_commands\n"), (Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "")));
-			CollectionAssert.AreEqual(new[] { "Commands" }, bare.Vehicle.Nodes.First(i => i.Name == "b1").Blocks.Select(i => i.Name).ToArray());
+			Result result = Harness.Clean();
+			foreach (B.Node node in result.Vehicle.Nodes)
+				Assert.AreEqual("Cycle", node.Blocks.First().Name);
+			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::v::Block::Cycle::Params{ false, 10000000LL }");
+			Harness.Fails("CreateNodes", "a_node.yaml:4: error: a1 runs block Cycle first without its dispatch listing it; the node's cycle key gives the block its period and whether it spins",
+				(Node, Harness.Replace(Node, "dispatch:\n", "dispatch:\n  - block: Cycle\n")));
+			Harness.Fails("FindDeps", "and there is none; every node runs it first, without its dispatch listing it", ("blocks/Cycle_block.yaml", null));
+			Harness.Fails("CreateNodes", "a_node.yaml:2: error: a's cycle gives block Cycle its params 'Period' and 'Spin', and the block has no 'Period'; add it, as { name: Period, type: i64 }",
+				("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Spin, type: bool }\noutputs:\n  - { name: CycleTime, type: i64 }\n"));
+			Harness.Fails("CreateNodes", "a_node.yaml:2: error: a's cycle gives block Cycle its params 'Period' and 'Spin', and the block has no 'Spin'; add it, as { name: Spin, type: bool }",
+				("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Period, type: i64 }\noutputs:\n  - { name: CycleTime, type: i64 }\n"));
+			Harness.Fails("FindDeps", "'cycle' is not one of a task's properties", [.. Task("t"), ("nodes/a/task/t_task.yaml", "name: t\nperiod: 10_000_000\ncycle:\n  period: 10_000_000\n")]);
 		}
 
 		[TestMethod]
@@ -687,23 +721,41 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void BuildModelRunsEachBlockWhereTheDispatchPutsIt()
+		public void ANodeTakesItsSharesThenRunsItsDispatchThenSendsItsSharesAndItsTelemetryHoweverItsFileOrdersThem()
 		{
 			CollectionAssert.AreEqual(new[] { "Cycle", "CycleTime_mux", "Commands", "W", "x_mux", "Tx_b1_a_to_b", "Tx_a_tm" }, A(Harness.Clean()).Blocks.Select(i => i.Name).ToArray());
 
-			Result result = Harness.Clean(("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "a1_to_b1", "b1_to_a1")),
-				(Node, "name: a\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - block: W\n  - commands: a_commands\n  - share_rx: { node: b1, share: a_to_b }\n  - telemetry: a_tm\n"),
+			(string, string)[] both =
+			[
+				("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: b1_to_a1, address: 239.1.1.4, port: 5004 }\n"),
+				(Node, "name: a\ncycle: { period: 10_000_000 }\ntelemetry:\n  - a_tm\nshare_tx:\n  - { node: b1, share: a_to_b }\ndispatch:\n  - block: W\n  - commands: a_commands\nshare_rx:\n  - { node: b1, share: b_to_a }\n"),
 				("blocks/V_block.yaml", "name: V\noutputs:\n  - { name: v, type: u8 }\n"),
-				("share/a_to_b_share.yaml", "name: a_to_b\nperiod: 10_000_000\ndevices:\n  - { name: v, type: u8 }\n"),
-				("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n  - block: V\n  - share_tx: { node: a1, share: a_to_b }\n"));
-			CollectionAssert.AreEqual(new[] { "Cycle", "CycleTime_mux", "W", "x_mux", "Commands", "Rx_b1_a_to_b", "Tx_a_tm" }, A(result).Blocks.Select(i => i.Name).ToArray());
+				("share/b_to_a_share.yaml", "name: b_to_a\nperiod: 10_000_000\ndevices:\n  - { name: v, type: u8 }\n"),
+				("nodes/b/b_node.yaml", "name: b\ncycle: { period: 10_000_000 }\nshare_tx:\n  - { node: a1, share: b_to_a }\ndispatch:\n  - commands: b_commands\n  - block: V\nshare_rx:\n  - { node: a1, share: a_to_b }\n")
+			];
+			Result result = Harness.Clean(both);
+			CollectionAssert.AreEqual(new[] { "Cycle", "CycleTime_mux", "Rx_b1_b_to_a", "W", "x_mux", "Commands", "Tx_b1_a_to_b", "Tx_a_tm" }, A(result).Blocks.Select(i => i.Name).ToArray());
+			CollectionAssert.AreEqual(new[] { "Cycle", "CycleTime_mux", "Rx_a1_a_to_b", "Commands", "V", "v_mux", "Tx_a1_b_to_a" }, result.Vehicle.Nodes.First(i => i.Name == "b1").Blocks.Select(i => i.Name).ToArray());
+
+			Result added = Harness.Clean([.. both,
+				("telem/more_telem.yaml", "name: more\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n  - { name: b1.v, type: u8 }\n"),
+				("v_manifest.yaml", Harness.Replace("v_manifest.yaml", "    name: a1\n", "    name: a1\n    telemetry:\n      - more\n    dispatch:\n      - block: V\n"))]);
+			CollectionAssert.AreEqual(new[] { "Cycle", "CycleTime_mux", "Rx_b1_b_to_a", "W", "x_mux", "Commands", "V", "v_mux", "Tx_b1_a_to_b", "Tx_a_tm", "Tx_more" }, A(added).Blocks.Select(i => i.Name).ToArray());
 		}
 
 		[TestMethod]
-		public void BuildModelRefusesASendBeforeItsFieldsWriter()
+		public void ParseConfigTakesAShareOrATelemetryInAListOfItsOwnNotAsABlockOfADispatch()
 		{
-			Harness.Fails("BuildModel", "a1 sends a_to_b before the override of x writes 'x' in its cycle; send it after its writer",
-				(Node, "name: a\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: a_commands\n  - share_tx: { node: b1, share: a_to_b }\n  - block: W\n  - telemetry: a_tm\n"));
+			Harness.Fails("FindDeps", "a_node.yaml:6: error: 'share_tx' is no block of a dispatch; a node's share_tx is a list of its own beside its dispatch, sent after it runs",
+				(Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - share_tx: { node: b1, share: a_to_b }\n")));
+			Harness.Fails("FindDeps", "'telemetry' is no block of a dispatch; a node's telemetry is a list of its own beside its dispatch, sent after it runs", (Node, Harness.Replace(Node, "  - block: W\n", "  - block: W\n  - telemetry: a_tm\n")));
+			Harness.Fails("FindDeps", "'share_rx' is no block of a dispatch; a node's share_rx is a list of its own beside its dispatch, taken before it runs",
+				(Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - share_rx: { node: a1, share: a_to_b }\n"));
+			Harness.Fails("FindDeps", "'share_tx' is no block of a dispatch; a manifest's node's share_tx is a list of its own beside its dispatch, sent after it runs",
+				("v_manifest.yaml", Harness.Replace("v_manifest.yaml", "    name: a1\n", "    name: a1\n    dispatch:\n      - share_tx: { node: b1, share: a_to_b }\n")));
+			Harness.Fails("FindDeps", "'a_to_b': a share_tx entry names the node on the other end and the share, as { node: pad1, share: a_to_b }", (Node, Harness.Replace(Node, "  - { node: b1, share: a_to_b }\n", "  - a_to_b\n")));
+			Harness.Fails("FindDeps", "a share_tx entry names one node; a share with two nodes is two entries", (Node, Harness.Replace(Node, "  - { node: b1, share: a_to_b }\n", "  - { node: [b1, b2], share: a_to_b }\n")));
+			Harness.Fails("FindDeps", "expected a telemetry's name", (Node, Harness.Replace(Node, "  - a_tm\n", "  - telemetry: a_tm\n")));
 		}
 
 		[TestMethod]
@@ -743,7 +795,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void CheckModelRefusesAShareTheOtherSideDoesNotTake()
 		{
-			Harness.Fails("CheckModel", "a1 sends a_to_b to b1, which does not take it", ("nodes/b/b_node.yaml", "name: b\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n  - commands: b_commands\n"));
+			Harness.Fails("CheckModel", "a1 sends a_to_b to b1, which does not take it", ("nodes/b/b_node.yaml", "name: b\ncycle: { period: 10_000_000 }\ndispatch:\n  - commands: b_commands\n"));
 		}
 
 		private const string Served = "name: W\nparams:\n  - { name: Service, type: service }\noutputs:\n  - { name: x, type: u8 }\n";
@@ -772,7 +824,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void TransformInputsRefusesAServiceParamNamingNoServiceASharedOneOrOneItsFileDoesNotImport()
 		{
-			Harness.Fails("TransformInputs", "a_node.yaml:10: error: a1's W gives 'tn' for param 'Service', which is not a service (did you mean 'tm'?)", (Definition, Served), Serving("tn"));
+			Harness.Fails("TransformInputs", "a_node.yaml:9: error: a1's W gives 'tn' for param 'Service', which is not a service (did you mean 'tm'?)", (Definition, Served), Serving("tn"));
 			Harness.Fails("TransformInputs", "which is shared memory and has no address", (Definition, Served), Serving("mem"),
 				("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: mem, shared: true }\n"));
 			Harness.Fails("TransformInputs", "add s_svc to its imports", (Definition, Served), Serving("tm", ""));
@@ -1048,7 +1100,7 @@ namespace ctrlgen.tests
 		public void AnAlarmOnATaskHasNoInhibitOrResetAndItsConstantStaysOne()
 		{
 			Result result = Harness.Clean(
-				(Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ntasks:\n  - t\n")),
+				(Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\ntasks:\n  - t\n")),
 				("nodes/a/task/t_task.yaml", "name: t\nperiod: 10_000_000\ndispatch:\n  - block: W\n  - alarms: t_alarms\n"),
 				("nodes/a/alarms/t_alarms.yaml", "name: t_alarms\nalarms:\n  - name: far\n    when_all:\n      - { value1: x, op: gt, value2: 5, persistence: 1 }\n"));
 			StringAssert.Contains(result.Files["v/a1/t/t_alarms.cpp"], "out.alarm.far = in.far.c1.value1 > in.far.c1.value2;");
@@ -1320,7 +1372,7 @@ namespace ctrlgen.tests
 			Harness.Fails("GatherTypes", "machine m has no states; a machine is always in one, so give it one at least", (MachineFile, "name: m\n"), Machine()[1]);
 			Harness.Fails("GatherTypes", "machine m names state 'Idle' twice", Machine("  - name: Done\n", "  - name: Idle\n"));
 			(string, string)[] own = Machine();
-			own[1] = (Node, own[1].Item2.Replace("period: 10_000_000\n", "period: 10_000_000\nenums:\n  - name: m_State\n    members:\n      - Up\n"));
+			own[1] = (Node, own[1].Item2.Replace("cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\nenums:\n  - name: m_State\n    members:\n      - Up\n"));
 			Harness.Fails("GatherTypes", "a's enum 'm_State' takes the name of an enum that machine m makes for itself; name one of them apart", own);
 		}
 
@@ -1352,8 +1404,8 @@ namespace ctrlgen.tests
 
 		private static (string, string)[] Task(string name, string listed = null) =>
 		[
-			(Node, Harness.Replace(Node, "period: 10_000_000\n", $"period: 10_000_000\ntasks:\n{listed ?? $"  - {name}\n"}")),
-			($"nodes/a/task/{name}_task.yaml", $"name: {name}\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n")
+			(Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", $"cycle: {{ period: 10_000_000 }}\ntasks:\n{listed ?? $"  - {name}\n"}")),
+			($"nodes/a/task/{name}_task.yaml", $"name: {name}\nperiod: 10_000_000\ndispatch:\n  - block: Cycle\n    bind:\n      Period: period\n")
 		];
 
 		[TestMethod]
@@ -1521,8 +1573,8 @@ namespace ctrlgen.tests
 
 			Result result = Harness.Clean(
 				("share/more_share.yaml", "name: more\nperiod: 10_000_000\ndevices:\n  - { name: CycleTime, type: i64 }\n  - { name: x, type: u8 }\n"),
-				(Node, Harness.Replace(Node, "  - share_tx: { node: b1, share: a_to_b }\n", "  - share_tx: { node: b1, share: a_to_b }\n  - share_tx: { node: b1, share: more }\n")),
-				(Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - share_rx: { node: a1, share: more }\n"));
+				(Node, Harness.Replace(Node, "  - { node: b1, share: a_to_b }\n", "  - { node: b1, share: a_to_b }\n  - { node: b1, share: more }\n")),
+				(Peer, Harness.Replace(Peer, "  - { node: a1, share: a_to_b }\n", "  - { node: a1, share: a_to_b }\n  - { node: a1, share: more }\n")));
 			string small = result.Files["v/share/a_to_b_share.h"];
 			StringAssert.Contains(small, "static constexpr size_t SIZE = 65;");
 			StringAssert.Contains(small, "\t\tstatic constexpr size_t RX_FRAMES = 4;\n\t\tstatic constexpr size_t RX_SIZE = 73;\n");
@@ -1544,7 +1596,7 @@ namespace ctrlgen.tests
 			("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + $"  - {{ name: con, address: 239.1.1.9, port: 5009{properties} }}\n");
 
 		private static (string, string) Printing(string service, string imports = "imports:\n  - s_svc\n") =>
-			(Node, Harness.Replace(Node, "  - telemetry: a_tm\n", $"  - console: {service}\n  - telemetry: a_tm\n").Replace("name: a\n", "name: a\n" + imports));
+			(Node, Harness.Replace(Node, "  - block: W\n", $"  - block: W\n  - console: {service}\n").Replace("name: a\n", "name: a\n" + imports));
 
 		[TestMethod]
 		public void ANodesConsoleIsTheRuntimesBlockSendingOnTheServiceItNamesAndCountingWhatIsPrinted()
@@ -1572,7 +1624,7 @@ namespace ctrlgen.tests
 		public void ParseConfigTakesAConsoleAsABlockOfANodesOwnDispatchOnly()
 		{
 			Harness.Fails("FindDeps", "a task has no console of its own; a node's console is a block of its own file's dispatch, and what its tasks print goes through it",
-				(Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ntasks:\n  - t\n")),
+				(Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\ntasks:\n  - t\n")),
 				("nodes/a/task/t_task.yaml", "name: t\nperiod: 1_000_000\ndispatch:\n  - console: tm\n"));
 			Harness.Fails("FindDeps", "a manifest's node has no console of its own", ("v_manifest.yaml", Harness.Replace("v_manifest.yaml", "    name: a1\n", "    name: a1\n    dispatch:\n      - console: tm\n")));
 			Harness.Fails("FindDeps", "a dispatch's block does one thing, so a console block names console alone, not with name", Con(), (Node, Printing("con").Item2.Replace("  - console: con\n", "  - console: con\n    name: Out\n")));
@@ -1581,7 +1633,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void CreateNodesRefusesASecondConsoleBlock()
 		{
-			Harness.Fails("CreateNodes", "a1 has one console, so its dispatch has one console block", Con(), (Node, Printing("con").Item2 + "  - console: con\n"));
+			Harness.Fails("CreateNodes", "a1 has one console, so its dispatch has one console block", Con(), (Node, Printing("con").Item2.Replace("  - console: con\n", "  - console: con\n  - console: con\n")));
 		}
 
 		[TestMethod]
@@ -1597,11 +1649,12 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void BuildModelRefusesAConsoleWithNoCyclesTimeABlockNamedAsItAndASecondWriterOfWhatItCounts()
 		{
-			Harness.Fails("BuildModel", "its console reads b1's field CycleTime, the cycle's time, an i64, which no block writes; a Cycle block in its dispatch writes it",
-				Con(), (Peer, "name: b\nimports:\n  - s_svc\nperiod: 10_000_000\ndispatch:\n  - commands: b_commands\n  - share_rx: { node: a1, share: a_to_b }\n  - console: con\n"));
+			Harness.Fails("BuildModel", "its console reads b1's field CycleTime, the cycle's time, an i64, which no block writes; a node's Cycle block writes it, and a task takes it from its node in a share",
+				Con(), ("blocks/Cycle_block.yaml", "name: Cycle\nparams:\n  - { name: Spin, type: bool, default: false }\n  - { name: Period, type: i64 }\n"),
+				(Peer, "name: b\nimports:\n  - s_svc\ncycle: { period: 10_000_000 }\nshare_rx:\n  - { node: a1, share: a_to_b }\ndispatch:\n  - commands: b_commands\n  - console: con\n"));
 			Harness.Fails("BuildModel", "a1's block 'Console' takes the name ctrlgen gives its console; name it apart", Con(), (Node, Printing("con").Item2.Replace("  - block: W\n", "  - block: W\n    name: Console\n")));
 			Harness.Fails("BuildModel", "a1's field 'console.dropped' is written by both its console and block W2; each field has one writer",
-				Con(), ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n"), (Node, Printing("con").Item2 + "  - block: W2\n    bind:\n      Out: console.dropped\n"));
+				Con(), ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n"), (Node, Printing("con").Item2.Replace("  - console: con\n", "  - console: con\n  - block: W2\n    bind:\n      Out: console.dropped\n")));
 		}
 
 		[TestMethod]
@@ -1681,7 +1734,7 @@ namespace ctrlgen.tests
 		{
 			(string, string) two = (Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: y, type: u8 }\n");
 			(string, string) Bound(string field) => (Node, Harness.Replace(Node, "  - block: W\n", $"  - block: W\n    bind:\n      y: {field}\n"));
-			Harness.Fails("BuildModel", "a_node.yaml:8: error: 'g.class' is not a field's name: class is a word C++ keeps for itself", two, Bound("g.class"));
+			Harness.Fails("BuildModel", "a_node.yaml:7: error: 'g.class' is not a field's name: class is a word C++ keeps for itself", two, Bound("g.class"));
 			Harness.Fails("BuildModel", "a1's fields under 'g.g' keep a group 'g' straight inside a group of the same name, which C++ does not allow; name one of them apart", two, Bound("g.g.y"));
 			Harness.Clean(two, Bound("g.y.y"));
 		}
@@ -1692,7 +1745,7 @@ namespace ctrlgen.tests
 			(string, string) list = ("blocks/Q_block.yaml", "name: Q\ninputs:\n  - { name: L, type: \"u8[]\" }\noutputs:\n  - { name: q, type: u8 }\n");
 			(string, string) Bound(string items) => (Node, Harness.Replace(Node, "  - block: W\n", $"  - block: W\n  - block: Q\n    bind:\n      L: {items}\n"));
 			Harness.Clean(list, Bound("[x, 1]"));
-			Harness.Fails("BuildModel", "a_node.yaml:9: error: block 'Q' list input 'L' takes a field or a value in each place, not a list inside its list", list, Bound("[[x, 1], [2]]"));
+			Harness.Fails("BuildModel", "a_node.yaml:8: error: block 'Q' list input 'L' takes a field or a value in each place, not a list inside its list", list, Bound("[[x, 1], [2]]"));
 		}
 
 		[TestMethod]
@@ -1710,7 +1763,7 @@ namespace ctrlgen.tests
 		public void CheckModelNamesBothMessagesWhoseFramesNoNodeCouldTellApart()
 		{
 			Harness.Fails("CheckModel", "b_tm_telem.yaml:1: error: a1's a_tm and b_tm carry the same devices, so no node can tell their frames apart",
-				("telem/b_tm_telem.yaml", Harness.Replace(Telemetry, "name: a_tm\n", "name: b_tm\n")), (Node, Harness.Base.First(i => i.Path == Node).Text + "  - telemetry: b_tm\n"));
+				("telem/b_tm_telem.yaml", Harness.Replace(Telemetry, "name: a_tm\n", "name: b_tm\n")), (Node, Harness.Base.First(i => i.Path == Node).Text + "  - b_tm\n"));
 		}
 
 		[TestMethod]

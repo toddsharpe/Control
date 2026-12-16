@@ -2,14 +2,13 @@
 name: pyro
 imports:
   - services_svc
-period: 20_000_000 # 50Hz
-dispatch:
-  - block: Cycle
-    bind:
-      Period: period
-  - commands: pyro_commands
+cycle:
+  period: 20_000_000 # 50Hz
+share_rx:
   # fc1 -> pyro
-  - share_rx: { node: fc1, share: fc_to_pyro }
+  - { node: fc1, share: fc_to_pyro }
+dispatch:
+  - commands: pyro_commands
   - machine: seq
   - block: BoardRead
   - block: Latch
@@ -19,11 +18,13 @@ dispatch:
     bind:
       Arm: seq.igniter.arm
       Fire: seq.igniter.fire
-  # pyro -> fc1
-  - share_tx: { node: fc1, share: pyro_to_fc }
-  # pyro -> telem_general
-  - telemetry: pyro_telemetry
-  # pyro -> telem_log
-  - telemetry: pyro_log
   # pyro -> console
   - console: console
+share_tx:
+  # pyro -> fc1
+  - { node: fc1, share: pyro_to_fc }
+telemetry:
+  # pyro -> telem_general
+  - pyro_telemetry
+  # pyro -> telem_log
+  - pyro_log
