@@ -2,7 +2,7 @@
 
 ## Overview
 
-An operator changes a node's fields by sending commands, one field per frame. Every node takes exactly one command set: the set says which fields of its own the node takes, and the node lists one `commands` block for it in its dispatch. That block also carries the operator's overrides, with nothing more to write: every value a block or a state machine produces on a node can be replaced by a value the operator sends.
+An operator changes a node's fields by sending commands, one field per frame. Every node takes exactly one command set: the set says which fields of its own the node takes, and the node's file names it under `commands`. The block that takes them also carries the operator's overrides, with nothing more to write: every value a block or a state machine produces on a node can be replaced by a value the operator sends.
 
 ## Details
 
@@ -16,7 +16,7 @@ The file is `nodes/<node>/commands/<node>_commands.yaml`. Its name ends in `_com
 | `service` | the service its frames arrive on |
 | `commands` | the fields a command may set, each a name and one scalar type; left out when the node takes none of its own |
 
-A node lists exactly one `commands` block, as `- commands: <node>_commands`. A node that lists none fails the build, and so does one that lists two. A task lists none.
+A node's file names its one command set, as `commands: <node>_commands`, a key beside its dispatch and never a block in it. A node whose file names none fails the build. Each cycle the node takes its commands right after its `Cycle` block and before its shares, so every block reads what the operator sent by then. A task names none.
 
 ### A command frame
 
@@ -89,8 +89,7 @@ commands:
 
 ```yaml
 # src_falcon/nodes/pad/pad_node.yaml
-dispatch:
-  - commands: pad_commands
+commands: pad_commands
 ```
 
 Every node's commands are taken by one block of the runtime, `Control::Commands` in `inc/runtime/Command.h`. What the generator writes for a node is the table that block reads: one entry for each command, its own and each override's, giving the command's hash and the field it sets. The table is one of the node's views, a constant like the rest of them:

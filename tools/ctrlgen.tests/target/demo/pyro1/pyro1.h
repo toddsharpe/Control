@@ -54,6 +54,16 @@ namespace demo::pyro1
 		{
 			int64_t LastCycleTime;
 		} Cycle;
+		struct cmd_t
+		{
+			bool arm;
+		} cmd;
+		struct commands_t
+		{
+			uint32_t rx_valid;
+			uint32_t rx_invalid;
+			uint32_t rx_rejected;
+		} commands;
 		struct fc1_t
 		{
 			struct flight_t
@@ -69,16 +79,6 @@ namespace demo::pyro1
 				uint32_t rx_rejected;
 			} fc_to_pyro;
 		} fc1;
-		struct cmd_t
-		{
-			bool arm;
-		} cmd;
-		struct commands_t
-		{
-			uint32_t rx_valid;
-			uint32_t rx_invalid;
-			uint32_t rx_rejected;
-		} commands;
 		struct seq_t
 		{
 			::demo::pyro::seq_State current_state;
@@ -142,11 +142,11 @@ namespace demo::pyro1
 		::demo::Block::Mux<int64_t>::Outputs Latency_mux_out;
 		::demo::Block::Mux<int64_t>::Inputs CycleDuration_mux_in;
 		::demo::Block::Mux<int64_t>::Outputs CycleDuration_mux_out;
-		::demo::Share::fc_to_pyro::Rx::Inputs Rx_fc1_fc_to_pyro_in;
-		::demo::Share::fc_to_pyro::Rx::Outputs Rx_fc1_fc_to_pyro_out;
 		::Control::command_t Commands_table[21];
 		::Control::Commands::Inputs Commands_in;
 		::Control::Commands::Outputs Commands_out;
+		::demo::Share::fc_to_pyro::Rx::Inputs Rx_fc1_fc_to_pyro_in;
+		::demo::Share::fc_to_pyro::Rx::Outputs Rx_fc1_fc_to_pyro_out;
 		::demo::pyro1::seq::Inputs seq_in;
 		::demo::pyro1::seq::Outputs seq_out;
 		::demo::Block::Mux<bool>::Inputs seq_igniter_arm_mux_in;

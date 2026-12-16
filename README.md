@@ -169,16 +169,16 @@ outputs:
 state:
   - { name: Integral, type: f32 }
 
-# nodes/boost_gnc/boost_gnc_node.yaml: the shares it takes, its dispatch, every block it runs each cycle in order, and what it sends
+# nodes/boost_gnc/boost_gnc_node.yaml: the commands and shares it takes, its dispatch, every block it runs each cycle in order, and what it sends
 name: boost_gnc
 imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: boost_gnc_commands
 share_rx:
   - { node: s1_fc, share: boost_fc_to_gnc }
 dispatch:
-  - commands: boost_gnc_commands
   - block: GncRead
   - block: BoostGuide
   - block: Pid
@@ -312,10 +312,10 @@ constinit const falcon::s1_gnc::Views falcon::s1_gnc::Node::views =
 
 ### A node's cycle
 
-A node's generated `Dispatch` runs its `Cycle` block, the shares it takes, its dispatch list and then what it sends,
-one call per block. Every block, generated or hand-written, has the same shape and reaches the node's fields only
-through its two views. A `Mux` after a block lets the operator override what it wrote, and a block a machine's phase
-names runs only while that phase is on:
+A node's generated `Dispatch` runs its `Cycle` block, its commands, the shares it takes, its dispatch list and then
+what it sends, one call per block. Every block, generated or hand-written, has the same shape and reaches the node's
+fields only through its two views. A `Mux` after a block lets the operator override what it wrote, and a block a
+machine's phase names runs only while that phase is on:
 
 ```cpp
 // build/gen/falcon/m1/m1.cpp
@@ -323,8 +323,8 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	...
-	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
+	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	...
 	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);

@@ -3,13 +3,13 @@ imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: upper_fc_commands
 share_rx:
   - { node: s1_fc, share: boost_to_upper }
   - { node: s2_gnc, share: upper_gnc_to_fc }
   - { node: mvac, share: vac_to_upper }
   - { node: s2_mech, share: mech_to_upper }
 dispatch:
-  - commands: upper_fc_commands
   - alarms: upper_fc_alarms
   - machine: flight
   - block: Fresh

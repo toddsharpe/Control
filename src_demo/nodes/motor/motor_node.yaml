@@ -2,11 +2,11 @@
 name: motor
 cycle:
   period: 10_000_000 # 100Hz
+commands: motor_commands
 share_rx:
   # fc1 -> motor
   - { node: fc1, share: fc_to_motor }
 dispatch:
-  - commands: motor_commands
   - machine: drive
   - block: Actuator
     bind:

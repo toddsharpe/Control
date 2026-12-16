@@ -87,6 +87,7 @@ imports:
   - services_svc
 cycle:
   period: 20_000_000 # 50Hz
+commands: pyro_commands
 dispatch:
   # ...
   # pyro -> console

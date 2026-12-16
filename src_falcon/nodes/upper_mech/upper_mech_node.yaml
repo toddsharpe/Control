@@ -1,10 +1,10 @@
 name: upper_mech
 cycle:
   period: 10_000_000
+commands: upper_mech_commands
 share_rx:
   - { node: s2_fc, share: upper_to_mech }
 dispatch:
-  - commands: upper_mech_commands
   - machine: fairing
   - block: FairingRead
   - block: FairingWrite

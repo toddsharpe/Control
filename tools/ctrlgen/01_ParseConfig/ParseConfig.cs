@@ -45,21 +45,26 @@ namespace ctrlgen.Phases
 			{
 				if (root.Has("period"))
 					Fail(root.Where("period"), "a node's period goes under its cycle, as cycle: { period: 10_000_000 }");
-				YamlMap p = Root("a node", "name", "cycle", "tasks", "enums", "share_rx", "dispatch", "share_tx", "telemetry");
+				YamlMap p = Root("a node", "name", "cycle", "commands", "tasks", "enums", "share_rx", "dispatch", "share_tx", "telemetry");
 				Text name = Named(p, "a node", "node");
 				Demand(p, "cycle", "a node");
 				YamlMap cycle = Props(p.Get("cycle"), "a node's cycle", "period", "spin");
 				Text period = Need(cycle, "period", "a node's cycle", "its period");
 				Text spin = Opt(cycle, "spin", "true to spin until each cycle starts, or false to sleep");
+				if (!p.Has("commands"))
+					Fail(p.At, $"a node needs 'commands', as commands: {name.Value}_commands; every node takes exactly one command set");
+				Text commands = Scalar(p.Get("commands"), "the name of the one command set it takes");
 				List<Text> tasks = List(p, "tasks", "the tasks a node runs beside it", i => Scalar(i, "a task's name"));
 				List<Enumeration> enums = List(p, "enums", "a node's enums", NodeEnum);
-				return new Node(name, period, spin, tasks, enums, Steps(p, "a node"), Imports(), root.At);
+				return new Node(name, period, spin, commands, tasks, enums, Steps(p, "a node"), Imports(), root.At);
 			}
 
 			public NodeTask Task()
 			{
 				if (root.Has("telemetry"))
 					Fail(root.Where("telemetry"), "a task sends no telemetry; its node does");
+				if (root.Has("commands"))
+					Fail(root.Where("commands"), "a task takes no commands; its node does");
 				YamlMap p = Root("a task", "name", "period", "enums", "share_rx", "dispatch", "share_tx");
 				Text name = Named(p, "a task", "task");
 				Text period = Need(p, "period", "a task", "its period");
@@ -231,19 +236,16 @@ namespace ctrlgen.Phases
 						Fail(listed.Where(kind), kind == "telemetry" && holder == "a task" ? "a task sends no telemetry; its node does"
 							: $"'{kind}' is no block of a dispatch; {holder}'s {kind} is a list of its own beside its dispatch, {(kind == "share_rx" ? "taken before it runs" : "sent after it runs")}");
 				}
-				YamlMap block = Props(item, "a dispatch's block", "machine", "block", "name", "types", "bind", "commands", "alarms", "console");
-				foreach (string kind in (string[])["commands", "alarms", "console"])
+				if (item is YamlMap taking && taking.Has("commands"))
+					Fail(taking.Where("commands"), holder == "a task" ? "a task takes no commands; its node does"
+						: $"'commands' is no block of a dispatch; the one command set a node takes is a key of its file beside its dispatch, as commands: {(taking.Get("commands") as Text)?.Value ?? "fc_commands"}");
+				YamlMap block = Props(item, "a dispatch's block", "machine", "block", "name", "types", "bind", "alarms", "console");
+				foreach (string kind in (string[])["alarms", "console"])
 				{
 					if (!block.Has(kind))
 						continue;
 					if (block.Entries.Count > 1)
 						Fail(block.At, $"a dispatch's block does one thing, so a {kind} block names {kind} alone, not with {string.Join(" and ", block.Entries.Select(i => i.Key.Value).Where(i => i != kind))}");
-					if (kind == "commands")
-					{
-						if (holder != "a node")
-							Fail(block.At, $"{holder} takes no commands; the command set a node takes is a block of its own file's dispatch");
-						return new CommandsBlock(Need(block, "commands", "a commands block", "the command set's name"), block.At);
-					}
 					if (kind == "alarms")
 						return new AlarmsBlock(Need(block, "alarms", "an alarms block", "the alarm file's name"), block.At);
 					if (holder != "a node")
@@ -262,7 +264,7 @@ namespace ctrlgen.Phases
 					return new MachineBlock(machine, block.At);
 				}
 				if (!block.Has("block"))
-					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, commands: <Commands>, alarms: <Alarms> or console: <service>");
+					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, alarms: <Alarms> or console: <service>");
 				Text definition = Need(block, "block", "a dispatch's block", "the block's name");
 				Text name = Opt(block, "name", "its name");
 				if (name != null)

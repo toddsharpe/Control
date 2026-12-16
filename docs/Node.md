@@ -2,7 +2,7 @@
 
 ## Overview
 
-A node is one program with one cycle. Its file lists the shares it takes, the blocks it runs, in order, and the shares and telemetry it sends. From those `ctrlgen` generates one struct that holds the node's state, the views that wire each block to that state, an `Init` and a `Dispatch`. A node may also own tasks, which are extra dispatches that run beside it.
+A node is one program with one cycle. Its file names the command set it takes and lists the shares it takes, the blocks it runs, in order, and the shares and telemetry it sends. From those `ctrlgen` generates one struct that holds the node's state, the views that wire each block to that state, an `Init` and a `Dispatch`. A node may also own tasks, which are extra dispatches that run beside it.
 
 ## Details
 
@@ -13,6 +13,7 @@ A node is one program with one cycle. Its file lists the shares it takes, the bl
 | `name` | the node's kind, which is also its file's name |
 | `imports` | the constants, types and enums it uses |
 | `cycle` | its `period`, the cycle's length in nanoseconds, and `spin`, true to spin until each cycle starts; the node sleeps when `spin` is left out |
+| `commands` | the one command set it takes, by name, see [Commanding](Commanding.md); every node takes exactly one |
 | `tasks` | the tasks it owns |
 | `enums` | enums of its own, named `<node>.<Enum>` elsewhere |
 | `share_rx` | the shares it takes, each `{ node: <peer>, share: <name> }` |
@@ -25,12 +26,13 @@ A node is one program with one cycle. Its file lists the shares it takes, the bl
 Every cycle runs in one order, whatever order the file writes its keys in:
 
 1. `Cycle`, which waits for the cycle to start and writes its time.
-2. Each share under `share_rx`, see [Share](Share.md).
-3. Each block of the `dispatch`.
-4. Each share under `share_tx`.
-5. Each telemetry under `telemetry`, see [Telemetry](Telemetry.md).
+2. Its `commands`, see [Commanding](Commanding.md).
+3. Each share under `share_rx`, see [Share](Share.md).
+4. Each block of the `dispatch`.
+5. Each share under `share_tx`.
+6. Each telemetry under `telemetry`, see [Telemetry](Telemetry.md).
 
-So a block reads what its node took this cycle, and a frame carries what its node wrote this cycle.
+So a block reads the commands and the shares its node took this cycle, and a frame carries what its node wrote this cycle.
 
 ### The dispatch
 
@@ -39,12 +41,11 @@ Each entry is one block, and each runs where it stands.
 | Entry | Block |
 |---|---|
 | `block: <Name>` | a hand-written block, see [Blocks](Blocks.md) |
-| `commands: <name>` | takes the operator's commands, see [Commanding](Commanding.md); every node lists exactly one |
 | `alarms: <name>` | evaluates the node's alarms, see [Alarms](Alarms.md) |
 | `machine: <name>` | runs a state machine, see [State machine](StateMachine.md) |
 | `console: <service>` | sends what the program prints, see [Console](Console.md) |
 
-Both vehicles keep one order in every node: commands, alarms, the machine, its other blocks, the console. The generator does not enforce the order, only that the `commands` block is there, once. A share, a telemetry or `Cycle` listed in a dispatch is an error.
+Both vehicles keep one order in every node: alarms, the machine, its other blocks, the console. The generator does not enforce the order. A share, a telemetry, `commands` or `Cycle` listed in a dispatch is an error.
 
 ### Fields
 
@@ -97,10 +98,10 @@ imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: merlin_commands
 share_rx:
   - { node: s1_fc, share: boost_to_merlin }
 dispatch:
-  - commands: merlin_commands
   - machine: engine
   - block: EngineRead
   - block: Pick
@@ -211,8 +212,8 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	// ...
-	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
+	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	// ...
 	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);

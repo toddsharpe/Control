@@ -4,11 +4,11 @@ imports:
   - services_svc
 cycle:
   period: 20_000_000 # 50Hz
+commands: pyro_commands
 share_rx:
   # fc1 -> pyro
   - { node: fc1, share: fc_to_pyro }
 dispatch:
-  - commands: pyro_commands
   - machine: seq
   - block: BoardRead
   - block: Latch

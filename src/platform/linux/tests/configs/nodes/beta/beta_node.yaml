@@ -2,6 +2,7 @@
 name: beta
 cycle:
   period: 20_000_000 # 50Hz
+commands: beta_commands
 tasks:
   - doubler
 share_rx:
@@ -10,7 +11,6 @@ share_rx:
   # doubler -> beta
   - { node: doubler, share: doubler_to_beta }
 dispatch:
-  - commands: beta_commands
   - machine: watch
   - block: Notice
     bind:

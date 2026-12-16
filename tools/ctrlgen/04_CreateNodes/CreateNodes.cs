@@ -115,9 +115,8 @@ namespace ctrlgen.Phases
 					new(spin with { Value = Spin }, new P.Value(spin, null, spin.At))
 				];
 				P.DefinedBlock cycle = new(node.Name with { Value = Cycle }, null, [], binds, node.At);
-				List<Block> dispatch = Blocks(files, definition.Path, [cycle, .. node.Steps.All(entry.Steps).Where(i => i is not P.DefinedBlock again || again.Definition.Value != Cycle)], entry.Overrides, name, Peer, errors);
-				if (!node.Steps.Dispatch.Any(i => i is P.CommandsBlock))
-					errors.Add(node.At, $"{name} needs a commands block in its dispatch, as '- commands: {node.Name.Value}_commands'; every node takes exactly one command set");
+				P.CommandsBlock commands = new(node.Commands, node.Commands.At);
+				List<Block> dispatch = Blocks(files, definition.Path, [cycle, commands, .. node.Steps.All(entry.Steps).Where(i => i is not P.DefinedBlock again || again.Definition.Value != Cycle)], entry.Overrides, name, Peer, errors);
 				foreach (Node task in tasks)
 				{
 					if (Declared.Contains(task.Name))
@@ -186,11 +185,7 @@ namespace ctrlgen.Phases
 					case P.CommandsBlock commands:
 					{
 						File file = files.Find(from, "commands", commands.Commands.Value);
-						if (file == null)
-							break;
-						if (blocks.Any(i => i is CommandsBlock))
-							errors.Add(commands.At, $"{node} takes one command set, so its dispatch has one commands block");
-						else
+						if (file != null)
 							blocks.Add(new CommandsBlock(file, commands.At));
 						break;
 					}

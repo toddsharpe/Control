@@ -30,6 +30,10 @@
       ],
       "description": "Its cycle: how long each one is and whether the node spins or sleeps until the next; its Cycle block takes both and runs first in every cycle without the dispatch listing it."
     },
+    "commands": {
+      "type": "string",
+      "description": "The one command set whose commands it takes from the operator, by name; every node takes exactly one, each cycle right after its Cycle block and before its shares."
+    },
     "tasks": {
       "type": "array",
       "items": {
@@ -122,10 +126,6 @@
             },
             "description": "What each port and param is bound to: a field, a value, or a list of them."
           },
-          "commands": {
-            "type": "string",
-            "description": "The command set whose commands it takes from the operator, by name; every node lists exactly one."
-          },
           "alarms": {
             "type": "string",
             "description": "The alarm file it evaluates, by name."
@@ -139,9 +139,6 @@
         "minProperties": 1,
         "dependencies": {
           "machine": {
-            "maxProperties": 1
-          },
-          "commands": {
             "maxProperties": 1
           },
           "alarms": {
@@ -161,12 +158,7 @@
           ]
         }
       },
-      "contains": {
-        "required": [
-          "commands"
-        ]
-      },
-      "description": "Its blocks, in the order each cycle runs them, after the shares it takes and before what it sends; one of them is its commands block."
+      "description": "Its blocks, in the order each cycle runs them, after the shares it takes and before what it sends."
     },
     "share_tx": {
       "type": "array",
@@ -210,6 +202,6 @@
   "required": [
     "name",
     "cycle",
-    "dispatch"
+    "commands"
   ]
 }

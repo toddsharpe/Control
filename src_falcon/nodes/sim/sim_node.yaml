@@ -3,8 +3,8 @@ imports:
   - falcon_const
 cycle:
   period: 10_000_000
+commands: sim_commands
 dispatch:
-  - commands: sim_commands
   - block: SimRead
   - block: Actuators
     bind:
