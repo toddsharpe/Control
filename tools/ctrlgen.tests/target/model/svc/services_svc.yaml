@@ -16,6 +16,7 @@ services:
   - { name: cmd_fc, address: 239.255.49.3, port: 47402 }
   - { name: cmd_fc_gnc, address: 239.255.49.4, port: 47403 }
   - { name: cmd_motor, address: 239.255.49.5, port: 47404 }
+  - { name: console, address: 239.255.50.1, port: 47500, max: 128 }
   - { name: fc1_to_fc_gnc1, shared: true }
   - { name: fc_gnc1_to_fc1, shared: true }
   - { name: fc1_to_fc_ctrl, shared: true }

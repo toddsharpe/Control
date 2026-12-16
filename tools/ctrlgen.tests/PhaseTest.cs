@@ -1407,6 +1407,87 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files["v/b1/b1.cpp"], "::Control::Commands::Params{ ::v::b1::NODE_ID, ::v::Service::cmd_a, 9 }");
 		}
 
+		private static (string, string) Con(string properties = "") =>
+			("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + $"  - {{ name: con, address: 239.1.1.9, port: 5009{properties} }}\n");
+
+		private static (string, string) Printing(string service, string imports = "imports:\n  - s_svc\n") =>
+			(Node, Harness.Replace(Node, "  - telemetry: a_tm\n", $"  - console: {service}\n  - telemetry: a_tm\n").Replace("name: a\n", "name: a\n" + imports));
+
+		[TestMethod]
+		public void ANodesConsoleIsTheRuntimesBlockSendingOnTheServiceItNamesAndCountingWhatIsPrinted()
+		{
+			Result result = Harness.Clean(Con(), Printing("con"));
+			Assert.IsFalse(result.Files.Keys.Any(i => i.Contains("Console")));
+			string header = result.Files["v/a1/a1.h"];
+			StringAssert.Contains(header, "#include \"runtime/Console.h\"\n");
+			StringAssert.Contains(header, "\t\tstruct console_t\n\t\t{\n\t\t\tuint64_t written;\n\t\t\tuint32_t dropped;\n\t\t} console;\n");
+			StringAssert.Contains(header, "\t\t::Control::Console::Inputs Console_in;\n\t\t::Control::Console::Outputs Console_out;\n");
+			string source = result.Files["v/a1/a1.cpp"];
+			const string block = "::Control::Console::Params{ ::v::a1::NODE_ID, ::v::Service::con, 1400 }>(views.Console_in, views.Console_out)";
+			StringAssert.Contains(source, "\t.Console_in{ state.CycleTime },\n\t.Console_out{ state.console.written, state.console.dropped },\n");
+			StringAssert.Contains(source, $"\tRET_IF_NOT((::Control::Console::Init<{block}), false);\n");
+			StringAssert.Contains(source, $"\t::Control::Console::Run<{block};\n");
+			StringAssert.Matches(result.Files["v/a1/node_blocks.txt"], new System.Text.RegularExpressions.Regex(@"\nConsole: console\n\tinputs\n\t\tCycleTime +i64\n\tstate\n\t\tconsole\.written +u64 +Written\n\t\tconsole\.dropped +u32 +Dropped\n\toutputs\n"));
+			StringAssert.Contains(result.Files["v/a1/node_graph.dot"], "\tConsole -> to_con [label=\"console\"];\n");
+			Assert.IsFalse(result.Files["v/b1/b1.h"].Contains("Console"));
+
+			StringAssert.Contains(Harness.Clean(Con(", max: 200"), Printing("con")).Files["v/a1/a1.cpp"], "::Control::Console::Params{ ::v::a1::NODE_ID, ::v::Service::con, 200 }");
+			Harness.Clean(Con(), Printing("con"), (Telemetry, Harness.Replace(Telemetry, "devices:\n", "devices:\n  - { name: console.written, type: u64 }\n  - { name: console.dropped, type: u32 }\n")));
+		}
+
+		[TestMethod]
+		public void ParseConfigTakesAConsoleAsABlockOfANodesOwnDispatchOnly()
+		{
+			Harness.Fails("FindDeps", "a task has no console of its own; a node's console is a block of its own file's dispatch, and what its tasks print goes through it",
+				(Node, Harness.Replace(Node, "period: 10_000_000\n", "period: 10_000_000\ntasks:\n  - t\n")),
+				("nodes/a/task/t_task.yaml", "name: t\nperiod: 1_000_000\ndispatch:\n  - console: tm\n"));
+			Harness.Fails("FindDeps", "a manifest's node has no console of its own", ("v_manifest.yaml", Harness.Replace("v_manifest.yaml", "    name: a1\n", "    name: a1\n    dispatch:\n      - console: tm\n")));
+			Harness.Fails("FindDeps", "a dispatch's block does one thing, so a console block names console alone, not with name", Con(), (Node, Printing("con").Item2.Replace("  - console: con\n", "  - console: con\n    name: Out\n")));
+		}
+
+		[TestMethod]
+		public void CreateNodesRefusesASecondConsoleBlock()
+		{
+			Harness.Fails("CreateNodes", "a1 has one console, so its dispatch has one console block", Con(), (Node, Printing("con").Item2 + "  - console: con\n"));
+		}
+
+		[TestMethod]
+		public void EvalExpressionsRefusesAConsoleOnNoServiceOnOneItsNodeDoesNotImportOnASharedOneAndOnOneWithNoRoomForText()
+		{
+			Harness.Fails("EvalExpressions", "a1's console goes on 'cno', which is not a service (did you mean 'con'?)", Con(), Printing("cno"));
+			Harness.Fails("EvalExpressions", "add s_svc to its imports", Con(), Printing("con", ""));
+			Harness.Fails("EvalExpressions", "a1's console goes on 'mem', which is shared memory and carries one share, never a console", Printing("mem"),
+				("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: mem, shared: true }\n"));
+			Harness.Fails("EvalExpressions", "a1's console goes on 'con', whose frames are at most 64 bytes; a console's frame is a 64 byte header and at least a byte of text", Con(", max: 64"), Printing("con"));
+		}
+
+		[TestMethod]
+		public void BuildModelRefusesAConsoleWithNoCyclesTimeABlockNamedAsItAndASecondWriterOfWhatItCounts()
+		{
+			Harness.Fails("BuildModel", "its console reads b1's field CycleTime, the cycle's time, an i64, which no block writes; a Cycle block in its dispatch writes it",
+				Con(), (Peer, "name: b\nimports:\n  - s_svc\nperiod: 10_000_000\ndispatch:\n  - share_rx: { node: a1, share: a_to_b }\n  - console: con\n"));
+			Harness.Fails("BuildModel", "a1's block 'Console' takes the name ctrlgen gives its console; name it apart", Con(), (Node, Printing("con").Item2.Replace("  - block: W\n", "  - block: W\n    name: Console\n")));
+			Harness.Fails("BuildModel", "a1's field 'console.dropped' is written by both its console and block W2; each field has one writer",
+				Con(), ("blocks/W2_block.yaml", "name: W2\noutputs:\n  - { name: Out, type: u32 }\n"), (Node, Printing("con").Item2 + "  - block: W2\n    bind:\n      Out: console.dropped\n"));
+		}
+
+		[TestMethod]
+		public void CheckModelRefusesAConsoleOnAServiceWhereAShareOrACommandSetIsTaken()
+		{
+			Harness.Fails("CheckModel", "a1's console goes on 'a1_to_b1', where b1 takes a_to_b, which would count each of its frames rejected; give the console a telemetry's service or one of its own", Printing("a1_to_b1"));
+			Harness.Fails("CheckModel", "a1's console goes on 'cmd_a', where a1 takes its commands, which would count each of its frames rejected", Printing("cmd_a"));
+			Harness.Clean(Printing("tm"));
+		}
+
+		[TestMethod]
+		public void AConsoleCountsInItsServicesBudgetAsItsFullestFrameEveryCycle()
+		{
+			Result result = Harness.Clean(Con(", max: 100, limit: show"), Printing("con"));
+			StringAssert.Contains(result.Files["v/budget.txt"], "con: 80000 bit/s\n\ta1's console: at most 100 bytes every 10000000 ns, 80000 bit/s\n");
+			Harness.Fails("CheckModel", "service 'con' carries 80000 bit/s, past its limit of 79999; 80000 of that is a console's fullest frame every cycle", Con(", max: 100, limit: 79999"), Printing("con"));
+			Harness.Clean(Con(", max: 100, limit: 80000"), Printing("con"));
+		}
+
 		[TestMethod]
 		public void BuildModelReportsASecondWriterOnceAndByTheFieldItWrites()
 		{

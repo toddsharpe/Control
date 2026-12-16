@@ -199,8 +199,8 @@ namespace ctrlgen.Phases
 
 			private List<Block> Dispatch(YamlMap p, string holder) => List<Block>(p, "dispatch", "a node's dispatch", item =>
 			{
-				YamlMap block = Props(item, "a dispatch's block", "machine", "block", "name", "types", "bind", "commands", "telemetry", "alarms", "share_tx", "share_rx");
-				foreach (string kind in (string[])["commands", "telemetry", "alarms", "share_tx", "share_rx"])
+				YamlMap block = Props(item, "a dispatch's block", "machine", "block", "name", "types", "bind", "commands", "telemetry", "alarms", "console", "share_tx", "share_rx");
+				foreach (string kind in (string[])["commands", "telemetry", "alarms", "console", "share_tx", "share_rx"])
 				{
 					if (!block.Has(kind))
 						continue;
@@ -214,6 +214,12 @@ namespace ctrlgen.Phases
 					}
 					if (kind == "alarms")
 						return new AlarmsBlock(Need(block, "alarms", "an alarms block", "the alarm file's name"), block.At);
+					if (kind == "console")
+					{
+						if (holder != "a node")
+							Fail(block.At, $"{holder} has no console of its own; a node's console is a block of its own file's dispatch, and what its tasks print goes through it");
+						return new ConsoleBlock(Need(block, "console", "a console block", "the service its frames go on"), block.At);
+					}
 					if (kind == "telemetry")
 					{
 						if (holder == "a task")
@@ -242,7 +248,7 @@ namespace ctrlgen.Phases
 					return new MachineBlock(machine, block.At);
 				}
 				if (!block.Has("block"))
-					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, commands: <Commands>, alarms: <Alarms>, telemetry: <Telemetry>, share_tx: { node, share } or share_rx: { node, share }");
+					Fail(block.At, "a dispatch's block is machine: <Machine>, block: <Block> with its name and bind, commands: <Commands>, alarms: <Alarms>, telemetry: <Telemetry>, console: <service>, share_tx: { node, share } or share_rx: { node, share }");
 				Text definition = Need(block, "block", "a dispatch's block", "the block's name");
 				Text name = Opt(block, "name", "its name");
 				if (name != null)

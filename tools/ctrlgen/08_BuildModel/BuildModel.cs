@@ -39,6 +39,7 @@ namespace ctrlgen.Phases
 				C.MuxBlock s => $"the override of {s.Field}",
 				C.SendBlock s => $"the block sending {s.Message.Name}",
 				C.AlarmsBlock s => $"alarms {s.Name}",
+				C.ConsoleBlock => "its console",
 				_ => null
 			};
 
@@ -51,6 +52,7 @@ namespace ctrlgen.Phases
 				C.MuxBlock s => s.Name,
 				C.SendBlock s => s.Name,
 				C.AlarmsBlock s => s.Name,
+				C.ConsoleBlock s => s.Name,
 				_ => null
 			};
 
@@ -66,6 +68,7 @@ namespace ctrlgen.Phases
 				C.MuxBlock s => table.ByName.TryGetValue(s.Field, out (Field Field, int Written, string Peer) found) ? found.Field.At : node.At,
 				C.SendBlock s => s.At,
 				C.AlarmsBlock s => s.Alarms.At,
+				C.ConsoleBlock s => s.At,
 				_ => node.At
 			};
 
@@ -110,6 +113,7 @@ namespace ctrlgen.Phases
 						C.MachineBlock s => s.Outputs,
 						C.DefinedBlock s => s.Outputs,
 						C.AlarmsBlock s => s.Outputs,
+						C.ConsoleBlock s => s.Outputs,
 						_ => []
 					};
 					foreach (C.Port output in outputs)
@@ -221,6 +225,10 @@ namespace ctrlgen.Phases
 						if (!Timed(table, full, receive.At, $"the share_rx block taking {receive.Message.Name}"))
 							return null;
 						return new Block(receive.Name, block, [Time(table)], receive.Outputs.Select(i => Bound(i.Local, table.ByName[i.Field].Field)).ToList(), null, []);
+					case C.ConsoleBlock console:
+						if (!Timed(table, full, console.At, "its console"))
+							return null;
+						return new Block(console.Name, block, [Time(table)], console.Outputs.Select(i => Bound(i.Local, table.ByName[i.Field].Field)).ToList(), null, []);
 					case C.MuxBlock mux:
 					{
 						List<Binding> inputs = mux.Definition.Inputs.Select(i => i.Name switch

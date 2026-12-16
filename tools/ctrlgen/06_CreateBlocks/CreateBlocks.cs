@@ -181,6 +181,17 @@ namespace ctrlgen.Phases
 								blocks.Add(new CommandsBlock("Commands", service, commands, outputs));
 							break;
 						}
+						case E.ConsoleBlock console:
+						{
+							E.Service service = vehicle.Services.First(i => i.Name == console.Service);
+							List<Port> outputs =
+							[
+								Out("Written", "console.written", E.DataType.Of(E.Primitive.U64), console.At),
+								Out("Dropped", "console.dropped", E.DataType.U32, console.At)
+							];
+							blocks.Add(new ConsoleBlock("Console", service, Limit(service), outputs, console.At));
+							break;
+						}
 						case E.AlarmSet set:
 						{
 							List<Port> outputs = set.Alarms.Select(i => Out(E.AlarmSet.Field(i.Name), E.AlarmSet.Field(i.Name), E.DataType.Bool, i.At)).ToList();

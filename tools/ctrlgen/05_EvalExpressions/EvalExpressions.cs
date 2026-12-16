@@ -780,6 +780,22 @@ namespace ctrlgen.Phases
 								dispatch.Add(commands);
 							break;
 						}
+						case C.ConsoleBlock console:
+						{
+							string named = console.Service.Value;
+							Service service = _services.FirstOrDefault(i => i.Name == named);
+							if (service == null)
+								errors.Add(console.Service.At, $"{full}'s console goes on '{named}', which is not a service{Spelling.Suggest(named, _services.Select(i => i.Name))}");
+							else if (!_symbols.Sees(node.Definition.Path, service.At.File))
+								errors.Add(console.Service.At, G.Symbols.Hidden($"service '{named}'", service.At.File));
+							else if (service.Shared)
+								errors.Add(console.Service.At, $"{full}'s console goes on '{named}', which is shared memory and carries one share, never a console");
+							else if (service.Max > 0 && service.Max <= Frame.FileHeaderSize)
+								errors.Add(console.Service.At, $"{full}'s console goes on '{named}', whose frames are at most {service.Max} bytes; a console's frame is a {Frame.FileHeaderSize} byte header and at least a byte of text");
+							else
+								dispatch.Add(new ConsoleBlock(named, console.At));
+							break;
+						}
 					}
 				}
 

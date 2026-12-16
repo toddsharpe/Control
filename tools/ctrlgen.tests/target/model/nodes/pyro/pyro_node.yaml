@@ -1,5 +1,7 @@
 # The pyro board, which fires the engine's igniter.
 name: pyro
+imports:
+  - services_svc
 period: 20_000_000 # 50Hz
 dispatch:
   - block: Cycle
@@ -21,3 +23,5 @@ dispatch:
   - share_tx: { node: fc1, share: pyro_to_fc }
   # pyro -> telem_general
   - telemetry: pyro_telemetry
+  # pyro -> console
+  - console: console

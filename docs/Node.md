@@ -29,8 +29,9 @@ Each entry is one block, and each runs where it stands.
 | `alarms: <name>` | evaluates the node's alarms, see [Alarms](Alarms.md) |
 | `machine: <name>` | runs a state machine, see [State machine](StateMachine.md) |
 | `telemetry: <name>` | sends a telemetry frame, see [Telemetry](Telemetry.md) |
+| `console: <service>` | sends what the program prints, see [Console](Console.md) |
 
-Both vehicles keep one order in every node: `Cycle`, commands, the shares it takes, alarms, the machine, its other blocks, the shares it sends, telemetry. The generator does not enforce it.
+Both vehicles keep one order in every node: `Cycle`, commands, the shares it takes, alarms, the machine, its other blocks, the shares it sends, telemetry, the console. The generator does not enforce it.
 
 ### Fields
 
@@ -58,6 +59,7 @@ A task is a second dispatch that belongs to a node, with its own period and its 
 - It is listed in the node's `tasks:` and its file sits in `nodes/<node>/task/`.
 - It exchanges fields with its node only through shares, over shared memory.
 - It takes no commands and sends no telemetry.
+- It has no console of its own. What it prints goes through its node's.
 - It has no `Cycle` block. On Linux the platform's `main` runs each task once after its node's cycle, whatever the task's own `period`, and the task takes `CycleTime` from its node through a share.
 
 The rocket in `src_demo` has one task, `fc_ctrl`, its flight computer's 1 kHz control loop. The Falcon 9 has none: each stage's guidance is a node of its own, a second program on the flight computer.

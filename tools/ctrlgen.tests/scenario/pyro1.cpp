@@ -8,13 +8,16 @@
 #include "demo/share/fc_to_pyro_share.h"
 #include "demo/share/pyro_to_fc_share.h"
 #include "runtime/Command.h"
+#include "runtime/File.h"
 #include "runtime/Platform.h"
+#include "runtime/Print.h"
 #include "runtime/Wire.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <limits>
 #include <map>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -109,7 +112,10 @@ void demo::Block::Latch::Run(const Inputs& in, const Outputs& out)
 {
 	out.igniter.continuity = in.Continuity > 1.0f;
 	if (in.seq.igniter.fire && out.igniter.continuity && !out.igniter.fired)
+	{
 		out.igniter.fired = true;
+		Control::Print("igniter fired\n");
+	}
 }
 bool demo::Block::BoardWrite::Init(const Inputs&, const Outputs&) { return true; }
 void demo::Block::BoardWrite::Run(const Inputs& in, const Outputs&) { armed = in.Arm; fired = in.Fire; }
@@ -142,6 +148,17 @@ namespace
 	{
 		Control::devices_header_t header;
 		size_t size;
+	};
+
+	/**
+	 * The console file as its frames bring it: its text so far, the last frame's header and length, and whether every frame was pyro1's console's next bytes in no more than its service's 128.
+	 */
+	struct printed_t
+	{
+		std::string text;
+		Control::file_header_t last;
+		size_t size;
+		bool whole;
 	};
 
 	Control::Platform::UdpTx operator_udp;
@@ -178,6 +195,22 @@ namespace
 			frames.push_back({ Control::Header(frame), length });
 		return frames.size();
 	}
+
+	size_t Drain(Control::Platform::UdpRx& udp, printed_t& file)
+	{
+		alignas(Control::file_header_t) uint8_t frame[Control::MAX_FRAME];
+		size_t count = 0;
+		for (size_t length = udp.Read(frame, sizeof(frame)); length > 0; length = udp.Read(frame, sizeof(frame)))
+		{
+			const Control::file_header_t& header = Control::FileHeader(frame);
+			file.whole = file.whole && Control::IsFile(frame, length) && length <= 128 && header.node == pyro1::NODE_ID && header.serial == Control::SERIAL && Control::FileName(header) == "console" && header.offset == file.text.size();
+			file.text.append(reinterpret_cast<const char*>(&frame[Control::FILE_HEADER_SIZE]), length - std::min(length, Control::FILE_HEADER_SIZE));
+			file.last = header;
+			file.size = length;
+			count++;
+		}
+		return count;
+	}
 }
 
 int main()
@@ -189,15 +222,18 @@ int main()
 
 	Control::Platform::UdpRx telemetry;
 	Control::Platform::UdpRx share;
+	Control::Platform::UdpRx console;
 	Control::Platform::UdpTx fc1;
 	telemetry.Init({ Net::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
 	share.Init({ Net::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
+	console.Init({ Net::ipv4_addr_t(239, 255, 50, 1), 47500 }, 4, Control::MAX_FRAME);
 	fc1.Init({ Net::ipv4_addr_t(239, 255, 48, 5), 47304 });
 	operator_udp.Init({ Net::ipv4_addr_t(239, 255, 49, 2), 47401 });
 
 	pyro1::State& state = pyro1::Node::state;
 	auto cycle = [&]() { pyro1::Node::Dispatch(); now += pyro1::PERIOD; };
 	std::vector<taken_t> frames;
+	printed_t printed = { {}, {}, 0, true };
 
 	Check(pyro1::Node::Init(), "Init succeeds");
 	Check(state.board.in.bus == 0.0f && state.seq.current_state == pyro::seq_State::Safe, "every field starts at zero");
@@ -205,6 +241,8 @@ int main()
 	now = 5 * pyro1::PERIOD;
 	cycle();
 	Check(state.CycleTime == 5 * pyro1::PERIOD, "the Cycle block's time reaches the node's CycleTime field through its mux");
+	Check(Drain(console, printed) == 1 && printed.whole && printed.size == 128 && printed.text.starts_with("Error: "), "the console sends one frame a cycle, as full as its service's 128 bytes allow: first the start of what Init printed as it failed");
+	Check(printed.last.timestamp == 5 * pyro1::PERIOD && printed.last.length == state.console.written && state.console.written > 64 && state.console.dropped == 0, "stamped with the cycle's time and carrying the file's length, every byte printed so far");
 	Check(Drain(telemetry, frames) == 5 && std::all_of(frames.begin(), frames.end(), [](const taken_t& i) { return i.size <= 96; }), "telemetry goes when the cycle's time is a multiple of its period, as five frames, none past 96 bytes");
 	size_t payload = 0;
 	bool set = true;
@@ -248,6 +286,7 @@ int main()
 	Check(state.rx.rejected == 1, "a frame nothing sends is rejected");
 	Check(state.seq.current_state == pyro::seq_State::Firing && fired, "ignition fires the igniter");
 	Check(state.igniter.fired && state.igniter.fired_ctrl, "the latch records the firing");
+	const uint64_t written = state.console.written;
 
 	cycle();
 	Check(!state.rx.fc1.fc_to_pyro.connected, "a share that stops arriving is disconnected");
@@ -262,7 +301,10 @@ int main()
 	cycle();
 	Check(!state.igniter.fired && state.igniter.fired_ctrl, "the operator overrides a bool while its writer keeps writing");
 	Check(state.rx.commands.valid == 5 && state.board.in.bus_override, "a cycle takes a burst of commands whole, up to as many as the service's nodes have commands");
+	Check(Drain(console, printed) > 1 && printed.whole && printed.text.size() == written && printed.last.length == written, "the console's frames are its file's bytes in order, each from the offset the one before ended at, up to all that was printed");
+	Check(printed.text.ends_with("igniter fired\n") && state.console.written == written, "a block's print is in the file as it was printed");
 	cycle();
+	Check(Drain(console, printed) == 0, "a cycle with nothing printed sends no console frame");
 	Check(state.board.in.bus == 3.3f && state.board.in.bus_ctrl == 7.4f, "the operator overrides a float");
 
 	alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];

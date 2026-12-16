@@ -15,6 +15,7 @@
 #include "demo/share/pyro_to_fc_share.h"
 #include "demo/svc/services_svc.h"
 #include "runtime/Command.h"
+#include "runtime/Console.h"
 #include "runtime/Frame.h"
 #include "runtime/Time.h"
 #include <cstddef>
@@ -126,6 +127,11 @@ namespace demo::pyro1
 			bool fired_operator;
 			bool fired;
 		} igniter;
+		struct console_t
+		{
+			uint64_t written;
+			uint32_t dropped;
+		} console;
 	};
 
 	struct Views
@@ -169,6 +175,8 @@ namespace demo::pyro1
 		::demo::Share::pyro_to_fc::Tx::Outputs Tx_fc1_pyro_to_fc_out;
 		::demo::pyro::Telemetry::pyro_telemetry::Inputs Tx_pyro_telemetry_in;
 		::demo::pyro::Telemetry::pyro_telemetry::Outputs Tx_pyro_telemetry_out;
+		::Control::Console::Inputs Console_in;
+		::Control::Console::Outputs Console_out;
 	};
 
 	struct Node

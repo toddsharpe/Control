@@ -205,7 +205,8 @@ namespace ctrlgen.EvalExpressions
 
 		public static string HeldLocal(string alarm, int condition) => $"values.{alarm}.c{condition}";
 	}
-	public union Block(BlockInstance, Machine, ShareBlock, TelemetryBlock, CommandSet, AlarmSet);
+	public record ConsoleBlock(string Service, P.Source At);
+	public union Block(BlockInstance, Machine, ShareBlock, TelemetryBlock, CommandSet, AlarmSet, ConsoleBlock);
 	public record Node(string Name, string Kind, string Host, long Period, BlockDefinition Mux, List<Block> Dispatch, List<Node> Tasks, string File, P.Source At);
 
 	/*

@@ -33,11 +33,13 @@ namespace ctrlgen.Phases
 			}
 
 			List<(string Node, C.SendBlock Block)> sends = all.SelectMany(i => i.Node.Blocks.Select(j => j.Source is C.SendBlock s ? (i.Node.Name, s) : (null, null)).Where(j => j.Item1 != null)).ToList();
+			List<(Node Node, C.ConsoleBlock Block)> consoles = vehicle.Nodes.SelectMany(i => i.Blocks.Select(j => j.Source is C.ConsoleBlock c ? (i, c) : (null, null)).Where(j => j.Item1 != null)).ToList();
 			StringBuilder budget = new();
 			foreach (E.Service service in vehicle.Services.Where(i => i.Limit != null))
 			{
 				List<(string Node, C.SendBlock Block)> carried = sends.Where(i => i.Block.Service == service).ToList();
-				double total = carried.Sum(i => Bits(i.Block.Message));
+				List<(Node Node, C.ConsoleBlock Block)> printed = consoles.Where(i => i.Block.Service == service).ToList();
+				double total = carried.Sum(i => Bits(i.Block.Message)) + printed.Sum(i => Bits(i.Node, i.Block));
 				budget.Append(CultureInfo.InvariantCulture, $"{service.Name}: {total:0} bit/s{(service.Limit > 0 ? $" of {service.Limit}" : "")}\n");
 				foreach ((string node, C.SendBlock send) in carried)
 				{
@@ -45,6 +47,8 @@ namespace ctrlgen.Phases
 					string frames = message.Parts.Count == 1 ? "" : $" in {message.Parts.Count} frames";
 					budget.Append(CultureInfo.InvariantCulture, $"\t{node}.{message.Name}: {message.Parts.Sum(i => i.Size)} bytes{frames} every {message.Period} ns, {Bits(message):0} bit/s\n");
 				}
+				foreach ((Node node, C.ConsoleBlock console) in printed)
+					budget.Append(CultureInfo.InvariantCulture, $"\t{node.Name}'s console: at most {console.Max} bytes every {node.Period} ns, {Bits(node, console):0} bit/s\n");
 			}
 			if (budget.Length > 0)
 				files[$"{ns}/budget.txt"] = $"{Emit.Banner}\n{budget}";
@@ -56,6 +60,8 @@ namespace ctrlgen.Phases
 
 		private static double Bits(C.Message message) => message.Parts.Sum(i => i.Size) * 8.0 * 1e9 / message.Period;
 
+		private static double Bits(Node node, C.ConsoleBlock console) => console.Max * 8.0 * 1e9 / node.Period;
+
 		private sealed record Port(string Name, E.DataType Type, string Local, string Field);
 
 		private static string Kind(Block block) => block.Source switch
@@ -65,6 +71,7 @@ namespace ctrlgen.Phases
 			C.MachineBlock => "machine",
 			C.CommandsBlock => "commands",
 			C.AlarmsBlock => "alarms",
+			C.ConsoleBlock => "console",
 			C.ReceiveBlock s => $"share_rx {s.Message.Name} from {s.Peer}",
 			C.SendBlock s => s.Peer == null ? $"telemetry {s.Message.Name}" : $"share_tx {s.Message.Name} to {s.Peer}",
 			_ => ""
@@ -129,6 +136,8 @@ namespace ctrlgen.Phases
 				}
 				case C.ReceiveBlock or C.CommandsBlock:
 					return (Where((i, _) => Receipt(i)), Where((i, _) => !Receipt(i)));
+				case C.ConsoleBlock:
+					return (all, []);
 				default:
 					return ([], all);
 			}
@@ -208,6 +217,9 @@ namespace ctrlgen.Phases
 						break;
 					case C.SendBlock send:
 						Outside(false, send.Peer ?? send.Service.Name, block.Name, send.Message.Name);
+						break;
+					case C.ConsoleBlock console:
+						Outside(false, console.Service.Name, block.Name, "console");
 						break;
 				}
 			}
