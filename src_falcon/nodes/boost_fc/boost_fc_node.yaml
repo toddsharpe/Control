@@ -1,27 +1,26 @@
 name: boost_fc
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: pad1, share: pad_to_boost }
+  - { node: s1_gnc, share: boost_gnc_to_fc }
+  - { node: m1, share: merlin_to_boost }
+  - { node: m2, share: merlin_to_boost }
+  - { node: m3, share: merlin_to_boost }
+  - { node: m4, share: merlin_to_boost }
+  - { node: m5, share: merlin_to_boost }
+  - { node: m6, share: merlin_to_boost }
+  - { node: m7, share: merlin_to_boost }
+  - { node: m8, share: merlin_to_boost }
+  - { node: m9, share: merlin_to_boost }
+  - { node: fin1, share: fin_to_boost }
+  - { node: fin2, share: fin_to_boost }
+  - { node: s1_mech, share: mech_to_boost }
+  - { node: s2_fc, share: upper_to_boost }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: boost_fc_commands
-  - share_rx: { node: pad1, share: pad_to_boost }
-  - share_rx: { node: s1_gnc, share: boost_gnc_to_fc }
-  - share_rx: { node: m1, share: merlin_to_boost }
-  - share_rx: { node: m2, share: merlin_to_boost }
-  - share_rx: { node: m3, share: merlin_to_boost }
-  - share_rx: { node: m4, share: merlin_to_boost }
-  - share_rx: { node: m5, share: merlin_to_boost }
-  - share_rx: { node: m6, share: merlin_to_boost }
-  - share_rx: { node: m7, share: merlin_to_boost }
-  - share_rx: { node: m8, share: merlin_to_boost }
-  - share_rx: { node: m9, share: merlin_to_boost }
-  - share_rx: { node: fin1, share: fin_to_boost }
-  - share_rx: { node: fin2, share: fin_to_boost }
-  - share_rx: { node: s1_mech, share: mech_to_boost }
-  - share_rx: { node: s2_fc, share: upper_to_boost }
   - alarms: boost_fc_alarms
   - machine: flight
   - block: Fresh
@@ -48,19 +47,21 @@ dispatch:
     bind:
       Flags: [m1.chamber.ok, m2.chamber.ok, m3.chamber.ok, m4.chamber.ok, m5.chamber.ok, m6.chamber.ok, m7.chamber.ok, m8.chamber.ok, m9.chamber.ok]
       Result: health.thrust_ok
-  - share_tx: { node: pad1, share: boost_to_pad }
-  - share_tx: { node: s1_gnc, share: boost_fc_to_gnc }
-  - share_tx: { node: m1, share: boost_to_merlin }
-  - share_tx: { node: m2, share: boost_to_merlin }
-  - share_tx: { node: m3, share: boost_to_merlin }
-  - share_tx: { node: m4, share: boost_to_merlin }
-  - share_tx: { node: m5, share: boost_to_merlin }
-  - share_tx: { node: m6, share: boost_to_merlin }
-  - share_tx: { node: m7, share: boost_to_merlin }
-  - share_tx: { node: m8, share: boost_to_merlin }
-  - share_tx: { node: m9, share: boost_to_merlin }
-  - share_tx: { node: fin1, share: boost_to_fin }
-  - share_tx: { node: fin2, share: boost_to_fin }
-  - share_tx: { node: s1_mech, share: boost_to_mech }
-  - share_tx: { node: s2_fc, share: boost_to_upper }
-  - telemetry: boost_fc_telemetry
+share_tx:
+  - { node: pad1, share: boost_to_pad }
+  - { node: s1_gnc, share: boost_fc_to_gnc }
+  - { node: m1, share: boost_to_merlin }
+  - { node: m2, share: boost_to_merlin }
+  - { node: m3, share: boost_to_merlin }
+  - { node: m4, share: boost_to_merlin }
+  - { node: m5, share: boost_to_merlin }
+  - { node: m6, share: boost_to_merlin }
+  - { node: m7, share: boost_to_merlin }
+  - { node: m8, share: boost_to_merlin }
+  - { node: m9, share: boost_to_merlin }
+  - { node: fin1, share: boost_to_fin }
+  - { node: fin2, share: boost_to_fin }
+  - { node: s1_mech, share: boost_to_mech }
+  - { node: s2_fc, share: boost_to_upper }
+telemetry:
+  - boost_fc_telemetry

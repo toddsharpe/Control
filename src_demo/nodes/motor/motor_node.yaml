@@ -1,13 +1,12 @@
 # A motor controller for one gimbal axis.
 name: motor
-period: 10_000_000 # 100Hz
-dispatch:
-  - block: Cycle
-    bind:
-      Period: period
-  - commands: motor_commands
+cycle:
+  period: 10_000_000 # 100Hz
+share_rx:
   # fc1 -> motor
-  - share_rx: { node: fc1, share: fc_to_motor }
+  - { node: fc1, share: fc_to_motor }
+dispatch:
+  - commands: motor_commands
   - machine: drive
   - block: Actuator
     bind:
@@ -20,7 +19,9 @@ dispatch:
       Current: axis.current
       Homed: axis.homed
       Healthy: axis.is_healthy
+share_tx:
   # motor -> fc1
-  - share_tx: { node: fc1, share: motor_to_fc }
+  - { node: fc1, share: motor_to_fc }
+telemetry:
   # motor -> telem_general
-  - telemetry: motor_telemetry
+  - motor_telemetry

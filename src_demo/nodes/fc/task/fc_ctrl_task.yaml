@@ -3,9 +3,10 @@ name: fc_ctrl
 imports:
   - rocket_const
 period: 1_000_000 # 1000Hz
-dispatch:
+share_rx:
   # fc -> fc_ctrl
-  - share_rx: { node: fc, share: fc_to_fc_ctrl }
+  - { node: fc, share: fc_to_fc_ctrl }
+dispatch:
   - block: Pid
     name: PitchPid
     bind:
@@ -30,5 +31,6 @@ dispatch:
       Measurement: fc_gnc1.nav.angle.yaw
       Rate: fc_gnc1.nav.rate.yaw
       Command: gnc.gimbal.yaw
+share_tx:
   # fc_ctrl -> fc
-  - share_tx: { node: fc, share: fc_ctrl_to_fc }
+  - { node: fc, share: fc_ctrl_to_fc }

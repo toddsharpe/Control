@@ -2,16 +2,15 @@
 name: pad
 imports:
   - rocket_const
-period: 100_000_000 # 10Hz
+cycle:
+  period: 100_000_000 # 10Hz
+share_rx:
+  # fc1 -> pad
+  - { node: fc1, share: fc_to_pad }
+  # fc1 -> pad
+  - { node: fc1, share: fc_radio }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: pad_commands
-  # fc1 -> pad
-  - share_rx: { node: fc1, share: fc_to_pad }
-  # fc1 -> pad
-  - share_rx: { node: fc1, share: fc_radio }
   - machine: launch
   - block: Fresh
     name: FcLink
@@ -27,5 +26,6 @@ dispatch:
       Count: fc1.fc_radio.rx_count
       Time: fc1.fc_radio.rx_time
       Fresh: comms.radio
+share_tx:
   # pad -> fc1
-  - share_tx: { node: fc1, share: pad_to_fc }
+  - { node: fc1, share: pad_to_fc }

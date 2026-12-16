@@ -1,13 +1,12 @@
 name: afts
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: pad1, share: pad_to_afts }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: afts_commands
-  - share_rx: { node: pad1, share: pad_to_afts }
   - alarms: afts_alarms
   - machine: afts
   - block: AftsRead
@@ -26,5 +25,7 @@ dispatch:
   - block: AftsWrite
     bind:
       Destruct: afts.destruct
-  - share_tx: { node: pad1, share: afts_to_pad }
-  - telemetry: afts_telemetry
+share_tx:
+  - { node: pad1, share: afts_to_pad }
+telemetry:
+  - afts_telemetry

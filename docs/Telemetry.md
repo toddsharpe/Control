@@ -24,7 +24,7 @@ The file is `<name>_telem.yaml`, in `nodes/<node>/telem/`, or in `telem/` when s
 
 A device's type must be the field's. A `devices` entry `- include: <name>` pulls in a device list, `<name>_devices.yaml`, which several telemetries can share.
 
-A node sends it by listing `- telemetry: <name>` in its dispatch, after the blocks that write its fields. A task sends no telemetry.
+A node sends it by listing its name under `telemetry`. Telemetry goes last in the cycle, after the dispatch and the shares, so a frame carries what this cycle wrote. A task sends no telemetry.
 
 ### The frame
 

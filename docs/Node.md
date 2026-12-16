@@ -2,7 +2,7 @@
 
 ## Overview
 
-A node is one program with one cycle. Its file lists, in order, the blocks it runs every cycle. From that list `ctrlgen` generates one struct that holds the node's state, the views that wire each block to that state, an `Init` and a `Dispatch`. A node may also own tasks, which are extra dispatches that run beside it.
+A node is one program with one cycle. Its file lists the shares it takes, the blocks it runs, in order, and the shares and telemetry it sends. From those `ctrlgen` generates one struct that holds the node's state, the views that wire each block to that state, an `Init` and a `Dispatch`. A node may also own tasks, which are extra dispatches that run beside it.
 
 ## Details
 
@@ -12,10 +12,25 @@ A node is one program with one cycle. Its file lists, in order, the blocks it ru
 |---|---|
 | `name` | the node's kind, which is also its file's name |
 | `imports` | the constants, types and enums it uses |
-| `period` | the cycle's length, in nanoseconds |
+| `cycle` | its `period`, the cycle's length in nanoseconds, and `spin`, true to spin until each cycle starts; the node sleeps when `spin` is left out |
 | `tasks` | the tasks it owns |
 | `enums` | enums of its own, named `<node>.<Enum>` elsewhere |
+| `share_rx` | the shares it takes, each `{ node: <peer>, share: <name> }` |
 | `dispatch` | its blocks, in the order they run |
+| `share_tx` | the shares it sends, each `{ node: <peer>, share: <name> }` |
+| `telemetry` | the telemetry it sends, each by name |
+
+### The cycle
+
+Every cycle runs in one order, whatever order the file writes its keys in:
+
+1. `Cycle`, which waits for the cycle to start and writes its time.
+2. Each share under `share_rx`, see [Share](Share.md).
+3. Each block of the `dispatch`.
+4. Each share under `share_tx`.
+5. Each telemetry under `telemetry`, see [Telemetry](Telemetry.md).
+
+So a block reads what its node took this cycle, and a frame carries what its node wrote this cycle.
 
 ### The dispatch
 
@@ -25,13 +40,11 @@ Each entry is one block, and each runs where it stands.
 |---|---|
 | `block: <Name>` | a hand-written block, see [Blocks](Blocks.md) |
 | `commands: <name>` | takes the operator's commands, see [Commanding](Commanding.md); every node lists exactly one |
-| `share_rx:`, `share_tx:` | takes or sends a share, see [Share](Share.md) |
 | `alarms: <name>` | evaluates the node's alarms, see [Alarms](Alarms.md) |
 | `machine: <name>` | runs a state machine, see [State machine](StateMachine.md) |
-| `telemetry: <name>` | sends a telemetry frame, see [Telemetry](Telemetry.md) |
 | `console: <service>` | sends what the program prints, see [Console](Console.md) |
 
-Both vehicles keep one order in every node: `Cycle`, commands, the shares it takes, alarms, the machine, its other blocks, the shares it sends, telemetry, the console. The generator does not enforce the order, only that the `commands` block is there, once.
+Both vehicles keep one order in every node: commands, alarms, the machine, its other blocks, the console. The generator does not enforce the order, only that the `commands` block is there, once. A share, a telemetry or `Cycle` listed in a dispatch is an error.
 
 ### Fields
 
@@ -41,12 +54,20 @@ All fields start at zero.
 
 ### The cycle's time
 
-`Cycle` is an ordinary block, listed first in every node. Its `Run` waits for the next period boundary and writes `CycleTime`. The built-in blocks read `CycleTime` to decide when a frame is due and when one is stale. A node whose blocks need `CycleTime` and has nothing writing it fails the build; the generator never adds `Cycle` itself.
+`Cycle` is a hand-written block of the vehicle's, `blocks/Cycle_block.yaml`, and every node runs it first without its dispatch listing it. Its `Run` waits for the next period boundary and writes `CycleTime`. The node's `cycle` key gives the block its two params, so the block must have both: `period` is its `Period`, and `spin` is its `Spin`, which is false when the key leaves it out. A node that spins holds its core in a busy wait until the cycle starts, and one that sleeps gives the core up until then:
+
+```yaml
+cycle:
+  period: 10_000_000 # 100Hz
+  spin: true
+```
+
+A manifest's `overrides` can make one physical node of a kind spin, as `overrides: { Cycle: { Spin: true } }`. The built-in blocks read `CycleTime` to decide when a frame is due and when one is stale. A vehicle whose `Cycle` writes no `CycleTime` fails the build when a block needs it.
 
 ### Init and Dispatch
 
-- `Init` calls every block's `Init` in dispatch order and returns false at the first one that fails.
-- `Dispatch` calls every block's `Run` in dispatch order. One call is one cycle.
+- `Init` calls every block's `Init` in the cycle's order and returns false at the first one that fails.
+- `Dispatch` calls every block's `Run` in the cycle's order. One call is one cycle.
 
 A block reaches the node's state only through its two views, `Inputs` and `Outputs`, which hold references to exactly the fields it was bound to.
 
@@ -57,10 +78,11 @@ A node's state is one static object, and its views are one constant bound to it 
 A task is a second dispatch that belongs to a node, with its own period and its own state.
 
 - It is listed in the node's `tasks:` and its file sits in `nodes/<node>/task/`.
+- Its file lists `share_rx`, `dispatch` and `share_tx` as a node's does, and it runs them in that order.
 - It exchanges fields with its node only through shares, over shared memory.
 - It takes no commands and sends no telemetry.
 - It has no console of its own. What it prints goes through its node's.
-- It has no `Cycle` block. On Linux the platform's `main` runs each task once after its node's cycle, whatever the task's own `period`, and the task takes `CycleTime` from its node through a share.
+- It is given no `Cycle` block. On Linux the platform's `main` runs each task once after its node's cycle, whatever the task's own `period`, and the task takes `CycleTime` from its node through a share.
 
 The rocket in `src_demo` has one task, `fc_ctrl`, its flight computer's 1 kHz control loop. The Falcon 9 has none: each stage's guidance is a node of its own, a second program on the flight computer.
 
@@ -73,13 +95,12 @@ A Merlin engine controller's node file:
 name: merlin
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: s1_fc, share: boost_to_merlin }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: merlin_commands
-  - share_rx: { node: s1_fc, share: boost_to_merlin }
   - machine: engine
   - block: EngineRead
   - block: Pick
@@ -101,8 +122,10 @@ dispatch:
       Igniter: engine.igniter
       Throttle: s1_fc.s1_gnc.guide.throttle
       Gimbal: s1_fc.s1_gnc.ctrl.gimbal
-  - share_tx: { node: s1_fc, share: merlin_to_boost }
-  - telemetry: merlin_telemetry
+share_tx:
+  - { node: s1_fc, share: merlin_to_boost }
+telemetry:
+  - merlin_telemetry
 ```
 
 The node it generates for the centre engine, `build/gen/falcon/m1/m1.h`. Dotted field names become nested structs:
@@ -172,7 +195,7 @@ constinit const falcon::m1::Views falcon::m1::Node::views =
 };
 ```
 
-`Init` and `Dispatch` follow the dispatch list. A `Mux` call follows each block whose outputs an operator may override, described in [Commanding](Commanding.md); all but two are left out here:
+`Init` and `Dispatch` follow the cycle's order. A `Mux` call follows each block whose outputs an operator may override, described in [Commanding](Commanding.md); all but two are left out here:
 
 ```cpp
 bool falcon::m1::Node::Init()
@@ -188,8 +211,8 @@ void falcon::m1::Node::Dispatch()
 {
 	::falcon::Block::Cycle::Run<::falcon::Block::Cycle::Params{ false, 10000000LL }>(views.Cycle_in, views.Cycle_out);
 	// ...
-	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
 	::falcon::Share::boost_to_merlin::Rx::Run<::falcon::Share::boost_to_merlin::Rx::Params{ static_cast<Control::node_id_t>(::falcon::node_id::s1_fc), ::falcon::Service::s1_fc_to_m1 }>(views.Rx_s1_fc_boost_to_merlin_in, views.Rx_s1_fc_boost_to_merlin_out);
+	::Control::Commands::Run<::Control::Commands::Params{ ::falcon::m1::NODE_ID, ::falcon::Service::cmd_merlin, 216 }>(views.Commands_in, views.Commands_out);
 	::falcon::m1::engine::Run(views.engine_in, views.engine_out);
 	// ...
 	::falcon::Block::EngineRead::Run(views.EngineRead_in, views.EngineRead_out);

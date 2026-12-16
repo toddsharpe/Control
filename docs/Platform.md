@@ -33,7 +33,7 @@ The three types are aliases in `Control::Platform` to the platform's own classes
 
 ### Who waits
 
-`main` does not pace the loop. The `Cycle` block does: it is the first block of every node, and its `Run` waits until the next multiple of the node's period, then writes that time as `CycleTime`. Every node on a host therefore runs on the same grid. Its `Spin` param chooses a busy wait over a sleep, for a node with a core to itself.
+`main` does not pace the loop. The `Cycle` block does: it is the first block of every node, and its `Run` waits until the next multiple of the node's period, then writes that time as `CycleTime`. Every node on a host therefore runs on the same grid. Its `Spin` param chooses a busy wait over a sleep, for a node with a core to itself; a node sets it with `spin: true` under its `cycle` key.
 
 `Cycle` also reports `SkippedCycles`, how many periods were missed, and `Latency`, how late the node woke.
 

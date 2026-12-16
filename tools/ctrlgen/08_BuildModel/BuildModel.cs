@@ -197,7 +197,7 @@ namespace ctrlgen.Phases
 			{
 				if (table.ByName.TryGetValue(CycleTime, out (Field Field, int Written, string Peer) found) && found.Field.Type.Schema == "i64")
 					return true;
-				errors.Add(at, $"{reader} reads {full}'s field {CycleTime}, the cycle's time, an i64, which {(found.Field == null ? "no block writes" : $"is a {found.Field.Type}")}; a Cycle block in its dispatch writes it");
+				errors.Add(at, $"{reader} reads {full}'s field {CycleTime}, the cycle's time, an i64, which {(found.Field == null ? "no block writes" : $"is a {found.Field.Type}")}; a node's {CreateNodes.Cycle} block writes it, and a task takes it from its node in a share");
 				return false;
 			}
 
@@ -238,7 +238,7 @@ namespace ctrlgen.Phases
 						return new Block(mux.Name, block, inputs, [new Binding(TransformInputs.Value, mux.Type, mux.Field, [], null, null)], null, []);
 					}
 					case C.SendBlock send:
-						return Send(send, at, table, full, node, read);
+						return Send(send, table, full, node, read);
 					case C.MachineBlock machine:
 						return Machine(machine, table, full, read);
 					case C.DefinedBlock defined:
@@ -355,7 +355,7 @@ namespace ctrlgen.Phases
 				return sound ? new Block(block.Name, block, inputs, outputs, null, []) : null;
 			}
 
-			private Block Send(C.SendBlock send, int at, Table table, string full, C.Node node, HashSet<string> read)
+			private Block Send(C.SendBlock send, Table table, string full, C.Node node, HashSet<string> read)
 			{
 				string name = send.Message.Name;
 				foreach (C.Device device in send.Message.Devices)
@@ -368,11 +368,6 @@ namespace ctrlgen.Phases
 					if (!found.Field.Type.Same(device.Type))
 					{
 						errors.Add(device.At, $"'{device.Name}' is a {found.Field.Type} on {full}, not the {device.Type} {name} gives it");
-						continue;
-					}
-					if (found.Written > at)
-					{
-						errors.Add(device.At, $"{full} sends {name} before {found.Field.Writer} writes '{device.Name}' in its cycle; send it after its writer");
 						continue;
 					}
 					read.Add(device.Name);

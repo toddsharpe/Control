@@ -14,7 +14,7 @@ namespace ctrlgen.ParseConfig
 	 * Vehicle Manifest.
 	 */
 	public record Override(Text Instance, List<Bind> Binds);
-	public record Entry(Text Node, Text Name, List<Override> Overrides, List<Block> Dispatch, Source At);
+	public record Entry(Text Node, Text Name, List<Override> Overrides, Steps Steps, Source At);
 	public record Vehicle(Text Name, List<Entry> Nodes, List<Text> Imports, Source At);
 
 	/*
@@ -30,12 +30,16 @@ namespace ctrlgen.ParseConfig
 	public record AlarmsBlock(Text Alarms, Source At);
 	public record ConsoleBlock(Text Service, Source At);
 	public union Block(DefinedBlock, MachineBlock, ShareRx, ShareTx, TelemetryBlock, CommandsBlock, AlarmsBlock, ConsoleBlock);
-	public record Node(Text Name, Text Period, List<Text> Tasks, List<Enumeration> Enums, List<Block> Dispatch, List<Text> Imports, Source At);
+	public record Steps(List<Block> ShareRx, List<Block> Dispatch, List<Block> ShareTx, List<Block> Telemetry)
+	{
+		public List<Block> All(Steps added = null) => [.. ShareRx, .. added?.ShareRx ?? [], .. Dispatch, .. added?.Dispatch ?? [], .. ShareTx, .. added?.ShareTx ?? [], .. Telemetry, .. added?.Telemetry ?? []];
+	}
+	public record Node(Text Name, Text Period, Text Spin, List<Text> Tasks, List<Enumeration> Enums, Steps Steps, List<Text> Imports, Source At);
 
 	/*
 	 * Task.
 	 */
-	public record NodeTask(Text Name, Text Period, List<Enumeration> Enums, List<Block> Dispatch, List<Text> Imports, Source At);
+	public record NodeTask(Text Name, Text Period, List<Enumeration> Enums, Steps Steps, List<Text> Imports, Source At);
 
 	/*
 	 * Services.

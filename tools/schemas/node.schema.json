@@ -8,12 +8,27 @@
       "type": "string",
       "description": "The node's name, which is its file's."
     },
-    "period": {
-      "type": [
-        "number",
-        "string"
+    "cycle": {
+      "type": "object",
+      "title": "a node's cycle",
+      "properties": {
+        "period": {
+          "type": [
+            "number",
+            "string"
+          ],
+          "description": "How long each cycle is, in nanoseconds, as 10_000_000 for 100 a second."
+        },
+        "spin": {
+          "type": "boolean",
+          "description": "true spins until each cycle starts; the node sleeps until then when left out."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "period"
       ],
-      "description": "How long each cycle is, in nanoseconds, as 10_000_000 for 100 a second."
+      "description": "Its cycle: how long each one is and whether the node spins or sleeps until the next; its Cycle block takes both and runs first in every cycle without the dispatch listing it."
     },
     "tasks": {
       "type": "array",
@@ -46,6 +61,29 @@
         ]
       },
       "description": "Enums of its own, named <node>.<Enum> elsewhere."
+    },
+    "share_rx": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a share entry",
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+          },
+          "share": {
+            "type": "string",
+            "description": "The share, by name."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "node",
+          "share"
+        ]
+      },
+      "description": "The shares it takes, each the newest frame from the node on the other end, before its dispatch runs."
     },
     "dispatch": {
       "type": "array",
@@ -88,10 +126,6 @@
             "type": "string",
             "description": "The command set whose commands it takes from the operator, by name; every node lists exactly one."
           },
-          "telemetry": {
-            "type": "string",
-            "description": "A telemetry it sends, by name."
-          },
           "alarms": {
             "type": "string",
             "description": "The alarm file it evaluates, by name."
@@ -99,46 +133,6 @@
           "console": {
             "type": "string",
             "description": "The service it sends what the program prints on."
-          },
-          "share_tx": {
-            "type": "object",
-            "title": "a share block",
-            "description": "A share it sends to the node on the other end, on the service named for the two, <sender>_to_<receiver>.",
-            "properties": {
-              "node": {
-                "type": "string",
-                "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
-              },
-              "share": {
-                "type": "string",
-                "description": "The share, by name."
-              }
-            },
-            "additionalProperties": false,
-            "required": [
-              "node",
-              "share"
-            ]
-          },
-          "share_rx": {
-            "type": "object",
-            "title": "a share block",
-            "description": "A share it takes, the newest frame from the node on the other end.",
-            "properties": {
-              "node": {
-                "type": "string",
-                "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
-              },
-              "share": {
-                "type": "string",
-                "description": "The share, by name."
-              }
-            },
-            "additionalProperties": false,
-            "required": [
-              "node",
-              "share"
-            ]
           }
         },
         "additionalProperties": false,
@@ -150,19 +144,10 @@
           "commands": {
             "maxProperties": 1
           },
-          "telemetry": {
-            "maxProperties": 1
-          },
           "alarms": {
             "maxProperties": 1
           },
           "console": {
-            "maxProperties": 1
-          },
-          "share_tx": {
-            "maxProperties": 1
-          },
-          "share_rx": {
             "maxProperties": 1
           },
           "name": [
@@ -181,7 +166,37 @@
           "commands"
         ]
       },
-      "description": "Its blocks, in the order each cycle runs them; one of them is its commands block."
+      "description": "Its blocks, in the order each cycle runs them, after the shares it takes and before what it sends; one of them is its commands block."
+    },
+    "share_tx": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a share entry",
+        "properties": {
+          "node": {
+            "type": "string",
+            "description": "The node on the other end: a physical node's name, as pad1, or between a node and its task the other's file's name, as fc_ctrl."
+          },
+          "share": {
+            "type": "string",
+            "description": "The share, by name."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "node",
+          "share"
+        ]
+      },
+      "description": "The shares it sends after its dispatch runs, each to the node on the other end, on the service named for the two, <sender>_to_<receiver>."
+    },
+    "telemetry": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The telemetries it sends after its shares, each by name."
     },
     "imports": {
       "type": "array",
@@ -194,7 +209,7 @@
   "additionalProperties": false,
   "required": [
     "name",
-    "period",
+    "cycle",
     "dispatch"
   ]
 }

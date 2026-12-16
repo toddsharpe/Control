@@ -1,13 +1,12 @@
 name: merlin
 imports:
   - falcon_const
-period: 10_000_000
+cycle:
+  period: 10_000_000
+share_rx:
+  - { node: s1_fc, share: boost_to_merlin }
 dispatch:
-  - block: Cycle
-    bind:
-      Period: period
   - commands: merlin_commands
-  - share_rx: { node: s1_fc, share: boost_to_merlin }
   - machine: engine
   - block: EngineRead
   - block: Pick
@@ -35,5 +34,7 @@ dispatch:
       Igniter: engine.igniter
       Throttle: s1_fc.s1_gnc.guide.throttle
       Gimbal: s1_fc.s1_gnc.ctrl.gimbal
-  - share_tx: { node: s1_fc, share: merlin_to_boost }
-  - telemetry: merlin_telemetry
+share_tx:
+  - { node: s1_fc, share: merlin_to_boost }
+telemetry:
+  - merlin_telemetry
