@@ -251,8 +251,8 @@ telem_general: 321440 bit/s
 	s1_gnc.boost_gnc_telemetry: 301 bytes every 100000000 ns, 24080 bit/s
 	m1.merlin_telemetry: 177 bytes every 100000000 ns, 14160 bit/s
 	...
-telem_sim: 27680 bit/s
-	sim1.sim_telemetry: 346 bytes every 100000000 ns, 27680 bit/s
+telem_sim: 59040 bit/s
+	sim1.sim_telemetry: 738 bytes every 100000000 ns, 59040 bit/s
 ```
 
 `tools/fly.py` listens to both services, collects every node's schema the same way, and reports the flight from the fields it decodes.

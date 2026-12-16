@@ -58,8 +58,6 @@ namespace ctrlgen.Phases
 
 			private static bool Chosen(C.Block block) => block is C.MachineBlock || block is C.DefinedBlock || block is C.AlarmsBlock;
 
-			private static bool Counts(C.Block block) => block is C.CommandsBlock || block is C.ReceiveBlock;
-
 			private static P.Source Where(C.Block block, Table table, C.Node node) => block switch
 			{
 				C.ReceiveBlock s => s.At,
@@ -76,30 +74,30 @@ namespace ctrlgen.Phases
 			{
 				string full = host == null ? node.Name : $"{host.Name}.{node.Name}";
 				Table table = new();
-				int commandsAt = node.Blocks.FindIndex(i => i is C.CommandsBlock);
+				int commandsAt = host == null ? C.CommandsBlock.At(node.Blocks) : -1;
 
-				Dictionary<string, (C.Block Block, string Whole, string Said)> writers = [];
+				Dictionary<string, (int Written, string Whole, string Said)> writers = [];
 
 				bool Declare(C.Port output, C.Block block, int written, string whole, string said)
 				{
-					string peer = block is C.ReceiveBlock receive ? receive.Peer : null;
+					string peer = block is C.ReceiveBlock receive && receive.Message.Devices.Any(i => i.Name == output.Local) ? receive.Peer : null;
 					if (!table.ByName.TryGetValue(output.Field, out (Field Field, int Written, string Peer) known))
 					{
 						Field field = new(output.Field, output.Type, Said(block), output.At);
 						table.Fields.Add(field);
 						table.ByName[output.Field] = (field, written, peer);
-						writers[output.Field] = (block, whole, said);
+						writers[output.Field] = (written, whole, said);
 						return true;
 					}
-					(C.Block Block, string Whole, string Said) first = writers[output.Field];
-					bool counted = output.Field == "rx.rejected" && Counts(first.Block) && Counts(block);
-					if (counted || (peer != null && known.Peer == peer && known.Field.Type.Same(output.Type)))
+					(int Written, string Whole, string Said) first = writers[output.Field];
+					if (peer != null && known.Peer == peer && known.Field.Type.Same(output.Type))
 					{
 						table.ByName[output.Field] = (known.Field, Math.Max(known.Written, written), known.Peer);
 						return true;
 					}
 					string name = output.Companions.Count > 0 && first.Whole == whole ? whole : output.Field;
-					errors.Add(output.At, $"{full}'s field '{name}' is written by both {first.Said} and {said}; each field has one writer");
+					string by = first.Written == written && first.Said == said ? $"twice by {said}" : $"by both {first.Said} and {said}";
+					errors.Add(output.At, $"{full}'s field '{name}' is written {by}; each field has one writer");
 					return false;
 				}
 
@@ -218,7 +216,7 @@ namespace ctrlgen.Phases
 					case C.CommandsBlock commands:
 					{
 						List<Binding> outputs = commands.Commands.Select(i => new Binding(i.Field, i.Type, i.Field, [], null, null)).ToList();
-						outputs.AddRange(commands.Outputs.Skip(commands.Outputs.Count - C.CommandsBlock.Receipts).Select(i => Bound(i.Local, table.ByName[i.Field].Field)));
+						outputs.AddRange(commands.Outputs.Skip(commands.Outputs.Count - C.CommandsBlock.Counts.Length).Select(i => Bound(i.Local, table.ByName[i.Field].Field)));
 						return new Block(commands.Name, block, [], outputs, null, []);
 					}
 					case C.ReceiveBlock receive:

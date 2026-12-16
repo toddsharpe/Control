@@ -90,6 +90,8 @@ namespace ctrlgen.Phases
 				}
 
 				List<Block> dispatch = Blocks(files, definition.Path, node.Dispatch.Concat(entry.Dispatch).ToList(), entry.Overrides, name, Peer, errors);
+				if (!node.Dispatch.Any(i => i is P.CommandsBlock))
+					errors.Add(node.At, $"{name} needs a commands block in its dispatch, as '- commands: {node.Name.Value}_commands'; every node takes exactly one command set");
 				foreach (Node task in tasks)
 				{
 					if (Declared.Contains(task.Name))

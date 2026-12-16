@@ -86,7 +86,7 @@
           },
           "commands": {
             "type": "string",
-            "description": "The command set whose commands it takes from the operator, by name."
+            "description": "The command set whose commands it takes from the operator, by name; every node lists exactly one."
           },
           "telemetry": {
             "type": "string",
@@ -176,7 +176,12 @@
           ]
         }
       },
-      "description": "Its blocks, in the order each cycle runs them."
+      "contains": {
+        "required": [
+          "commands"
+        ]
+      },
+      "description": "Its blocks, in the order each cycle runs them; one of them is its commands block."
     },
     "imports": {
       "type": "array",
@@ -189,6 +194,7 @@
   "additionalProperties": false,
   "required": [
     "name",
-    "period"
+    "period",
+    "dispatch"
   ]
 }

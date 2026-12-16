@@ -22,8 +22,8 @@ devices:
   - { name: fc1.gnc.gimbal.pitch, type: f32 }
   - { name: fc1.gnc.gimbal.yaw, type: f32 }
   - { name: fc1.flight.current_state, type: fc.flight_State }
-  - { name: rx.fc1.fc_to_motor.count, type: u32 }
-  - { name: rx.rejected, type: u32 }
+  - { name: fc1.fc_to_motor.rx_count, type: u32 }
+  - { name: fc1.fc_to_motor.rx_rejected, type: u32 }
   - { name: CycleTime, type: i64 }
   - { name: CycleTime_ctrl, type: i64 }
   - { name: CycleTime_operator, type: i64 }

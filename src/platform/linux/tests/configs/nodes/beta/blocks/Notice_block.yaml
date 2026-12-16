@@ -3,7 +3,7 @@ name: Notice
 imports:
   - units_type
 inputs:
-  - { name: rx.alpha1.alpha_to_beta.count, type: u32 }
+  - { name: alpha1.alpha_to_beta.rx_count, type: u32 }
   - { name: Height, type: meters }
 outputs:
   - { name: Count, type: u32 }

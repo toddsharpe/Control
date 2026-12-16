@@ -6,6 +6,7 @@ dispatch:
   - block: Cycle
     bind:
       Period: period
+  - commands: sim_commands
   - block: SimRead
   - block: Actuators
     bind:

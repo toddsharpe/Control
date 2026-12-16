@@ -1,4 +1,4 @@
 # The frames a node turned away, first in its telemetry.
 name: receipts
 devices:
-  - { name: rx.rejected, type: u32 }
+  - { name: commands.rx_rejected, type: u32 }

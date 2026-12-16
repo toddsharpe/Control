@@ -58,31 +58,26 @@ namespace demo::pyro1
 		{
 			bool arm;
 		} cmd;
-		struct rx_t
+		struct commands_t
 		{
-			struct commands_t
-			{
-				uint32_t valid;
-				uint32_t invalid;
-			} commands;
-			uint32_t rejected;
-			struct fc1_t
-			{
-				struct fc_to_pyro_t
-				{
-					uint32_t count;
-					int64_t time;
-					int64_t stamp;
-					bool connected;
-				} fc_to_pyro;
-			} fc1;
-		} rx;
+			uint32_t rx_valid;
+			uint32_t rx_invalid;
+			uint32_t rx_rejected;
+		} commands;
 		struct fc1_t
 		{
 			struct flight_t
 			{
 				::demo::fc::flight_State current_state;
 			} flight;
+			struct fc_to_pyro_t
+			{
+				uint32_t rx_count;
+				int64_t rx_time;
+				int64_t rx_stamp;
+				bool rx_connected;
+				uint32_t rx_rejected;
+			} fc_to_pyro;
 		} fc1;
 		struct seq_t
 		{

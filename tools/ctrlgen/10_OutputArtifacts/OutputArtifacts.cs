@@ -133,8 +133,13 @@ namespace ctrlgen.Phases
 					int last = all.Count - alarms.Values.Count;
 					return (Where((_, i) => i >= first && i < last), Where((_, i) => i < first || i >= last));
 				}
-				case C.ReceiveBlock or C.CommandsBlock:
+				case C.ReceiveBlock:
 					return (Where((i, _) => Receipt(i)), Where((i, _) => !Receipt(i)));
+				case C.CommandsBlock:
+				{
+					int counts = all.Count - C.CommandsBlock.Counts.Length;
+					return (Where((_, i) => i >= counts), Where((_, i) => i < counts));
+				}
 				case C.ConsoleBlock:
 					return (all, []);
 				default:

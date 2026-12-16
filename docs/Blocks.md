@@ -64,7 +64,7 @@ The generated header sits where the block's file sits in the model, as `<ns>/blo
 
 ### What a block gets for free
 
-- On a node that takes commands, each scalar output can be overridden by the operator, see [Commanding](Commanding.md).
+- On a node, each scalar output can be overridden by the operator, see [Commanding](Commanding.md).
 - A state machine's phase can switch an instance's `Run` on and off, see [State machine](StateMachine.md).
 
 ## Implementation

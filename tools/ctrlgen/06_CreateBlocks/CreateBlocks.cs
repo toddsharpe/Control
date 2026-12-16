@@ -153,11 +153,11 @@ namespace ctrlgen.Phases
 								break;
 							}
 							bool beside = route.Task || host != null;
-							string receipt = $"rx.{route.Peer}.{route.Share.Name}";
+							string receipt = $"{route.Peer}.{route.Share.Name}.rx_";
 							List<Port> outputs = message.Devices.Select(i => Out(i.Name, beside ? i.Name : $"{route.Peer}.{i.Name}", i.Type, i.At)).ToList();
-							outputs.AddRange(C.Message.Receipt.Select(i => Out(i.Local, $"{receipt}.{i.Local.Split('.')[1]}", i.Type, route.At)));
+							outputs.AddRange(C.Message.Receipt.Select(i => Out(i.Local, receipt + i.Local.Split('.')[1], i.Type, route.At)));
 							if (!service.Shared)
-								outputs.Add(Out(C.Message.Rejected, "rx.rejected", E.DataType.U32, route.At));
+								outputs.Add(Out(C.Message.Rejected, receipt + "rejected", E.DataType.U32, route.At));
 							blocks.Add(new ReceiveBlock($"Rx_{route.Peer}_{route.Share.Name}", route.Peer, message, service, outputs, route.At));
 							break;
 						}
@@ -183,9 +183,7 @@ namespace ctrlgen.Phases
 							E.Service service = vehicle.Services.FirstOrDefault(i => i.Name == commandSet.Service);
 							List<Command> commands = commandSet.Commands.Select(i => new Command(i.Name, i.Type, Schema.CommandHash(i.Name), i.At)).ToList();
 							List<Port> outputs = commands.Select(i => Out(i.Field, i.Field, i.Type, i.At)).ToList();
-							outputs.Add(Out("Receipt.valid", "rx.commands.valid", E.DataType.U32, commandSet.At));
-							outputs.Add(Out("Receipt.invalid", "rx.commands.invalid", E.DataType.U32, commandSet.At));
-							outputs.Add(Out("Rejected", "rx.rejected", E.DataType.U32, commandSet.At));
+							outputs.AddRange(CommandsBlock.Counts.Select(i => Out(i, $"commands.{i}", E.DataType.U32, commandSet.At)));
 							if (service != null)
 								blocks.Add(new CommandsBlock("Commands", service, commands, outputs));
 							break;

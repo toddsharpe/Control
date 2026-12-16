@@ -17,8 +17,8 @@ dispatch:
     name: GncLink
     bind:
       Within: CommsTimeout
-      Count: rx.s2_gnc.upper_gnc_to_fc.count
-      Time: rx.s2_gnc.upper_gnc_to_fc.time
+      Count: s2_gnc.upper_gnc_to_fc.rx_count
+      Time: s2_gnc.upper_gnc_to_fc.rx_time
       Fresh: comms.gnc
   - share_tx: { node: s1_fc, share: upper_to_boost }
   - share_tx: { node: s2_gnc, share: upper_fc_to_gnc }

@@ -29,9 +29,9 @@ devices:
   - { name: motor2.drive.current_state, type: motor.drive_State }
   - { name: motor1.axis.position, type: f32 }
   - { name: motor2.axis.position, type: f32 }
-  - { name: rx.motor1.motor_to_fc.count, type: u32 }
-  - { name: rx.motor2.motor_to_fc.count, type: u32 }
-  - { name: rx.pyro1.pyro_to_fc.count, type: u32 }
+  - { name: motor1.motor_to_fc.rx_count, type: u32 }
+  - { name: motor2.motor_to_fc.rx_count, type: u32 }
+  - { name: pyro1.pyro_to_fc.rx_count, type: u32 }
   - { name: CycleTime, type: i64 }
   - { name: CycleTime_ctrl, type: i64 }
   - { name: CycleTime_operator, type: i64 }

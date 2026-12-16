@@ -96,7 +96,7 @@ tools/scripts/ctrlgen.sh src_falcon/falcon9_manifest.yaml -o build/gen -n falcon
 | `<node>/` | every physical node, a folder each: its state and dispatch in `<node>.h` and `<node>.cpp`, and its machines, alarms and tasks |
 | `<node>/<machine>.dot`, `budget.txt` | a diagram per state machine, and the link budget of each service that names a `limit` |
 | `<node>/node_graph.dot`, `node_state.txt`, `node_blocks.txt` | per node: its data graph, its fields with their types, and each block's inputs, state and outputs |
-| `<node>/node_commands.txt` | per node that takes commands: each command with its type, and the service they arrive on |
+| `<node>/node_commands.txt` | per node: each command with its type, and the service they arrive on |
 | `node_ids.txt` | every member of the `node_id` enum with its id, which the tools name a frame's sender by |
 
 ### One file alone

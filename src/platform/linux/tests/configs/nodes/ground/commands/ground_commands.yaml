@@ -1,0 +1,5 @@
+# The operator's commands to the ground station, which override its fields.
+name: ground_commands
+imports:
+  - services_svc
+service: GroundCommands

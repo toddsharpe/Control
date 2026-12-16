@@ -13,7 +13,7 @@ void check::Block::Notice::Run(const Inputs& in, const Outputs& out)
 	/*
 	 * Step 1: Copy how many alpha_to_beta frames came and the height alpha1's pose holds, and note once any frame has.
 	 */
-	out.Count = in.rx.alpha1.alpha_to_beta.count;
+	out.Count = in.alpha1.alpha_to_beta.rx_count;
 	out.Top = in.Height;
-	out.Seen = in.rx.alpha1.alpha_to_beta.count > 0;
+	out.Seen = in.alpha1.alpha_to_beta.rx_count > 0;
 }

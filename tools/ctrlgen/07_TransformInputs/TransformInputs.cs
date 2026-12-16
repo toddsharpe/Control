@@ -97,9 +97,6 @@ namespace ctrlgen.Phases
 
 		private static Node Overrides(Node node, Errors errors)
 		{
-			if (!node.Blocks.Any(i => i is CommandsBlock))
-				return node;
-
 			Dictionary<string, E.DataType> fields = [];
 			foreach (Block block in node.Blocks)
 			{
@@ -191,10 +188,10 @@ namespace ctrlgen.Phases
 			}
 			if (added.Count + owned.Count > 0)
 			{
-				int at = blocks.FindIndex(i => i is CommandsBlock);
+				int at = CommandsBlock.At(blocks);
 				CommandsBlock commands = blocks[at] is CommandsBlock c ? c : null;
 				List<Port> ports = commands.Outputs.ToList();
-				ports.InsertRange(ports.Count - CommandsBlock.Receipts, owned.Select(i => new Port(i.Field, i.Field, i.Type, [], i.At)));
+				ports.InsertRange(ports.Count - CommandsBlock.Counts.Length, owned.Select(i => new Port(i.Field, i.Field, i.Type, [], i.At)));
 				blocks[at] = commands with { Commands = [.. commands.Commands, .. owned, .. added], Outputs = ports };
 			}
 			return node with { Blocks = blocks };

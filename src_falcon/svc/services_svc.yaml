@@ -52,3 +52,4 @@ services:
   - { name: cmd_upper_gnc, address: 239.255.49.9, port: 27409 }
   - { name: cmd_merlin_vac, address: 239.255.49.10, port: 27410 }
   - { name: cmd_upper_mech, address: 239.255.49.11, port: 27411 }
+  - { name: cmd_sim, address: 239.255.49.12, port: 27412 }

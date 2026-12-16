@@ -37,18 +37,18 @@ A share goes on the service named for its two ends: `<sender>_to_<receiver>`, wi
 ### What the receiver gets
 
 - **The fields**, named with the sender in front: s1_fc reads m1's `engine.current_state` as `m1.engine.current_state`. Between a node and its task the names are unchanged. A node can pass a field on: s1_fc sends `s1_gnc.guide.throttle` to each engine, which reads it as `s1_fc.s1_gnc.guide.throttle`.
-- **A receipt**, four fields under `rx.<sender>.<share>`:
+- **A receipt**, four fields under `<sender>.<share>`, such as s1_fc's `pad1.pad_to_boost.rx_count`. Between a node and its task they keep the sender in front.
 
 | Field | Meaning |
 |---|---|
-| `count` | how many cycles a frame was taken in |
-| `time` | the receiver's cycle time when it last took one |
-| `stamp` | the sender's cycle time in that frame |
-| `connected` | true from taking a frame until a period passes with none |
+| `rx_count` | how many cycles a frame was taken in |
+| `rx_time` | the receiver's cycle time when it last took one |
+| `rx_stamp` | the sender's cycle time in that frame |
+| `rx_connected` | true from taking a frame until a period passes with none |
 
-- **`rx.rejected`**, which counts frames that arrived on the service but were not this share.
+- **`<sender>.<share>.rx_rejected`**, which counts frames that arrived on the service but were not this share. A share on a `shared: true` service has none.
 
-Two nodes with the same period run on their own clocks, so a receiver sometimes runs twice between two frames and `connected` drops for a cycle. Both vehicles judge a link with the `Fresh` block, which asks for a frame within a set time.
+Two nodes with the same period run on their own clocks, so a receiver sometimes runs twice between two frames and `rx_connected` drops for a cycle. Both vehicles judge a link with the `Fresh` block, which asks for a frame within a set time.
 
 ### What each end does each cycle
 
