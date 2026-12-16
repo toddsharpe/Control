@@ -69,9 +69,9 @@ namespace Control
 	inline constexpr size_t HEADER_SIZE = 52;
 
 	/**
-	 * The largest frame a transport carries: a UDP payload an Ethernet frame holds unfragmented.
+	 * The largest frame a transport carries: a UDP payload an Ethernet frame holds unfragmented, with room to spare.
 	 */
-	inline constexpr size_t MAX_FRAME = 1472;
+	inline constexpr size_t MAX_FRAME = 1400;
 
 	/**
 	 * A node's name as a header carries it.

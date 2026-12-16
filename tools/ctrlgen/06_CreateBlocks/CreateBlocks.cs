@@ -12,9 +12,9 @@ namespace ctrlgen.Phases
 {
 	public static class CreateBlocks
 	{
-		public static Vehicle Run(E.Vehicle vehicle, int mtu, (string File, string Service)? rides, Errors errors) => new Creator(vehicle, mtu, rides, errors).Run();
+		public static Vehicle Run(E.Vehicle vehicle, (string File, string Service)? rides, Errors errors) => new Creator(vehicle, rides, errors).Run();
 
-		private sealed class Creator(E.Vehicle vehicle, int mtu, (string File, string Service)? rides, Errors errors)
+		private sealed class Creator(E.Vehicle vehicle, (string File, string Service)? rides, Errors errors)
 		{
 			private readonly Dictionary<string, Message> _messages = [];
 
@@ -240,7 +240,7 @@ namespace ctrlgen.Phases
 				return new Node(node.Name, node.Kind, host?.Name, node.Period, node.Mux, blocks, tasks, node.File, node.At);
 			}
 
-			private int Limit(E.Service service) => service.Shared ? int.MaxValue : service.Max > 0 ? System.Math.Min(service.Max, mtu) : mtu;
+			private int Limit(E.Service service) => service.Shared ? int.MaxValue : service.Max > 0 ? service.Max : Frame.Mtu;
 
 			private bool Timing(E.Message message, E.Node node, string full, P.Source at)
 			{

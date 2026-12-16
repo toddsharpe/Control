@@ -10,7 +10,7 @@ namespace ctrlgen
 
 	public static class Pipeline
 	{
-		public static Result Run(string file, string ns, int mtu, string service, ILogger log)
+		public static Result Run(string file, string ns, string service, ILogger log)
 		{
 			Errors errors = new();
 			string failed = null;
@@ -46,7 +46,7 @@ namespace ctrlgen
 			GatherTypes.Symbols symbols = Phase("GatherTypes", () => Phases.GatherTypes.Run(files, errors));
 			CreateNodes.Vehicle nodes = Phase("CreateNodes", () => Phases.CreateNodes.Run(symbols, errors));
 			EvalExpressions.Vehicle expanded = Phase("EvalExpressions", () => Phases.EvalExpressions.Run(nodes, errors));
-			CreateBlocks.Vehicle created = Phase("CreateBlocks", () => Phases.CreateBlocks.Run(expanded, mtu, rides, errors));
+			CreateBlocks.Vehicle created = Phase("CreateBlocks", () => Phases.CreateBlocks.Run(expanded, rides, errors));
 			CreateBlocks.Vehicle transformed = Phase("TransformInputs", () => Phases.TransformInputs.Run(created, symbols, errors));
 			BuildModel.Vehicle built = Phase("BuildModel", () => Phases.BuildModel.Run(transformed, errors));
 			BuildModel.Vehicle checkedVehicle = Phase("CheckModel", () => Phases.CheckModel.Run(built, errors));

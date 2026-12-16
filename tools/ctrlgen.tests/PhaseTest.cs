@@ -322,6 +322,17 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
+		public void CreateBlocksHoldsAServiceThatSetsNoMostBytesTo1400()
+		{
+			C.Definition[] Frames(int wide) => Harness.Clean(
+				(Definition, $"name: W\noutputs:\n  - {{ name: x, type: u8 }}\n  - {{ name: wide, type: \"u8[{wide}]\" }}\n  - {{ name: more, type: \"u8[1]\" }}\n"),
+				("telem/big_telem.yaml", $"name: big\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n  - {{ name: wide, type: \"u8[{wide}]\" }}\n  - {{ name: more, type: \"u8[1]\" }}\n"),
+				(Node, Harness.Base.First(i => i.Path == Node).Text + "  - telemetry: big\n")).Vehicle.Messages.Single(i => i.Name == "big").Frames.ToArray();
+			Assert.AreEqual(1400, Frames(1347).Single().Size);
+			CollectionAssert.AreEqual(new[] { 1400, 53 }, Frames(1348).Select(i => i.Size).ToArray());
+		}
+
+		[TestMethod]
 		public void CreateBlocksRefusesAShareTooBigForItsServiceSinceAShareGoesWhole()
 		{
 			Harness.Fails("CreateBlocks", "a share goes whole, so only a telemetry is split",
@@ -1244,7 +1255,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void EvalExpressionsHoldsASocketServiceToTheBytesAReceiverTakesAndItsAddressToPlainOctets()
 		{
-			Harness.Fails("EvalExpressions", "a frame of 4000 bytes at most: a service's frames hold the 52-byte header and fit the 1472 bytes a receiver takes", ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5001 }", "port: 5001, max: 4000 }")));
+			Harness.Fails("EvalExpressions", "a frame of 4000 bytes at most: a service's frames hold the 52-byte header and fit the 1400 bytes a receiver takes", ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5001 }", "port: 5001, max: 4000 }")));
 			Harness.Clean(("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "{ name: a1_to_b1, address: 239.1.1.3, port: 5003 }", "{ name: a1_to_b1, shared: true, max: 4000 }")));
 			Harness.Fails("EvalExpressions", "expected an IPv4 address such as 239.255.47.1, found '0239.1.1.1'", ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "address: 239.1.1.1,", "address: 0239.1.1.1,")));
 		}
@@ -1447,8 +1458,8 @@ namespace ctrlgen.tests
 		{
 			string Sent(string name, string devices) => $"name: {name}\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n{devices}";
 			Harness.Fails("CreateBlocks", "big_1_telem.yaml:1: error: big_1 takes the name of a frame of big, which goes as big_1 to big_2; name it apart",
-				(Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: wide, type: \"u8[1400]\" }\n  - { name: more, type: \"u8[1400]\" }\n"),
-				("telem/big_telem.yaml", Sent("big", "  - { name: wide, type: \"u8[1400]\" }\n  - { name: more, type: \"u8[1400]\" }\n")),
+				(Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: wide, type: \"u8[1300]\" }\n  - { name: more, type: \"u8[1300]\" }\n"),
+				("telem/big_telem.yaml", Sent("big", "  - { name: wide, type: \"u8[1300]\" }\n  - { name: more, type: \"u8[1300]\" }\n")),
 				("telem/big_1_telem.yaml", Sent("big_1", "  - { name: CycleTime, type: i64 }\n")),
 				(Node, Harness.Base.First(i => i.Path == Node).Text + "  - telemetry: big\n  - telemetry: big_1\n"));
 		}
@@ -1491,7 +1502,7 @@ namespace ctrlgen.tests
 				{
 					Assert.Inconclusive("no links here");
 				}
-				Result result = Pipeline.Run(Path.Combine(folder, "v_manifest.yaml"), "v", Frame.DefaultMtu, null, null);
+				Result result = Pipeline.Run(Path.Combine(folder, "v_manifest.yaml"), "v", null, null);
 				string all = string.Join("\n", result.Problems);
 				Assert.AreEqual("FindDeps", result.Failed, all);
 				StringAssert.Contains(all, "a folder that holds it; a link under blocks/ may not lead back up, since the search for blocks would never end");
@@ -1509,8 +1520,6 @@ namespace ctrlgen.tests
 			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "v", "--nope"]));
 			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "class"]));
 			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "std"]));
-			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "v", "--mtu", "51"]));
-			Assert.AreEqual(2, Program.Main(["v_manifest.yaml", "-o", "out", "-n", "v", "--mtu", "1473"]));
 		}
 	}
 }

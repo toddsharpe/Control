@@ -7,6 +7,6 @@ namespace ctrlgen
 		public const int FragmentSize = 16;
 		public const int MaxFragments = 4096;
 		public const int CommandSize = 32;
-		public const int DefaultMtu = 1472;
+		public const int Mtu = 1400;
 	}
 }

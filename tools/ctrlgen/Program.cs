@@ -20,25 +20,19 @@ public static class Program
 			Description = "The namespace the generated code goes in.",
 			Required = true
 		};
-		Option<int> mtu = new("--mtu")
-		{
-			Description = "The most bytes a frame may have on a service that sets no max of its own.",
-			DefaultValueFactory = _ => Frame.DefaultMtu
-		};
-
 		Option<string> service = new("--service")
 		{
 			Description = "The service a share file rendered alone rides, <sender>_to_<receiver>, which says whether it goes by socket or through shared memory."
 		};
 
-		RootCommand root = new("Generates a vehicle's code from its model, or one file's.") { file, output, ns, mtu, service };
-		root.SetAction(result => Generate(result.GetValue(file), result.GetValue(output), result.GetValue(ns), result.GetValue(mtu), result.GetValue(service)));
+		RootCommand root = new("Generates a vehicle's code from its model, or one file's.") { file, output, ns, service };
+		root.SetAction(result => Generate(result.GetValue(file), result.GetValue(output), result.GetValue(ns), result.GetValue(service)));
 		ParseResult parsed = root.Parse(args);
 		int code = parsed.Invoke();
 		return parsed.Errors.Count > 0 ? 2 : code;
 	}
 
-	private static int Generate(string file, string output, string ns, int mtu, string service)
+	private static int Generate(string file, string output, string ns, string service)
 	{
 		if (!Spelling.Identifier(ns))
 		{
@@ -50,13 +44,8 @@ public static class Program
 			Console.Error.WriteLine($"ctrlgen: namespace '{ns}': {Spelling.Taken(ns)}");
 			return 2;
 		}
-		if (mtu < Frame.HeaderSize || mtu > Frame.DefaultMtu)
-		{
-			Console.Error.WriteLine($"ctrlgen: --mtu {mtu} is not between {Frame.HeaderSize}, a frame's header, and {Frame.DefaultMtu}, the most a receiver holds");
-			return 2;
-		}
 
-		Result result = Pipeline.Run(file, ns, mtu, service, null);
+		Result result = Pipeline.Run(file, ns, service, null);
 		foreach (Problem problem in result.Problems)
 			Console.Error.WriteLine(problem);
 		if (result.Failed != null)

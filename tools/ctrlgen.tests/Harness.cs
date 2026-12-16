@@ -46,7 +46,7 @@ namespace ctrlgen.tests
 					Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, path)));
 					File.WriteAllText(Path.Combine(folder, path), text);
 				}
-				return Pipeline.Run(Path.Combine(folder, root), "v", Frame.DefaultMtu, service, null);
+				return Pipeline.Run(Path.Combine(folder, root), "v", service, null);
 			}
 			finally
 			{

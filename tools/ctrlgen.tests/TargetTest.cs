@@ -11,7 +11,7 @@ namespace ctrlgen.tests
 
 		private static Result Generate()
 		{
-			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "rocket_manifest.yaml"), "demo", Frame.DefaultMtu, null, null);
+			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "rocket_manifest.yaml"), "demo", null, null);
 			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
 			return result;
 		}
@@ -29,7 +29,7 @@ namespace ctrlgen.tests
 					bool message = file.EndsWith("_telem.yaml") || file.EndsWith("_share.yaml");
 					File.WriteAllText(copy, File.ReadAllText(file).TrimEnd('\n') + (message ? "\npack_bools: true\n" : "\n"));
 				}
-				Result result = Pipeline.Run(Path.Combine(model, "rocket_manifest.yaml"), "demo", Frame.DefaultMtu, null, null);
+				Result result = Pipeline.Run(Path.Combine(model, "rocket_manifest.yaml"), "demo", null, null);
 				Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
 				return result;
 			}
@@ -188,7 +188,7 @@ namespace ctrlgen.tests
 			{
 				string service = routes.FirstOrDefault(i => Path.GetFullPath(i.Message.File) == file)?.Service.Name;
 				Assert.AreEqual(Phases.FindDeps.KindOf(Path.GetFileName(file)) == "share", service != null, file);
-				Result result = Pipeline.Run(file, "demo", Frame.DefaultMtu, service, null);
+				Result result = Pipeline.Run(file, "demo", service, null);
 				Assert.AreEqual(0, result.Problems.Count, $"{file}:\n{string.Join("\n", result.Problems)}");
 				Assert.AreEqual(1, result.Files.Count, file);
 				Assert.IsTrue(vehicle.Files.ContainsKey(result.Alone), $"{file} renders {result.Alone}, which its vehicle has not");
@@ -210,7 +210,7 @@ namespace ctrlgen.tests
 			];
 			foreach ((string file, string why) in refused)
 			{
-				Result result = Pipeline.Run(file, "demo", Frame.DefaultMtu, null, null);
+				Result result = Pipeline.Run(file, "demo", null, null);
 				Assert.AreEqual("FindDeps", result.Failed, file);
 				StringAssert.Contains(string.Join("\n", result.Problems), why);
 			}
@@ -219,7 +219,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void AServicesFileRendersAnEndpointForEachServiceWithAnAddressAndTheNameOfEachSharedOne()
 		{
-			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "svc", "services_svc.yaml"), "demo", Frame.DefaultMtu, null, null);
+			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "svc", "services_svc.yaml"), "demo", null, null);
 			Assert.AreEqual("demo/svc/services_svc.h", result.Alone);
 			string text = result.Files[result.Alone];
 			StringAssert.Contains(text, "namespace demo::Service\n{\n\tinline constexpr Net::endpoint_t telem_general = { Net::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
