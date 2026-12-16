@@ -205,6 +205,6 @@ void falcon::m1::Node::Dispatch()
 }
 ```
 
-A share and a telemetry are not generated for each node. Each file renders once, to a header every node that runs it includes, and the node's code gives the block what only a node knows: its own id to what it sends, and to a share the sender's id and the service. See [Share](Share.md) and [Telemetry](Telemetry.md). The commands block is not generated at all: it is the runtime's, and the node gives it its id, its commands service and a table of the fields a command may set. See [Commanding](Commanding.md).
+A share and a telemetry are not generated for each node. Each file renders once, to a header every node that runs it includes, which holds the frame and names the runtime's block for it, and the node's code gives the block what only a node knows: its own id to what it sends, and to a share the sender's id and the service. See [Share](Share.md) and [Telemetry](Telemetry.md). The commands block is not generated at all: it is the runtime's, and the node gives it its id, its commands service and a table of the fields a command may set. See [Commanding](Commanding.md).
 
 The generator also writes what the node is made of, beside its code: `build/gen/falcon/m1/node_graph.dot`, its blocks joined by the fields one writes and another reads, `node_state.txt`, every field with its type, `node_blocks.txt`, each block's inputs, state and outputs, and `node_commands.txt`, each command it takes with its type.

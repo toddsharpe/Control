@@ -123,8 +123,8 @@ The header sits under the namespace's folder where its file sits in the model, w
 | `<name>_const.yaml` | a namespace of constants: a whole number an `int64_t`, any other number a `double`, a flag a `bool` |
 | `<name>_type.yaml` | its typedefs |
 | `<name>_enum.yaml` | its enum |
-| `<name>_telem.yaml` | its frames, and the block that sends them |
-| `<name>_share.yaml` | its frame, and its sender and receiver, for a socket or for shared memory as the service given with `--service` says |
+| `<name>_telem.yaml` | its frames and how they are packed, and the name of the runtime's block that sends them |
+| `<name>_share.yaml` | its frame and how it is packed and unpacked, and the names of the runtime's sender and receiver, for a socket or for shared memory as the service given with `--service` says |
 | `<Name>_block.yaml` | the block's views and params |
 
 What a block needs from the node that runs it comes as params: a telemetry's sender, a share's sender and service. A share alone is also told one service it rides, `--service s1_fc_to_m1`, since its file does not name one and the service says whether it goes by socket or through shared memory.

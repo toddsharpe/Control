@@ -39,9 +39,9 @@ The three types are aliases in `Control::Platform` to the platform's own classes
 
 ### Sockets
 
-Each networked block owns one socket object and opens it in `Init` with the service's address and port. A share or telemetry block is generated once, the commands block is the runtime's, and each is run by several nodes, so it holds one socket for each node that runs it.
+Each networked block owns one socket object and opens it in `Init` with the service's address and port. A share or telemetry block is the runtime's, compiled once for each frame, the commands block is the runtime's too, and each is run by several nodes, so it holds one socket for each node that runs it.
 
-- **`UdpRx`**: `Init(endpoint, frames, size)` binds to the port, joins the group if the address is multicast, and sizes the socket to hold `frames` frames of up to `size` bytes; a frame that arrives past them is dropped. Generated code asks for the frames that can wait between two reads. On Linux the kernel holds a socket to `net.core.rmem_max`, and `Init` says so on stderr when that is less than the frames take. `Read` never blocks and returns 0 when nothing waits.
+- **`UdpRx`**: `Init(endpoint, frames, size)` binds to the port, joins the group if the address is multicast, and sizes the socket to hold `frames` frames of up to `size` bytes; a frame that arrives past them is dropped. A share's receiver asks for the frames that can wait between two reads, which ctrlgen counts. On Linux the kernel holds a socket to `net.core.rmem_max`, and `Init` says so on stderr when that is less than the frames take. `Read` never blocks and returns 0 when nothing waits.
 - **`UdpTx`**: `Init(endpoint)`, then `Write(frame, length)`.
 
 Multicast goes out on the loopback interface unless `CONTROL_MULTICAST_IF` names another by its IPv4 address, with a TTL of 0 unless `CONTROL_MULTICAST_TTL` gives one. So a whole vehicle runs on one host with no setup. A node, and each tool, stops with a message when `CONTROL_MULTICAST_IF` is not an interface's address.

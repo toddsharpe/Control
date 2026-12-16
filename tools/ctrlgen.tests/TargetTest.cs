@@ -82,8 +82,10 @@ namespace ctrlgen.tests
 			Result result = Generate();
 			const string open = "RET_IF_NOT(link<param.Service>.Init(param.Service), false);";
 			string share = result.Files["demo/share/fc_to_fc_gnc_share.h"];
-			StringAssert.Contains(share, open + "\n\t\t\t\treturn true;");
-			StringAssert.Contains(share, open + "\n\t\t\t\tlink<param.Service>.Take();\n\t\t\t\treturn true;");
+			StringAssert.Contains(share, "using fc_to_fc_gnc = Control::Shared<::demo::Message::fc_to_fc_gnc>;");
+			string runtime = File.ReadAllText(Path.Combine(Harness.Root, "inc", "runtime", "Share.h"));
+			StringAssert.Contains(runtime, open + "\n\t\t\t\treturn true;");
+			StringAssert.Contains(runtime, open + "\n\t\t\t\tlink<param.Service>.Take();\n\t\t\t\treturn true;");
 			StringAssert.Contains(result.Files["demo/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
 			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], "::demo::Share::fc_to_fc_gnc::Tx::Params{ ::demo::fc1::NODE_ID, ::demo::Service::fc1_to_fc_gnc1 }");
@@ -98,18 +100,18 @@ namespace ctrlgen.tests
 			Result result = Generate();
 			StringAssert.Contains(result.Files[share], ";bool:igniter.continuity;bool:igniter.fired\"");
 			StringAssert.Contains(result.Files[share], "static constexpr size_t SIZE = 70;");
-			StringAssert.Contains(result.Files[share], "Control::Put(&frame[68], in.igniter.continuity);\n\t\t\t\tControl::Put(&frame[69], in.igniter.fired);");
-			StringAssert.Contains(result.Files[share], "Control::Get(&frame[68], out.igniter.continuity);\n\t\t\t\t\tControl::Get(&frame[69], out.igniter.fired);");
+			StringAssert.Contains(result.Files[share], "Control::Put(&payload[4], in.igniter.continuity);\n\t\t\tControl::Put(&payload[5], in.igniter.fired);");
+			StringAssert.Contains(result.Files[share], "Control::Get(&payload[4], out.igniter.continuity);\n\t\t\tControl::Get(&payload[5], out.igniter.fired);");
 			Assert.IsFalse(result.Files.Values.Any(i => i.Contains("PutBit(") || i.Contains("GetBit(")));
-			StringAssert.Contains(result.Files[telemetry], "::PERIOD, 4, 5);");
+			StringAssert.Contains(result.Files[telemetry], "Pack(Control::part_t<4>, ");
 
 			Result packed = Packed();
 			StringAssert.Contains(packed.Files[share], ";b:igniter.continuity;b:igniter.fired\"");
 			StringAssert.Contains(packed.Files[share], "static constexpr size_t SIZE = 69;");
-			StringAssert.Contains(packed.Files[share], "Control::PutBit(&frame[68], 0, in.igniter.continuity);\n\t\t\t\tControl::PutBit(&frame[68], 1, in.igniter.fired);");
-			StringAssert.Contains(packed.Files[share], "Control::GetBit(&frame[68], 0, out.igniter.continuity);\n\t\t\t\t\tControl::GetBit(&frame[68], 1, out.igniter.fired);");
-			StringAssert.Contains(packed.Files[telemetry], "::PERIOD, 3, 4);");
-			Assert.IsFalse(packed.Files[telemetry].Contains("::PERIOD, 4, 5);"));
+			StringAssert.Contains(packed.Files[share], "Control::PutBit(&payload[4], 0, in.igniter.continuity);\n\t\t\tControl::PutBit(&payload[4], 1, in.igniter.fired);");
+			StringAssert.Contains(packed.Files[share], "Control::GetBit(&payload[4], 0, out.igniter.continuity);\n\t\t\tControl::GetBit(&payload[4], 1, out.igniter.fired);");
+			StringAssert.Contains(packed.Files[telemetry], "Pack(Control::part_t<3>, ");
+			Assert.IsFalse(packed.Files[telemetry].Contains("Pack(Control::part_t<4>, "));
 		}
 
 		[TestMethod]
@@ -132,6 +134,16 @@ namespace ctrlgen.tests
 			{
 				Directory.Delete(folder, true);
 			}
+		}
+
+		[TestMethod]
+		public void TheStandInRuntimeIsTheRuntimesOwnHeadersButForItsPlatform()
+		{
+			string runtime = Path.Combine(Harness.Root, "inc", "runtime");
+			string[] headers = Directory.GetFiles(runtime, "*.h").Select(Path.GetFileName).Order().ToArray();
+			CollectionAssert.AreEqual(headers, Directory.GetFiles(Path.Combine(Tests, "runtime"), "*.h").Select(Path.GetFileName).Order().ToArray());
+			foreach (string header in headers.Where(i => i != "Platform.h"))
+				Assert.AreEqual(File.ReadAllText(Path.Combine(runtime, header)), File.ReadAllText(Path.Combine(Tests, "runtime", header)), $"{header} differs from the runtime's");
 		}
 
 		[TestMethod]

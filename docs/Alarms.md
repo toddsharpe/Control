@@ -130,7 +130,7 @@ struct alarm_t
 } alarm;
 ```
 
-The block, `build/gen/falcon/s1_afts/afts_alarms.cpp`. `Init` gives each value its constant; `Run` compares against the field, which the operator may have overridden:
+The block, `build/gen/falcon/s1_afts/afts_alarms.cpp`. `Init` gives each value its constant; `Run` compares against the field, which the operator may have overridden. Counting and latching are the runtime's, `Control::Alarm` in `inc/runtime/Alarm.h`, and compile into the `Run` as if they were written there:
 
 ```cpp
 bool falcon::s1_afts::afts_alarms::Init(const Inputs&, const Outputs& out)
@@ -143,14 +143,25 @@ bool falcon::s1_afts::afts_alarms::Init(const Inputs&, const Outputs& out)
 
 void falcon::s1_afts::afts_alarms::Run(const Inputs& in, const Outputs& out)
 {
-	out.counts.tumbling.c1 = in.tumbling.c1.value1 > in.tumbling.c1.value2 ? std::min(out.counts.tumbling.c1 + 1u, 10u) : 0u;
-	out.counts.tumbling.c2 = in.tumbling.c2.value1 < in.tumbling.c2.value2 ? std::min(out.counts.tumbling.c2 + 1u, 10u) : 0u;
+	out.counts.tumbling.c1 = Control::Alarm::Count(in.tumbling.c1.value1 > in.tumbling.c1.value2, out.counts.tumbling.c1, 10u);
+	out.counts.tumbling.c2 = Control::Alarm::Count(in.tumbling.c2.value1 < in.tumbling.c2.value2, out.counts.tumbling.c2, 10u);
 	out.alarm.tumbling = !in.tumbling.inhibit && (out.counts.tumbling.c1 >= 10u || out.counts.tumbling.c2 >= 10u);
-	out.alarmed.tumbling = out.alarmed.tumbling || out.alarm.tumbling;
+	Control::Alarm::Latch(out.alarm.tumbling, out.alarmed.tumbling);
 	// ...
-	out.counts.falling.c1 = in.falling.c1.value1 < in.falling.c1.value2 ? std::min(out.counts.falling.c1 + 1u, 20u) : 0u;
+	out.counts.falling.c1 = Control::Alarm::Count(in.falling.c1.value1 < in.falling.c1.value2, out.counts.falling.c1, 20u);
 	out.alarm.falling = !in.falling.inhibit && out.counts.falling.c1 >= 20u;
-	out.alarmed.falling = out.alarmed.falling || out.alarm.falling;
+	Control::Alarm::Latch(out.alarm.falling, out.alarmed.falling);
+}
+
+// inc/runtime/Alarm.h
+[[gnu::always_inline]] static uint32_t Count(const bool held, const uint32_t count, const uint32_t persistence)
+{
+	return held ? std::min(count + 1u, persistence) : 0u;
+}
+
+[[gnu::always_inline]] static void Latch(const bool& alarm, bool& alarmed)
+{
+	alarmed = alarmed || alarm;
 }
 ```
 

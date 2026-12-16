@@ -23,12 +23,7 @@ namespace ctrlgen.Phases
 
 			List<Item> Switch(List<Item> cases, bool all) => [new Braces("switch (out.current_state)", all ? cases : [.. cases, L("default:"), new Indent([L("break;")])])];
 
-			List<Item> run =
-			[
-				L("if (out.tick == 0u)"),
-				new Indent([L($"out.state_entry_time = in.{BuildModel.CycleTime};")]),
-				Gap
-			];
+			List<Item> run = [L("Control::Machine::Enter(in, out);"), Gap];
 			List<Item> raise = [];
 			foreach (E.State state in machine.States)
 			{
@@ -60,13 +55,7 @@ namespace ctrlgen.Phases
 				foreach (E.Transition transition in state.Transitions)
 				{
 					lines.Add(L($"if (out.pending == {commands}::{transition.Command})"));
-					lines.Add(new Braces("",
-					[
-						L("out.previous_state = out.current_state;"),
-						L($"out.current_state = {states}::{transition.Target};"),
-						L("out.tick = 0u;"),
-						L($"out.state_entry_time = in.{BuildModel.CycleTime};")
-					]));
+					lines.Add(new Indent([L($"Control::Machine::Move(in, out, {states}::{transition.Target});")]));
 				}
 				lines.Add(L("break;"));
 				move.Add(L($"case {states}::{state.Name}:"));
@@ -144,8 +133,7 @@ namespace ctrlgen.Phases
 				run.AddRange(Switch(apply, false));
 				run.Add(Gap);
 			}
-			run.Add(L("if (out.tick < UINT32_MAX)"));
-			run.Add(new Indent([L("out.tick++;")]));
+			run.Add(L("Control::Machine::Tick(out);"));
 
 			List<Item> text =
 			[
@@ -153,7 +141,7 @@ namespace ctrlgen.Phases
 				Gap,
 				new Braces($"void {space}::{name}::Run(const Inputs& in, const Outputs& out)", run)
 			];
-			_units.Add(new Unit($"{folder}/{name}.cpp", false, [$"{folder}/{name}.h"], [], text));
+			_units.Add(new Unit($"{folder}/{name}.cpp", false, [$"{folder}/{name}.h", "runtime/Machine.h"], [], text));
 		}
 	}
 }

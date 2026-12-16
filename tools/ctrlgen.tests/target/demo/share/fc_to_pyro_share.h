@@ -2,10 +2,8 @@
 #pragma once
 
 #include "demo/nodes/fc/fc_node.h"
-#include "runtime/Error.h"
 #include "runtime/Frame.h"
-#include "runtime/Net.h"
-#include "runtime/Platform.h"
+#include "runtime/Share.h"
 #include "runtime/Time.h"
 #include "runtime/Wire.h"
 #include <cstddef>
@@ -31,133 +29,41 @@ namespace demo::Message
 		static constexpr size_t SIZE = 68;
 		static constexpr Control::nano_t PERIOD = 20000000;
 		static constexpr Control::nano_t PHASE = 0;
+		static constexpr size_t RX_FRAMES = 2;
+		static constexpr size_t RX_SIZE = 68;
+
+		struct Sent
+		{
+			const int64_t& CycleTime;
+			struct flight_t
+			{
+				const ::demo::fc::flight_State& current_state;
+			} flight;
+		};
+
+		struct Taken
+		{
+			struct flight_t
+			{
+				::demo::fc::flight_State& current_state;
+			} flight;
+			Control::receipt_t Receipt;
+			uint32_t& Rejected;
+		};
+
+		[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)
+		{
+			Control::Put(&payload[0], in.flight.current_state);
+		}
+
+		[[gnu::always_inline]] static void Unpack(const uint8_t* const payload, const Taken& out)
+		{
+			Control::Get(&payload[0], out.flight.current_state);
+		}
 	};
 }
 
 namespace demo::Share
 {
-	struct fc_to_pyro
-	{
-		struct Tx
-		{
-			struct Inputs
-			{
-				const int64_t& CycleTime;
-				struct flight_t
-				{
-					const ::demo::fc::flight_State& current_state;
-				} flight;
-			};
-
-			struct Outputs
-			{
-			};
-
-			struct Params
-			{
-				Control::node_id_t Sender;
-				Net::endpoint_t Service;
-			};
-
-			template <Params param>
-			static bool Init(const Inputs&, const Outputs&)
-			{
-				static constexpr Net::endpoint_t ENDPOINT = param.Service;
-				RET_IF_NOT(udp<param>.Init(ENDPOINT), false);
-				return true;
-			}
-
-			template <Params param>
-			static void Run(const Inputs& in, const Outputs&)
-			{
-				if (in.CycleTime % ::demo::Message::fc_to_pyro::PERIOD != ::demo::Message::fc_to_pyro::PHASE)
-					return;
-
-				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::Message::fc_to_pyro::HASH, ::demo::Message::fc_to_pyro::SCHEMA, ::demo::Message::fc_to_pyro::FRAGMENTS, ::demo::Message::fc_to_pyro::SIZE };
-				alignas(Control::devices_header_t) uint8_t frame[::demo::Message::fc_to_pyro::SIZE];
-				Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::demo::Message::fc_to_pyro::PERIOD);
-				Control::Put(&frame[64], in.flight.current_state);
-				udp<param>.Write(frame, sizeof(frame));
-			}
-
-		private:
-			template <Params param>
-			static inline Control::Platform::UdpTx udp;
-		};
-
-		struct Rx
-		{
-			struct Inputs
-			{
-				const int64_t& CycleTime;
-			};
-
-			struct Outputs
-			{
-				struct flight_t
-				{
-					::demo::fc::flight_State& current_state;
-				} flight;
-				struct Receipt_t
-				{
-					uint32_t& count;
-					int64_t& time;
-					int64_t& stamp;
-					bool& connected;
-				} Receipt;
-				uint32_t& Rejected;
-			};
-
-			struct Params
-			{
-				Control::node_id_t Sender;
-				Net::endpoint_t Service;
-			};
-
-			template <Params param>
-			static bool Init(const Inputs&, const Outputs&)
-			{
-				static constexpr Net::endpoint_t ENDPOINT = param.Service;
-				RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, ::demo::Message::fc_to_pyro::SIZE), false);
-				return true;
-			}
-
-			template <Params param>
-			static void Run(const Inputs& in, const Outputs& out)
-			{
-				static constexpr Control::frame_spec_t SPEC = { param.Sender, ::demo::Message::fc_to_pyro::HASH, ::demo::Message::fc_to_pyro::SCHEMA, ::demo::Message::fc_to_pyro::FRAGMENTS, ::demo::Message::fc_to_pyro::SIZE };
-				alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
-				bool taken = false;
-				for (size_t i = 0; i < FRAMES; i++)
-				{
-					const size_t length = udp<param>.Read(frame, sizeof(frame));
-					if (length == 0)
-						break;
-					if (!Control::Matches(frame, length, SPEC))
-					{
-						out.Rejected++;
-						continue;
-					}
-					Control::Get(&frame[64], out.flight.current_state);
-					out.Receipt.stamp = Control::GetStamp(frame);
-					taken = true;
-				}
-
-				if (taken)
-				{
-					out.Receipt.count++;
-					out.Receipt.time = in.CycleTime;
-					out.Receipt.connected = true;
-				}
-				if (in.CycleTime - out.Receipt.time >= ::demo::Message::fc_to_pyro::PERIOD)
-					out.Receipt.connected = false;
-			}
-
-		private:
-			static constexpr size_t FRAMES = 2;
-
-			template <Params param>
-			static inline Control::Platform::UdpRx udp;
-		};
-	};
+	using fc_to_pyro = Control::Share<::demo::Message::fc_to_pyro>;
 }

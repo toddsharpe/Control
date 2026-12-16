@@ -86,7 +86,7 @@ namespace ctrlgen.tests
 			Result result = Harness.Clean((Telemetry, null), ("nodes/a/telem/a_tm_telem.yaml", text));
 			Assert.IsFalse(result.Files.ContainsKey("v/telem/a_tm_telem.h"));
 			StringAssert.Contains(result.Files["v/nodes/a/telem/a_tm_telem.h"], "namespace v::a::Message\n{\n\tstruct a_tm\n");
-			StringAssert.Contains(result.Files["v/nodes/a/telem/a_tm_telem.h"], "namespace v::a::Telemetry\n{\n\tstruct a_tm\n");
+			StringAssert.Contains(result.Files["v/nodes/a/telem/a_tm_telem.h"], "namespace v::a::Telemetry\n{\n\tusing a_tm = Control::Telemetry<::v::a::Message::a_tm>;\n}\n");
 			StringAssert.Contains(result.Files["v/a1/a1.h"], "#include \"v/nodes/a/telem/a_tm_telem.h\"");
 			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "::v::a::Telemetry::a_tm::Run<::v::a::Telemetry::a_tm::Params{ ::v::a1::NODE_ID }>(views.Tx_a_tm_in, views.Tx_a_tm_out);");
 		}
@@ -98,13 +98,14 @@ namespace ctrlgen.tests
 			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
 			string text = result.Files["v/telem/a_tm_telem.h"];
 			StringAssert.Contains(text, "#include \"v/svc/s_svc.h\"");
-			StringAssert.Contains(text, "\t\tstruct Params\n\t\t{\n\t\t\tControl::node_id_t Sender;\n\t\t};\n");
-			StringAssert.Contains(text, "RET_IF_NOT(udp<param>.Init(::v::Service::tm), false);");
-			StringAssert.Contains(text, "static constexpr Control::frame_spec_t SPEC = { param.Sender, ::v::Message::a_tm::HASH, ::v::Message::a_tm::SCHEMA, ::v::Message::a_tm::FRAGMENTS, ::v::Message::a_tm::SIZE };");
+			StringAssert.Contains(text, "#include \"runtime/Telemetry.h\"\n");
+			StringAssert.Contains(text, "\t\tstatic constexpr Net::endpoint_t SERVICE = ::v::Service::tm;\n");
+			StringAssert.Contains(text, "namespace v::Telemetry\n{\n\tusing a_tm = Control::Telemetry<::v::Message::a_tm>;\n}\n");
+			StringAssert.Contains(Harness.Clean().Files["v/a1/a1.cpp"], "::v::Telemetry::a_tm::Init<::v::Telemetry::a_tm::Params{ ::v::a1::NODE_ID }>(views.Tx_a_tm_in, views.Tx_a_tm_out)");
 		}
 
 		[TestMethod]
-		public void AShareAloneRendersOneSenderAndOneReceiverForTheKindOfServiceItIsToldItRides()
+		public void AShareAloneNamesTheRuntimesSenderAndReceiverForTheKindOfServiceItIsToldItRides()
 		{
 			const string file = "share/a_to_b_share.yaml";
 			(string, string) services = ("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: a1_to_c1, shared: true }\n");
@@ -112,22 +113,19 @@ namespace ctrlgen.tests
 			Result socket = Harness.Rides(file, "a1_to_b1", services);
 			Assert.AreEqual(0, socket.Problems.Count, string.Join("\n", socket.Problems));
 			string text = socket.Files["v/share/a_to_b_share.h"];
-			Assert.AreEqual(1, text.Split("\n\t\tstruct Tx\n").Length - 1);
-			Assert.AreEqual(1, text.Split("\n\t\tstruct Rx\n").Length - 1);
-			Assert.AreEqual(2, text.Split("\t\t\tstruct Params\n\t\t\t{\n\t\t\t\tControl::node_id_t Sender;\n\t\t\t\tNet::endpoint_t Service;\n\t\t\t};\n").Length - 1);
-			StringAssert.Contains(text, "RET_IF_NOT(udp<param>.Init(ENDPOINT), false);");
-			StringAssert.Contains(text, "uint32_t& Rejected;");
-			Assert.IsFalse(text.Contains("TripleBuffer") || text.Contains("const char* Service"));
+			StringAssert.Contains(text, "#include \"runtime/Share.h\"\n");
+			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b>;\n}\n");
+			StringAssert.Contains(text, "\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
+			StringAssert.Contains(text, "\t\t\tControl::receipt_t Receipt;\n\t\t\tuint32_t& Rejected;\n\t\t};\n");
+			Assert.IsFalse(text.Contains("Control::Shared<"));
 
 			Result memory = Harness.Rides(file, "a1_to_c1", services);
 			Assert.AreEqual(0, memory.Problems.Count, string.Join("\n", memory.Problems));
 			text = memory.Files["v/share/a_to_b_share.h"];
-			Assert.AreEqual(1, text.Split("\n\t\tstruct Tx\n").Length - 1);
-			Assert.AreEqual(1, text.Split("\n\t\tstruct Rx\n").Length - 1);
-			StringAssert.Contains(text, "\t\t\tstruct Params\n\t\t\t{\n\t\t\t\tControl::node_id_t Sender;\n\t\t\t\tconst char* Service;\n\t\t\t};\n");
-			StringAssert.Contains(text, "\t\t\tstruct Params\n\t\t\t{\n\t\t\t\tconst char* Service;\n\t\t\t};\n");
-			StringAssert.Contains(text, "\tprivate:\n\t\ttemplate <const char* service>\n\t\tstatic inline Control::Platform::TripleBuffer<Control::frame_t<::v::Message::a_to_b::SIZE>> link;\n");
-			Assert.IsFalse(text.Contains("Udp") || text.Contains("endpoint_t") || text.Contains("Rejected"));
+			StringAssert.Contains(text, "#include \"runtime/Share.h\"\n");
+			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Shared<::v::Message::a_to_b>;\n}\n");
+			StringAssert.Contains(text, "\t\t\tControl::receipt_t Receipt;\n\t\t};\n");
+			Assert.IsFalse(text.Contains("RX_FRAMES") || text.Contains("RX_SIZE") || text.Contains("endpoint_t") || text.Contains("Rejected"));
 		}
 
 		[TestMethod]
@@ -336,9 +334,10 @@ namespace ctrlgen.tests
 			Assert.AreEqual(1, A(result).Blocks.Count(i => i.Name.StartsWith("Tx_a_tm")));
 			string text = result.Files["v/telem/a_tm_telem.h"];
 			Assert.AreEqual(1, text.Split("static constexpr Control::hash_t HASH").Length - 1);
-			Assert.AreEqual(5, text.Split("alignas(Control::devices_header_t) uint8_t frame[96];").Length - 1);
+			StringAssert.Contains(text, "\t\tstatic constexpr size_t PARTS[] = { 96, 96, 96, 96, 96 };\n");
 			for (int i = 0; i < 5; i++)
-				StringAssert.Contains(text, $"Control::WriteHeader(frame, SPEC, in.CycleTime, in.CycleTime / ::v::Message::a_tm::PERIOD, {i}, 5);\n\t\t\t\tControl::Put(&frame[64], in.f{4 * i});");
+				StringAssert.Contains(text, $"static void Pack(Control::part_t<{i}>, uint8_t* const payload, const Sent& in)\n\t\t{{\n\t\t\tControl::Put(&payload[0], in.f{4 * i});");
+			Assert.IsFalse(text.Contains("part_t<5>"));
 		}
 
 		[TestMethod]
@@ -354,10 +353,11 @@ namespace ctrlgen.tests
 			CollectionAssert.AreEqual(new[] { 70, 65 }, message.Parts.Select(i => i.Size).ToArray());
 			Assert.AreEqual(71, message.Size);
 			string text = result.Files["v/telem/a_tm_telem.h"];
-			StringAssert.Contains(text, "Control::Put(&frame[64], in.wide);\n\t\t\t\tControl::PutBit(&frame[68], 0, in.b0);");
-			StringAssert.Contains(text, "Control::PutBit(&frame[68], 15, in.b3_override);\n\t\t\t\tudp<param>.Write(frame, sizeof(frame));");
-			StringAssert.Contains(text, ", 1, 2);\n\t\t\t\tControl::PutBit(&frame[64], 0, in.b4);");
-			StringAssert.Contains(text, "Control::PutBit(&frame[64], 3, in.b4_override);\n\t\t\t\tudp<param>.Write(frame, sizeof(frame));");
+			StringAssert.Contains(text, "static constexpr size_t PARTS[] = { 70, 65 };");
+			StringAssert.Contains(text, "static void Pack(Control::part_t<0>, uint8_t* const payload, const Sent& in)\n\t\t{\n\t\t\tControl::Put(&payload[0], in.wide);\n\t\t\tControl::PutBit(&payload[4], 0, in.b0);");
+			StringAssert.Contains(text, "Control::PutBit(&payload[4], 15, in.b3_override);\n\t\t}\n");
+			StringAssert.Contains(text, "static void Pack(Control::part_t<1>, uint8_t* const payload, const Sent& in)\n\t\t{\n\t\t\tControl::PutBit(&payload[0], 0, in.b4);");
+			StringAssert.Contains(text, "Control::PutBit(&payload[0], 3, in.b4_override);\n\t\t}\n");
 		}
 
 		[TestMethod]
@@ -386,30 +386,27 @@ namespace ctrlgen.tests
 			Assert.AreEqual((0L, 0), (whole.SamplePeriod, whole.Samples));
 
 			string text = result.Files["v/telem/a_tm_telem.h"];
-			const string frame = "::v::Message::a_tm";
 			StringAssert.Contains(text, "#include \"runtime/Multi.h\"\n");
-			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PERIOD = 40000000;\n\t\tstatic constexpr Control::nano_t PHASE = 10000000;\n\t\tstatic constexpr uint32_t SAMPLE_PERIOD = 10000000;\n\t\tstatic constexpr size_t SAMPLES = 4;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n");
-			StringAssert.Contains(text, $"\t\t\tif (in.CycleTime % {frame}::SAMPLE_PERIOD != {frame}::PHASE % {frame}::SAMPLE_PERIOD)\n\t\t\t\treturn;\n\n" +
-				$"\t\t\tstatic constexpr Control::multi_spec_t SPEC = {{ param.Sender, {frame}::HASH, {frame}::SCHEMA, {frame}::FRAGMENTS, {frame}::SAMPLE_PERIOD, {frame}::WIDTHS }};\n\n" +
-				$"\t\t\tuint8_t sample[{frame}::SIZE - Control::HEADER_SIZE];\n\t\t\tControl::Put(&sample[0], in.x);\n\t\t\tControl::Put(&sample[1], in.x_ctrl);\n\t\t\tControl::Put(&sample[2], in.x_operator);\n\t\t\tControl::Put(&sample[3], in.x_override);\n" +
-				$"\t\t\tsamples<param>.Take(sample, in.CycleTime, SPEC, udp<param>);\n\t\t\tif (in.CycleTime % {frame}::PERIOD == {frame}::PHASE)\n\t\t\t\tsamples<param>.Send(SPEC, udp<param>);\n");
-			StringAssert.Contains(text, $"\t\ttemplate <Params param>\n\t\tstatic inline Control::Samples<{frame}::SIZE - Control::HEADER_SIZE, {frame}::SAMPLES> samples;\n");
-			Assert.IsFalse(text.Contains("frame_spec_t") || text.Contains("WriteHeader") || text.Contains("devices_header_t"));
+			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PERIOD = 40000000;\n\t\tstatic constexpr Control::nano_t PHASE = 10000000;\n\t\tstatic constexpr uint32_t SAMPLE_PERIOD = 10000000;\n\t\tstatic constexpr size_t SAMPLES = 4;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n\t\tstatic constexpr Net::endpoint_t SERVICE = ::v::Service::tm;\n");
+			StringAssert.Contains(text, "\t\t[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)\n\t\t{\n\t\t\tControl::Put(&payload[0], in.x);\n\t\t\tControl::Put(&payload[1], in.x_ctrl);\n\t\t\tControl::Put(&payload[2], in.x_operator);\n\t\t\tControl::Put(&payload[3], in.x_override);\n\t\t}\n");
+			StringAssert.Contains(text, "namespace v::Telemetry\n{\n\tusing a_tm = Control::Sampled<::v::Message::a_tm>;\n}\n");
+			Assert.IsFalse(text.Contains("Gate(") || text.Contains("PARTS") || text.Contains("Control::Telemetry<"));
 
 			string plain = Harness.Clean().Files["v/telem/a_tm_telem.h"];
 			Assert.IsFalse(plain.Contains("SAMPLE") || plain.Contains("WIDTHS") || plain.Contains("Multi.h"));
+			StringAssert.Contains(plain, "\tusing a_tm = Control::Telemetry<::v::Message::a_tm>;\n");
 			Assert.AreEqual(text, Harness.Alone(Telemetry, Sampled("period: 40_000_000\nsample_period: 10_000_000\nphase: 10_000_000\n")).Files["v/telem/a_tm_telem.h"]);
 		}
 
 		[TestMethod]
-		public void ATelemetryWithASamplePeriodSendsWhatItHoldsWhenAGateIsFalseAndPacksItsBoolsInEachSample()
+		public void ATelemetryWithASamplePeriodRendersItsGatesForTheRuntimeToAskAndPacksItsBoolsInEachSample()
 		{
 			Result result = Harness.Clean(Sampled("period: 20_000_000\nsample_period: 10_000_000\n", "pack_bools: true\ngates:\n  - x_override\n"));
 			string text = result.Files["v/telem/a_tm_telem.h"];
 			StringAssert.Contains(text, "static constexpr size_t SIZE = 68;");
 			StringAssert.Contains(text, "static constexpr size_t SAMPLES = 2;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n");
-			StringAssert.Contains(text, "::v::Message::a_tm::WIDTHS };\n\t\t\tif (!(in.x_override))\n\t\t\t{\n\t\t\t\tsamples<param>.Send(SPEC, udp<param>);\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tuint8_t sample[");
-			StringAssert.Contains(text, "Control::Put(&sample[2], in.x_operator);\n\t\t\tControl::PutBit(&sample[3], 0, in.x_override);\n\t\t\tsamples<param>.Take(");
+			StringAssert.Contains(text, "\t\t[[gnu::always_inline]] static bool Gate(const Sent& in)\n\t\t{\n\t\t\treturn in.x_override;\n\t\t}\n");
+			StringAssert.Contains(text, "Control::Put(&payload[2], in.x_operator);\n\t\t\tControl::PutBit(&payload[3], 0, in.x_override);\n\t\t}\n");
 
 			string outputs = string.Concat(Enumerable.Range(0, 5).Select(i => $"  - {{ name: b{i}, type: bool }}\n"));
 			string bools = string.Concat(Enumerable.Range(0, 5).SelectMany(i => new[] { "", "_ctrl", "_operator", "_override" }.Select(j => $"  - {{ name: b{i}{j}, type: bool }}\n")));
@@ -418,8 +415,8 @@ namespace ctrlgen.tests
 				(Telemetry, "name: a_tm\nimports:\n  - s_svc\nperiod: 20_000_000\nsample_period: 20_000_000\nservice: tm\npack_bools: true\ndevices:\n  - { name: wide, type: \"u16[3]\" }\n" + bools)).Files["v/telem/a_tm_telem.h"];
 			StringAssert.Contains(wide, "static constexpr size_t SIZE = 73;");
 			StringAssert.Contains(wide, "static constexpr size_t SAMPLES = 1;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 6, 1, 1, 1 };\n");
-			StringAssert.Contains(wide, "Control::Put(&sample[0], in.wide);\n\t\t\tControl::PutBit(&sample[6], 0, in.b0);");
-			StringAssert.Contains(wide, "Control::PutBit(&sample[6], 19, in.b4_override);\n\t\t\tsamples<param>.Take(");
+			StringAssert.Contains(wide, "Control::Put(&payload[0], in.wide);\n\t\t\tControl::PutBit(&payload[6], 0, in.b0);");
+			StringAssert.Contains(wide, "Control::PutBit(&payload[6], 19, in.b4_override);\n\t\t}\n");
 		}
 
 		[TestMethod]
@@ -689,8 +686,8 @@ namespace ctrlgen.tests
 		{
 			const string telemetry = "name: a_tm\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\nKEYdevices:\n  - { name: x, type: u8 }\n  - { name: x_ctrl, type: u8 }\n  - { name: x_operator, type: u8 }\n  - { name: x_override, type: bool }\n  - { name: cmd.go, type: bool }\n";
 			const string share = "name: a_to_b\nperiod: 10_000_000\nKEYdevices:\n  - { name: x, type: u8 }\n  - { name: cmd.go, type: bool }\n";
-			const string bytes = "Control::Put(&frame[67], in.x_override);\n\t\t\tControl::Put(&frame[68], in.cmd.go);";
-			const string bits = "Control::PutBit(&frame[67], 0, in.x_override);\n\t\t\tControl::PutBit(&frame[67], 1, in.cmd.go);";
+			const string bytes = "Control::Put(&payload[3], in.x_override);\n\t\t\tControl::Put(&payload[4], in.cmd.go);";
+			const string bits = "Control::PutBit(&payload[3], 0, in.x_override);\n\t\t\tControl::PutBit(&payload[3], 1, in.cmd.go);";
 			const string tm = "v/telem/a_tm_telem.h";
 			const string ab = "v/share/a_to_b_share.h";
 
@@ -698,8 +695,8 @@ namespace ctrlgen.tests
 			StringAssert.Contains(plain.Files[tm], ";bool:x_override;bool:cmd.go\"");
 			StringAssert.Contains(plain.Files[tm], "static constexpr size_t SIZE = 69;");
 			StringAssert.Contains(plain.Files[tm], bytes);
-			StringAssert.Contains(plain.Files[ab], "Control::Put(&frame[65], in.cmd.go);");
-			StringAssert.Contains(plain.Files[ab], "Control::Get(&frame[65], out.cmd.go);");
+			StringAssert.Contains(plain.Files[ab], "Control::Put(&payload[1], in.cmd.go);");
+			StringAssert.Contains(plain.Files[ab], "Control::Get(&payload[1], out.cmd.go);");
 
 			Result off = Harness.Clean((Telemetry, telemetry.Replace("KEY", "pack_bools: false\n")), ("share/a_to_b_share.yaml", share.Replace("KEY", "")));
 			Assert.AreEqual(plain.Files[tm], off.Files[tm]);
@@ -711,8 +708,8 @@ namespace ctrlgen.tests
 			Assert.AreEqual(plain.Files[ab], packed.Files[ab]);
 
 			Result shared = Harness.Clean((Telemetry, telemetry.Replace("KEY", "")), ("share/a_to_b_share.yaml", share.Replace("KEY", "pack_bools: true\n")));
-			StringAssert.Contains(shared.Files[ab], "Control::PutBit(&frame[65], 0, in.cmd.go);");
-			StringAssert.Contains(shared.Files[ab], "Control::GetBit(&frame[65], 0, out.cmd.go);");
+			StringAssert.Contains(shared.Files[ab], "Control::PutBit(&payload[1], 0, in.cmd.go);");
+			StringAssert.Contains(shared.Files[ab], "Control::GetBit(&payload[1], 0, out.cmd.go);");
 			Assert.AreEqual(plain.Files[tm], shared.Files[tm]);
 
 			Harness.Fails("EvalExpressions", "a_tm's pack_bools is true or false, not 'maybe'", (Telemetry, telemetry.Replace("KEY", "pack_bools: maybe\n")), ("share/a_to_b_share.yaml", share.Replace("KEY", "")));
@@ -953,7 +950,8 @@ namespace ctrlgen.tests
 						return failures;
 					}
 					""");
-				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
+				string tests = Path.Combine(Harness.Root, "tools", "ctrlgen.tests");
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{tests}\" -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
 				Assert.AreEqual(0, built, errors);
 				(int exit, string output) = Harness.Shell(Path.Combine(folder, "machine"), "", folder);
 				Assert.AreEqual(0, exit, output);
@@ -982,9 +980,9 @@ namespace ctrlgen.tests
 		{
 			Result result = Harness.Clean(Alarms());
 			string run = result.Files["v/a1/a_alarms.cpp"];
-			StringAssert.Contains(run, "out.counts.hot.c1 = in.hot.c1.value1 >= in.hot.c1.value2 ? std::min(out.counts.hot.c1 + 1u, 3u) : 0u;");
+			StringAssert.Contains(run, "out.counts.hot.c1 = Control::Alarm::Count(in.hot.c1.value1 >= in.hot.c1.value2, out.counts.hot.c1, 3u);");
 			StringAssert.Contains(run, "out.alarm.hot = !in.hot.inhibit && out.counts.hot.c1 >= 3u;");
-			StringAssert.Contains(run, "out.alarmed.hot = out.alarmed.hot || out.alarm.hot;");
+			StringAssert.Contains(run, "Control::Alarm::Latch(out.alarm.hot, out.alarmed.hot);");
 			StringAssert.Contains(run, "out.alarm.either = !in.either.inhibit && (in.either.c1.value1 == in.either.c1.value2 || in.either.c2.value1 < in.either.c2.value2);");
 			StringAssert.Contains(result.Files["v/a1/a1.h"], "uint32_t hot_1_count;");
 			StringAssert.Contains(result.Files["v/a1/node_commands.txt"], "\nalarm.hot_inhibit ");
@@ -1146,7 +1144,8 @@ namespace ctrlgen.tests
 						return failures;
 					}
 					""");
-				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "a_alarms.cpp")}\" -o alarms", folder);
+				string tests = Path.Combine(Harness.Root, "tools", "ctrlgen.tests");
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{tests}\" -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "a_alarms.cpp")}\" -o alarms", folder);
 				Assert.AreEqual(0, built, errors);
 				(int exit, string output) = Harness.Shell(Path.Combine(folder, "alarms"), "", folder);
 				Assert.AreEqual(0, exit, output);
@@ -1382,8 +1381,8 @@ namespace ctrlgen.tests
 			if (!Harness.Has("g++"))
 				Assert.Inconclusive("no g++");
 			Result result = Harness.Clean(Machine());
-			StringAssert.Contains(result.Files["v/a1/m.cpp"], "{\n\tif (out.tick == 0u)\n\t\tout.state_entry_time = in.CycleTime;\n\n\tswitch (out.current_state)\n");
-			StringAssert.Contains(result.Files["v/a1/m.cpp"], "\tif (out.tick < UINT32_MAX)\n\t\tout.tick++;\n}\n");
+			StringAssert.Contains(result.Files["v/a1/m.cpp"], "{\n\tControl::Machine::Enter(in, out);\n\n\tswitch (out.current_state)\n");
+			StringAssert.Contains(result.Files["v/a1/m.cpp"], "\tControl::Machine::Tick(out);\n}\n");
 			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-gen-" + Guid.NewGuid().ToString("N"));
 			try
 			{
@@ -1438,7 +1437,8 @@ namespace ctrlgen.tests
 						return failures;
 					}
 					""");
-				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
+				string tests = Path.Combine(Harness.Root, "tools", "ctrlgen.tests");
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -I \"{tests}\" -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
 				Assert.AreEqual(0, built, errors);
 				(int exit, string output) = Harness.Shell(Path.Combine(folder, "machine"), "", folder);
 				Assert.AreEqual(0, exit, output);
@@ -1466,8 +1466,8 @@ namespace ctrlgen.tests
 		public void AShareReceiverHoldsEveryFrameItsServiceBringsInACycleAndTheLargestOfThem()
 		{
 			string alone = Harness.Clean().Files["v/share/a_to_b_share.h"];
-			StringAssert.Contains(alone, "RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, ::v::Message::a_to_b::SIZE), false);");
-			StringAssert.Contains(alone, "static constexpr size_t FRAMES = 2;");
+			StringAssert.Contains(alone, "static constexpr size_t SIZE = 65;");
+			StringAssert.Contains(alone, "\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
 
 			Result result = Harness.Clean(
 				("share/more_share.yaml", "name: more\nperiod: 10_000_000\ndevices:\n  - { name: CycleTime, type: i64 }\n  - { name: x, type: u8 }\n"),
@@ -1475,12 +1475,10 @@ namespace ctrlgen.tests
 				(Peer, Harness.Base.First(i => i.Path == Peer).Text + "  - share_rx: { node: a1, share: more }\n"));
 			string small = result.Files["v/share/a_to_b_share.h"];
 			StringAssert.Contains(small, "static constexpr size_t SIZE = 65;");
-			StringAssert.Contains(small, "RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, 73), false);");
-			StringAssert.Contains(small, "static constexpr size_t FRAMES = 4;");
+			StringAssert.Contains(small, "\t\tstatic constexpr size_t RX_FRAMES = 4;\n\t\tstatic constexpr size_t RX_SIZE = 73;\n");
 			string large = result.Files["v/share/more_share.h"];
 			StringAssert.Contains(large, "static constexpr size_t SIZE = 73;");
-			StringAssert.Contains(large, "RET_IF_NOT(udp<param>.Init(ENDPOINT, FRAMES, ::v::Message::more::SIZE), false);");
-			StringAssert.Contains(large, "static constexpr size_t FRAMES = 4;");
+			StringAssert.Contains(large, "\t\tstatic constexpr size_t RX_FRAMES = 4;\n\t\tstatic constexpr size_t RX_SIZE = 73;\n");
 		}
 
 		[TestMethod]
