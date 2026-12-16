@@ -100,12 +100,13 @@ namespace ctrlgen.Phases
 
 			public Telemetry Telemetry()
 			{
-				YamlMap p = Root("a telemetry", "name", "period", "phase", "service", "pack_bools", "gates", "devices");
+				YamlMap p = Root("a telemetry", "name", "period", "sample_period", "phase", "service", "pack_bools", "gates", "devices");
 				Text name = Named(p, "a telemetry", "telem");
 				Text period = Need(p, "period", "a telemetry", "its period");
+				Text sample = Opt(p, "sample_period", "the time between the samples a frame carries");
 				Text phase = Opt(p, "phase", "its phase");
 				Text service = Need(p, "service", "a telemetry", "the service it goes on");
-				return new Telemetry(name, period, phase, service, PackBools(p), Gates(p), List(p, "devices", "its devices", DeviceItem), Imports(), root.At);
+				return new Telemetry(name, period, sample, phase, service, PackBools(p), Gates(p), List(p, "devices", "its devices", DeviceItem), Imports(), root.At);
 			}
 
 			public Share Share()

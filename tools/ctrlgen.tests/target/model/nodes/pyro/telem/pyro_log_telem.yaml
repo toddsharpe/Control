@@ -1,0 +1,24 @@
+# The pyro board's log while its igniter has continuity: a frame every 100 ms of the five samples taken in it.
+name: pyro_log
+imports:
+  - services_svc
+  - pyro_node
+period: 100_000_000 # 10Hz
+sample_period: 20_000_000 # 50Hz
+service: telem_log
+gates:
+  - igniter.continuity
+devices:
+  - { name: seq.current_state, type: pyro.seq_State }
+  - { name: CycleTime, type: i64 }
+  - { name: CycleTime_ctrl, type: i64 }
+  - { name: CycleTime_operator, type: i64 }
+  - { name: board.in.continuity, type: f32 }
+  - { name: board.in.continuity_ctrl, type: f32 }
+  - { name: board.in.continuity_operator, type: f32 }
+  - { name: igniter.fired, type: bool }
+  - { name: igniter.fired_ctrl, type: bool }
+  - { name: igniter.fired_operator, type: bool }
+  - { name: CycleTime_override, type: bool }
+  - { name: board.in.continuity_override, type: bool }
+  - { name: igniter.fired_override, type: bool }

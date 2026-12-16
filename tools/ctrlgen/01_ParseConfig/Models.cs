@@ -78,7 +78,7 @@ namespace ctrlgen.ParseConfig
 	/*
 	 * Telemetry and Share.
 	 */
-	public record Telemetry(Text Name, Text Period, Text Phase, Text Service, Text PackBools, List<Text> Gates, List<DeviceItem> Devices, List<Text> Imports, Source At);
+	public record Telemetry(Text Name, Text Period, Text SamplePeriod, Text Phase, Text Service, Text PackBools, List<Text> Gates, List<DeviceItem> Devices, List<Text> Imports, Source At);
 	public record Share(Text Name, Text Period, Text Phase, Text Link, Text PackBools, List<Text> Gates, List<DeviceItem> Devices, List<Text> Imports, Source At);
 
 	/*

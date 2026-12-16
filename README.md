@@ -484,7 +484,7 @@ See [docs/](docs) for a page on each part: the [vehicle](docs/Vehicle.md), a [no
 | [src_falcon/](src_falcon) | the Falcon 9: its manifest, services, `imports/`, shared `share/`, `sm/` and `blocks/`, each block's code beside its file |
 | [src_falcon/nodes/](src_falcon/nodes) | a folder per node: its node file, and its own blocks, with their code, commands, alarms, machines and telemetry |
 | [src_falcon/boards/](src_falcon/boards) | each kind of board's interface: what its node reads and drives |
-| [inc/runtime/](inc/runtime) | the portable runtime both vehicles use, eleven headers: wire packing, frames, commands, file streams, the console and what is printed to it, addresses, the list a block input may be, time, the error macro, and the platform's interface |
+| [inc/runtime/](inc/runtime) | the portable runtime both vehicles use, twelve headers: wire packing, frames, frames of several samples, commands, file streams, the console and what is printed to it, addresses, the list a block input may be, time, the error macro, and the platform's interface |
 | [src/platform/linux/](src/platform/linux) | the Linux platform both vehicles use: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; each vehicle's boards in `boards/<namespace>/`, the rocket's simulated pyro board and the Falcon 9's links to its sim; and a second, small model in `tests/configs` |
 | [src/platform/stm32h7/](src/platform/stm32h7) | the start of an STM32H7 platform: a triple buffer and an empty pyro board |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |

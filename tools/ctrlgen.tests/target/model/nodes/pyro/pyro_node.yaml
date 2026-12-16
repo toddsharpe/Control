@@ -23,5 +23,7 @@ dispatch:
   - share_tx: { node: fc1, share: pyro_to_fc }
   # pyro -> telem_general
   - telemetry: pyro_telemetry
+  # pyro -> telem_log
+  - telemetry: pyro_log
   # pyro -> console
   - console: console

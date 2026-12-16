@@ -28,6 +28,15 @@ schema alone, listening on a unicast address or a multicast group. Frame layout,
 A message past what its service carries in a frame goes as an atomic set: frames of one sequence number, hash
 and schema, whose payloads joined in the order of their atomic index are the whole message's.
 
+A telemetry with a sample_period goes as frames of several samples, type 3, whose header differs in bytes 22 to 27:
+
+    22  u16       sample count, the samples the frame carries
+    24  u32       sample period, the nanoseconds from one sample to the next
+
+Its timestamp is the first sample's, and its schema describes one sample, as a frame of devices' would. The payload
+is each device's values together, oldest first, one device after another: a device at offset N of one sample has
+its values from count * N on. A sequence number is a frame's place among its telemetry's frames.
+
 A node's id is all a frame says of its sender. Where ctrlgen's node_ids.txt is at hand, --gen's or build/gen/<namespace>'s,
 this names each node by it, and --node takes a name; without it --node takes an id.
 
@@ -51,12 +60,16 @@ import zlib
 
 MAGIC = b"NMP1"
 DEVICES = 1
+MULTI = 3
 FRAG_LEN = 16
 
-# The header, field for field, and its length.
+# The header of a frame of devices and of a frame of several samples of them, field for field, and the length of either.
 HEADER = struct.Struct("<4sHHqIHBBIHH16s%ds" % FRAG_LEN)
+MULTI_HEADER = struct.Struct("<4sHHqIHHIHH16s%ds" % FRAG_LEN)
 HEADER_LEN = HEADER.size
-Header = collections.namedtuple("Header", "magic type node timestamp serial sequence atomic_idx atomic_count reserved fragment_idx fragment_count hash fragment")
+
+# Either header as one: a frame of devices is one sample with no sample period, and a frame of samples is a set of one frame.
+Header = collections.namedtuple("Header", "magic type node timestamp serial sequence atomic_idx atomic_count samples sample_period fragment_idx fragment_count hash fragment")
 
 # What each primitive occupies on the wire, and how to read it back.
 SIZE = {"bool": 1, "i8": 1, "u8": 1, "i16": 2, "u16": 2, "i32": 4, "u32": 4,
@@ -145,6 +158,21 @@ class Schema:
 
         return [(path, text)]
 
+    def widths(self):
+        """The bytes each device takes in one sample, in packed order: every device that is not a packed bool, then a byte for each eight of those."""
+        bools = sum(1 for dtype, _ in self.devices if dtype == "b")
+        return [self.size(dtype) for dtype, _ in self.devices if dtype != "b"] + [1] * ((bools + 7) // 8)
+
+    def sample(self, payload, count, index):
+        """One sample of a frame of `count`, laid out as a frame of devices' payload: each device's values sit together, so a sample is one from each."""
+        out = []
+        offset = 0
+        for width in self.widths():
+            at = count * offset + index * width
+            out.append(payload[at:at + width])
+            offset += width
+        return b"".join(out)
+
     def read(self, buffer, offset, text):
         """One slot, at the type the schema gave it."""
         decl = self.decls.get(text)
@@ -167,11 +195,22 @@ MAX_FRAGMENTS = 4096
 
 
 def header(data):
-    """A frame's header, or None for anything that is not a frame of devices: a port is a port, and anything at all can arrive on it."""
-    if len(data) < HEADER_LEN:
+    """A frame's header, or None for anything that is not a frame of devices or of samples of them: a port is a port, and anything at all can arrive on it."""
+    if len(data) < HEADER_LEN or data[:4] != MAGIC:
         return None
-    head = Header._make(HEADER.unpack_from(data))
-    if head.magic != MAGIC or head.type != DEVICES or head.atomic_idx >= head.atomic_count:
+    kind = struct.unpack_from("<H", data, 4)[0]
+    if kind == DEVICES:
+        fields = HEADER.unpack_from(data)
+        head = Header._make(fields[:8] + (1, 0) + fields[9:])
+    elif kind == MULTI:
+        fields = MULTI_HEADER.unpack_from(data)
+        head = Header._make(fields[:6] + (0, 1) + fields[6:])
+        # A frame of samples carries at least one, and its payload is that many of the same length.
+        if head.samples == 0 or (len(data) - HEADER_LEN) % head.samples != 0:
+            return None
+    else:
+        return None
+    if head.atomic_idx >= head.atomic_count:
         return None
     if not 0 < head.fragment_count <= MAX_FRAGMENTS or head.fragment_idx >= head.fragment_count:
         return None
@@ -274,7 +313,7 @@ def collect(group, port, wanted, only_node=None, names=None):
         # The first plausible frame fixes what this run is decoding, and every later frame has to agree
         # with it -- same sender, same schema -- because two programs reporting to one collector is the
         # normal case, not the exception.
-        if first is not None and (head.node, head.hash, head.fragment_count) != (first.node, first.hash, first.fragment_count):
+        if first is not None and (head.type, head.node, head.hash, head.fragment_count) != (first.type, first.node, first.hash, first.fragment_count):
             foreign += 1
             continue
 
@@ -337,9 +376,16 @@ def main():
     bools = sum(1 for dtype, _ in schema.devices if dtype == "b")
     payload_len = sum(schema.size(dtype) for dtype, _ in schema.devices if dtype != "b") + (bools + 7) // 8
     peer, head, payload = messages[-1]
+    multi = head.type == MULTI
+    count = head.samples
 
     print()
-    if head.atomic_count == 1:
+    if multi:
+        print("=== frame from %s:%d, %d sample%s ===" % (peer[0], peer[1], count, "" if count == 1 else "s"))
+        print("  %d bytes = %d header + %d sample%s of %d bytes (%d devices)"
+              % (HEADER_LEN + len(payload), HEADER_LEN, count, "" if count == 1 else "s", payload_len, len(schema.devices)))
+        print("  node %s, sequence %d, first sample stamped %d ns, one every %d ns" % (named(head.node, names), head.sequence, head.timestamp, head.sample_period))
+    elif head.atomic_count == 1:
         print("=== frame from %s:%d ===" % (peer[0], peer[1]))
         print("  %d bytes = %d header + %d payload (%d devices)"
               % (HEADER_LEN + len(payload), HEADER_LEN, payload_len, len(schema.devices)))
@@ -347,13 +393,20 @@ def main():
         print("=== %d frames from %s:%d, one atomic set ===" % (head.atomic_count, peer[0], peer[1]))
         print("  %d bytes of payload, each frame's after its %d-byte header (%d devices)"
               % (payload_len, HEADER_LEN, len(schema.devices)))
-    print("  node %s, sequence %d, stamped %d ns" % (named(head.node, names), head.sequence, head.timestamp))
-    if len(payload) != payload_len:
+    if not multi:
+        print("  node %s, sequence %d, stamped %d ns" % (named(head.node, names), head.sequence, head.timestamp))
+    if len(payload) != count * payload_len:
         print("  WARNING: %s %d payload bytes, schema describes %d"
-              % ("frame carries" if head.atomic_count == 1 else "frames carry", len(payload), payload_len))
+              % ("frame carries" if head.atomic_count == 1 else "frames carry", len(payload), count * payload_len))
+
+    # Each sample as a frame of devices would carry it, so one walk of the schema reads every sample's value of a device.
+    samples = [schema.sample(payload, count, i) for i in range(count)] if multi else [payload]
+
+    def values(read):
+        return ", ".join(read(sample) for sample in samples)
 
     print()
-    print("  %-6s %-16s %-12s %s" % ("OFFSET", "DEVICE", "TYPE", "VALUE"))
+    print("  %-6s %-16s %-12s %s" % ("OFFSET", "DEVICE", "TYPE", "VALUES" if multi else "VALUE"))
     offset = 0
     bit = 0
     for dtype, name in schema.devices:
@@ -361,21 +414,26 @@ def main():
         # names its byte and bit.
         if dtype == "b":
             at = offset + bit // 8
-            print("  %-6s %-16s %-12s %s" % ("%d.%d" % (at, bit % 8), name, dtype, "true" if payload[at] >> bit % 8 & 1 else "false"))
+            shift = bit % 8
+            print("  %-6s %-16s %-12s %s" % ("%d.%d" % (count * at, shift), name, dtype, values(lambda sample: "true" if sample[at] >> shift & 1 else "false")))
             bit += 1
             continue
+
+        # A device's values start at the sample count times its offset in one sample; a slot of it is as
+        # far into the first of them as it is into the device.
+        base = offset
 
         # A scalar is one slot and prints on the device's own line; a struct or array is one line per
         # slot underneath it, which is exactly what the packer walked.
         slots = schema.slots("", dtype)
         if len(slots) == 1 and not slots[0][0]:
-            print("  %-6s %-16s %-12s %s" % (offset, name, dtype, schema.read(payload, offset, dtype)))
+            print("  %-6s %-16s %-12s %s" % (count * base, name, dtype, values(lambda sample: schema.read(sample, offset, dtype))))
             offset += schema.size(dtype)
             continue
 
-        print("  %-6s %-16s %-12s" % (offset, name, dtype))
+        print("  %-6s %-16s %-12s" % (count * base, name, dtype))
         for path, stype in slots:
-            print("  %-6s   %-14s %-12s %s" % (offset, path, stype, schema.read(payload, offset, stype)))
+            print("  %-6s   %-14s %-12s %s" % (count * base + offset - base, path, stype, values(lambda sample: schema.read(sample, offset, stype))))
             offset += schema.size(stype)
 
 

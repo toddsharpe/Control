@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using E = ctrlgen.EvalExpressions;
 using G = ctrlgen.GatherTypes;
 using P = ctrlgen.ParseConfig;
@@ -13,7 +14,7 @@ namespace ctrlgen.CreateBlocks
 
 	public record Part(List<Device> Devices, int Size);
 
-	public record Message(string Name, bool Telemetry, long Period, long Phase, List<Part> Parts, string Schema, byte[] Hash, byte[] Stream, int Size, E.Service Service, List<P.Text> Gates, string File, P.Source At)
+	public record Message(string Name, bool Telemetry, long Period, long Phase, long SamplePeriod, int Samples, List<Part> Parts, string Schema, byte[] Hash, byte[] Stream, int Size, E.Service Service, List<P.Text> Gates, string File, P.Source At)
 	{
 		public const string Rejected = "Rejected";
 
@@ -26,6 +27,18 @@ namespace ctrlgen.CreateBlocks
 		];
 
 		public bool Shared => !Telemetry && Service != null && Service.Shared;
+
+		public bool Multi => SamplePeriod > 0;
+
+		public long Batch => Multi ? Period / SamplePeriod : 1;
+
+		public long Frames => Multi ? Batch / Samples + (Batch % Samples > 0 ? 1 : 0) : Parts.Count;
+
+		public BigInteger Bytes => Multi ? (BigInteger)Frames * Frame.HeaderSize + (BigInteger)Batch * (Size - Frame.HeaderSize) : Parts.Sum(i => i.Size);
+
+		public double Bits => (double)Bytes * 8.0 * 1e9 / Period;
+
+		public IEnumerable<int> Burst => Multi ? [Frame.HeaderSize + Samples * (Size - Frame.HeaderSize)] : Parts.Select(i => i.Size);
 
 		public int Fragments => Stream.Length / Frame.FragmentSize;
 
