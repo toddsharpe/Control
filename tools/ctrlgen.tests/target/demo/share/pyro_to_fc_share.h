@@ -56,8 +56,11 @@ namespace demo::Message
 				bool& continuity;
 				bool& fired;
 			} igniter;
-			Control::receipt_t Receipt;
-			uint32_t& Rejected;
+			uint32_t& rx_count;
+			int64_t& rx_time;
+			int64_t& rx_stamp;
+			bool& rx_connected;
+			uint32_t& rx_rejected;
 		};
 
 		[[gnu::always_inline]] static void Pack(uint8_t* const payload, const Sent& in)

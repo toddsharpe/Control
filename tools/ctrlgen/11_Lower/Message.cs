@@ -88,11 +88,7 @@ namespace ctrlgen.Phases
 			List<Item> items = [Gap, new Braces("struct Sent", Fields(message.Sent(), true), ";")];
 			if (!message.Telemetry)
 			{
-				List<Item> taken = Fields(message.Devices.Select(i => (i.Name, i.Type)), false);
-				taken.Add(L("Control::receipt_t Receipt;"));
-				if (!message.Shared)
-					taken.Add(L($"uint32_t& {C.Message.Rejected};"));
-				items.AddRange([Gap, new Braces("struct Taken", taken, ";")]);
+				items.AddRange([Gap, new Braces("struct Taken", Fields(message.Taken(message.Shared), false), ";")]);
 			}
 			if (message.Gates.Count > 0)
 				items.AddRange([Gap, new Braces($"{Inline} static bool Gate(const Sent& in)", [L($"return {string.Join(" && ", message.Gates.Select(i => $"in.{i.Value}"))};")])]);

@@ -16,14 +16,14 @@ namespace ctrlgen.CreateBlocks
 
 	public record Message(string Name, bool Telemetry, long Period, long Phase, long SamplePeriod, int Samples, List<Part> Parts, string Schema, byte[] Hash, byte[] Stream, int Size, E.Service Service, List<P.Text> Gates, string File, P.Source At)
 	{
-		public const string Rejected = "Rejected";
+		public const string Rejected = "rx_rejected";
 
-		public static readonly (string Local, E.DataType Type)[] Receipt =
+		public static readonly (string Local, E.DataType Type)[] Health =
 		[
-			("Receipt.count", E.DataType.U32),
-			("Receipt.time", E.DataType.I64),
-			("Receipt.stamp", E.DataType.I64),
-			("Receipt.connected", E.DataType.Bool)
+			("rx_count", E.DataType.U32),
+			("rx_time", E.DataType.I64),
+			("rx_stamp", E.DataType.I64),
+			("rx_connected", E.DataType.Bool)
 		];
 
 		public bool Shared => !Telemetry && Service != null && Service.Shared;
@@ -58,8 +58,8 @@ namespace ctrlgen.CreateBlocks
 		{
 			foreach (Device device in Devices)
 				yield return (device.Name, device.Type);
-			foreach ((string Local, E.DataType Type) receipt in Receipt)
-				yield return receipt;
+			foreach ((string Local, E.DataType Type) health in Health)
+				yield return health;
 			if (!shared)
 				yield return (Rejected, E.DataType.U32);
 		}

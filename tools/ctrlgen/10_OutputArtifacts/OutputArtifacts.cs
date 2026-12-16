@@ -117,7 +117,7 @@ namespace ctrlgen.Phases
 		{
 			List<Port> all = Ports(block.Outputs);
 			List<Port> Where(Func<Port, int, bool> kept) => all.Where(kept).ToList();
-			bool Receipt(Port port) => port.Local == "Rejected" || port.Local.StartsWith("Receipt.", StringComparison.Ordinal);
+			bool Health(Port port) => port.Local == C.Message.Rejected || C.Message.Health.Any(i => i.Local == port.Local);
 			switch (block.Source)
 			{
 				case C.DefinedBlock defined:
@@ -134,7 +134,7 @@ namespace ctrlgen.Phases
 					return (Where((_, i) => i >= first && i < last), Where((_, i) => i < first || i >= last));
 				}
 				case C.ReceiveBlock:
-					return (Where((i, _) => Receipt(i)), Where((i, _) => !Receipt(i)));
+					return (Where((i, _) => Health(i)), Where((i, _) => !Health(i)));
 				case C.CommandsBlock:
 				{
 					int counts = all.Count - C.CommandsBlock.Counts.Length;

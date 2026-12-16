@@ -43,7 +43,7 @@ constinit const demo::pyro1::Views demo::pyro1::Node::views =
 	.Commands_in{},
 	.Commands_out{ views.Commands_table, state.commands.rx_valid, state.commands.rx_invalid, state.commands.rx_rejected },
 	.Rx_fc1_fc_to_pyro_in{ state.CycleTime },
-	.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, { state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_time, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_connected }, state.fc1.fc_to_pyro.rx_rejected },
+	.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_time, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_connected, state.fc1.fc_to_pyro.rx_rejected },
 	.seq_in{ state.CycleTime, { state.cmd.arm }, { { state.fc1.flight.current_state } } },
 	.seq_out{ state.seq.current_state, state.seq.previous_state, state.seq.pending, state.seq.tick, state.seq.state_entry_time, { state.seq.igniter.arm_ctrl, state.seq.igniter.fire_ctrl } },
 	.seq_igniter_arm_mux_in{ state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator, state.seq.igniter.arm_override },
