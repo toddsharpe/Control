@@ -1,7 +1,6 @@
 #pragma once
 
 #include "runtime/Time.h"
-#include "runtime/Wire.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
