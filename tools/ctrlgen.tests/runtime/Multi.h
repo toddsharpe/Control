@@ -2,7 +2,6 @@
 
 #include "runtime/Error.h"
 #include "runtime/Frame.h"
-#include "runtime/Net.h"
 #include "runtime/Platform.h"
 #include "runtime/Time.h"
 #include <cstddef>

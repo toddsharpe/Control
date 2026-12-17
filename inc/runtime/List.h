@@ -96,28 +96,6 @@ namespace Control
 		}
 
 		/**
-		 * Counts the fields.
-		 *
-		 * @return How many fields its instance names.
-		 */
-		constexpr size_t size() const
-		{
-			return fields.size();
-		}
-
-		/**
-		 * Gives one field.
-		 *
-		 * @param index Its place in the list.
-		 *
-		 * @return The field.
-		 */
-		constexpr const T& operator[](const size_t index) const
-		{
-			return *fields[index];
-		}
-
-		/**
 		 * Starts a walk of the fields.
 		 *
 		 * @return An iterator at the first field.

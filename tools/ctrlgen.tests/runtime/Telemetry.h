@@ -4,7 +4,6 @@
 #include "runtime/Frame.h"
 #include "runtime/Net.h"
 #include "runtime/Platform.h"
-#include "runtime/Time.h"
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -45,8 +44,7 @@ namespace Control
 		template <Params param>
 		static bool Init(const Inputs&, const Outputs&)
 		{
-			static constexpr Net::endpoint_t ENDPOINT = param.Service;
-			RET_IF_NOT(udp<param>.Init(ENDPOINT), false);
+			RET_IF_NOT(udp<param>.Init(param.Service), false);
 			return true;
 		}
 

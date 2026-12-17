@@ -110,16 +110,6 @@ namespace Control
 	};
 
 	/**
-	 * What taking a frame did: taken, left as another node's, or refused as nothing the model sends.
-	 */
-	enum class rx_e
-	{
-		Accepted,
-		Ignored,
-		Rejected
-	};
-
-	/**
 	 * Views a frame's first bytes as a devices header.
 	 *
 	 * @param frame The frame, at least HEADER_SIZE bytes and aligned as the header is.
