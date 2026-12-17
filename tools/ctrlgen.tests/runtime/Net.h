@@ -45,40 +45,6 @@ namespace Net
 		{
 
 		}
-
-		/**
-		 * An address from its packed form, which is what a 32-bit read off the wire gives.
-		 *
-		 * @param packed The address in host order.
-		 */
-		constexpr explicit ipv4_addr_t(const uint32_t packed) : addr(packed)
-		{
-
-		}
-
-		/**
-		 * Whether two addresses are the same.
-		 *
-		 * @param other The address to compare with.
-		 *
-		 * @return true when they match.
-		 */
-		bool operator==(const ipv4_addr_t& other) const
-		{
-			return addr == other.addr;
-		}
-
-		/**
-		 * Whether two addresses differ.
-		 *
-		 * @param other The address to compare with.
-		 *
-		 * @return true when they differ.
-		 */
-		bool operator!=(const ipv4_addr_t& other) const
-		{
-			return !(*this == other);
-		}
 	};
 
 	/**
@@ -95,29 +61,5 @@ namespace Net
 		 * The port, or zero below the transport layer.
 		 */
 		uint16_t port;
-
-		/**
-		 * Whether two endpoints are the same.
-		 *
-		 * @param other The endpoint to compare with.
-		 *
-		 * @return true when address and port match.
-		 */
-		bool operator==(const endpoint_t& other) const
-		{
-			return addr == other.addr && port == other.port;
-		}
-
-		/**
-		 * Whether two endpoints differ.
-		 *
-		 * @param other The endpoint to compare with.
-		 *
-		 * @return true when the address or the port differs.
-		 */
-		bool operator!=(const endpoint_t& other) const
-		{
-			return !(*this == other);
-		}
 	};
 }

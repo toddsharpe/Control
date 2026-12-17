@@ -122,27 +122,6 @@ namespace Control
 	}
 
 	/**
-	 * Takes an enum command's value when the sender sends it as an ordinal and the ordinal names one of the enum's members.
-	 *
-	 * @param frame The command frame.
-	 * @param[out] value The value, left alone when refused.
-	 * @param count How many members the enum has.
-	 *
-	 * @return false when the type disagrees or the ordinal is past the last member.
-	 */
-	template <typename T>
-		requires std::is_enum_v<T>
-	inline bool TakeCommand(const command_frame_t& frame, T& value, const uint32_t count)
-	{
-		std::underlying_type_t<T> ordinal;
-		if (!TakeCommand(frame, ordinal) || ordinal >= count)
-			return false;
-
-		value = static_cast<T>(ordinal);
-		return true;
-	}
-
-	/**
 	 * Packs a command frame from a command's hash and a value of its type.
 	 *
 	 * @tparam T The value's type, the command's own.
@@ -220,8 +199,7 @@ namespace Control
 		template <Params param>
 		static bool Init(const Inputs&, const Outputs&)
 		{
-			static constexpr Net::endpoint_t ENDPOINT = param.Service;
-			RET_IF_NOT(udp<param>.Init(ENDPOINT, param.Frames, COMMAND_SIZE), false);
+			RET_IF_NOT(udp<param>.Init(param.Service, param.Frames, COMMAND_SIZE), false);
 			return true;
 		}
 

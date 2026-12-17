@@ -39,8 +39,7 @@ namespace Control
 			template <Params param>
 			static bool Init(const Inputs&, const Outputs&)
 			{
-				static constexpr Net::endpoint_t ENDPOINT = param.Service;
-				RET_IF_NOT(udp<param>.Init(ENDPOINT, M::RX_FRAMES, M::RX_SIZE), false);
+				RET_IF_NOT(udp<param>.Init(param.Service, M::RX_FRAMES, M::RX_SIZE), false);
 				return true;
 			}
 

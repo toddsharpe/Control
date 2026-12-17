@@ -189,8 +189,7 @@ struct Telemetry
 	template <Params param>
 	static bool Init(const Inputs&, const Outputs&)
 	{
-		static constexpr Net::endpoint_t ENDPOINT = param.Service;
-		RET_IF_NOT(udp<param>.Init(ENDPOINT), false);
+		RET_IF_NOT(udp<param>.Init(param.Service), false);
 		return true;
 	}
 
