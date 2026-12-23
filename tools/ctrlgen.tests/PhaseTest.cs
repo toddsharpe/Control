@@ -498,6 +498,57 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
+		public void AMessageWithTwoGatesIsOpenOnlyWhileBothAreTrue()
+		{
+			if (!Harness.Has("g++"))
+				Assert.Inconclusive("no g++");
+			Result result = Harness.Clean((Telemetry, Harness.Replace(Telemetry, "devices:\n", "gates:\n  - x_override\n  - cmd.go\ndevices:\n")));
+			string text = result.Files["v/telem/a_tm_telem.h"];
+			StringAssert.Contains(text, "\t\t\tconst bool& x_override;\n\t\t\tstruct cmd_t\n\t\t\t{\n\t\t\t\tconst bool& go;\n\t\t\t} cmd;\n\t\t};\n");
+			StringAssert.Contains(text, "\t\tstatic bool Gate(const Sent& in)\n\t\t{\n\t\t\treturn in.x_override && in.cmd.go;\n\t\t}\n");
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-gen-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				Phases.Emit.Save(result.Files, folder, true);
+				File.WriteAllText(Path.Combine(folder, "main.cpp"), """
+					#include "v/telem/a_tm_telem.h"
+					#include <cstdio>
+
+					int main()
+					{
+						const int64_t time = 0;
+						const uint8_t x = 0;
+						bool x_override = false;
+						bool go = false;
+						const v::Message::a_tm::Sent in = { time, x, x, x, x_override, { go } };
+						int failures = 0;
+						for (int i = 0; i < 4; i++)
+						{
+							x_override = (i & 1) != 0;
+							go = (i & 2) != 0;
+							if (Control::Gate<v::Message::a_tm>(in) != (x_override && go))
+							{
+								printf("FAIL x_override %d, cmd.go %d\n", x_override, go);
+								failures++;
+							}
+						}
+						printf("%d failed\n", failures);
+						return failures;
+					}
+					""");
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror {Harness.Includes} -I \"{folder}\" main.cpp -o gates", folder);
+				Assert.AreEqual(0, built, errors);
+				(int exit, string output) = Harness.Shell(Path.Combine(folder, "gates"), "", folder);
+				Assert.AreEqual(0, exit, output);
+				StringAssert.Contains(output, "0 failed");
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod]
 		public void ATelemetryWithASamplePeriodSendsFewerSamplesAFrameWhenItsServiceCarriesFewerBytes()
 		{
 			(string, string) Service(string more) => ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "port: 5001 }", $"port: 5001{more} }}"));
