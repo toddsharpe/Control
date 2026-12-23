@@ -1,0 +1,5 @@
+name: fc_to_pyro
+period: 10_000_000
+devices:
+  - { name: flight.arm, type: bool }
+  - { name: flight.fire, type: bool }

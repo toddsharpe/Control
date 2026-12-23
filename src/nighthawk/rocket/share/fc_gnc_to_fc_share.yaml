@@ -1,0 +1,17 @@
+name: fc_gnc_to_fc
+imports:
+  - fc_gnc_node
+period: 10_000_000
+devices:
+  - { name: gnc.current_state, type: fc_gnc.gnc_state }
+  - { name: nav.altitude, type: f32 }
+  - { name: nav.velocity, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.yaw, type: f32 }
+  - { name: nav.roll, type: f32 }
+  - { name: nav.rate.pitch, type: f32 }
+  - { name: nav.rate.yaw, type: f32 }
+  - { name: nav.rate.roll, type: f32 }
+  - { name: ctrl.pitch, type: f32 }
+  - { name: ctrl.yaw, type: f32 }
+  - { name: ctrl.roll, type: f32 }

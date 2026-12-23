@@ -1,0 +1,29 @@
+# A motor controller for one gimbal axis.
+name: motor
+imports:
+  - motor_const
+cycle:
+  period: Period
+commands: motor_commands
+share_rx:
+  # fc1 -> motor
+  - { node: fc1, share: fc_to_motor }
+dispatch:
+  - machine: drive
+  - block: Actuator
+    bind:
+      Period: Period
+      Home: drive.enabled.home
+      Center: drive.enabled.center
+      Track: drive.enabled.track
+      Position: axis.position
+      Velocity: axis.velocity
+      Current: axis.current
+      Homed: axis.homed
+      Healthy: axis.is_healthy
+share_tx:
+  # motor -> fc1
+  - { node: fc1, share: motor_to_fc }
+telemetry:
+  # motor -> telem_general
+  - motor_telemetry

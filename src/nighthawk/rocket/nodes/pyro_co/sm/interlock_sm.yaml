@@ -1,0 +1,26 @@
+name: interlock
+trace: true
+outputs:
+  - { name: arm, type: bool }
+triggers:
+  - name: lost
+    command: SAFE
+    when_all:
+      - alarm.pyro_link == true
+  - name: arm
+    command: ARM
+    when_all:
+      - pyro1.seq.arm == true
+  - name: disarm
+    command: SAFE
+    when_all:
+      - pyro1.seq.arm == false
+states:
+  - name: Idle
+    transitions: { ARM: Armed }
+    sequence:
+      - { time: 0, set: { arm: false } }
+  - name: Armed
+    transitions: { SAFE: Idle }
+    sequence:
+      - { time: 0, set: { arm: true } }

@@ -1,0 +1,78 @@
+name: motor_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - motor_node
+period: TelemetryPeriod
+service: general
+devices:
+  - { name: drive.current_state, type: motor.drive_state }
+  - { name: drive.current_phase, type: motor.drive_phase }
+  - { name: drive.sweep, type: f32 }
+  - { name: drive.sweep_ctrl, type: f32 }
+  - { name: drive.sweep_operator, type: f32 }
+  - { name: fin.a.target, type: f32 }
+  - { name: fin.a.target_ctrl, type: f32 }
+  - { name: fin.a.target_operator, type: f32 }
+  - { name: fin.a.position, type: f32 }
+  - { name: fin.a.position_ctrl, type: f32 }
+  - { name: fin.a.position_operator, type: f32 }
+  - { name: fin.a.error, type: f32 }
+  - { name: fin.a.error_ctrl, type: f32 }
+  - { name: fin.a.error_operator, type: f32 }
+  - { name: fin.a.current, type: f32 }
+  - { name: fin.a.current_ctrl, type: f32 }
+  - { name: fin.a.current_operator, type: f32 }
+  - { name: fin.b.target, type: f32 }
+  - { name: fin.b.target_ctrl, type: f32 }
+  - { name: fin.b.target_operator, type: f32 }
+  - { name: fin.b.position, type: f32 }
+  - { name: fin.b.position_ctrl, type: f32 }
+  - { name: fin.b.position_operator, type: f32 }
+  - { name: fin.b.error, type: f32 }
+  - { name: fin.b.error_ctrl, type: f32 }
+  - { name: fin.b.error_operator, type: f32 }
+  - { name: fin.b.current, type: f32 }
+  - { name: fin.b.current_ctrl, type: f32 }
+  - { name: fin.b.current_operator, type: f32 }
+  - { name: fc1.fc_gnc1.ctrl.pitch, type: f32 }
+  - { name: fc1.fc_gnc1.ctrl.yaw, type: f32 }
+  - { name: fc1.fc_gnc1.ctrl.roll, type: f32 }
+  - { name: cycle.time, type: i64 }
+  - { name: cycle.time_ctrl, type: i64 }
+  - { name: cycle.time_operator, type: i64 }
+  - { name: cycle.skipped, type: u32 }
+  - { name: cycle.skipped_ctrl, type: u32 }
+  - { name: cycle.skipped_operator, type: u32 }
+  - { name: cycle.latency, type: i64 }
+  - { name: cycle.latency_ctrl, type: i64 }
+  - { name: cycle.latency_operator, type: i64 }
+  - { name: commands.rx_valid, type: u32 }
+  - { name: commands.rx_invalid, type: u32 }
+  - { name: commands.rx_rejected, type: u32 }
+  - { name: drive.sweep_override, type: bool }
+  - { name: fin.a.target_override, type: bool }
+  - { name: fin.a.position_override, type: bool }
+  - { name: fin.a.error_override, type: bool }
+  - { name: fin.a.current_override, type: bool }
+  - { name: fin.b.target_override, type: bool }
+  - { name: fin.b.position_override, type: bool }
+  - { name: fin.b.error_override, type: bool }
+  - { name: fin.b.current_override, type: bool }
+  - { name: cycle.time_override, type: bool }
+  - { name: cycle.skipped_override, type: bool }
+  - { name: cycle.latency_override, type: bool }
+  - { name: drive.enabled.test, type: bool }
+  - { name: drive.enabled.hold, type: bool }
+  - { name: drive.enabled.track, type: bool }
+  - { name: fc1.flight.test, type: bool }
+  - { name: fc1.flight.control, type: bool }
+  - { name: fc1.fc_to_motor.rx_connected, type: bool }
+  - { name: alarm.fc_link, type: bool }
+  - { name: alarm.fc_link_alarmed, type: bool }
+  - { name: alarm.fin_a_tracking, type: bool }
+  - { name: alarm.fin_a_tracking_alarmed, type: bool }
+  - { name: alarm.fin_b_tracking, type: bool }
+  - { name: alarm.fin_b_tracking_alarmed, type: bool }
+  - { name: alarm.overcurrent, type: bool }
+  - { name: alarm.overcurrent_alarmed, type: bool }

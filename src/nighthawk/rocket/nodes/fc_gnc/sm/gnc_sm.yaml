@@ -1,0 +1,48 @@
+name: gnc
+trace: true
+triggers:
+  - name: lost
+    command: FAULT
+    when_all:
+      - alarm.fc_link == true
+  - name: test
+    command: TEST
+    when_all:
+      - fc1.flight.test == true
+  - name: control
+    command: CONTROL
+    when_all:
+      - fc1.flight.control == true
+  - name: release
+    command: RELEASE
+    when_all:
+      - fc1.flight.control == false
+  - name: stop
+    command: STOP
+    when_all:
+      - fc1.flight.test == false
+      - fc1.flight.control == false
+  - name: clear
+    command: CLEAR
+    when_all:
+      - alarm.fc_link == false
+states:
+  - name: Idle
+    transitions: { FAULT: Fault, TEST: Align }
+  - name: Align
+    phase: Align
+    transitions: { FAULT: Fault, STOP: Idle, ALIGNED: Ready }
+    sequence:
+      - { time: 1_000_000_000, timeout: ALIGNED }
+  - name: Ready
+    transitions: { FAULT: Fault, CONTROL: Active, STOP: Idle }
+  - name: Active
+    phase: Active
+    transitions: { FAULT: Fault, RELEASE: Ready }
+  - name: Fault
+    transitions: { CLEAR: Idle }
+phases:
+  Align:
+    - align
+  Active:
+    - control

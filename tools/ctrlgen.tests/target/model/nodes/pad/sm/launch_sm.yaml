@@ -1,0 +1,73 @@
+# The pad's countdown.
+name: launch
+outputs:
+  - { name: armed, type: bool }
+  - { name: counting, type: bool }
+  - { name: ignite, type: bool }
+  - { name: abort, type: bool }
+triggers:
+  - name: arm
+    command: ARM
+    when_all:
+      - cmd.arm == true
+      - fc1.flight.ready_for_launch == true
+      - comms.fc == true
+  - name: disarm
+    command: DISARM
+    when_all:
+      - cmd.arm == false
+  - name: launch
+    command: LAUNCH
+    when_all:
+      - cmd.launch == true
+      - fc1.flight.armed == true
+      - comms.fc == true
+      - comms.radio == true
+  - name: release
+    command: RELEASE
+    when_all:
+      - cmd.launch == false
+  - name: link_lost
+    command: LOST
+    when_all:
+      - comms.fc == false
+  - name: radio_lost
+    command: LOST
+    when_all:
+      - comms.radio == false
+  - name: fc_unarmed
+    command: LOST
+    when_all:
+      - fc1.flight.armed == false
+  - name: cleared
+    command: CLEAR
+    when_all:
+      - cmd.launch == false
+      - fc1.flight.ready_for_launch == true
+states:
+  - name: Idle
+    transitions: { ARM: Armed }
+    sequence:
+      - { time: 0, set: { armed: false, counting: false, ignite: false, abort: false } }
+  - name: Armed
+    transitions: { DISARM: Idle, LAUNCH: Countdown }
+    sequence:
+      - { time: 0, set: { armed: true, counting: false, ignite: false, abort: false } }
+  - name: Countdown
+    transitions: { DISARM: Aborted, RELEASE: Aborted, LOST: Aborted, IGNITE: Ignition }
+    sequence:
+      - { time: 0, set: { armed: true, counting: true, ignite: false, abort: false } }
+      - { time: 5_000_000_000, timeout: IGNITE }
+  - name: Ignition
+    transitions: { DONE: Cooldown }
+    sequence:
+      - { time: 0, set: { armed: true, counting: false, ignite: true, abort: false } }
+      - { time: 1_000_000_000, timeout: DONE }
+  - name: Aborted
+    transitions: { CLEAR: Idle }
+    sequence:
+      - { time: 0, set: { armed: false, counting: false, ignite: false, abort: true } }
+  - name: Cooldown
+    transitions: { RELEASE: Idle }
+    sequence:
+      - { time: 0, set: { armed: false, counting: false, ignite: false, abort: false } }

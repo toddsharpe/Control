@@ -1,0 +1,228 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Numerics;
+using ctrlgen.Lower;
+using B = ctrlgen.BuildModel;
+using C = ctrlgen.CreateBlocks;
+using D = ctrlgen.FindDeps;
+using E = ctrlgen.EvalExpressions;
+using G = ctrlgen.GatherTypes;
+
+namespace ctrlgen.Phases
+{
+	public static class Lower
+	{
+		public static readonly string[] Alone = ["svc", "const", "type", "enum", "telem", "share", FindDeps.Block, "alarms"];
+
+		public static Code Run(B.Vehicle vehicle, D.Files files, string ns) => new Lowerer(vehicle, files, ns).Run();
+
+		public static string Refusal(D.File file, string service) => file.Kind switch
+		{
+			"share" when service == null => $"{file.Name} rides a service named for its two ends, which says whether it goes by socket or through shared memory; name one with --service, as --service <sender>_to_<receiver>",
+			_ when service != null && file.Kind != "share" => $"--service names the service a share file rides when it renders alone, and this is not a share",
+			_ when file.Kind == FindDeps.Manifest || Alone.Contains(file.Kind) => null,
+			"devices" => "a device list renders nothing of its own; the telemetry or share that includes it renders its devices",
+			"node" or "task" => $"a {file.Kind} renders as part of its vehicle; give ctrlgen the manifest",
+			"sm" => $"machine {file.Name} reads fields whose types its node gives and counts its times in its node's cycles, so for now it renders as part of its vehicle; give ctrlgen the manifest",
+			_ => "a command set renders nothing of its own; one block of the runtime takes every node's commands, and each node that lists the set puts its commands in its own table"
+		};
+
+		public const string IsValid = "is_valid";
+
+		public const string ToStr = "to_str";
+
+		public static string Last(string name) => $"last_{name}";
+
+		public static string Header(D.File file, string ns) => $"{ns}/{file.Within[..^".yaml".Length]}.h";
+
+		public static string Instances(D.File file, string ns)
+		{
+			string header = Header(file, ns);
+			int name = header.LastIndexOf('/');
+			return $"{header[..name]}/instances{header[name..]}";
+		}
+	}
+
+	internal sealed partial class Lowerer
+	{
+		private readonly List<Unit> _units = [];
+
+		public Code Run()
+		{
+			foreach (D.File file in files.ByPath.Values)
+			{
+				switch (file.Kind)
+				{
+					case "svc":
+						Services(file);
+						break;
+					case "const":
+						Constants(file);
+						break;
+					case "type":
+						Typedefs(file);
+						break;
+					case "enum":
+						Enum(file);
+						break;
+				}
+			}
+			foreach (IGrouping<(string File, string Owner), G.EnumType> owned in vehicle.Enums.Where(i => i.Owner != null).GroupBy(i => (i.File, i.Owner)))
+				_units.Add(new Unit(Header(files.ByPath[owned.Key.File]), true, [], ["cstdint", "string_view"], [new Namespace(N(ns, owned.Key.Owner), Enums(owned))]));
+			foreach (E.BlockDefinition definition in vehicle.Definitions)
+				Definition(definition);
+			foreach (IGrouping<string, C.Message> messages in vehicle.Messages.GroupBy(i => i.File))
+				Message(messages.ToList());
+			foreach (E.AlarmSet set in vehicle.Alarms)
+				Alarms(set);
+			foreach (B.Node node in vehicle.Nodes)
+			{
+				Node(node, null);
+				foreach (B.Node task in node.Tasks)
+					Node(task, node);
+			}
+			return new Code(_units);
+		}
+
+		private string Header(D.File file) => Lower.Header(file, ns);
+
+		private List<string> Space(D.File file) => file.Owner == null ? [ns] : [ns, file.Owner];
+
+		private static List<Item> Enums(IEnumerable<G.EnumType> enums)
+		{
+			List<Item> items = [];
+			foreach (G.EnumType type in enums)
+			{
+				if (items.Count > 0)
+					items.Add(Gap);
+				Name name = N(type.Name);
+				Ident value = Id("value");
+				Type number = new Primitive(E.Primitive.U32);
+				List<Param> given = [new Param(new Const(Of(name)), "value")];
+				items.Add(new Enum(type.Name, number, [.. type.Members, Lower.Last(type.Name)]));
+				items.Add(Gap);
+				items.Add(new Function(Spec.Inline | Spec.Constexpr, new Primitive(E.Primitive.Bool), N(Lower.IsValid), given,
+					[new Return(new Binary(Op.Less, new Cast(number, value), new Cast(number, Id(Then(name, Lower.Last(type.Name))))))]));
+				items.Add(Gap);
+				items.Add(new Function(Spec.Inline | Spec.Constexpr, Of("std", "string_view"), N(Lower.ToStr), given,
+					[new Switch(value, [.. type.Members.Select(i => new Case(Id(Then(name, i)), [new Return(new Text(i))])), new Case(null, [new Return(new Text(""))])])]));
+			}
+			return items;
+		}
+
+		private void Services(D.File file)
+		{
+			List<E.Service> services = vehicle.Services.Where(i => i.At.File == file.Path).ToList();
+			List<Item> body = services.Select(i => (Item)(i.Local
+				? new Variable(Spec.Inline | Spec.Constexpr, new Array(Of("char"), []), N(i.Name), new Text($"{ns}.{i.Name}"))
+				: new Variable(Spec.Inline | Spec.Constexpr, Of("Net", "endpoint_t"), N(i.Name), Endpoint(i)))).ToList();
+			_units.Add(new Unit(Header(file), true, services.Any(i => !i.Local) ? [CtrlRt.Header("Net.h")] : [], [], [new Namespace(N(ns, "Service"), body)]));
+		}
+
+		private void Constants(D.File file)
+		{
+			List<Item> body = [];
+			foreach (E.Constant constant in vehicle.Constants.Where(i => i.File == file.Path))
+			{
+				E.DataType type = constant.Value switch
+				{
+					bool => E.DataType.Bool,
+					double => E.DataType.Of(E.Primitive.F64),
+					BigInteger whole when whole >= long.MinValue && whole <= long.MaxValue => E.DataType.I64,
+					BigInteger whole when whole >= 0 && whole <= ulong.MaxValue => E.DataType.Of(E.Primitive.U64),
+					_ => null
+				};
+				if (type != null)
+					body.Add(new Variable(Spec.Inline | Spec.Constexpr, TypeOf(type), N(constant.Name), Literal(constant.Value, type)));
+			}
+			_units.Add(new Unit(Header(file), true, [], ["cstdint"], [new Namespace(N([.. Space(file), "Constant"]), body)]));
+		}
+
+		private void Typedefs(D.File file)
+		{
+			List<E.Typedef> typedefs = vehicle.Typedefs.Where(i => i.File == file.Path).ToList();
+			List<Item> body = typedefs.Select(i => (Item)new Alias(i.Name, TypeOf(i.Target))).ToList();
+			_units.Add(new Unit(Header(file), true, Sorted(TypeIncludes(typedefs.Select(i => i.Target)).Where(i => i != Header(file))), ["cstdint"], [new Namespace(N(ns), body)]));
+		}
+
+		private void Enum(D.File file) =>
+			_units.Add(new Unit(Header(file), true, [], ["cstdint", "string_view"], [new Namespace(N(ns), Enums(vehicle.Enums.Where(i => i.Owner == null && i.File == file.Path)))]));
+
+		private static List<Item> Signatures(bool templated)
+		{
+			List<Param> template = templated ? [new Param(Of("Params"), "param")] : null;
+			return
+			[
+				new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs", "in"), In("Outputs", "out")], null, template),
+				Gap,
+				new Function(Spec.Static, Of("void"), N("Run"), [In("Inputs", "in"), In("Outputs", "out")], null, template)
+			];
+		}
+
+		private List<Item> Views(IEnumerable<(string Local, E.DataType Type)> inputs, IEnumerable<(string Local, E.DataType Type)> outputs)
+		{
+			Tree<Item> read = new();
+			foreach ((string local, E.DataType type) in inputs)
+				read.Add(local, Reference(type, local.Split('.')[^1], true));
+			Tree<Item> written = new();
+			foreach ((string local, E.DataType type) in outputs)
+				written.Add(local, Reference(type, local.Split('.')[^1], false));
+			return [new Struct("Inputs", Members(read)), Gap, new Struct("Outputs", Members(written)), Gap];
+		}
+
+		private static IEnumerable<(string Local, E.DataType Type)> Ports(IEnumerable<B.Binding> bindings) => bindings.Select(i => (i.Local, i.Type));
+
+		private Init Params(E.BlockInstance instance) =>
+			new(Of(Ns("Block", instance.Resolved.Name, "Params")), [.. instance.Resolved.Params.Select((p, i) => Literal(instance.Params[i], p.Type))]);
+
+		private static string Key(E.BlockInstance instance) =>
+			string.Join("|", instance.Params.Select(i => string.Join(",", i.Elements.Select(j => j is E.Service service ? service.Name : System.Convert.ToString(j, CultureInfo.InvariantCulture)))));
+
+		private void Definition(E.BlockDefinition definition)
+		{
+			string name = definition.Name;
+			List<Item> body = Views(definition.Inputs.Select(i => (i.Name, i.Type)), definition.Outputs.Concat(definition.State).Select(i => (i.Name, i.Type)));
+			if (definition.Params.Count > 0)
+			{
+				body.Add(new Struct("Params", definition.Params.Select(i => (Item)Field(i.Type, i.Name)).ToList()));
+				body.Add(Gap);
+			}
+			body.AddRange(Signatures(definition.Params.Count > 0));
+			List<E.DataType> types = definition.Params.Select(i => i.Type).Concat(definition.Inputs.Select(i => i.Type)).Concat(definition.Outputs.Select(i => i.Type)).Concat(definition.State.Select(i => i.Type)).ToList();
+			List<string> includes = TypeIncludes(types).ToList();
+			if (definition.Inputs.Any(i => i.Type.IsList))
+				includes.Add(CtrlRt.Header("List.h"));
+			Struct declared = new(name, body, definition.Types.Count == 0 ? null : definition.Types);
+			D.File file = files.ByPath[definition.File];
+			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstdint"], [new Namespace(N(ns, "Block"), [declared])]));
+
+			if (definition.Types.Count > 0)
+			{
+				List<List<E.DataType>> given = vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks).Select(i => i.Source switch
+				{
+					C.MuxBlock m when m.Definition == definition => [m.Type],
+					C.DefinedBlock c when c.Instance.Definition == definition => c.Instance.Arguments,
+					_ => null
+				}).Where(i => i != null).ToList();
+				List<Item> each = given.Select(i => i.Select(j => j with { Alias = null }).ToList()).DistinctBy(i => string.Join(", ", i))
+					.Select(i => (Item)new StructInstance(Then(Ns("Block"), new Part(name, [.. i.Select(TypeOf)])))).ToList();
+				_units.Add(new Unit(Lower.Instances(file, ns), true, Sorted([Header(file), .. TypeIncludes(given.SelectMany(i => i))]), [], [new Namespace(N(ns, "Block"), each)]));
+				return;
+			}
+			if (definition.Params.Count == 0)
+				return;
+			Name scope = Ns("Block", name);
+			List<Init> sets = vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks)
+				.Select(i => i.Source is C.DefinedBlock c && c.Instance.Definition == definition ? c.Instance : null).Where(i => i != null).DistinctBy(Key).Select(Params).ToList();
+			List<Param> views = [new Param(new Ref(new Const(Of(Then(scope, "Inputs"))))), new Param(new Ref(new Const(Of(Then(scope, "Outputs")))))];
+			List<Item> instances = [];
+			foreach (Init set in sets)
+			{
+				instances.Add(new FunctionInstance(new Function(Spec.None, new Primitive(E.Primitive.Bool), Then(scope, new Part("Init", [set])), views)));
+				instances.Add(new FunctionInstance(new Function(Spec.None, Of("void"), Then(scope, new Part("Run", [set])), views)));
+			}
+			_units.Add(new Unit(Lower.Instances(file, ns), true, [Header(file)], [], [new Namespace(N(ns, "Block"), instances)]));
+		}
+	}
+}

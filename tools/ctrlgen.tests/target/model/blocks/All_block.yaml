@@ -1,0 +1,6 @@
+# Whether every flag it reads is true.
+name: All
+inputs:
+  - { name: Flags, type: "bool[]" }
+outputs:
+  - { name: Result, type: bool }

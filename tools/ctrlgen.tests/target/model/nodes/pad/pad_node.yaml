@@ -1,0 +1,32 @@
+# The launch pad, which counts down and lights the engine.
+name: pad
+imports:
+  - rocket_const
+  - pad_const
+cycle:
+  period: Period
+commands: pad_commands
+share_rx:
+  # fc1 -> pad
+  - { node: fc1, share: fc_to_pad }
+  # fc1 -> pad
+  - { node: fc1, share: fc_radio }
+dispatch:
+  - machine: launch
+  - block: Fresh
+    name: FcLink
+    bind:
+      Within: CommsTimeout
+      Count: fc1.fc_to_pad.rx_count
+      Time: fc1.fc_to_pad.rx_time
+      Fresh: comms.fc
+  - block: Fresh
+    name: RadioLink
+    bind:
+      Within: CommsTimeout
+      Count: fc1.fc_radio.rx_count
+      Time: fc1.fc_radio.rx_time
+      Fresh: comms.radio
+share_tx:
+  # pad -> fc1
+  - { node: fc1, share: pad_to_fc }

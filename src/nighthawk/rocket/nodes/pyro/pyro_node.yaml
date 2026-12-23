@@ -1,0 +1,21 @@
+name: pyro
+imports:
+  - pyro_const
+cycle:
+  period: Period
+commands: pyro_commands
+share_rx:
+  - { node: fc1, share: fc_to_pyro }
+  - { node: pyro_co1, share: pyro_co_to_pyro }
+dispatch:
+  - alarms: pyro_alarms
+  - machine: seq
+  - block: Igniter
+    bind:
+      Arm: pyro_co1.interlock.arm
+      Fire: seq.fire
+share_tx:
+  - { node: pyro_co1, share: pyro_to_pyro_co }
+  - { node: fc1, share: pyro_to_fc }
+telemetry:
+  - pyro_telemetry

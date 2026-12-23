@@ -1,0 +1,10 @@
+name: fc_to_fc_gnc
+period: 10_000_000
+devices:
+  - { name: imu.accel, type: f32 }
+  - { name: imu.gyro.pitch, type: f32 }
+  - { name: imu.gyro.yaw, type: f32 }
+  - { name: imu.gyro.roll, type: f32 }
+  - { name: baro.altitude, type: f32 }
+  - { name: flight.test, type: bool }
+  - { name: flight.control, type: bool }

@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a services file",
+  "description": "A services file, <name>_svc.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a service",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The service's name, which files name it by; a share's is named for its two ends, <sender>_to_<receiver>."
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+\\.\\d+$",
+            "description": "The IPv4 address its frames go to; every service but a local one has one."
+          },
+          "port": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "pattern": "^[0-9_]+$",
+            "description": "The port its frames go to, a port of its own; every service but a local one has one."
+          },
+          "max": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "pattern": "^[0-9_]+$",
+            "description": "The most bytes a frame on it may have; 1400 when left out."
+          },
+          "local": {
+            "type": "boolean",
+            "description": "true for memory that two programs on one computer both map, which has no address or port."
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "string"
+            ],
+            "pattern": "^(show|[0-9_]+)$",
+            "minimum": 1,
+            "description": "Its link budget: show to report it, or the bits per second it carries at most, as 9600, which the build fails past."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "description": "Every service frames travel on."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "services"
+  ]
+}

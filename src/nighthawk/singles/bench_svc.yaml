@@ -1,0 +1,4 @@
+services:
+  - { name: telem_bench, address: 239.255.70.1, port: 47701, max: 256, limit: show }
+  - { name: cmd_fins, address: 239.255.70.2, port: 47702 }
+  - { name: fins_to_gnc, local: true }

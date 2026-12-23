@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "an enum",
+  "description": "An enum file, <name>_enum.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The enum's name, which is its file's."
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Its members, in order, the first being 0."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

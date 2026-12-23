@@ -1,0 +1,3 @@
+# motor's own values.
+constants:
+  Period: 10_000_000 # 100Hz

@@ -1,0 +1,51 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a command set",
+  "description": "A commands file, <node>_commands.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The set's name, which ends in _commands and is its file's."
+    },
+    "service": {
+      "type": "string",
+      "description": "The service its frames arrive on."
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a command",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The field it sets, named in full, as cmd.arm."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type, one scalar: bool, a whole number, a float or an enum."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The fields a command may set, each a name and one scalar type."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "service"
+  ]
+}

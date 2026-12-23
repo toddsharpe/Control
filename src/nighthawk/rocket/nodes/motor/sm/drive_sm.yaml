@@ -1,0 +1,64 @@
+name: drive
+trace: true
+outputs:
+  - { name: sweep, type: f32 }
+triggers:
+  - name: fault
+    command: FAULT
+    when_1:
+      - alarm.fin_a_tracking == true
+      - alarm.fin_b_tracking == true
+      - alarm.overcurrent == true
+  - name: lost
+    command: STOP
+    when_all:
+      - alarm.fc_link == true
+  - name: test
+    command: TEST
+    when_all:
+      - fc1.flight.test == true
+  - name: control
+    command: CONTROL
+    when_all:
+      - fc1.flight.control == true
+  - name: release
+    command: RELEASE
+    when_all:
+      - fc1.flight.control == false
+  - name: stop
+    command: STOP
+    when_all:
+      - fc1.flight.test == false
+      - fc1.flight.control == false
+  - name: clear
+    command: CLEAR
+    when_all:
+      - alarm.fin_a_tracking_alarmed == false
+      - alarm.fin_b_tracking_alarmed == false
+      - alarm.overcurrent_alarmed == false
+states:
+  - name: Idle
+    transitions: { FAULT: Fault, TEST: Test }
+  - name: Test
+    phase: Test
+    transitions: { FAULT: Fault, STOP: Idle, PASS: Ready }
+    sequence:
+      - { time: 0, set: { sweep: 10.0 } }
+      - { time: 400_000_000, set: { sweep: -10.0 } }
+      - { time: 800_000_000, set: { sweep: 0.0 } }
+      - { time: 1_200_000_000, timeout: PASS }
+  - name: Ready
+    phase: Hold
+    transitions: { FAULT: Fault, STOP: Idle, CONTROL: Active }
+  - name: Active
+    phase: Track
+    transitions: { FAULT: Fault, STOP: Idle, RELEASE: Ready }
+  - name: Fault
+    transitions: { CLEAR: Idle }
+phases:
+  Test:
+    - test
+  Hold:
+    - hold
+  Track:
+    - track

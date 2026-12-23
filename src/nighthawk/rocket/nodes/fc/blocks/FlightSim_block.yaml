@@ -1,0 +1,22 @@
+name: FlightSim
+params:
+  - { name: Period, type: i64 }
+inputs:
+  - { name: Fired, type: bool }
+  - { name: Chute, type: bool }
+  - { name: Fin1, type: f32 }
+  - { name: Fin2, type: f32 }
+  - { name: Fin3, type: f32 }
+  - { name: Fin4, type: f32 }
+outputs:
+  - { name: imu.accel, type: f32 }
+  - { name: imu.gyro.pitch, type: f32 }
+  - { name: imu.gyro.yaw, type: f32 }
+  - { name: imu.gyro.roll, type: f32 }
+  - { name: baro.altitude, type: f32 }
+state:
+  - { name: Lit, type: bool }
+  - { name: Burn, type: f32 }
+  - { name: Altitude, type: f32 }
+  - { name: Velocity, type: f32 }
+  - { name: Rate, type: "f32[3]" }

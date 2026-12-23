@@ -1,0 +1,11 @@
+name: node_id
+members:
+  - pyro1
+  - pyro_co1
+  - relay1
+  - prism1
+  - fc1
+  - fc_gnc1
+  - motor1
+  - motor2
+  - sift1

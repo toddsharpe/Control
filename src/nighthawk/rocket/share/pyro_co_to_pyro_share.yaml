@@ -1,0 +1,9 @@
+name: pyro_co_to_pyro
+imports:
+  - pyro_co_node
+period: 10_000_000
+devices:
+  - { name: interlock.current_state, type: pyro_co.interlock_state }
+  - { name: interlock.arm, type: bool }
+  - { name: alarm.pyro_link, type: bool }
+  - { name: alarm.late_cycle, type: bool }

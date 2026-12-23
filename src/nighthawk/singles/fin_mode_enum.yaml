@@ -1,0 +1,6 @@
+name: fin_mode
+members:
+  - IDLE
+  - SWEEP
+  - HOLD
+  - FAULT

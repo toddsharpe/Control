@@ -1,0 +1,19 @@
+name: Nav
+params:
+  - { name: Period, type: i64 }
+inputs:
+  - { name: Align, type: bool }
+  - { name: Accel, type: f32 }
+  - { name: GyroPitch, type: f32 }
+  - { name: GyroYaw, type: f32 }
+  - { name: GyroRoll, type: f32 }
+  - { name: Baro, type: f32 }
+outputs:
+  - { name: nav.altitude, type: f32 }
+  - { name: nav.velocity, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.yaw, type: f32 }
+  - { name: nav.roll, type: f32 }
+  - { name: nav.rate.pitch, type: f32 }
+  - { name: nav.rate.yaw, type: f32 }
+  - { name: nav.rate.roll, type: f32 }

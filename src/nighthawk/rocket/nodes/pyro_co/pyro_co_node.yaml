@@ -1,0 +1,16 @@
+name: pyro_co
+imports:
+  - pyro_co_const
+cycle:
+  period: Period
+commands: pyro_co_commands
+share_rx:
+  - { node: pyro1, share: pyro_to_pyro_co }
+dispatch:
+  - alarms: pyro_co_alarms
+  - machine: interlock
+  - block: ArmLine
+    bind:
+      Arm: interlock.arm
+share_tx:
+  - { node: pyro1, share: pyro_co_to_pyro }

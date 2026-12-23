@@ -1,0 +1,98 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a telemetry",
+  "description": "A telemetry file, <name>_telem.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The telemetry's name, which is its file's."
+    },
+    "period": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "How often it goes, in nanoseconds, as 20_000_000."
+    },
+    "sample_period": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "The time between the samples a frame carries, in nanoseconds, which divides the period; a frame carries one sample when left out."
+    },
+    "phase": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "The offset within the period at which it goes, in nanoseconds; zero when left out."
+    },
+    "service": {
+      "type": "string",
+      "description": "The service it goes on."
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Bool fields of the node; it goes only while all are true."
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "title": "a device",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The node's field it carries, named in full."
+              },
+              "type": {
+                "type": "string",
+                "description": "The field's type."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "title": "an included device list",
+            "properties": {
+              "include": {
+                "type": "string",
+                "description": "A device list, <name>_devices.yaml, whose devices go here, in its order."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "include"
+            ]
+          }
+        ]
+      },
+      "description": "The node's fields it carries, in frame order, a device list's going where it is included."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "period",
+    "service"
+  ]
+}

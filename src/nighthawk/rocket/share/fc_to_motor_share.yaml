@@ -1,0 +1,8 @@
+name: fc_to_motor
+period: 10_000_000
+devices:
+  - { name: fc_gnc1.ctrl.pitch, type: f32 }
+  - { name: fc_gnc1.ctrl.yaw, type: f32 }
+  - { name: fc_gnc1.ctrl.roll, type: f32 }
+  - { name: flight.test, type: bool }
+  - { name: flight.control, type: bool }

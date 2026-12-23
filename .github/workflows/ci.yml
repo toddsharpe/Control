@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK for net11.0, which ctrlgen and its tests target.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.101
+
+      # The generator's tests, which compile what it generates with the runner's g++.
+      - name: ctrlgen tests
+        run: dotnet test tools/ctrlgen.tests/ctrlgen.tests.csproj -c Release --nologo
+
+      # NativeAOT links ctrlgen with clang, and its runtime needs zlib's headers.
+      - name: Native toolchain
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang zlib1g-dev
+
+      # The rocket's model and every node of it as a Linux program, which publishes ctrlgen natively and runs it first.
+      - name: Rocket on Linux
+        run: make -C src/platform/linux -j"$(nproc)"

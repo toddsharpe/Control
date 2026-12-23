@@ -1,0 +1,4 @@
+name: pyro_to_pyro_co
+period: 10_000_000
+devices:
+  - { name: seq.arm, type: bool }

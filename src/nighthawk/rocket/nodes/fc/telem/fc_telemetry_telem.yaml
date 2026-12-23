@@ -1,0 +1,115 @@
+name: fc_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - fc_node
+  - fc_gnc_node
+  - pyro_node
+  - pyro_co_node
+  - motor_node
+period: TelemetryPeriod
+service: general
+devices:
+  - { name: flight.current_state, type: fc.flight_state }
+  - { name: pyro1.seq.current_state, type: pyro.seq_state }
+  - { name: pyro1.pyro_co1.interlock.current_state, type: pyro_co.interlock_state }
+  - { name: fc_gnc1.gnc.current_state, type: fc_gnc.gnc_state }
+  - { name: motor1.drive.current_state, type: motor.drive_state }
+  - { name: motor2.drive.current_state, type: motor.drive_state }
+  - { name: imu.accel, type: f32 }
+  - { name: imu.accel_ctrl, type: f32 }
+  - { name: imu.accel_operator, type: f32 }
+  - { name: imu.gyro.pitch, type: f32 }
+  - { name: imu.gyro.pitch_ctrl, type: f32 }
+  - { name: imu.gyro.pitch_operator, type: f32 }
+  - { name: imu.gyro.yaw, type: f32 }
+  - { name: imu.gyro.yaw_ctrl, type: f32 }
+  - { name: imu.gyro.yaw_operator, type: f32 }
+  - { name: imu.gyro.roll, type: f32 }
+  - { name: imu.gyro.roll_ctrl, type: f32 }
+  - { name: imu.gyro.roll_operator, type: f32 }
+  - { name: baro.altitude, type: f32 }
+  - { name: baro.altitude_ctrl, type: f32 }
+  - { name: baro.altitude_operator, type: f32 }
+  - { name: fc_gnc1.nav.altitude, type: f32 }
+  - { name: fc_gnc1.nav.velocity, type: f32 }
+  - { name: fc_gnc1.nav.pitch, type: f32 }
+  - { name: fc_gnc1.nav.yaw, type: f32 }
+  - { name: fc_gnc1.nav.roll, type: f32 }
+  - { name: fc_gnc1.ctrl.pitch, type: f32 }
+  - { name: fc_gnc1.ctrl.yaw, type: f32 }
+  - { name: fc_gnc1.ctrl.roll, type: f32 }
+  - { name: motor1.fin.a.position, type: f32 }
+  - { name: motor1.fin.b.position, type: f32 }
+  - { name: motor2.fin.a.position, type: f32 }
+  - { name: motor2.fin.b.position, type: f32 }
+  - { name: cycle.time, type: i64 }
+  - { name: cycle.time_ctrl, type: i64 }
+  - { name: cycle.time_operator, type: i64 }
+  - { name: cycle.skipped, type: u32 }
+  - { name: cycle.skipped_ctrl, type: u32 }
+  - { name: cycle.skipped_operator, type: u32 }
+  - { name: cycle.latency, type: i64 }
+  - { name: cycle.latency_ctrl, type: i64 }
+  - { name: cycle.latency_operator, type: i64 }
+  - { name: commands.rx_valid, type: u32 }
+  - { name: commands.rx_invalid, type: u32 }
+  - { name: commands.rx_rejected, type: u32 }
+  - { name: imu.accel_override, type: bool }
+  - { name: imu.gyro.pitch_override, type: bool }
+  - { name: imu.gyro.yaw_override, type: bool }
+  - { name: imu.gyro.roll_override, type: bool }
+  - { name: baro.altitude_override, type: bool }
+  - { name: cycle.time_override, type: bool }
+  - { name: cycle.skipped_override, type: bool }
+  - { name: cycle.latency_override, type: bool }
+  - { name: cmd.launch, type: bool }
+  - { name: flight.arm, type: bool }
+  - { name: flight.arm_ctrl, type: bool }
+  - { name: flight.arm_operator, type: bool }
+  - { name: flight.arm_override, type: bool }
+  - { name: flight.fire, type: bool }
+  - { name: flight.fire_ctrl, type: bool }
+  - { name: flight.fire_operator, type: bool }
+  - { name: flight.fire_override, type: bool }
+  - { name: flight.test, type: bool }
+  - { name: flight.test_ctrl, type: bool }
+  - { name: flight.test_operator, type: bool }
+  - { name: flight.test_override, type: bool }
+  - { name: flight.control, type: bool }
+  - { name: flight.control_ctrl, type: bool }
+  - { name: flight.control_operator, type: bool }
+  - { name: flight.control_override, type: bool }
+  - { name: flight.chute, type: bool }
+  - { name: flight.chute_ctrl, type: bool }
+  - { name: flight.chute_operator, type: bool }
+  - { name: flight.chute_override, type: bool }
+  - { name: detect.liftoff, type: bool }
+  - { name: detect.liftoff_ctrl, type: bool }
+  - { name: detect.liftoff_operator, type: bool }
+  - { name: detect.liftoff_override, type: bool }
+  - { name: detect.burnout, type: bool }
+  - { name: detect.burnout_ctrl, type: bool }
+  - { name: detect.burnout_operator, type: bool }
+  - { name: detect.burnout_override, type: bool }
+  - { name: detect.apogee, type: bool }
+  - { name: detect.apogee_ctrl, type: bool }
+  - { name: detect.apogee_operator, type: bool }
+  - { name: detect.apogee_override, type: bool }
+  - { name: detect.landed, type: bool }
+  - { name: detect.landed_ctrl, type: bool }
+  - { name: detect.landed_operator, type: bool }
+  - { name: detect.landed_override, type: bool }
+  - { name: pyro1.igniter.continuity, type: bool }
+  - { name: pyro1.igniter.fired, type: bool }
+  - { name: pyro1.pyro_co1.interlock.arm, type: bool }
+  - { name: alarm.pyro_link, type: bool }
+  - { name: alarm.pyro_link_alarmed, type: bool }
+  - { name: alarm.gnc_link, type: bool }
+  - { name: alarm.gnc_link_alarmed, type: bool }
+  - { name: alarm.motor1_link, type: bool }
+  - { name: alarm.motor1_link_alarmed, type: bool }
+  - { name: alarm.motor2_link, type: bool }
+  - { name: alarm.motor2_link_alarmed, type: bool }
+  - { name: alarm.late_cycle, type: bool }
+  - { name: alarm.late_cycle_alarmed, type: bool }

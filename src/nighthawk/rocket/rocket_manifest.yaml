@@ -1,0 +1,20 @@
+vehicle: rocket
+nodes:
+  - node: pyro
+    name: pyro1
+  - node: pyro_co
+    name: pyro_co1
+  - node: fc
+    name: fc1
+  - node: fc_gnc
+    name: fc_gnc1
+  - node: motor
+    name: motor1
+    overrides:
+      FinDrive:
+        Axis: fc1.fc_gnc1.ctrl.pitch
+  - node: motor
+    name: motor2
+    overrides:
+      FinDrive:
+        Axis: fc1.fc_gnc1.ctrl.yaw

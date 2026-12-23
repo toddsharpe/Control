@@ -1,0 +1,10 @@
+constants:
+  TelemetryPeriod: 100_000_000
+  FinLimit: 15.0
+  FinTrackError: 3.0
+  FinMaxCurrent: 2.5
+  AttitudeKp: 0.5
+  AttitudeKd: 0.15
+  RollKp: 0.4
+  RollKd: 0.1
+  TumbleRate: 90.0

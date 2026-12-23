@@ -1,0 +1,4 @@
+types:
+  degrees: f32
+  steps: i32
+  amps: f32

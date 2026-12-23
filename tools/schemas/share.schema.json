@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a share",
+  "description": "A share file, <name>_share.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The share's name, which is its file's."
+    },
+    "period": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "How often it goes, in nanoseconds, as 20_000_000."
+    },
+    "phase": {
+      "type": [
+        "number",
+        "string"
+      ],
+      "description": "The offset within the period at which it goes, in nanoseconds; zero when left out."
+    },
+    "link": {
+      "type": "string",
+      "description": "A second route between the same two nodes, as radio, which ends its service's name, <sender>_to_<receiver>_radio."
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Bool fields of the sender; it goes only while all are true."
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "title": "a device",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The sender's field it carries, named in full."
+              },
+              "type": {
+                "type": "string",
+                "description": "The field's type."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "title": "an included device list",
+            "properties": {
+              "include": {
+                "type": "string",
+                "description": "A device list, <name>_devices.yaml, whose devices go here, in its order."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "include"
+            ]
+          }
+        ]
+      },
+      "description": "The sender's fields it carries, in frame order, a device list's going where it is included."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "period"
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a machine",
+  "description": "A state machine file, <name>_sm.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The machine's name, which is its file's."
+    },
+    "trace": {
+      "type": "boolean",
+      "description": "true prints each transition the machine makes, as <node> <machine>: <from> -> <to> on <command>, through Control::Print; false or left out prints nothing."
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "an output",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The output's name, a field under the machine's name."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type: bool, u8 to u64, i8 to i64, f32, f64, a type or enum of the model, or an array of one, as f32[3]."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The fields it sets, each a name and type."
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a trigger",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The trigger's name."
+          },
+          "command": {
+            "type": "string",
+            "description": "The command it raises."
+          },
+          "when_all": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its conditions; the trigger holds when every one is true, each such as cmd.run == true.",
+            "minItems": 1
+          },
+          "when_1": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Its conditions; the trigger holds when any one is true, each such as cmd.run == true.",
+            "minItems": 1
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "command"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "when_all"
+            ]
+          },
+          {
+            "required": [
+              "when_1"
+            ]
+          }
+        ]
+      },
+      "description": "What raises a command from the node's fields, tried in the order listed."
+    },
+    "states": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "a state",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The state's name."
+          },
+          "phase": {
+            "type": "string",
+            "description": "The phase it is in, one of the machine's phases."
+          },
+          "transitions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The state each command moves it to."
+          },
+          "sequence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "title": "a sequence's entry",
+              "properties": {
+                "time": {
+                  "type": [
+                    "number",
+                    "string"
+                  ],
+                  "description": "Nanoseconds since the state was entered, a whole number of the node's cycles, or \"*\" for every cycle in the state."
+                },
+                "set": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": [
+                      "number",
+                      "string",
+                      "boolean",
+                      "array"
+                    ]
+                  },
+                  "description": "The outputs it sets then, each with its value."
+                },
+                "timeout": {
+                  "type": "string",
+                  "description": "The command it raises then."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "time"
+              ],
+              "anyOf": [
+                {
+                  "required": [
+                    "set"
+                  ]
+                },
+                {
+                  "required": [
+                    "timeout"
+                  ]
+                }
+              ]
+            },
+            "description": "What it does at each time after it is entered."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name"
+        ]
+      },
+      "description": "Its states; the first is where it starts."
+    },
+    "phases": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "Each phase with the names switched on in it, each a block of the node's or a flag something reads."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name"
+  ]
+}

@@ -1,0 +1,16 @@
+# A gimbal actuator that homes, centres or tracks a command.
+name: Actuator
+params:
+  - { name: Start, type: f32 }
+  - { name: Period, type: i64 }
+inputs:
+  - { name: Home, type: bool }
+  - { name: Center, type: bool }
+  - { name: Track, type: bool }
+  - { name: Command, type: f32 }
+outputs:
+  - { name: Position, type: f32 }
+  - { name: Velocity, type: f32 }
+  - { name: Current, type: f32 }
+  - { name: Homed, type: bool }
+  - { name: Healthy, type: bool }

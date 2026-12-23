@@ -1,0 +1,3 @@
+# fc_ctrl's own values.
+constants:
+  CtrlPeriod: 1_000_000 # 1000Hz

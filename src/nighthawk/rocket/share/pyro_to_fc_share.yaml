@@ -1,0 +1,11 @@
+name: pyro_to_fc
+imports:
+  - pyro_node
+  - pyro_co_node
+period: 10_000_000
+devices:
+  - { name: seq.current_state, type: pyro.seq_state }
+  - { name: pyro_co1.interlock.current_state, type: pyro_co.interlock_state }
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.fired, type: bool }
+  - { name: pyro_co1.interlock.arm, type: bool }

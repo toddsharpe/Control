@@ -1,0 +1,10 @@
+name: Detect
+inputs:
+  - { name: Accel, type: f32 }
+  - { name: Velocity, type: f32 }
+  - { name: Altitude, type: f32 }
+outputs:
+  - { name: detect.liftoff, type: bool }
+  - { name: detect.burnout, type: bool }
+  - { name: detect.apogee, type: bool }
+  - { name: detect.landed, type: bool }

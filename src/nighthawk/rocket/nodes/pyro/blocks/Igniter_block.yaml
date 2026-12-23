@@ -1,0 +1,7 @@
+name: Igniter
+inputs:
+  - { name: Arm, type: bool }
+  - { name: Fire, type: bool }
+outputs:
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.fired, type: bool }

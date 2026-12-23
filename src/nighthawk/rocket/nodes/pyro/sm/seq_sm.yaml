@@ -1,0 +1,47 @@
+name: seq
+trace: true
+outputs:
+  - { name: arm, type: bool }
+  - { name: fire, type: bool }
+triggers:
+  - name: lost
+    command: SAFE
+    when_1:
+      - alarm.fc_link == true
+      - alarm.co_link == true
+  - name: arm
+    command: ARM
+    when_all:
+      - fc1.flight.arm == true
+  - name: armed
+    command: ARMED
+    when_all:
+      - pyro_co1.interlock.arm == true
+      - igniter.continuity == true
+  - name: disarm
+    command: SAFE
+    when_all:
+      - fc1.flight.arm == false
+  - name: fire
+    command: FIRE
+    when_all:
+      - fc1.flight.fire == true
+states:
+  - name: Idle
+    transitions: { ARM: Arming }
+    sequence:
+      - { time: 0, set: { arm: false, fire: false } }
+  - name: Arming
+    transitions: { SAFE: Idle, ARMED: Armed }
+    sequence:
+      - { time: 0, set: { arm: true } }
+  - name: Armed
+    transitions: { SAFE: Idle, FIRE: Firing }
+  - name: Firing
+    transitions: { DONE: Spent }
+    sequence:
+      - { time: 0, set: { fire: true } }
+      - { time: 500_000_000, set: { fire: false }, timeout: DONE }
+  - name: Spent
+    sequence:
+      - { time: 0, set: { arm: false, fire: false } }

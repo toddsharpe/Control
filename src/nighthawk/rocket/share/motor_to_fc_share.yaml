@@ -1,0 +1,8 @@
+name: motor_to_fc
+imports:
+  - motor_node
+period: 10_000_000
+devices:
+  - { name: drive.current_state, type: motor.drive_state }
+  - { name: fin.a.position, type: f32 }
+  - { name: fin.b.position, type: f32 }

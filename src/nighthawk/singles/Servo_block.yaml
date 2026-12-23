@@ -1,0 +1,12 @@
+name: Servo
+params:
+  - { name: Slew, type: f32, default: 150.0 }
+  - { name: Limit, type: f32 }
+inputs:
+  - { name: Target, type: f32 }
+  - { name: Enabled, type: bool }
+outputs:
+  - { name: angle, type: f32 }
+  - { name: error, type: f32 }
+state:
+  - { name: Last, type: i64 }

@@ -1,0 +1,22 @@
+name: fins_alarms
+constants:
+  FinLimit: 15.0
+  FinTrackError: 3.0
+  FinMaxCurrent: 2.5
+alarms:
+  - name: fin_travel
+    when_1:
+      - { T: f32, value1: fins.angle, op: gt, value2: FinLimit, persistence: 3 }
+      - { T: f32, value1: fins.angle, op: lt, value2: -FinLimit, persistence: 3 }
+  - name: fin_tracking
+    when_all:
+      - { T: f32, value1: fins.error, op: gt, value2: FinTrackError, persistence: 20 }
+      - { T: bool, value1: fins.enabled, op: eq, value2: true, persistence: 1 }
+  - name: fin_overcurrent
+    when_1:
+      - { T: f32, value1: fins.current, op: gt, value2: FinMaxCurrent, persistence: 5 }
+      - { T: f32, value1: fins.current, op: gt, value2: FinMaxCurrent * 2, persistence: 1 }
+  - name: fin_stalled
+    when_all:
+      - { T: i32, value1: fins.commanded_step, op: ne, value2: fins.measured_step, persistence: 50 }
+      - { T: u32, value1: 3, op: lt, value2: fins.faults, persistence: 1 }

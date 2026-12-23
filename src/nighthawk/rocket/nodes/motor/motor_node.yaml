@@ -1,0 +1,25 @@
+name: motor
+imports:
+  - rocket_const
+  - motor_const
+cycle:
+  period: Period
+commands: motor_commands
+share_rx:
+  - { node: fc1, share: fc_to_motor }
+dispatch:
+  - alarms: motor_alarms
+  - machine: drive
+  - block: FinDrive
+    bind:
+      Limit: FinLimit
+      Test: drive.enabled.test
+      Hold: drive.enabled.hold
+      Track: drive.enabled.track
+      Sweep: drive.sweep
+      Axis: fc1.fc_gnc1.ctrl.pitch
+      Roll: fc1.fc_gnc1.ctrl.roll
+share_tx:
+  - { node: fc1, share: motor_to_fc }
+telemetry:
+  - motor_telemetry

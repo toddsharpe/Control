@@ -1,0 +1,17 @@
+services:
+  - { name: general, address: 239.1.1.1, port: 9000, limit: show }
+  - { name: cmd_pyro, address: 239.255.60.1, port: 47601 }
+  - { name: cmd_pyro_co, address: 239.255.60.2, port: 47602 }
+  - { name: cmd_fc, address: 239.255.60.4, port: 47604 }
+  - { name: cmd_fc_gnc, address: 239.255.60.5, port: 47605 }
+  - { name: cmd_motor, address: 239.255.60.6, port: 47606 }
+  - { name: fc1_to_pyro1, address: 239.255.61.1, port: 47611 }
+  - { name: pyro1_to_fc1, address: 239.255.61.2, port: 47612 }
+  - { name: fc1_to_motor1, address: 239.255.61.3, port: 47613 }
+  - { name: fc1_to_motor2, address: 239.255.61.4, port: 47614 }
+  - { name: motor1_to_fc1, address: 239.255.61.5, port: 47615 }
+  - { name: motor2_to_fc1, address: 239.255.61.6, port: 47616 }
+  - { name: pyro1_to_pyro_co1, local: true }
+  - { name: pyro_co1_to_pyro1, local: true }
+  - { name: fc1_to_fc_gnc1, local: true }
+  - { name: fc_gnc1_to_fc1, local: true }

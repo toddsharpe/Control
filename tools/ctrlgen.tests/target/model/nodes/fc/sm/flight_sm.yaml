@@ -1,0 +1,109 @@
+# The flight's phases.
+name: flight
+outputs:
+  - { name: ready_for_launch, type: bool }
+  - { name: armed, type: bool }
+  - { name: recovery.beacon, type: bool }
+  - { name: radio.enabled, type: bool }
+  - { name: log.record, type: bool }
+triggers:
+  - name: ready
+    command: READY
+    when_all:
+      - pyro1.seq.current_state == Armed
+      - health.motors_healthy == true
+  - name: pyro_safe
+    command: NOTREADY
+    when_all:
+      - pyro1.seq.current_state != Armed
+  - name: motors_unhealthy
+    command: NOTREADY
+    when_all:
+      - health.motors_healthy == false
+  - name: arm
+    command: ARM
+    when_all:
+      - pad1.launch.armed == true
+      - comms.pad == true
+  - name: ignite
+    command: IGNITE
+    when_all:
+      - pad1.launch.ignite == true
+      - comms.pad == true
+  - name: disarm
+    command: DISARM
+    when_all:
+      - pad1.launch.armed == false
+  - name: pad_lost
+    command: DISARM
+    when_all:
+      - comms.pad == false
+  - name: liftoff
+    command: LIFTOFF
+    when_all:
+      - detect.liftoff == true
+  - name: burnout
+    command: BURNOUT
+    when_all:
+      - detect.burnout == true
+  - name: apogee
+    command: APOGEE
+    when_all:
+      - detect.apogee == true
+  - name: landed
+    command: LANDED
+    when_all:
+      - detect.landed == true
+states:
+  - name: Init
+    phase: Pad
+    transitions: { GO: Pad }
+    sequence:
+      - { time: 0, timeout: GO }
+  - name: Pad
+    phase: Pad
+    transitions: { READY: Ready }
+    sequence:
+      - { time: 0, set: { ready_for_launch: false, armed: false, radio.enabled: false } }
+  - name: Ready
+    phase: Pad
+    transitions: { ARM: Armed, NOTREADY: Pad }
+    sequence:
+      - { time: 0, set: { ready_for_launch: true, armed: false, radio.enabled: false } }
+  - name: Armed
+    phase: Pad
+    transitions: { IGNITE: Ignition, DISARM: Pad }
+    sequence:
+      - { time: 0, set: { ready_for_launch: false, armed: true, radio.enabled: true } }
+  - name: Ignition
+    phase: Ignition
+    transitions: { LIFTOFF: Boost, NOLIGHT: Abort }
+    sequence:
+      - { time: 0, set: { log.record: true } }
+      - { time: 3_000_000_000, timeout: NOLIGHT }
+  - name: Boost
+    phase: Boost
+    transitions: { BURNOUT: Coast }
+    sequence:
+      - { time: 0, set: { armed: false } }
+  - name: Coast
+    phase: Coast
+    transitions: { APOGEE: Descent }
+  - name: Descent
+    phase: Descent
+    transitions: { LANDED: Landed }
+  - name: Landed
+    sequence:
+      - { time: 0, set: { recovery.beacon: true } }
+  - name: Abort
+phases:
+  Pad: []
+  Ignition:
+    - LiftoffDetect
+  Boost:
+    - Guide
+    - BurnoutDetect
+  Coast:
+    - ApogeeDetect
+  Descent:
+    - LandedDetect

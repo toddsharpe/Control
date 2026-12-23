@@ -1,0 +1,82 @@
+name: fc_gnc_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - fc_gnc_node
+period: TelemetryPeriod
+service: general
+devices:
+  - { name: gnc.current_state, type: fc_gnc.gnc_state }
+  - { name: gnc.current_phase, type: fc_gnc.gnc_phase }
+  - { name: nav.altitude, type: f32 }
+  - { name: nav.altitude_ctrl, type: f32 }
+  - { name: nav.altitude_operator, type: f32 }
+  - { name: nav.velocity, type: f32 }
+  - { name: nav.velocity_ctrl, type: f32 }
+  - { name: nav.velocity_operator, type: f32 }
+  - { name: nav.pitch, type: f32 }
+  - { name: nav.pitch_ctrl, type: f32 }
+  - { name: nav.pitch_operator, type: f32 }
+  - { name: nav.yaw, type: f32 }
+  - { name: nav.yaw_ctrl, type: f32 }
+  - { name: nav.yaw_operator, type: f32 }
+  - { name: nav.roll, type: f32 }
+  - { name: nav.roll_ctrl, type: f32 }
+  - { name: nav.roll_operator, type: f32 }
+  - { name: nav.rate.pitch, type: f32 }
+  - { name: nav.rate.pitch_ctrl, type: f32 }
+  - { name: nav.rate.pitch_operator, type: f32 }
+  - { name: nav.rate.yaw, type: f32 }
+  - { name: nav.rate.yaw_ctrl, type: f32 }
+  - { name: nav.rate.yaw_operator, type: f32 }
+  - { name: nav.rate.roll, type: f32 }
+  - { name: nav.rate.roll_ctrl, type: f32 }
+  - { name: nav.rate.roll_operator, type: f32 }
+  - { name: ctrl.pitch, type: f32 }
+  - { name: ctrl.pitch_ctrl, type: f32 }
+  - { name: ctrl.pitch_operator, type: f32 }
+  - { name: ctrl.yaw, type: f32 }
+  - { name: ctrl.yaw_ctrl, type: f32 }
+  - { name: ctrl.yaw_operator, type: f32 }
+  - { name: ctrl.roll, type: f32 }
+  - { name: ctrl.roll_ctrl, type: f32 }
+  - { name: ctrl.roll_operator, type: f32 }
+  - { name: cycle.time, type: i64 }
+  - { name: cycle.time_ctrl, type: i64 }
+  - { name: cycle.time_operator, type: i64 }
+  - { name: cycle.skipped, type: u32 }
+  - { name: cycle.skipped_ctrl, type: u32 }
+  - { name: cycle.skipped_operator, type: u32 }
+  - { name: cycle.latency, type: i64 }
+  - { name: cycle.latency_ctrl, type: i64 }
+  - { name: cycle.latency_operator, type: i64 }
+  - { name: commands.rx_valid, type: u32 }
+  - { name: commands.rx_invalid, type: u32 }
+  - { name: commands.rx_rejected, type: u32 }
+  - { name: nav.altitude_override, type: bool }
+  - { name: nav.velocity_override, type: bool }
+  - { name: nav.pitch_override, type: bool }
+  - { name: nav.yaw_override, type: bool }
+  - { name: nav.roll_override, type: bool }
+  - { name: nav.rate.pitch_override, type: bool }
+  - { name: nav.rate.yaw_override, type: bool }
+  - { name: nav.rate.roll_override, type: bool }
+  - { name: ctrl.pitch_override, type: bool }
+  - { name: ctrl.yaw_override, type: bool }
+  - { name: ctrl.roll_override, type: bool }
+  - { name: cycle.time_override, type: bool }
+  - { name: cycle.skipped_override, type: bool }
+  - { name: cycle.latency_override, type: bool }
+  - { name: gnc.enabled.align, type: bool }
+  - { name: gnc.enabled.control, type: bool }
+  - { name: fc1.flight.test, type: bool }
+  - { name: fc1.flight.control, type: bool }
+  - { name: fc1.fc_to_fc_gnc.rx_connected, type: bool }
+  - { name: alarm.fc_link, type: bool }
+  - { name: alarm.fc_link_alarmed, type: bool }
+  - { name: alarm.tumbling, type: bool }
+  - { name: alarm.tumbling_alarmed, type: bool }
+  - { name: alarm.saturated, type: bool }
+  - { name: alarm.saturated_alarmed, type: bool }
+  - { name: alarm.late_cycle, type: bool }
+  - { name: alarm.late_cycle_alarmed, type: bool }

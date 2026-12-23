@@ -1,0 +1,19 @@
+name: motor_alarms
+imports:
+  - rocket_const
+alarms:
+  - name: fc_link
+    when_all:
+      - { T: bool, value1: fc1.fc_to_motor.rx_connected, op: eq, value2: false, persistence: 25 }
+  - name: fin_a_tracking
+    when_1:
+      - { T: f32, value1: fin.a.error, op: gt, value2: FinTrackError, persistence: 30 }
+      - { T: f32, value1: fin.a.error, op: lt, value2: -FinTrackError, persistence: 30 }
+  - name: fin_b_tracking
+    when_1:
+      - { T: f32, value1: fin.b.error, op: gt, value2: FinTrackError, persistence: 30 }
+      - { T: f32, value1: fin.b.error, op: lt, value2: -FinTrackError, persistence: 30 }
+  - name: overcurrent
+    when_1:
+      - { T: f32, value1: fin.a.current, op: gt, value2: FinMaxCurrent, persistence: 5 }
+      - { T: f32, value1: fin.b.current, op: gt, value2: FinMaxCurrent, persistence: 5 }

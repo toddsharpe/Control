@@ -1,0 +1,19 @@
+name: FinDrive
+params:
+  - { name: Limit, type: f32 }
+inputs:
+  - { name: Test, type: bool }
+  - { name: Hold, type: bool }
+  - { name: Track, type: bool }
+  - { name: Sweep, type: f32 }
+  - { name: Axis, type: f32 }
+  - { name: Roll, type: f32 }
+outputs:
+  - { name: fin.a.target, type: f32 }
+  - { name: fin.b.target, type: f32 }
+  - { name: fin.a.position, type: f32 }
+  - { name: fin.b.position, type: f32 }
+  - { name: fin.a.error, type: f32 }
+  - { name: fin.b.error, type: f32 }
+  - { name: fin.a.current, type: f32 }
+  - { name: fin.b.current, type: f32 }

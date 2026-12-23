@@ -1,0 +1,23 @@
+# The demo rocket's physical nodes.
+vehicle: rocket
+nodes:
+  - node: fc
+    name: fc1
+  - node: fc_gnc
+    name: fc_gnc1
+  - node: pyro
+    name: pyro1
+  - node: motor
+    name: motor1
+    overrides:
+      Actuator:
+        Start: 2.0
+        Command: fc1.gnc.gimbal.pitch
+  - node: motor
+    name: motor2
+    overrides:
+      Actuator:
+        Start: -1.5
+        Command: fc1.gnc.gimbal.yaw
+  - node: pad
+    name: pad1

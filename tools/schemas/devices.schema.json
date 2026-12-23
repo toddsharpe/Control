@@ -1,0 +1,65 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "a device list",
+  "description": "A device list file, <name>_devices.yaml, of a ctrlgen model.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The list's name, which is its file's."
+    },
+    "devices": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "title": "a device",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "The field it carries, named in full."
+              },
+              "type": {
+                "type": "string",
+                "description": "The field's type."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type"
+            ]
+          },
+          {
+            "type": "object",
+            "title": "an included device list",
+            "properties": {
+              "include": {
+                "type": "string",
+                "description": "A device list, <name>_devices.yaml, whose devices go here, in its order."
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "include"
+            ]
+          }
+        ]
+      },
+      "description": "The fields it carries, in frame order, which go wherever a telemetry, a share or another list includes it."
+    },
+    "imports": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The services, constants, types, enum, node and task files whose names the file uses, each by its name and kind, as rocket_const."
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "devices"
+  ]
+}

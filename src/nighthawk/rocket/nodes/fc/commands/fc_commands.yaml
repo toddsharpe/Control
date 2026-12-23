@@ -1,0 +1,6 @@
+name: fc_commands
+imports:
+  - services_svc
+service: cmd_fc
+commands:
+  - { name: cmd.launch, type: bool }

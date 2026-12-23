@@ -1,0 +1,18 @@
+name: pyro_alarms
+imports:
+  - pyro_const
+alarms:
+  - name: fc_link
+    when_all:
+      - { T: bool, value1: fc1.fc_to_pyro.rx_connected, op: eq, value2: false, persistence: 25 }
+  - name: co_link
+    when_all:
+      - { T: bool, value1: pyro_co1.pyro_co_to_pyro.rx_connected, op: eq, value2: false, persistence: 10 }
+  - name: no_continuity
+    when_all:
+      - { T: bool, value1: igniter.continuity, op: eq, value2: false, persistence: 10 }
+      - { T: seq_state, value1: seq.current_state, op: ne, value2: Firing, persistence: 1 }
+      - { T: seq_state, value1: seq.current_state, op: ne, value2: Spent, persistence: 1 }
+  - name: late_cycle
+    when_all:
+      - { T: i64, value1: cycle.latency, op: gt, value2: Period / 2, persistence: 1 }

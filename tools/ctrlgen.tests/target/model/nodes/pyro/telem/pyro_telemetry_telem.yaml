@@ -1,0 +1,52 @@
+# The pyro board's telemetry.
+name: pyro_telemetry
+imports:
+  - services_svc
+  - rocket_const
+  - fc_node
+  - pyro_node
+period: TelemetryPeriod # 10Hz
+service: telem_general
+devices:
+  - { name: seq.current_state, type: pyro.seq_state }
+  - { name: board.in.bus, type: f32 }
+  - { name: board.in.bus_ctrl, type: f32 }
+  - { name: board.in.bus_operator, type: f32 }
+  - { name: board.in.continuity, type: f32 }
+  - { name: board.in.continuity_ctrl, type: f32 }
+  - { name: board.in.continuity_operator, type: f32 }
+  - { name: fc1.flight.current_state, type: fc.flight_state }
+  - { name: commands.rx_valid, type: u32 }
+  - { name: commands.rx_invalid, type: u32 }
+  - { name: fc1.fc_to_pyro.rx_count, type: u32 }
+  - { name: fc1.fc_to_pyro.rx_rejected, type: u32 }
+  - { name: cycle.time, type: i64 }
+  - { name: cycle.time_ctrl, type: i64 }
+  - { name: cycle.time_operator, type: i64 }
+  - { name: cycle.skipped, type: u32 }
+  - { name: cycle.skipped_ctrl, type: u32 }
+  - { name: cycle.skipped_operator, type: u32 }
+  - { name: cycle.latency, type: i64 }
+  - { name: cycle.latency_ctrl, type: i64 }
+  - { name: cycle.latency_operator, type: i64 }
+  - { name: seq.igniter.arm, type: bool }
+  - { name: seq.igniter.arm_ctrl, type: bool }
+  - { name: seq.igniter.arm_operator, type: bool }
+  - { name: seq.igniter.fire, type: bool }
+  - { name: seq.igniter.fire_ctrl, type: bool }
+  - { name: seq.igniter.fire_operator, type: bool }
+  - { name: igniter.continuity, type: bool }
+  - { name: igniter.continuity_ctrl, type: bool }
+  - { name: igniter.continuity_operator, type: bool }
+  - { name: igniter.fired, type: bool }
+  - { name: igniter.fired_ctrl, type: bool }
+  - { name: igniter.fired_operator, type: bool }
+  - { name: board.in.bus_override, type: bool }
+  - { name: board.in.continuity_override, type: bool }
+  - { name: seq.igniter.arm_override, type: bool }
+  - { name: seq.igniter.fire_override, type: bool }
+  - { name: igniter.continuity_override, type: bool }
+  - { name: igniter.fired_override, type: bool }
+  - { name: cycle.time_override, type: bool }
+  - { name: cycle.skipped_override, type: bool }
+  - { name: cycle.latency_override, type: bool }

@@ -1,0 +1,149 @@
+# Control
+
+A vehicle's nodes described in YAML: the blocks each runs, the state machines that sequence them, the alarms that
+watch them, the shares nodes send each other, the telemetry they send whatever listens, and the commands they take.
+`ctrlgen` checks the whole vehicle at once and generates the C++ that holds and moves it, so a misspelt field or two
+nodes disagreeing on a type fails the build. Every frame carries its schema, so
+[`tools/decode.py`](tools/decode.py) reads any of them from the frame alone.
+
+```mermaid
+flowchart LR
+  manifest["vehicle manifest<br>*_manifest.yaml"] --> ctrlgen(["ctrlgen"])
+  node["nodes<br>*_node.yaml"] --> ctrlgen
+  rest["blocks, machines, alarms,<br>shares, telemetry, commands"] --> ctrlgen
+  ctrlgen -- ".h / .cpp" --> build["make"]
+  code["block code<br>*.cpp"] --> build
+  build --> linux["Linux programs<br>pyro1, pyro_co1, fc1, fc_gnc1, motor1, motor2"]
+```
+
+```
+./build_rocket.sh                           # build the rocket: ctrlgen, its model, then a Linux program per node
+./build_singles.sh                          # render each model file in src/nighthawk/singles alone, into build/singles
+./test.sh                                   # ctrlgen's tests, then the build
+tools/scripts/rocket.sh --launch            # fly the rocket on this computer, every node a program of its own
+python3 tools/command.py fc1 cmd.launch=true  # command a node as an operator
+python3 tools/decode.py --node fc1          # read one node's telemetry off the wire, from the frames alone
+```
+
+The build needs GNU make, g++ with C++20, clang, zlib's headers and the .NET 11 SDK. The tools need Python 3.
+
+## The rocket
+
+[src/nighthawk/rocket/](src/nighthawk/rocket), namespace `nighthawk`, is a small rocket of six physical nodes, each
+its own Linux program. Each boots to `Idle`, each runs an alarms block and a state machine, and each machine prints its
+transitions, `trace: true`, so the whole sequence reads on standard output.
+
+| Node | Physical node | What it does |
+|---|---|---|
+| `fc` | `fc1` | the flight computer: takes the launch command, runs the checks, sequences the flight; until the rocket has sensors it also flies it, in `FlightSim` |
+| `fc_gnc` | `fc_gnc1` | navigation and a PD loop per axis; it and `fc1` trade fields through shared memory, two `local: true` services |
+| `pyro` | `pyro1` | lights the motor: asks `pyro_co1` to arm, then drives the fire line for half a second |
+| `pyro_co` | `pyro_co1` | the arming interlock: drives the arm line while `pyro1` asks and its link to `pyro1` holds; the two trade through shared memory |
+| `motor` | `motor1`, `motor2` | a fin controller each, for two fins that face each other: `motor1` the pitch pair, `motor2` the yaw pair, both rolling |
+
+The launch, as the machines run it:
+
+1. The operator sends `fc1` `cmd.launch=true`, and `fc1` goes from `Idle` to `Checks`, asking for `arm` and `test`.
+2. `pyro1` asks `pyro_co1` to arm and goes `Armed` once the arm line is up and the igniter has continuity; each
+   motor sweeps its fins, +10°, −10°, 0, and goes `Ready` unless a fin fails to follow; `fc_gnc1` aligns and goes `Ready`.
+3. With all four ready and no link alarm, `fc1` goes to `Ignition` and asks for `fire` and `control`: `pyro1` fires,
+   the motors go `Active` and steer the fins by `fc_gnc1`'s commands. A link alarm, a fault, or 5 s without all four
+   ready aborts instead; so does `cmd.launch=false`, which also takes `fc1` from `Abort` back to `Idle`.
+4. `fc1` goes through `Boost`, `Coast`, `Descent`, where it opens the parachute and lets go of the fins, and `Landed`.
+
+```
+$ tools/scripts/rocket.sh --launch
+fc1 | fc1 flight: Idle -> Checks on LAUNCH
+pyro1 | pyro1 seq: Idle -> Arming on ARM
+motor1 | motor1 drive: Idle -> Test on TEST
+pyro_co1 | pyro_co1 interlock: Idle -> Armed on ARM
+pyro1 | pyro1 seq: Arming -> Armed on ARMED
+fc_gnc1 | fc_gnc1 gnc: Align -> Ready on ALIGNED
+motor1 | motor1 drive: Test -> Ready on PASS
+fc1 | fc1 flight: Checks -> Ignition on GO
+pyro1 | pyro1 seq: Armed -> Firing on FIRE
+motor1 | motor1 drive: Ready -> Active on CONTROL
+pyro1 | igniter fired
+fc1 | motor lit
+fc1 | fc1 flight: Ignition -> Boost on LIFTOFF
+fc1 | fc1 flight: Boost -> Coast on BURNOUT
+fc1 | fc1 flight: Coast -> Descent on APOGEE
+fc1 | fc1 flight: Descent -> Landed on LANDED
+```
+
+Each node's board is simulated in [src/platform/linux/boards/nighthawk/](src/platform/linux/boards/nighthawk): the
+pyro board models the igniter's continuity, which burns open once both lines are up, and each motor's board models a
+fin as a servo that slews at 150°/s. Every node, `tools/decode.py` and `tools/command.py` join and send each multicast
+group on the interface Linux's routing table gives it, at one hop; `ip route get 239.1.1.1` shows which. To keep a run
+on this computer, route the groups to the loopback: `sudo ip route add 224.0.0.0/4 dev lo`.
+
+An operator can fail a check: overriding a motor's `fin.a.error` past 3° for 0.3 s trips its `fin_a_tracking` alarm
+and faults the motor, and a launch then aborts in `Checks`, before anything is armed. Taking the override off drops the
+alarm; a reset after that, `alarm.fin_a_tracking_reset` from false to true, clears its latch and the motor goes back
+to `Idle`. A reset sent while the alarm is still up is spent.
+
+```
+python3 tools/command.py motor1 fin.a.error_operator=5 fin.a.error_override=true
+python3 tools/command.py motor1 fin.a.error_override=false
+python3 tools/command.py motor1 alarm.fin_a_tracking_reset=false alarm.fin_a_tracking_reset=true
+```
+
+## Invoking ctrlgen
+
+ctrlgen reads a vehicle's manifest and everything the manifest reaches, each file at the path its kind and name fix.
+It is one native executable, `build/publish/<runtime>/ctrlgen`, which needs no .NET to run. The Linux Makefile
+publishes it with [tools/scripts/publish.sh](tools/scripts/publish.sh) whenever its sources change, before it runs
+it, so `./build_rocket.sh` and `./build_singles.sh` leave a current one; `tools/scripts/publish.sh` publishes it alone.
+
+```
+build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o build/gen -n nighthawk
+```
+
+| Option | Meaning |
+|---|---|
+| `-o`, `--out` | the directory the generated code goes in, under a folder named for the namespace |
+| `-n`, `--namespace` | the C++ namespace of the generated code |
+| `--service` | the service a share file rides, when the share is rendered alone |
+
+| Writes | What |
+|---|---|
+| `svc/`, `imports/`, `share/`, `blocks/`, `nodes/<node>/` | a header per model file, at the file's own place in the model: `share/fc_to_pyro_share.yaml` is `share/fc_to_pyro_share.h` |
+| `nodes/<node>/<node>_node.h` | a kind of node's own enums, and its machines' |
+| `<node>/` | every physical node, a folder each: its state and dispatch in `<node>.h` and `<node>.cpp`, and its machines and tasks |
+| `<node>/<machine>.dot`, `budget.txt` | a diagram per state machine, and the link budget of each service that names a `limit` |
+| `<node>/node_graph.dot`, `node_state.txt`, `node_blocks.txt` | per node: its data graph, its fields with their types, and each block's inputs, state and outputs |
+| `<node>/node_commands.txt` | per node: each command with its type, and the service they arrive on |
+| `node_ids.txt` | every member of the `node_id` enum with its id, which the tools name a frame's sender by |
+| `telemetry.txt` | every telemetry's schema hash with its name, which the ground names a frame's telemetry by |
+
+The generated code includes the runtime's headers under the runtime's folder, [src/ctrl_rt/](src/ctrl_rt), as
+`#include "ctrl_rt/Link.h"`, so a build puts `src` on its include path.
+
+Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
+The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own
+folder as long as it names nothing to look for there, as those in [src/nighthawk/singles/](src/nighthawk/singles) do.
+Without `-o` the header is printed; with it, it is written where the vehicle's build puts it, and nothing else is touched. A share rendered alone is told
+the service it rides with `--service`, since that is named for the two physical nodes.
+
+```
+build/publish/linux-x64/ctrlgen src/nighthawk/rocket/svc/services_svc.yaml -n nighthawk
+build/publish/linux-x64/ctrlgen src/nighthawk/rocket/share/fc_to_pyro_share.yaml --service fc1_to_pyro1 -n nighthawk -o build/gen
+```
+
+It works in twelve passes, [a numbered folder each](tools/ctrlgen). Each reports every error it finds as
+`file:line: error: message`, and the run stops after the first pass that found any. A generated file whose content
+has not changed is left alone, so only what depends on a change recompiles, and a file ctrlgen generated before and
+no longer does is removed.
+
+## Layout
+
+| | |
+|---|---|
+| [src/nighthawk/rocket/](src/nighthawk/rocket) | the rocket: its manifest, services, `imports/`, shared `share/` and `blocks/`, and a folder per node under `nodes/` with its node file, blocks, commands, alarms, machine, telemetry and board interface |
+| [src/nighthawk/singles/](src/nighthawk/singles) | model files no node lists, under no manifest, each rendered alone to inspect what ctrlgen makes of it |
+| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime: wire packing, frames, telemetry, shares, commands, state machines, alarms, addresses, time, the error macro, and the platform's interface |
+| [src/platform/linux/](src/platform/linux) | the Linux platform: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; the Makefile that builds a vehicle's nodes into `build/exe/<namespace>`; and the rocket's simulated boards in `boards/nighthawk/` |
+| [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |
+| [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests, a model fixture and the generated code pinned against it |
+| [tools/schemas/](tools/schemas) | a JSON Schema per kind of model file, for an editor to check a file as it is written |
+| [tools/](tools) | `command.py`, `decode.py`, `golden.py`, which checks a ctrlgen build against the pinned code, and in `scripts/` what publishes ctrlgen and what runs the rocket |

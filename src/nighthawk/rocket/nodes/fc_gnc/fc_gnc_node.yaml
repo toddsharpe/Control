@@ -1,0 +1,61 @@
+name: fc_gnc
+imports:
+  - rocket_const
+  - fc_gnc_const
+cycle:
+  period: Period
+commands: fc_gnc_commands
+share_rx:
+  - { node: fc1, share: fc_to_fc_gnc }
+dispatch:
+  - alarms: fc_gnc_alarms
+  - machine: gnc
+  - block: Nav
+    bind:
+      Period: Period
+      Align: gnc.enabled.align
+      Accel: fc1.imu.accel
+      GyroPitch: fc1.imu.gyro.pitch
+      GyroYaw: fc1.imu.gyro.yaw
+      GyroRoll: fc1.imu.gyro.roll
+      Baro: fc1.baro.altitude
+  - block: Pid
+    name: PitchCtrl
+    bind:
+      Kp: AttitudeKp
+      Kd: AttitudeKd
+      Limit: FinLimit
+      Period: Period
+      Active: gnc.enabled.control
+      Setpoint: 0.0
+      Measurement: nav.pitch
+      Rate: nav.rate.pitch
+      Command: ctrl.pitch
+  - block: Pid
+    name: YawCtrl
+    bind:
+      Kp: AttitudeKp
+      Kd: AttitudeKd
+      Limit: FinLimit
+      Period: Period
+      Active: gnc.enabled.control
+      Setpoint: 0.0
+      Measurement: nav.yaw
+      Rate: nav.rate.yaw
+      Command: ctrl.yaw
+  - block: Pid
+    name: RollCtrl
+    bind:
+      Kp: RollKp
+      Kd: RollKd
+      Limit: FinLimit
+      Period: Period
+      Active: gnc.enabled.control
+      Setpoint: 0.0
+      Measurement: nav.roll
+      Rate: nav.rate.roll
+      Command: ctrl.roll
+share_tx:
+  - { node: fc1, share: fc_gnc_to_fc }
+telemetry:
+  - fc_gnc_telemetry
