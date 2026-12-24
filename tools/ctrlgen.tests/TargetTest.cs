@@ -58,7 +58,7 @@ namespace ctrlgen.tests
 		{
 			Result result = Generate();
 			string share = result.Files["demo/share/fc_to_fc_gnc_share.h"];
-			StringAssert.Contains(share, "using fc_to_fc_gnc = Control::Shared<::demo::Message::fc_to_fc_gnc>;");
+			StringAssert.Contains(share, "using fc_to_fc_gnc = Control::Share<::demo::Message::fc_to_fc_gnc, Control::Memory>;");
 			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_rejected;\n\t\t};\n");
 			StringAssert.Contains(result.Files["demo/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));

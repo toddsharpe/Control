@@ -162,16 +162,16 @@ namespace ctrlgen.tests
 			string text = socket.Files["v/share/a_to_b_share.h"];
 			StringAssert.Contains(text, "#include \"ctrl_rt/Frame.h\"\n#include \"ctrl_rt/Share.h\"\n#include \"ctrl_rt/Time.h\"\n");
 			StringAssert.Contains(text, "namespace v::Message\n{\n\tstruct a_to_b\n\t{\n");
-			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b>;\n}\n");
+			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b, Control::Socket>;\n}\n");
 			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PHASE = 0;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
 			StringAssert.Contains(text, "\t\t\tuint32_t& rx_count;\n\t\t\tint64_t& rx_time;\n\t\t\tint64_t& rx_stamp;\n\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_rejected;\n\t\t};\n");
-			Assert.IsFalse(text.Contains("Control::Shared<") || text.Contains("RX_FRAMES") || text.Contains("struct Tx") || text.Contains("struct Rx"), text);
+			Assert.IsFalse(text.Contains("Control::Memory") || text.Contains("Control::Shared") || text.Contains("RX_FRAMES") || text.Contains("struct Tx") || text.Contains("struct Rx"), text);
 
 			Result memory = Harness.Rides(file, "a1_to_c1", services);
 			Assert.AreEqual(0, memory.Problems.Count, string.Join("\n", memory.Problems));
 			string shared = memory.Files["v/share/a_to_b_share.h"];
-			StringAssert.Contains(shared, "namespace v::Share\n{\n\tusing a_to_b = Control::Shared<::v::Message::a_to_b>;\n}\n");
-			Assert.AreEqual(text.Replace("\t\tstatic constexpr size_t RX_SIZE = 65;\n", "").Replace("Control::Share<", "Control::Shared<"), shared, "a share's header is the same packet and the same receiver's counts whichever kind of service carries it, but for the size a socket's receiver reads");
+			StringAssert.Contains(shared, "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b, Control::Memory>;\n}\n");
+			Assert.AreEqual(text.Replace("\t\tstatic constexpr size_t RX_SIZE = 65;\n", "").Replace("Control::Socket>", "Control::Memory>"), shared, "a share's header is the same packet and the same receiver's counts whichever kind of service carries it, but for the size a socket's receiver reads");
 		}
 
 		[TestMethod]
@@ -205,7 +205,7 @@ namespace ctrlgen.tests
 					string receiver = rx.Files[rx.Alone];
 					Assert.AreEqual(Part(whole, "Sent"), Part(sender, "Sent"), $"{service}: the sender's fields are the whole share's");
 					Assert.AreEqual(Part(whole, "Taken"), Part(receiver, "Taken"), $"{service}: the receiver's fields are the whole share's");
-					string alias = $"\tusing a_to_b = Control::{(socket ? "Share" : "Shared")}<::v::Message::a_to_b>;\n";
+					string alias = $"\tusing a_to_b = Control::Share<::v::Message::a_to_b, Control::{(socket ? "Socket" : "Memory")}>;\n";
 					StringAssert.Contains(sender, alias);
 					StringAssert.Contains(receiver, alias);
 					StringAssert.Contains(sender, "\t\tstatic bool Gate(const Sent& in)\n");
@@ -1627,7 +1627,7 @@ namespace ctrlgen.tests
 				Result sharing = Pipeline.Run(share, "v", "a1_to_b1", Side.Rx, null);
 				Assert.AreEqual(0, sharing.Problems.Count, string.Join("\n", sharing.Problems));
 				Assert.AreEqual("v/a_to_b_share_rx.h", sharing.Alone);
-				StringAssert.Contains(sharing.Files[sharing.Alone], "namespace v::Share\n{\n\tusing a_to_b = Control::Shared<::v::Message::a_to_b>;\n}\n");
+				StringAssert.Contains(sharing.Files[sharing.Alone], "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b, Control::Memory>;\n}\n");
 				Assert.IsFalse(sharing.Files[sharing.Alone].Contains("struct Sent"));
 				File.WriteAllText(share, "name: a_to_b\nperiod: 10_000_000\ndevices:\n  - { name: x, type: u8 }\n");
 				Result unseen = Pipeline.Run(share, "v", "a1_to_b1", null, null);

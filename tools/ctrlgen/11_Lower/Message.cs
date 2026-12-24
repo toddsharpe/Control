@@ -11,7 +11,10 @@ namespace ctrlgen.Phases
 	{
 		private Name Calc(C.Message message) => Global([.. Space(files.ByPath[message.File]), message.Telemetry ? "Telemetry" : "Share", message.Name]);
 
-		private static string Runtime(C.Message message) => message.Telemetry ? message.Multi ? "Sampled" : "Telemetry" : message.Local ? "Shared" : "Share";
+		private static string Runtime(C.Message message) => message.Telemetry ? message.Multi ? "Sampled" : "Telemetry" : "Share";
+
+		private List<Arg> Runs(C.Message message, List<string> space) =>
+			message.Telemetry ? [Of(Global([.. space, "Message", message.Name]))] : [Of(Global([.. space, "Message", message.Name])), Of("Control", message.Local ? "Memory" : "Socket")];
 
 		private List<Item> Constants(C.Message frame, bool takes)
 		{
@@ -89,7 +92,7 @@ namespace ctrlgen.Phases
 					structs.Add(Gap);
 				structs.Add(new Struct(message.Name, [.. Constants(message, takes), .. Codec(message, sends, takes)]));
 			}
-			List<Item> aliases = [.. messages.Select(i => (Item)new Alias(i.Name, Of(new Name([new Part("Control"), new Part(Runtime(i), [Of(Global([.. space, "Message", i.Name]))])]))))];
+			List<Item> aliases = [.. messages.Select(i => (Item)new Alias(i.Name, Of(new Name([new Part("Control"), new Part(Runtime(i), Runs(i, space))]))))];
 			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, ns, side), true, Sorted(includes), ["cstddef", "cstdint"],
 			[
 				new Namespace(N([.. space, "Message"]), structs),

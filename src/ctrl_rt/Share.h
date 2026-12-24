@@ -12,25 +12,100 @@
 namespace Control
 {
 	template <typename M>
-	inline bool Due(const typename M::Sent& in)
+	struct Socket
 	{
-		return in.cycle_time % M::PERIOD == M::PHASE && Gate<M>(in);
-	}
+		using Service = Net::endpoint_t;
 
-	template <typename M>
-	inline void Arrived(const nano_t now, const typename M::Taken& out, const bool taken)
-	{
-		if (taken)
+		struct Tx
 		{
-			out.rx_count++;
-			out.rx_time = now;
-			out.rx_connected = true;
-		}
-		if (now - out.rx_time >= M::PERIOD)
-			out.rx_connected = false;
-	}
+			bool Open(const Service& service)
+			{
+				return udp.Init(service);
+			}
+
+			frame_t<M::SIZE>& Begin()
+			{
+				return frame;
+			}
+
+			void Send()
+			{
+				udp.Write(frame.bytes, M::SIZE);
+			}
+
+		private:
+			Platform::UdpTx udp;
+			frame_t<M::SIZE> frame;
+		};
+
+		struct Rx
+		{
+			bool Open(const Service& service, const size_t frames)
+			{
+				return udp.Init(service, frames, M::RX_SIZE);
+			}
+
+			const uint8_t* Next(size_t& length)
+			{
+				length = udp.Read(frame.bytes, M::RX_SIZE);
+				return length == 0 ? nullptr : frame.bytes;
+			}
+
+		private:
+			Platform::UdpRx udp;
+			frame_t<M::RX_SIZE> frame;
+		};
+	};
 
 	template <typename M>
+	struct Memory
+	{
+		using Service = const char*;
+
+		struct Tx
+		{
+			bool Open(const Service service)
+			{
+				return buffer.Init(service);
+			}
+
+			frame_t<M::SIZE>& Begin()
+			{
+				return buffer.Back();
+			}
+
+			void Send()
+			{
+				buffer.Publish();
+			}
+
+		private:
+			Platform::TripleBuffer<frame_t<M::SIZE>> buffer;
+		};
+
+		struct Rx
+		{
+			bool Open(const Service service, const size_t)
+			{
+				RET_IF_NOT(buffer.Init(service), false);
+				buffer.Take();
+				return true;
+			}
+
+			const uint8_t* Next(size_t& length)
+			{
+				if (!buffer.Take())
+					return nullptr;
+				length = M::SIZE;
+				return buffer.Front().bytes;
+			}
+
+		private:
+			Platform::TripleBuffer<frame_t<M::SIZE>> buffer;
+		};
+	};
+
+	template <typename M, template <typename> typename Link>
 	struct Share
 	{
 		struct Tx
@@ -44,26 +119,28 @@ namespace Control
 			struct Params
 			{
 				node_id_t Sender;
-				Net::endpoint_t Service;
+				typename Link<M>::Service Service;
 			};
 
 			template <Params param>
 			static bool Init(const Inputs&, const Outputs&)
 			{
-				RET_IF_NOT(udp<param>.Init(param.Service), false);
+				RET_IF_NOT(link<param>.Open(param.Service), false);
 				return true;
 			}
 
 			template <Params param>
 			static void Run(const Inputs& in, const Outputs&)
 			{
-				if (!Due<M>(in))
+				if (in.cycle_time % M::PERIOD != M::PHASE)
+					return;
+				if (!Gate<M>(in))
 					return;
 
-				frame_t<M::SIZE> frame;
+				frame_t<M::SIZE>& frame = link<param>.Begin();
 				WriteHeader(frame.bytes, SPEC<param>, in.cycle_time, in.cycle_time / M::PERIOD);
 				M::Pack(&frame.bytes[HEADER_SIZE], in);
-				udp<param>.Write(frame.bytes, M::SIZE);
+				link<param>.Send();
 			}
 
 		private:
@@ -71,7 +148,7 @@ namespace Control
 			static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
 
 			template <Params param>
-			static inline Platform::UdpTx udp;
+			static inline typename Link<M>::Tx link;
 		};
 
 		struct Rx
@@ -88,13 +165,13 @@ namespace Control
 			struct Params
 			{
 				node_id_t Sender;
-				Net::endpoint_t Service;
+				typename Link<M>::Service Service;
 			};
 
 			template <Params param>
 			static bool Init(const Inputs&, const Outputs&)
 			{
-				RET_IF_NOT(udp<param>.Init(param.Service, FRAMES, M::RX_SIZE), false);
+				RET_IF_NOT(link<param>.Open(param.Service, FRAMES), false);
 				return true;
 			}
 
@@ -102,118 +179,31 @@ namespace Control
 			static void Run(const Inputs& in, const Outputs& out)
 			{
 				bool taken = false;
+				size_t length = 0;
 				for (size_t i = 0; i < FRAMES; i++)
 				{
-					frame_t<M::RX_SIZE> frame;
-					const size_t length = udp<param>.Read(frame.bytes, M::RX_SIZE);
-					if (length == 0)
+					const uint8_t* const frame = link<param>.Next(length);
+					if (frame == nullptr)
 						break;
-					if (!Matches(frame.bytes, length, SPEC<param>))
+					if (!Matches(frame, length, SPEC<param>))
 					{
 						out.rx_rejected++;
 						continue;
 					}
 
-					M::Unpack(&frame.bytes[HEADER_SIZE], out);
-					out.rx_stamp = Stamp(frame.bytes);
+					M::Unpack(&frame[HEADER_SIZE], out);
+					out.rx_stamp = Stamp(frame);
 					taken = true;
 				}
-				Arrived<M>(in.cycle_time, out, taken);
-			}
 
-		private:
-			template <Params param>
-			static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
-
-			template <Params param>
-			static inline Platform::UdpRx udp;
-		};
-	};
-
-	template <typename M>
-	struct Shared
-	{
-		struct Tx
-		{
-			using Inputs = typename M::Sent;
-
-			struct Outputs
-			{
-			};
-
-			struct Params
-			{
-				node_id_t Sender;
-				const char* Service;
-			};
-
-			template <Params param>
-			static bool Init(const Inputs&, const Outputs&)
-			{
-				RET_IF_NOT(buffer<param>.Init(param.Service), false);
-				return true;
-			}
-
-			template <Params param>
-			static void Run(const Inputs& in, const Outputs&)
-			{
-				if (!Due<M>(in))
-					return;
-
-				frame_t<M::SIZE>& frame = buffer<param>.Back();
-				WriteHeader(frame.bytes, SPEC<param>, in.cycle_time, in.cycle_time / M::PERIOD);
-				M::Pack(&frame.bytes[HEADER_SIZE], in);
-				buffer<param>.Publish();
-			}
-
-		private:
-			template <Params param>
-			static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
-
-			template <Params param>
-			static inline Platform::TripleBuffer<frame_t<M::SIZE>> buffer;
-		};
-
-		struct Rx
-		{
-			struct Inputs
-			{
-				const nano_t& cycle_time;
-			};
-
-			using Outputs = typename M::Taken;
-
-			struct Params
-			{
-				node_id_t Sender;
-				const char* Service;
-			};
-
-			template <Params param>
-			static bool Init(const Inputs&, const Outputs&)
-			{
-				RET_IF_NOT(buffer<param>.Init(param.Service), false);
-				buffer<param>.Take();
-				return true;
-			}
-
-			template <Params param>
-			static void Run(const Inputs& in, const Outputs& out)
-			{
-				bool taken = false;
-				if (buffer<param>.Take())
+				if (taken)
 				{
-					const frame_t<M::SIZE>& frame = buffer<param>.Front();
-					if (Matches(frame.bytes, M::SIZE, SPEC<param>))
-					{
-						M::Unpack(&frame.bytes[HEADER_SIZE], out);
-						out.rx_stamp = Stamp(frame.bytes);
-						taken = true;
-					}
-					else
-						out.rx_rejected++;
+					out.rx_count++;
+					out.rx_time = in.cycle_time;
+					out.rx_connected = true;
 				}
-				Arrived<M>(in.cycle_time, out, taken);
+				if (in.cycle_time - out.rx_time >= M::PERIOD)
+					out.rx_connected = false;
 			}
 
 		private:
@@ -221,7 +211,7 @@ namespace Control
 			static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
 
 			template <Params param>
-			static inline Platform::TripleBuffer<frame_t<M::SIZE>> buffer;
+			static inline typename Link<M>::Rx link;
 		};
 	};
 }

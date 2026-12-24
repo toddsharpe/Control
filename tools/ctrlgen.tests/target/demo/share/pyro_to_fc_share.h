@@ -78,5 +78,5 @@ namespace demo::Message
 
 namespace demo::Share
 {
-	using pyro_to_fc = Control::Share<::demo::Message::pyro_to_fc>;
+	using pyro_to_fc = Control::Share<::demo::Message::pyro_to_fc, Control::Socket>;
 }
