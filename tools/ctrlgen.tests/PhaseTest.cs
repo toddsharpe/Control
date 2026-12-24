@@ -152,7 +152,7 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AShareAloneIsOnePacketWhicheverKindOfServiceItIsToldItRidesWithTheSenderAndReceiverOfThatKind()
+		public void AShareAloneIsOnePacketWhicheverKindOfServiceItIsToldItRidesAndNamesTheRuntimesSenderAndReceiverForIt()
 		{
 			const string file = "share/a_to_b_share.yaml";
 			(string, string) services = ("svc/s_svc.yaml", Harness.Base.First(i => i.Path == "svc/s_svc.yaml").Text + "  - { name: a1_to_c1, local: true }\n");
@@ -160,40 +160,22 @@ namespace ctrlgen.tests
 			Result socket = Harness.Rides(file, "a1_to_b1", services);
 			Assert.AreEqual(0, socket.Problems.Count, string.Join("\n", socket.Problems));
 			string text = socket.Files["v/share/a_to_b_share.h"];
-			StringAssert.Contains(text, "#include \"ctrl_rt/Error.h\"\n#include \"ctrl_rt/Frame.h\"\n#include \"ctrl_rt/Net.h\"\n#include \"ctrl_rt/Platform.h\"\n#include \"ctrl_rt/Time.h\"\n");
-			StringAssert.Contains(text, "namespace v::Share\n{\n\tstruct a_to_b\n\t{\n");
-			StringAssert.Contains(text, "\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
+			StringAssert.Contains(text, "#include \"ctrl_rt/Frame.h\"\n#include \"ctrl_rt/Share.h\"\n#include \"ctrl_rt/Time.h\"\n");
+			StringAssert.Contains(text, "namespace v::Message\n{\n\tstruct a_to_b\n\t{\n");
+			StringAssert.Contains(text, "namespace v::Share\n{\n\tusing a_to_b = Control::Share<::v::Message::a_to_b>;\n}\n");
+			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PHASE = 0;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
 			StringAssert.Contains(text, "\t\t\tuint32_t& rx_count;\n\t\t\tint64_t& rx_time;\n\t\t\tint64_t& rx_stamp;\n\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_rejected;\n\t\t};\n");
-			StringAssert.Contains(text, "\t\tstruct Tx\n\t\t{\n\t\t\tusing Inputs = Sent;\n");
-			StringAssert.Contains(text, "\t\t\t\tRET_IF_NOT(udp<param>.Init(param.Service), false);\n");
-			StringAssert.Contains(text, "\t\t\t\tif (in.cycle_time % PERIOD != PHASE)\n\t\t\t\t\treturn;\n");
-			StringAssert.Contains(text, "\t\t\t\tControl::frame_t<SIZE> frame;\n\t\t\t\tControl::WriteHeader(frame.bytes, spec<param>, in.cycle_time, in.cycle_time / PERIOD);\n\t\t\t\tPack(&frame.bytes[Control::HEADER_SIZE], in);\n");
-			StringAssert.Contains(text, "\t\t\t\tudp<param>.Write(frame.bytes, SIZE);\n");
-			StringAssert.Contains(text, "\t\t\ttemplate <Params param>\n\t\t\tstatic constexpr Control::frame_spec_t spec = { param.Sender, HASH, SCHEMA, FRAGMENTS, SIZE };\n\n\t\t\ttemplate <Params param>\n\t\t\tstatic inline Control::Platform::UdpTx udp;\n");
-			StringAssert.Contains(text, "\t\tstruct Rx\n\t\t{\n\t\t\tstruct Inputs\n\t\t\t{\n\t\t\t\tconst Control::nano_t& cycle_time;\n\t\t\t};\n\n\t\t\tusing Outputs = Taken;\n");
-			StringAssert.Contains(text, "\t\t\t\tRET_IF_NOT(udp<param>.Init(param.Service, RX_FRAMES, RX_SIZE), false);\n");
-			StringAssert.Contains(text, "\t\t\t\tfor (size_t i = 0; i < RX_FRAMES; i++)\n");
-			StringAssert.Contains(text, "\t\t\t\t\tconst size_t length = udp<param>.Read(frame.bytes, RX_SIZE);\n\t\t\t\t\tif (length == 0)\n\t\t\t\t\t\tbreak;\n\t\t\t\t\tif (!Control::Matches(frame.bytes, length, spec<param>))\n\t\t\t\t\t{\n\t\t\t\t\t\tout.rx_rejected++;\n\t\t\t\t\t\tcontinue;\n\t\t\t\t\t}\n");
-			StringAssert.Contains(text, "\t\t\t\tif (in.cycle_time - out.rx_time >= PERIOD)\n\t\t\t\t\tout.rx_connected = false;\n");
-			StringAssert.Contains(text, "\t\t\tstatic inline Control::Platform::UdpRx udp;\n");
-			Assert.IsFalse(text.Contains("TripleBuffer") || text.Contains("Control::Share") || text.Contains("Message"));
+			Assert.IsFalse(text.Contains("Control::Shared<") || text.Contains("RX_FRAMES") || text.Contains("struct Tx") || text.Contains("struct Rx"), text);
 
 			Result memory = Harness.Rides(file, "a1_to_c1", services);
 			Assert.AreEqual(0, memory.Problems.Count, string.Join("\n", memory.Problems));
 			string shared = memory.Files["v/share/a_to_b_share.h"];
-			StringAssert.Contains(shared, "\t\t\t\tconst char* Service;\n");
-			StringAssert.Contains(shared, "\t\t\t\tControl::frame_t<SIZE>& frame = buffer<param>.Back();\n");
-			StringAssert.Contains(shared, "\t\t\t\tbuffer<param>.Publish();\n");
-			StringAssert.Contains(shared, "\t\t\t\tRET_IF_NOT(buffer<param>.Init(param.Service), false);\n\t\t\t\tbuffer<param>.Take();\n\t\t\t\treturn true;\n");
-			StringAssert.Contains(shared, "\t\t\t\tif (buffer<param>.Take())\n\t\t\t\t{\n\t\t\t\t\tconst Control::frame_t<SIZE>& frame = buffer<param>.Front();\n\t\t\t\t\tif (Control::Matches(frame.bytes, SIZE, spec<param>))\n");
-			StringAssert.Contains(shared, "\t\t\tstatic inline Control::Platform::TripleBuffer<Control::frame_t<SIZE>> buffer;\n");
-			Assert.IsFalse(shared.Contains("RX_FRAMES") || shared.Contains("Udp") || shared.Contains("Net.h"));
-			string Codec(string header) => string.Concat(header[header.IndexOf("\t\tstruct Sent")..header.IndexOf("\t\tstruct Tx")]);
-			Assert.AreEqual(Codec(text), Codec(shared), "a share's packet and its receiver's counts are the same whichever kind of service carries it");
+			StringAssert.Contains(shared, "namespace v::Share\n{\n\tusing a_to_b = Control::Shared<::v::Message::a_to_b>;\n}\n");
+			Assert.AreEqual(text.Replace("\t\tstatic constexpr size_t RX_SIZE = 65;\n", "").Replace("Control::Share<", "Control::Shared<"), shared, "a share's header is the same packet and the same receiver's counts whichever kind of service carries it, but for the size a socket's receiver reads");
 		}
 
 		[TestMethod]
-		public void AShareAloneToldItsSideRendersThatEndAloneInAFileNamedForIt()
+		public void AShareAloneToldItsSideRendersThatEndsHalfOfThePacketInAFileNamedForItWhichTheRuntimesEndTakes()
 		{
 			const string file = "share/a_to_b_share.yaml";
 			(string, string) gated = (file, Harness.Replace(file, "period: 10_000_000\n", "period: 10_000_000\ngates:\n  - enabled\n"));
@@ -205,29 +187,75 @@ namespace ctrlgen.tests
 				return header[start..header.IndexOf("\n\t\t};\n", start, StringComparison.Ordinal)];
 			}
 
-			foreach (string service in (string[])["a1_to_b1", "a1_to_c1"])
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-sides-" + Guid.NewGuid().ToString("N"));
+			try
 			{
-				Result both = Harness.Rides(file, service, gated, services);
-				Result tx = Harness.Rides(file, service, Side.Tx, gated, services);
-				Result rx = Harness.Rides(file, service, Side.Rx, gated, services);
-				Assert.AreEqual(0, both.Problems.Count + tx.Problems.Count + rx.Problems.Count, string.Join("\n", [.. both.Problems, .. tx.Problems, .. rx.Problems]));
-				Assert.AreEqual("v/share/a_to_b_share.h", both.Alone);
-				Assert.AreEqual("v/share/a_to_b_share_tx.h", tx.Alone);
-				Assert.AreEqual("v/share/a_to_b_share_rx.h", rx.Alone);
-				string whole = both.Files[both.Alone];
-				string sender = tx.Files[tx.Alone];
-				string receiver = rx.Files[rx.Alone];
-				foreach (string part in (string[])["Sent", "Tx"])
-					Assert.AreEqual(Part(whole, part), Part(sender, part), $"{service}: the sender's {part} is the whole share's");
-				foreach (string part in (string[])["Taken", "Rx"])
-					Assert.AreEqual(Part(whole, part), Part(receiver, part), $"{service}: the receiver's {part} is the whole share's");
-				StringAssert.Contains(sender, "\t\tstatic bool Gate(const Sent& in)\n");
-				StringAssert.Contains(sender, "\t\tstatic void Pack(uint8_t* const payload, const Sent& in)\n");
-				Assert.IsFalse(sender.Contains("struct Rx") || sender.Contains("struct Taken") || sender.Contains("Unpack") || sender.Contains("RX_"), sender);
-				StringAssert.Contains(receiver, "\t\tstatic void Unpack(const uint8_t* const payload, const Taken& out)\n");
-				Assert.IsFalse(receiver.Contains("struct Tx") || receiver.Contains("struct Sent") || receiver.Contains("Pack(") || receiver.Contains("Gate"), receiver);
-				Assert.AreEqual(service == "a1_to_b1", receiver.Contains("\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n"));
-				Assert.AreEqual(whole.Contains("RX_FRAMES"), receiver.Contains("RX_FRAMES"));
+				foreach (string service in (string[])["a1_to_b1", "a1_to_c1"])
+				{
+					bool socket = service == "a1_to_b1";
+					Result both = Harness.Rides(file, service, gated, services);
+					Result tx = Harness.Rides(file, service, Side.Tx, gated, services);
+					Result rx = Harness.Rides(file, service, Side.Rx, gated, services);
+					Assert.AreEqual(0, both.Problems.Count + tx.Problems.Count + rx.Problems.Count, string.Join("\n", [.. both.Problems, .. tx.Problems, .. rx.Problems]));
+					Assert.AreEqual("v/share/a_to_b_share.h", both.Alone);
+					Assert.AreEqual("v/share/a_to_b_share_tx.h", tx.Alone);
+					Assert.AreEqual("v/share/a_to_b_share_rx.h", rx.Alone);
+					string whole = both.Files[both.Alone];
+					string sender = tx.Files[tx.Alone];
+					string receiver = rx.Files[rx.Alone];
+					Assert.AreEqual(Part(whole, "Sent"), Part(sender, "Sent"), $"{service}: the sender's fields are the whole share's");
+					Assert.AreEqual(Part(whole, "Taken"), Part(receiver, "Taken"), $"{service}: the receiver's fields are the whole share's");
+					string alias = $"\tusing a_to_b = Control::{(socket ? "Share" : "Shared")}<::v::Message::a_to_b>;\n";
+					StringAssert.Contains(sender, alias);
+					StringAssert.Contains(receiver, alias);
+					StringAssert.Contains(sender, "\t\tstatic bool Gate(const Sent& in)\n");
+					StringAssert.Contains(sender, "\t\tstatic void Pack(uint8_t* const payload, const Sent& in)\n");
+					Assert.IsFalse(sender.Contains("struct Taken") || sender.Contains("Unpack") || sender.Contains("RX_"), sender);
+					StringAssert.Contains(receiver, "\t\tstatic void Unpack(const uint8_t* const payload, const Taken& out)\n");
+					Assert.IsFalse(receiver.Contains("struct Sent") || receiver.Contains("Pack(") || receiver.Contains("Gate"), receiver);
+					Assert.AreEqual(socket, receiver.Contains("\t\tstatic constexpr size_t RX_SIZE = 65;\n"));
+					Assert.AreEqual(whole.Contains("RX_SIZE"), receiver.Contains("RX_SIZE"));
+					Phases.Emit.Save(tx.Files, Path.Combine(folder, service), false);
+					Phases.Emit.Save(rx.Files, Path.Combine(folder, service), false);
+				}
+
+				if (!Harness.Has("g++"))
+					Assert.Inconclusive("no g++");
+				const string preamble = """
+					#ifdef MEMORY
+					inline constexpr char SERVICE[] = "v.a1_to_c1";
+					#else
+					constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 1, 1, 3), 5003 };
+					#endif
+					using Link = v::Share::a_to_b;
+
+					""";
+				File.WriteAllText(Path.Combine(folder, "tx.cpp"), "#include \"v/share/a_to_b_share_tx.h\"\n" + preamble + """
+					bool Send(const Link::Tx::Inputs& in)
+					{
+						constexpr Link::Tx::Params param = { 3, SERVICE };
+						Link::Tx::Run<param>(in, {});
+						return Link::Tx::Init<param>(in, {});
+					}
+					""");
+				File.WriteAllText(Path.Combine(folder, "rx.cpp"), "#include \"v/share/a_to_b_share_rx.h\"\n" + preamble + """
+					bool Take(const Link::Rx::Inputs& in, const Link::Rx::Outputs& out)
+					{
+						constexpr Link::Rx::Params param = { 3, SERVICE };
+						Link::Rx::Run<param>(in, out);
+						return Link::Rx::Init<param>(in, out);
+					}
+					""");
+				foreach ((string service, string define) kind in new[] { ("a1_to_b1", ""), ("a1_to_c1", "-DMEMORY") })
+				{
+					(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -c {kind.define} {Harness.Includes} -I \"{Path.Combine(folder, kind.service)}\" tx.cpp rx.cpp", folder);
+					Assert.AreEqual(0, exit, $"{kind.service}: {output}");
+				}
+			}
+			finally
+			{
+				if (Directory.Exists(folder))
+					Directory.Delete(folder, true);
 			}
 
 			Result other = Harness.Rides(Telemetry, null, Side.Tx);
@@ -764,6 +792,15 @@ namespace ctrlgen.tests
 						now = 50000000;
 						Link::Rx::Run<RX>(clock, out);
 						check(!connected, "a share that stops arriving is disconnected");
+					#ifndef MEMORY
+						now = 60000000;
+						const uint32_t before = rejected;
+						Link::Tx::Run<OTHER>(in, {});
+						Link::Tx::Run<OTHER>(in, {});
+						Link::Tx::Run<OTHER>(in, {});
+						Link::Rx::Run<RX>(clock, out);
+						check(rejected - before == 2 && wire.size() == 1, "a receiver reads at most two frames a cycle and leaves the rest for the next");
+					#endif
 						printf("%d failed\n", failures);
 						return failures;
 					}
@@ -778,7 +815,7 @@ namespace ctrlgen.tests
 					StringAssert.Contains(output, "0 failed");
 					oks += output.Split('\n').Count(i => i.StartsWith("ok ") && i.Contains($"{link}: "));
 				}
-				Assert.AreEqual(14, oks);
+				Assert.AreEqual(15, oks);
 			}
 			finally
 			{
@@ -1590,7 +1627,8 @@ namespace ctrlgen.tests
 				Result sharing = Pipeline.Run(share, "v", "a1_to_b1", Side.Rx, null);
 				Assert.AreEqual(0, sharing.Problems.Count, string.Join("\n", sharing.Problems));
 				Assert.AreEqual("v/a_to_b_share_rx.h", sharing.Alone);
-				StringAssert.Contains(sharing.Files[sharing.Alone], "\t\t\t\tRET_IF_NOT(buffer<param>.Init(param.Service), false);\n\t\t\t\tbuffer<param>.Take();\n");
+				StringAssert.Contains(sharing.Files[sharing.Alone], "namespace v::Share\n{\n\tusing a_to_b = Control::Shared<::v::Message::a_to_b>;\n}\n");
+				Assert.IsFalse(sharing.Files[sharing.Alone].Contains("struct Sent"));
 				File.WriteAllText(share, "name: a_to_b\nperiod: 10_000_000\ndevices:\n  - { name: x, type: u8 }\n");
 				Result unseen = Pipeline.Run(share, "v", "a1_to_b1", null, null);
 				Assert.AreEqual("CreateBlocks", unseen.Failed);
@@ -2208,12 +2246,11 @@ namespace ctrlgen.tests
 		private const string Peer = "nodes/b/b_node.yaml";
 
 		[TestMethod]
-		public void AShareReceiverReadsAtMostTwoFramesACycleHoldingTheLargestItsServiceBrings()
+		public void AShareReceiverReadsFramesAsLargeAsTheLargestItsServiceBrings()
 		{
 			string alone = Harness.Clean().Files["v/share/a_to_b_share.h"];
-			StringAssert.Contains(alone, "static constexpr size_t SIZE = 65;");
-			StringAssert.Contains(alone, "\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
-			StringAssert.Contains(alone, "\t\t\t\tfor (size_t i = 0; i < RX_FRAMES; i++)\n");
+			StringAssert.Contains(alone, "\t\tstatic constexpr size_t SIZE = 65;\n");
+			StringAssert.Contains(alone, "\t\tstatic constexpr size_t RX_SIZE = 65;\n");
 
 			Result result = Harness.Clean(
 				("share/more_share.yaml", "name: more\nperiod: 10_000_000\ndevices:\n  - { name: cycle.time, type: i64 }\n  - { name: x, type: u8 }\n"),
@@ -2223,8 +2260,8 @@ namespace ctrlgen.tests
 			foreach ((string share, int size) in (ValueTuple<string, int>[])[("a_to_b", 65), ("more", 73), ("most", 72)])
 			{
 				string text = result.Files[$"v/share/{share}_share.h"];
-				StringAssert.Contains(text, $"static constexpr size_t SIZE = {size};");
-				StringAssert.Contains(text, "\t\tstatic constexpr size_t RX_FRAMES = 2;\n\t\tstatic constexpr size_t RX_SIZE = 73;\n", $"{share} reads at most two of the three frames its service brings a cycle, each as large as the largest");
+				StringAssert.Contains(text, $"\t\tstatic constexpr size_t SIZE = {size};\n");
+				StringAssert.Contains(text, "\t\tstatic constexpr size_t RX_SIZE = 73;\n", $"{share} reads each frame its service brings as large as the largest");
 			}
 		}
 

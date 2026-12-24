@@ -13,10 +13,6 @@ namespace ctrlgen.Phases
 
 		private const string Udp = "udp";
 
-		private const string Buffer = "buffer";
-
-		private const string FrameSpec = "spec";
-
 		private IEnumerable<C.Block> Blocks => vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks).Select(i => i.Source);
 
 		private static bool Same(E.Service one, E.Service other) => !one.Local && !other.Local && one.Port == other.Port && one.Address.SequenceEqual(other.Address);

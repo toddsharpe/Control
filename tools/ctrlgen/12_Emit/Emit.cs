@@ -123,7 +123,7 @@ namespace ctrlgen.Phases
 					Line(text, depth, $"{Spell(assign.To)} = {Spell(assign.From)};");
 					break;
 				case Return value:
-					Line(text, depth, value.Value == null ? "return;" : $"return {Spell(value.Value)};");
+					Line(text, depth, $"return {Spell(value.Value)};");
 					break;
 				case Break:
 					Line(text, depth, "break;");
@@ -324,7 +324,6 @@ namespace ctrlgen.Phases
 			Ident ident => Spell(ident.Name),
 			Member member => $"{Spell(member.Of)}.{member.Field}",
 			Index index => $"{Spell(index.Of)}[{index.At}]",
-			Subscript subscript => $"{Spell(subscript.Of)}[{Spell(subscript.At)}]",
 			AddressOf address => "&" + Spell(address.Of),
 			Not not => "!" + Spell(not.Of),
 			Increment increment => Spell(increment.Of) + "++",
@@ -378,9 +377,6 @@ namespace ctrlgen.Phases
 			Op.Greater => ">",
 			Op.GreaterEqual => ">=",
 			Op.And => "&&",
-			Op.Sub => "-",
-			Op.Div => "/",
-			Op.Mod => "%",
 			_ => "||"
 		};
 

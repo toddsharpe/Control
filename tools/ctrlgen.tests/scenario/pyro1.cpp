@@ -312,8 +312,8 @@ int main()
 	Check(state.seq.state_entry_time == state.cycle.time, "the machine stamps its state's entry with the cycle's time");
 
 	volts = 2.0f;
-	alignas(Control::devices_header_t) uint8_t ignition[Share::fc_to_pyro::SIZE];
-	Control::WriteHeader(ignition, { FC1, Share::fc_to_pyro::HASH, Share::fc_to_pyro::SCHEMA, Share::fc_to_pyro::FRAGMENTS, Share::fc_to_pyro::SIZE }, now, 0);
+	alignas(Control::devices_header_t) uint8_t ignition[Message::fc_to_pyro::SIZE];
+	Control::WriteHeader(ignition, { FC1, Message::fc_to_pyro::HASH, Message::fc_to_pyro::SCHEMA, Message::fc_to_pyro::FRAGMENTS, Message::fc_to_pyro::SIZE }, now, 0);
 	Control::Put(&ignition[64], fc::flight_state::Ignition);
 	fc1.Write(ignition, sizeof(ignition));
 	const uint8_t noise[60] = { 9 };
@@ -347,7 +347,7 @@ int main()
 	pyro::seq_state got_state = pyro::seq_state::Safe;
 	bool got_continuity = false;
 	bool got_fired = true;
-	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, Share::pyro_to_fc::HASH, Share::pyro_to_fc::SCHEMA, Share::pyro_to_fc::FRAGMENTS, Share::pyro_to_fc::SIZE });
+	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, Message::pyro_to_fc::HASH, Message::pyro_to_fc::SCHEMA, Message::pyro_to_fc::FRAGMENTS, Message::pyro_to_fc::SIZE });
 	Control::Get(&frame[64], got_state);
 	Control::Get(&frame[68], got_continuity);
 	Control::Get(&frame[69], got_fired);

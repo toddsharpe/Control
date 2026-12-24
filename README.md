@@ -126,8 +126,8 @@ The model's folder is the nearest one above the file that holds a manifest; a fi
 folder, finding the files it imports beside it and naming nothing else to look for, as those in [src/nighthawk/singles/](src/nighthawk/singles) do.
 Without `-o` the header is printed; with it, it is written where the vehicle's build puts it, and nothing else is touched. A share rendered alone is told
 the service it rides with `--service`, since that is named for the two physical nodes; under no manifest, it finds that
-service among the services files it imports. Told `--side tx` or `--side rx`, it renders only its sender or only its
-receiver, into a header named for that end, `share/fc_to_pyro_share_rx.h`.
+service among the services files it imports. Told `--side tx` or `--side rx`, it renders only its sender's or only its
+receiver's half of the packet, into a header named for that end, `share/fc_to_pyro_share_rx.h`.
 
 ```
 build/publish/linux-x64/ctrlgen src/nighthawk/rocket/svc/services_svc.yaml -n nighthawk
@@ -146,7 +146,7 @@ no longer does is removed.
 |---|---|
 | [src/nighthawk/rocket/](src/nighthawk/rocket) | the rocket: its manifest, services, `imports/`, shared `share/` and `blocks/`, and a folder per node under `nodes/` with its node file, blocks, commands, alarms, machine, telemetry and board interface |
 | [src/nighthawk/singles/](src/nighthawk/singles) | model files no node lists, under no manifest, each rendered alone to inspect what ctrlgen makes of it |
-| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime: wire packing, frames, telemetry, command frames, state machines, alarms, addresses, time, the error macro, and the platform's interface |
+| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime: wire packing, frames, telemetry, shares, command frames, state machines, alarms, addresses, time, the error macro, and the platform's interface |
 | [src/platform/linux/](src/platform/linux) | the Linux platform: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; the Makefile that builds a vehicle's nodes into `build/exe/<namespace>`; and the rocket's simulated boards in `boards/nighthawk/` |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests, a model fixture and the generated code pinned against it |
