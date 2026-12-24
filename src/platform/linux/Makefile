@@ -11,7 +11,9 @@ MANIFEST := $(wildcard $(FOLDER)/*_manifest.yaml)
 OUT := $(ROOT)/build
 GEN := $(OUT)/gen
 RID := linux-$(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
-CTRLGEN := $(ROOT)/build/publish/$(RID)/ctrlgen
+RELEASE := $(ROOT)/build/release/$(RID)/ctrlgen
+PUBLISHED := $(ROOT)/build/publish/$(RID)/ctrlgen
+CTRLGEN := $(if $(wildcard $(RELEASE)),$(RELEASE),$(PUBLISHED))
 OBJ := $(OUT)/obj/linux/$(NAMESPACE)
 EXE := $(OUT)/exe/$(NAMESPACE)
 
@@ -37,11 +39,14 @@ GENERATOR := $(shell find $(ROOT)/tools/ctrlgen -name '*.cs' -o -name '*.csproj'
 
 model: $(GEN)/$(NAMESPACE).stamp
 
-$(CTRLGEN): $(GENERATOR)
+$(PUBLISHED): $(GENERATOR)
 	env -i PATH="$$PATH" HOME="$$HOME" $(ROOT)/tools/scripts/publish.sh $(RID)
 	@touch $@
 
-$(GEN)/$(NAMESPACE).stamp: $(MODEL) $(CTRLGEN)
+$(GEN)/$(NAMESPACE).ctrlgen: FORCE
+	$(call record,$(abspath $(CTRLGEN)))
+
+$(GEN)/$(NAMESPACE).stamp: $(MODEL) $(CTRLGEN) $(GEN)/$(NAMESPACE).ctrlgen
 	@[ -n "$(MANIFEST)" ] || { echo "no manifest in $(VEHICLE)"; exit 1; }
 	cd $(ROOT) && $(abspath $(CTRLGEN)) "$(abspath $(MANIFEST))" -o "$(abspath $(GEN))" -n $(NAMESPACE)
 	@touch $@

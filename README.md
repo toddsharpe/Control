@@ -17,6 +17,7 @@ flowchart LR
 ```
 
 ```
+./bootstrap.sh                              # fetch the latest release of ctrlgen, to build without .NET
 ./build_rocket.sh                           # build the rocket: ctrlgen, its model, then a Linux program per node
 ./build_singles.sh                          # render each model file in src/nighthawk/singles alone, into build/singles
 ./test.sh                                   # ctrlgen's tests, then the build
@@ -25,7 +26,9 @@ python3 tools/command.py fc1 cmd.launch=true  # command a node as an operator
 python3 tools/decode.py --node fc1          # read one node's telemetry off the wire, from the frames alone
 ```
 
-The build needs GNU make, g++ with C++20, clang, zlib's headers and the .NET 11 SDK. The tools need Python 3.
+The build needs GNU make and g++ with C++20. Building ctrlgen from source needs clang, zlib's headers and the .NET 11
+SDK; without them, `./bootstrap.sh` fetches the latest release, which the builds then use instead. The tests need the
+SDK either way, and the tools need Python 3.
 
 ## The rocket
 
@@ -91,9 +94,13 @@ python3 tools/command.py motor1 alarm.fin_a_tracking_reset=false alarm.fin_a_tra
 ## Invoking ctrlgen
 
 ctrlgen reads a vehicle's manifest and everything the manifest reaches, each file at the path its kind and name fix.
-It is one native executable, `build/publish/<runtime>/ctrlgen`, which needs no .NET to run. The Linux Makefile
-publishes it with [tools/scripts/publish.sh](tools/scripts/publish.sh) whenever its sources change, before it runs
-it, so `./build_rocket.sh` and `./build_singles.sh` leave a current one; `tools/scripts/publish.sh` publishes it alone.
+It is one native executable, which needs no .NET to run. The Linux Makefile publishes it to
+`build/publish/<runtime>/ctrlgen` with [tools/scripts/publish.sh](tools/scripts/publish.sh) whenever its sources
+change, before it runs it, so `./build_rocket.sh` and `./build_singles.sh` leave a current one;
+`tools/scripts/publish.sh` publishes it alone. [bootstrap.sh](bootstrap.sh) fetches the latest release instead, checked
+against the release's `SHA256SUMS`, to `build/release/<runtime>/ctrlgen`, and while that is there the builds run it and
+build nothing from source, so a change to ctrlgen's sources takes effect once `build/release` is removed. Releases are
+built for `linux-x64`.
 
 ```
 build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o build/gen -n nighthawk

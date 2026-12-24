@@ -2,8 +2,11 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rid="linux-$(case "$(uname -m)" in aarch64 | arm64) echo arm64 ;; *) echo x64 ;; esac)"
-"$root/tools/scripts/publish.sh" "$rid"
-ctrlgen="$root/build/publish/$rid/ctrlgen"
+ctrlgen="$root/build/release/$rid/ctrlgen"
+if [ ! -x "$ctrlgen" ]; then
+	"$root/tools/scripts/publish.sh" "$rid"
+	ctrlgen="$root/build/publish/$rid/ctrlgen"
+fi
 singles="$root/src/nighthawk/singles"
 out="$root/build/singles"
 "$ctrlgen" "$singles/bench_svc.yaml" -n nighthawk -o "$out"
