@@ -164,15 +164,41 @@ namespace ctrlgen.EvalExpressions
 	 * State Machine.
 	 */
 	public record Condition(string Field, string Op, Untyped Value, P.Source At);
-	public record Trigger(string Name, string Command, bool Any, List<Condition> Conditions, P.Source At);
+	public record Comparison(string Field, string Op, object Value, DataType Type, string Written);
+	public record Trigger(string Name, string Command, bool Any, List<Comparison> Conditions, P.Source At);
 	public record Transition(string Command, string Target, P.Source At);
-	public record Event(long? Tick, string Output, Value Value, string Timeout, P.Source At)
+	public record Event(long? Time, string Output, Value Value, string Timeout, P.Source At)
 	{
 		public const string EveryCycle = "*";
 	}
 	public record State(string Name, string Phase, List<Transition> Transitions, List<Event> Events, P.Source At);
 	public record Phase(string Name, List<string> Blocks, P.Source At);
-	public record Machine(string Name, bool Trace, List<Field> Outputs, List<Trigger> Triggers, List<State> States, List<Phase> Phases, EnumType StateEnum, EnumType CommandEnum, EnumType PhaseEnum, string File, P.Source At);
+	public record Machine(string Name, bool Trace, List<Field> Inputs, List<Field> Outputs, List<Trigger> Triggers, List<State> States, List<Phase> Phases, EnumType StateEnum, EnumType CommandEnum, EnumType PhaseEnum, string File, P.Source At)
+	{
+		public static readonly string[] Kept = ["current_state", "previous_state", "pending", "tick", "state_entry_time", "last_time"];
+
+		public static readonly string[] Phased = ["current_phase", "enabled"];
+
+		public IEnumerable<(string Local, DataType Type)> Read() => Inputs.Select(i => (i.Name, i.Type)).Prepend((global::ctrlgen.Phases.BuildModel.TimePort, DataType.I64));
+
+		public IEnumerable<(string Local, DataType Type)> Written()
+		{
+			yield return ("current_state", DataType.Of(StateEnum));
+			yield return ("previous_state", DataType.Of(StateEnum));
+			yield return ("pending", DataType.Of(CommandEnum));
+			yield return ("tick", DataType.U32);
+			yield return ("state_entry_time", DataType.I64);
+			yield return ("last_time", DataType.I64);
+			if (PhaseEnum != null)
+			{
+				yield return ("current_phase", DataType.Of(PhaseEnum));
+				foreach (string enabled in Phases.SelectMany(i => i.Blocks).Distinct())
+					yield return ($"enabled.{enabled}", DataType.Bool);
+			}
+			foreach (Field output in Outputs)
+				yield return (output.Name, output.Type);
+		}
+	}
 
 	/*
 	 * Node.
@@ -270,5 +296,5 @@ namespace ctrlgen.EvalExpressions
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<Service> Services, List<Constant> Constants, List<EnumType> Enums, List<Typedef> Typedefs, List<BlockDefinition> Definitions, List<Message> Messages, List<AlarmSet> Alarms, List<Node> Nodes);
+	public record Vehicle(string Name, List<Service> Services, List<Constant> Constants, List<EnumType> Enums, List<Typedef> Typedefs, List<BlockDefinition> Definitions, List<Message> Messages, List<AlarmSet> Alarms, List<Machine> Machines, List<Node> Nodes);
 }

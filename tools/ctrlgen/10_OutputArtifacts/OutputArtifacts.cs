@@ -248,7 +248,7 @@ namespace ctrlgen.Phases
 				foreach (E.Transition transition in state.Transitions)
 				{
 					E.Trigger trigger = machine.Triggers.FirstOrDefault(i => i.Command == transition.Command);
-					string when = trigger == null || trigger.Conditions.Count == 0 ? "" : "\\n" + string.Join(trigger.Any ? "\\nor " : "\\n", trigger.Conditions.Select(i => $"{i.Field} {i.Op} {i.Value.Written}"));
+					string when = trigger == null || trigger.Conditions.Count == 0 ? "" : "\\n" + string.Join(trigger.Any ? "\\nor " : "\\n", trigger.Conditions.Select(i => $"{i.Field} {i.Op} {i.Written}"));
 					text.Append($"\t{state.Name} -> {transition.Target} [label=\"{transition.Command}{when}\"];\n");
 				}
 			}

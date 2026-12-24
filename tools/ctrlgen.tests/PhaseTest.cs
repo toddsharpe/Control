@@ -1121,7 +1121,9 @@ namespace ctrlgen.tests
 
 		private const string MachineFile = "nodes/a/sm/m_sm.yaml";
 
-		private const string MachineText = "name: m\noutputs:\n  - { name: lamp, type: bool }\n  - { name: beat, type: u8 }\ntriggers:\n  - name: either\n    command: LEAVE\n    when_1:\n      - cmd.go == true\n      - x >= 9\n"
+		private const string MachineHeader = "v/nodes/a/sm/m_sm.h";
+
+		private const string MachineText = "name: m\ninputs:\n  - { name: cmd.go, type: bool }\n  - { name: x, type: u8 }\noutputs:\n  - { name: lamp, type: bool }\n  - { name: beat, type: u8 }\ntriggers:\n  - name: either\n    command: LEAVE\n    when_1:\n      - cmd.go == true\n      - x >= 9\n"
 			+ "states:\n  - name: Boot\n    transitions: { GO: Idle }\n    sequence:\n      - { time: 0, timeout: GO }\n  - name: Idle\n    transitions: { LEAVE: Done }\n    sequence:\n      - { time: \"*\", set: { lamp: true } }\n      - { time: 0, set: { beat: 1 } }\n"
 			+ "  - name: Done\n    sequence:\n      - { time: 0, set: { lamp: false } }\n";
 
@@ -1136,8 +1138,8 @@ namespace ctrlgen.tests
 		public void ANodesOwnCodeSitsInItsFolderSoABlockThereMayNotTakeTheNodesName()
 		{
 			Result result = Harness.Clean(Machine());
-			Assert.IsTrue(result.Files.ContainsKey("v/a1/a1.h") && result.Files.ContainsKey("v/a1/a1.cpp") && result.Files.ContainsKey("v/a1/m.h"));
-			Assert.IsFalse(result.Files.ContainsKey("v/a1.h") || result.Files.ContainsKey("v/a1.cpp"));
+			Assert.IsTrue(result.Files.ContainsKey("v/a1/a1.h") && result.Files.ContainsKey("v/a1/a1.cpp") && result.Files.ContainsKey(MachineHeader));
+			Assert.IsFalse(result.Files.ContainsKey("v/a1.h") || result.Files.ContainsKey("v/a1.cpp") || result.Files.Keys.Any(i => i.StartsWith("v/a1/m.") && !i.EndsWith(".dot")));
 			StringAssert.Contains(result.Files["v/a1/a1.cpp"], "#include \"v/a1/a1.h\"");
 			StringAssert.Contains(result.Files["v/a1/Program.h"], "#include \"v/a1/a1.h\"");
 			Harness.Fails("CreateNodes", "a1's block 'a1' takes the node's own name, and with it the name of the node's generated file",
@@ -1147,9 +1149,44 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void ATriggerRaisesItsCommandWhenAllOfWhenAllHoldOrAnyOfWhen1()
 		{
-			StringAssert.Contains(Harness.Clean(Machine()).Files["v/a1/m.cpp"], "if (out.pending == ::v::a::m_command::NoCmd && (in.cmd.go == true || in.x >= 9u))");
-			StringAssert.Contains(Harness.Clean(Machine("when_1:", "when_all:")).Files["v/a1/m.cpp"], "if (out.pending == ::v::a::m_command::NoCmd && in.cmd.go == true && in.x >= 9u)");
+			string text = Harness.Clean(Machine()).Files[MachineHeader];
+			StringAssert.Contains(text, "\t\t\tif (out.pending == ::v::a::m_command::NOOP)\n\t\t\t{\n\t\t\t\tswitch (out.current_state)\n");
+			StringAssert.Contains(text, "\t\t\t\t\t\tif (in.cmd.go == true || in.x >= 9u)\n\t\t\t\t\t\t\tout.pending = ::v::a::m_command::LEAVE;\n\t\t\t\t\t\tbreak;\n");
+			StringAssert.Contains(Harness.Clean(Machine("when_1:", "when_all:")).Files[MachineHeader], "\t\t\t\t\t\tif (in.cmd.go == true && in.x >= 9u)\n");
 			StringAssert.Contains(Harness.Clean(Machine()).Files["v/a1/m.dot"], "cmd.go == true\\nor x >= 9");
+		}
+
+		[TestMethod]
+		public void AMachinesRunNumbersEachOfItsPartsThatItHasAsAStep()
+		{
+			string[] Steps(string text) => [.. text.Split('\n').Where(i => i.Contains(" * Step ")).Select(i => i.Trim()[2..])];
+			CollectionAssert.AreEqual(new[]
+			{
+				"Step 1: stamp the state's entry time on its first cycle",
+				"Step 2: raise the command of the first trigger that holds, when none is pending",
+				"Step 3: move to the state the pending command leads to, then clear the command",
+				"Step 4: run the current state's sequence entries that are due",
+				"Step 5: count the cycle in the state and record its time"
+			}, Steps(Harness.Clean(Machine()).Files[MachineHeader]));
+			Result phased = Harness.Clean(
+				("nodes/a/sm/m1_sm.yaml", "name: m1\nstates:\n  - name: On\n    phase: Active\n    transitions: { T: Off }\n    sequence:\n      - { time: 30_000_000, timeout: T }\n  - name: Off\nphases:\n  Active: [W]\n"),
+				(Node, Harness.Replace(Node, "  - block: W\n", "  - machine: m1\n  - block: W\n")));
+			CollectionAssert.AreEqual(new[]
+			{
+				"Step 1: stamp the state's entry time on its first cycle",
+				"Step 2: move to the state the pending command leads to, then clear the command",
+				"Step 3: enable the blocks of the current state's phase",
+				"Step 4: run the current state's sequence entries that are due",
+				"Step 5: count the cycle in the state and record its time"
+			}, Steps(phased.Files["v/nodes/a/sm/m1_sm.h"]));
+		}
+
+		[TestMethod]
+		public void TheFirstTriggerThatHoldsInAStateRaisesItsCommandAndTheRestWait()
+		{
+			string halting = MachineText.Replace("states:\n", "  - name: halt\n    command: HALT\n    when_all:\n      - x == 3\nstates:\n").Replace("{ LEAVE: Done }", "{ LEAVE: Done, HALT: Boot }");
+			StringAssert.Contains(Harness.Clean((MachineFile, halting), Machine()[1]).Files[MachineHeader],
+				"\t\t\t\t\t\tif (in.cmd.go == true || in.x >= 9u)\n\t\t\t\t\t\t\tout.pending = ::v::a::m_command::LEAVE;\n\t\t\t\t\t\telse if (in.x == 3u)\n\t\t\t\t\t\t\tout.pending = ::v::a::m_command::HALT;\n\t\t\t\t\t\tbreak;\n");
 		}
 
 		[TestMethod]
@@ -1164,15 +1201,15 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void ASequenceEntryAtStarSetsItsOutputsEveryCycleOfItsState()
 		{
-			StringAssert.Contains(Harness.Clean(Machine()).Files["v/a1/m.cpp"], "case ::v::a::m_state::Idle:\n\t\t\tout.lamp = true;\n\t\t\tif (out.tick == 0u)\n\t\t\t\tout.beat = 1u;\n\t\t\tbreak;");
+			StringAssert.Contains(Harness.Clean(Machine()).Files[MachineHeader], "case ::v::a::m_state::Idle:\n\t\t\t\t\tout.lamp = true;\n\t\t\t\t\tif (out.tick == 0u)\n\t\t\t\t\t\tout.beat = 1u;\n\t\t\t\t\tbreak;");
 			Harness.Fails("EvalExpressions", "state Boot's timeout GO has the time *, every cycle; a timeout raises its command at one time", Machine("{ time: 0, timeout: GO }", "{ time: \"*\", timeout: GO }"));
-			Harness.Fails("FindDeps", "m_sm.yaml:19: error: not YAML: a bare * begins a YAML alias, so quote it, as time: \"*\"", Machine("time: \"*\"", "time: *"));
+			Harness.Fails("FindDeps", "m_sm.yaml:22: error: not YAML: a bare * begins a YAML alias, so quote it, as time: \"*\"", Machine("time: \"*\"", "time: *"));
 		}
 
 		[TestMethod]
-		public void BuildModelRefusesATransitionWhoseCommandNoTriggerOrTimeoutRaises()
+		public void EvalExpressionsRefusesATransitionWhoseCommandNoTriggerOrTimeoutRaises()
 		{
-			Harness.Fails("BuildModel", "state Boot moves on GO, which no trigger raises and no timeout of its sequence does; a command needs one of them", Machine("    sequence:\n      - { time: 0, timeout: GO }\n", ""));
+			Harness.Fails("EvalExpressions", "state Boot moves on GO, which no trigger raises and no timeout of its sequence does; a command needs one of them", Machine("    sequence:\n      - { time: 0, timeout: GO }\n", ""));
 		}
 
 		[TestMethod]
@@ -1186,7 +1223,7 @@ namespace ctrlgen.tests
 			{
 				Phases.Emit.Save(result.Files, folder, true);
 				File.WriteAllText(Path.Combine(folder, "main.cpp"), """
-					#include "v/a1/m.h"
+					#include "v/nodes/a/sm/m_sm.h"
 					#include <cstdio>
 
 					int main()
@@ -1199,10 +1236,11 @@ namespace ctrlgen.tests
 						v::a::m_command pending = {};
 						uint32_t tick = 0;
 						int64_t entry = 0;
+						int64_t last = 0;
 						bool lamp = false;
 						uint8_t beat = 0;
-						const v::a1::m::Inputs in = { time, { go }, x };
-						const v::a1::m::Outputs out = { state, previous, pending, tick, entry, lamp, beat };
+						const v::a::m::Inputs in = { time, { go }, x };
+						const v::a::m::Outputs out = { state, previous, pending, tick, entry, last, lamp, beat };
 						int failures = 0;
 						const auto check = [&](const bool ok, const char* const what)
 						{
@@ -1213,35 +1251,35 @@ namespace ctrlgen.tests
 							}
 						};
 
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Boot && pending == v::a::m_command::GO, "the first cycle stays in Boot and holds its time 0 timeout's command");
-						v::a1::m::Run(in, out);
-						check(state == v::a::m_state::Idle && pending == v::a::m_command::NoCmd && lamp && beat == 1, "the next cycle moves on it and runs the new state's time 0 entry");
+						v::a::m::Run(in, out);
+						check(state == v::a::m_state::Idle && pending == v::a::m_command::NOOP && lamp && beat == 1, "the next cycle moves on it and runs the new state's time 0 entry");
 						lamp = false;
 						beat = 0;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Idle && lamp && beat == 0, "a * entry sets its output every cycle, a time 0 entry once");
 						x = 9;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Done && !lamp, "when_1 raises its command on its second condition alone");
 
 						state = {};
 						tick = 0;
 						x = 0;
-						v::a1::m::Run(in, out);
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Idle, "a second start reaches Idle the same way");
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Idle, "and stays while neither condition holds");
 						go = true;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Done, "when_1 raises its command on its first condition alone");
 
 						printf("%d failed\n", failures);
 						return failures;
 					}
 					""");
-				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror {Harness.Includes} -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror {Harness.Includes} -I \"{folder}\" main.cpp -o machine", folder);
 				Assert.AreEqual(0, built, errors);
 				(int exit, string output) = Harness.Shell(Path.Combine(folder, "machine"), "", folder);
 				Assert.AreEqual(0, exit, output);
@@ -1381,7 +1419,7 @@ namespace ctrlgen.tests
 			Assert.AreEqual(AlarmHeader, alone.Alone);
 			Assert.AreEqual(1, alone.Files.Count);
 			Assert.AreEqual(vehicle.Files[AlarmHeader], alone.Files[AlarmHeader]);
-			StringAssert.Contains(alone.Files[AlarmHeader], "#include \"v/nodes/a/a_node.h\"");
+			StringAssert.Contains(alone.Files[AlarmHeader], "#include \"v/nodes/a/sm/m_sm.h\"");
 			StringAssert.Contains(alone.Files[AlarmHeader], "::v::a::m_state done_c1;");
 			StringAssert.Contains(vehicle.Files["v/a1/a1.cpp"], "::v::a::a_alarms::Params{ 9u, true, 200u, ::v::a::m_state::Done }");
 
@@ -1657,7 +1695,7 @@ namespace ctrlgen.tests
 			{
 				Phases.Emit.Save(result.Files, folder, true);
 				string[] sources = result.Files.Keys.Where(i => i.EndsWith(".cpp")).ToArray();
-				Assert.IsTrue(sources.Length >= 3, string.Join(" ", sources));
+				Assert.IsTrue(sources.Length >= 2 && result.Files["v/a1/a1.h"].Contains($"#include \"{MachineHeader}\""), string.Join(" ", sources));
 				foreach (string source in sources)
 				{
 					(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -fsyntax-only {Harness.Includes} -I \"{folder}\" \"{source}\"", folder);
@@ -1685,7 +1723,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void GatherTypesRefusesAMachinesCommandOrPhaseNamedAsTheOneThatMeansNone()
 		{
-			Harness.Fails("GatherTypes", "machine m has a command named 'NoCmd', which is the name of no command at all; name it apart", Machine("LEAVE", "NoCmd"));
+			Harness.Fails("GatherTypes", "machine m has a command named 'NOOP', which is the name of no command at all; name it apart", Machine("LEAVE", "NOOP"));
 			Harness.Fails("GatherTypes", "machine m has a phase named 'None', which is the name of no phase at all; name it apart",
 				Machine("states:\n  - name: Boot\n", "phases:\n  None:\n    - W\nstates:\n  - name: Boot\n    phase: None\n"));
 		}
@@ -1709,11 +1747,163 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void EvalExpressionsRefusesASequenceTimePastTheCyclesAStateCountsTo()
+		public void EvalExpressionsTakesASequenceTimeFromItsStatesEntryToTheMostAnI64Holds()
 		{
-			Harness.Clean(Machine("{ time: 0, timeout: GO }", "{ time: 42_949_672_940_000_000, timeout: GO }"));
-			Harness.Fails("EvalExpressions", "state Boot's time 42949672950000000 is cycle 4294967295 of the state, past the 4294967294 a state counts to", Machine("{ time: 0, timeout: GO }", "{ time: 42_949_672_950_000_000, timeout: GO }"));
-			Harness.Fails("EvalExpressions", "of the state, past the 4294967294 a state counts to", Machine("{ time: 0, timeout: GO }", "{ time: 10_000_000 * 100_000_000_000_000_000_000_000, timeout: GO }"));
+			Harness.Clean(Machine("{ time: 0, timeout: GO }", "{ time: 25_000_000, timeout: GO }"));
+			Harness.Clean(Machine("{ time: 0, timeout: GO }", "{ time: 9_223_372_036_854_775_807, timeout: GO }"));
+			Harness.Fails("EvalExpressions", "state Boot's time is 9223372036854775808; a time is the nanoseconds since the state was entered, from 0 to 9223372036854775807", Machine("{ time: 0, timeout: GO }", "{ time: 9_223_372_036_854_775_808, timeout: GO }"));
+			Harness.Fails("EvalExpressions", "state Boot's time is -1;", Machine("{ time: 0, timeout: GO }", "{ time: -1, timeout: GO }"));
+		}
+
+		[TestMethod]
+		public void AMachinesTriggersReadOnlyTheInputsItListsEachTheNodesFieldOfThatNameAndType()
+		{
+			const string x = "  - { name: x, type: u8 }\n";
+			Harness.Fails("EvalExpressions", "trigger 'either' reads 'x', which is no input of machine m", Machine(x, ""));
+			Harness.Fails("EvalExpressions", "machine m's input 'y' is read by no trigger; drop it", Machine(x, x + "  - { name: y, type: u8 }\n"));
+			Harness.Fails("EvalExpressions", "machine m's input 'cycle_time' takes the name of the cycle's time, which every machine reads without listing it; drop it", Machine(x, x + "  - { name: cycle_time, type: i64 }\n"));
+			Harness.Fails("EvalExpressions", "machine m's input 'x.y' sits under 'x', which is itself an input; an input holds one value, so name one of them apart", Machine(x, x + "  - { name: x.y, type: u8 }\n"));
+			Harness.Fails("EvalExpressions", "trigger 'either' compares 'cmd.go', a bool, by '>='; a bool or an enum compares only by == or !=", Machine("      - cmd.go == true\n", "      - cmd.go >= true\n"));
+
+			string unbound = MachineText.Replace(x, x + "  - { name: z, type: u8 }\n").Replace("      - x >= 9\n", "      - x >= 9\n      - z >= 1\n");
+			Harness.Fails("BuildModel", "machine m reads 'z', which is not a field of a1", (MachineFile, unbound), Machine()[1]);
+			Harness.Fails("BuildModel", "machine m reads 'x' as a u16, but it is a u8 on a1", Machine("{ name: x, type: u8 }", "{ name: x, type: u16 }"));
+
+			(string, string) peer = ("nodes/b/sm/n_sm.yaml", "name: n\nstates:\n  - name: Up\n");
+			(string, string) runs = (Peer, Harness.Replace(Peer, "share_rx:", "dispatch:\n  - machine: n\nshare_rx:"));
+			string reading = MachineText.Replace(x, x + "  - { name: peer, type: b.n_state }\n").Replace("      - x >= 9\n", "      - x >= 9\n      - peer == Up\n");
+			Harness.Fails("EvalExpressions", "enum 'b.n_state' is made by the machine in", (MachineFile, reading), Machine()[1], peer, runs);
+			Harness.Fails("EvalExpressions", "which this file does not import; add the node that runs it to its imports, as b_node", (MachineFile, reading), Machine()[1], peer, runs);
+			Harness.Fails("BuildModel", "machine m reads 'peer', which is not a field of a1", (MachineFile, reading.Replace("name: m\n", "name: m\nimports:\n  - b_node\n")), Machine()[1], peer, runs);
+		}
+
+		[TestMethod]
+		public void AMachineRendersAloneAsTheHeaderItsVehicleHasAndUnderNoManifestFromItsOwnFolder()
+		{
+			Result vehicle = Harness.Clean(Machine());
+			Result alone = Harness.Alone(MachineFile, Machine());
+			Assert.AreEqual(0, alone.Problems.Count, string.Join("\n", alone.Problems));
+			Assert.AreEqual(MachineHeader, alone.Alone);
+			Assert.AreEqual(1, alone.Files.Count);
+			Assert.AreEqual(vehicle.Files[MachineHeader], alone.Files[MachineHeader]);
+
+			Result loose = Harness.Alone(MachineFile, [.. Machine(), ("v_manifest.yaml", null)]);
+			Assert.AreEqual(0, loose.Problems.Count, string.Join("\n", loose.Problems));
+			Assert.AreEqual("v/m_sm.h", loose.Alone);
+			StringAssert.Contains(loose.Files["v/m_sm.h"], "namespace v\n{\n\tenum class m_state : uint32_t\n");
+			StringAssert.Contains(loose.Files["v/m_sm.h"], "\tstruct m\n\t{\n");
+		}
+
+		[TestMethod]
+		public void AMachineAloneIsCheckedAsInItsVehicle()
+		{
+			static void Refused(string message, string from, string to)
+			{
+				Assert.IsTrue(MachineText.Contains(from), $"the machine has no '{from}'");
+				Result result = Harness.Alone(MachineFile, (MachineFile, MachineText.Replace(from, to)));
+				Assert.AreEqual("EvalExpressions", result.Failed, string.Join("\n", result.Problems));
+				StringAssert.Contains(string.Join("\n", result.Problems), message);
+			}
+
+			Refused("state Boot moves to 'Nowhere' on GO, which is no state of machine m", "{ GO: Idle }", "{ GO: Nowhere }");
+			Refused("state Idle's timeout raises DONE, which the state has no transition for", "      - { time: 0, set: { beat: 1 } }\n", "      - { time: 0, set: { beat: 1 } }\n      - { time: 5, timeout: DONE }\n");
+			Refused("trigger 'either': ", "      - x >= 9\n", "      - x >= 900\n");
+		}
+
+		[TestMethod]
+		public void ASequenceEntryRunsOnTheFirstCycleAtOrPastItsTimeOnceEvenWhenACycleComesLate()
+		{
+			if (!Harness.Has("g++"))
+				Assert.Inconclusive("no g++");
+			const string text = "name: t\ninputs:\n  - { name: cmd.go, type: bool }\noutputs:\n  - { name: beat, type: u8 }\ntriggers:\n  - name: go\n    command: GO\n    when_all:\n      - cmd.go == true\n"
+				+ "states:\n  - name: Wait\n    transitions: { GO: Run }\n  - name: Run\n    transitions: { DONE: Wait }\n    sequence:\n      - { time: 20_000_000, set: { beat: 1 } }\n      - { time: 25_000_000, timeout: DONE }\n";
+			Result result = Harness.Clean(("nodes/a/sm/t_sm.yaml", text), (Node, Harness.Replace(Node, "  - block: W\n", "  - machine: t\n  - block: W\n")));
+			StringAssert.Contains(result.Files["v/nodes/a/sm/t_sm.h"], "if (Control::Machine::Due(in, out, 20000000))\n");
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-gen-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				Phases.Emit.Save(result.Files, folder, true);
+				File.WriteAllText(Path.Combine(folder, "main.cpp"), """
+					#include "v/nodes/a/sm/t_sm.h"
+					#include <cstdio>
+
+					int main()
+					{
+						int64_t time = 0;
+						bool go = false;
+						v::a::t_state state = {};
+						v::a::t_state previous = {};
+						v::a::t_command pending = {};
+						uint32_t tick = 0;
+						int64_t entry = 0;
+						int64_t last = 0;
+						uint8_t beat = 0;
+						const v::a::t::Inputs in = { time, { go } };
+						const v::a::t::Outputs out = { state, previous, pending, tick, entry, last, beat };
+						int failures = 0;
+						const auto check = [&](const bool ok, const char* const what)
+						{
+							if (!ok)
+							{
+								printf("FAIL %s\n", what);
+								failures++;
+							}
+						};
+						const auto cycle = [&](const int64_t at)
+						{
+							time = at;
+							v::a::t::Run(in, out);
+						};
+
+						cycle(0);
+						go = true;
+						cycle(10'000'000);
+						check(state == v::a::t_state::Run && entry == 10'000'000 && beat == 0, "GO moves to Run at the cycle's time, where no entry is due yet");
+						go = false;
+						cycle(20'000'000);
+						check(beat == 0, "10 ms into the state the 20 ms entry is not due");
+						cycle(30'000'000);
+						check(beat == 1 && pending == v::a::t_command::NOOP, "20 ms in it runs, and the 25 ms timeout is not due");
+						beat = 0;
+						cycle(40'000'000);
+						check(beat == 0 && pending == v::a::t_command::DONE, "the entry runs once, and the timeout, no whole number of the cycles, raises its command on the first cycle past it");
+						cycle(50'000'000);
+						check(state == v::a::t_state::Wait, "which moves the cycle after");
+
+						go = true;
+						cycle(60'000'000);
+						check(state == v::a::t_state::Run && entry == 60'000'000, "GO moves to Run again");
+						go = false;
+						cycle(100'000'000);
+						check(beat == 1 && pending == v::a::t_command::DONE, "a cycle that comes late runs every entry whose time it passed, none lost");
+						beat = 0;
+						cycle(110'000'000);
+						check(state == v::a::t_state::Wait && beat == 0, "and none runs twice");
+
+						printf("%d failed\n", failures);
+						return failures;
+					}
+					""");
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror {Harness.Includes} -I \"{folder}\" main.cpp -o machine", folder);
+				Assert.AreEqual(0, built, errors);
+				(int exit, string output) = Harness.Shell(Path.Combine(folder, "machine"), "", folder);
+				Assert.AreEqual(0, exit, output);
+				StringAssert.Contains(output, "0 failed");
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod]
+		public void GatherTypesRefusesAMachineNamedAsWhatSharesItsNamespace()
+		{
+			Harness.Fails("GatherTypes", "machine Message takes the name of a namespace ctrlgen makes in a's namespace, where the machine's code goes; name it apart",
+				("nodes/a/sm/Message_sm.yaml", MachineText.Replace("name: m\n", "name: Message\n")), (Node, Harness.Replace(Node, "  - block: W\n", "  - machine: Message\n  - block: W\n")));
+			(string, string)[] own = Machine();
+			own[1] = (Node, own[1].Item2.Replace("cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\nenums:\n  - name: m\n    members:\n      - Up\n"));
+			Harness.Fails("GatherTypes", "machine m takes the name of enum 'a.m', and its code goes beside that enum in a's namespace; name one of them apart", own);
 		}
 
 		[TestMethod]
@@ -1807,14 +1997,14 @@ namespace ctrlgen.tests
 			if (!Harness.Has("g++"))
 				Assert.Inconclusive("no g++");
 			Result result = Harness.Clean(Machine());
-			StringAssert.Contains(result.Files["v/a1/m.cpp"], "{\n\tControl::Machine::Enter(in, out);\n\n\tswitch (out.current_state)\n");
-			StringAssert.Contains(result.Files["v/a1/m.cpp"], "\tControl::Machine::Tick(out);\n}\n");
+			StringAssert.Contains(result.Files[MachineHeader], "\t\tstatic void Run(const Inputs& in, const Outputs& out)\n\t\t{\n\t\t\t/*\n\t\t\t * Step 1: stamp the state's entry time on its first cycle\n\t\t\t */\n\t\t\tControl::Machine::Enter(in, out);\n\n\t\t\t/*\n\t\t\t * Step 2: raise the command of the first trigger that holds, when none is pending\n\t\t\t */\n\t\t\tif (out.pending == ::v::a::m_command::NOOP)\n");
+			StringAssert.Contains(result.Files[MachineHeader], "\t\t\tControl::Machine::Tick(in, out);\n\t\t}\n\t};\n}\n");
 			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-gen-" + Guid.NewGuid().ToString("N"));
 			try
 			{
 				Phases.Emit.Save(result.Files, folder, true);
 				File.WriteAllText(Path.Combine(folder, "main.cpp"), """
-					#include "v/a1/m.h"
+					#include "v/nodes/a/sm/m_sm.h"
 					#include <cstdio>
 
 					int main()
@@ -1827,10 +2017,11 @@ namespace ctrlgen.tests
 						v::a::m_command pending = {};
 						uint32_t tick = 0;
 						int64_t entry = 0;
+						int64_t last = 0;
 						bool lamp = false;
 						uint8_t beat = 0;
-						const v::a1::m::Inputs in = { time, { go }, x };
-						const v::a1::m::Outputs out = { state, previous, pending, tick, entry, lamp, beat };
+						const v::a::m::Inputs in = { time, { go }, x };
+						const v::a::m::Outputs out = { state, previous, pending, tick, entry, last, lamp, beat };
 						int failures = 0;
 						const auto check = [&](const bool ok, const char* const what)
 						{
@@ -1841,29 +2032,29 @@ namespace ctrlgen.tests
 							}
 						};
 
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Boot && entry == 5'000'000'000 && tick == 1, "the first state is entered at the first cycle's time, whatever the clock reads then");
 						time += 10'000'000;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Idle && entry == 5'010'000'000 && tick == 1 && beat == 1, "the next state is entered at the time of the cycle that moves to it");
 
 						beat = 0;
 						tick = UINT32_MAX;
 						time += 10'000'000;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Idle && tick == UINT32_MAX && beat == 0 && entry == 5'010'000'000, "a tick at the most it holds stays there, so no time 0 entry runs again");
 						time += 10'000'000;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Idle && tick == UINT32_MAX && beat == 0 && entry == 5'010'000'000, "and stays the cycle after");
 						x = 9;
-						v::a1::m::Run(in, out);
+						v::a::m::Run(in, out);
 						check(state == v::a::m_state::Done && tick == 1 && entry == 5'030'000'000, "and the state still moves on its command, to count again from 0");
 
 						printf("%d failed\n", failures);
 						return failures;
 					}
 					""");
-				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror {Harness.Includes} -I \"{folder}\" main.cpp \"{Path.Combine("v", "a1", "m.cpp")}\" -o machine", folder);
+				(int built, string errors) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror {Harness.Includes} -I \"{folder}\" main.cpp -o machine", folder);
 				Assert.AreEqual(0, built, errors);
 				(int exit, string output) = Harness.Shell(Path.Combine(folder, "machine"), "", folder);
 				Assert.AreEqual(0, exit, output);

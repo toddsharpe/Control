@@ -1,5 +1,12 @@
 # The pad's countdown.
 name: launch
+inputs:
+  - { name: cmd.arm, type: bool }
+  - { name: cmd.launch, type: bool }
+  - { name: fc1.flight.ready_for_launch, type: bool }
+  - { name: fc1.flight.armed, type: bool }
+  - { name: comms.fc, type: bool }
+  - { name: comms.radio, type: bool }
 outputs:
   - { name: armed, type: bool }
   - { name: counting, type: bool }

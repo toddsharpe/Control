@@ -5,7 +5,7 @@
 #include "ctrl_rt/Multi.h"
 #include "ctrl_rt/Net.h"
 #include "ctrl_rt/Time.h"
-#include "demo/nodes/pyro/pyro_node.h"
+#include "demo/nodes/pyro/sm/seq_sm.h"
 #include "demo/svc/services_svc.h"
 #include <cstddef>
 #include <cstdint>

@@ -43,17 +43,26 @@ namespace Control
 			out.state_entry_time = in.cycle_time;
 		}
 
+		template <typename Inputs, typename Outputs>
+		static bool Due(const Inputs& in, const Outputs& out, const int64_t time)
+		{
+			return in.cycle_time - out.state_entry_time >= time && (out.tick == 0u || out.last_time - out.state_entry_time < time);
+		}
+
 		/**
-		 * Counts a cycle spent in a machine's state, holding at the most the tick holds so a long stay never reads as an entry.
+		 * Counts a cycle spent in a machine's state, holding at the most the tick holds so a long stay never reads as an entry, and keeps the cycle's time as the last the machine ran.
 		 *
+		 * @tparam Inputs The machine's inputs as ctrlgen renders them, the cycle's time among them.
 		 * @tparam Outputs The machine's outputs as ctrlgen renders them.
+		 * @param in The machine's inputs.
 		 * @param[out] out The machine's outputs.
 		 */
-		template <typename Outputs>
-		static void Tick(const Outputs& out)
+		template <typename Inputs, typename Outputs>
+		static void Tick(const Inputs& in, const Outputs& out)
 		{
 			if (out.tick < UINT32_MAX)
 				out.tick++;
+			out.last_time = in.cycle_time;
 		}
 	};
 }

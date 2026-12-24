@@ -25,6 +25,7 @@ namespace ctrlgen.Phases
 			private readonly Dictionary<string, Message> _messages = [];
 			private readonly Dictionary<string, CommandSet> _commandSets = [];
 			private readonly Dictionary<string, AlarmSet> _alarms = [];
+			private readonly Dictionary<string, Machine> _machines = [];
 			private readonly List<Service> _services = [];
 
 			public Vehicle Run()
@@ -57,7 +58,10 @@ namespace ctrlgen.Phases
 				List<BlockDefinition> definitions = _symbols.Files.Of(Phases.FindDeps.Block).Select(Definition).Where(i => i != null).ToList();
 				List<Message> messages = _symbols.Files.Of("telem").Concat(_symbols.Files.Of("share")).Select(Message).Where(i => i != null).ToList();
 				List<AlarmSet> alarms = _symbols.Files.Of("alarms").Select(Alarms).Where(i => i != null).ToList();
-				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, nodes);
+				if (_symbols.Files.Root.Kind == "sm")
+					Machine(_symbols.Files.Root);
+				List<Machine> machines = _machines.Values.Where(i => i != null).ToList();
+				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, machines, nodes);
 			}
 
 			private void Service(P.Service s)
@@ -245,7 +249,9 @@ namespace ctrlgen.Phases
 					}
 					if (found.Owner != owner && !_symbols.Sees(file, found.File))
 					{
-						errors.Add(text.At, G.Symbols.Hidden($"enum '{found.SchemaName}'", found.File));
+						errors.Add(text.At, _symbols.Files.ByPath[found.File].Kind == "sm"
+							? $"enum '{found.SchemaName}' is made by the machine in {found.File}, which this file does not import; add the node that runs it to its imports{(found.Owner == null ? "" : $", as {found.Owner}_node")}"
+							: G.Symbols.Hidden($"enum '{found.SchemaName}'", found.File));
 						return null;
 					}
 					element = DataType.Of(found);
@@ -475,19 +481,36 @@ namespace ctrlgen.Phases
 				return _commandSets[file.Path] = new CommandSet(name, parsed.Service.Value, commands.Where(i => i.Type.IsScalar).ToList(), file.Path, parsed.At);
 			}
 
-			private Machine Machine(C.MachineInstance instance, string owner, string node, long period)
+			private Machine Machine(D.File file)
 			{
-				if (instance.Machine.Model is not P.Machine machine)
+				if (_machines.TryGetValue(file.Path, out Machine known))
+					return known;
+				_machines[file.Path] = null;
+				if (file.Model is not P.Machine machine)
 					return null;
-				string file = instance.Machine.Path;
+				string owner = file.Owner;
 				string name = machine.Name.Value;
-				List<Field> outputs = Fields(machine.Outputs, file, owner, [], $"machine {name}");
-				List<string> kept = ["current_state", "previous_state", "pending", "tick", "state_entry_time"];
+				HashSet<string> declared = [];
+				List<Field> inputs = Fields(machine.Inputs, file.Path, owner, declared, $"machine {name}");
+				foreach (P.Field input in machine.Inputs.Where(i => i.Name.Value == Phases.BuildModel.TimePort))
+					errors.Add(input.Name.At, $"machine {name}'s input '{input.Name.Value}' takes the name of the cycle's time, which every machine reads without listing it; drop it");
+				List<Field> outputs = Fields(machine.Outputs, file.Path, owner, [], $"machine {name}");
+				List<string> kept = [.. global::ctrlgen.EvalExpressions.Machine.Kept];
 				if (machine.Phases.Count > 0)
-					kept.AddRange(["current_phase", "enabled"]);
+					kept.AddRange(global::ctrlgen.EvalExpressions.Machine.Phased);
 				foreach (P.Field output in machine.Outputs.Where(i => kept.Contains(i.Name.Value.Split('.')[0])))
 					errors.Add(output.Name.At, $"machine {name}'s output '{output.Name.Value}' takes the name of a field every machine keeps, {output.Name.Value.Split('.')[0]}; name it apart");
+				foreach ((List<P.Field> fields, string what) in new[] { (machine.Inputs, "input"), (machine.Outputs, "output") })
+				{
+					foreach (P.Field under in fields)
+					{
+						P.Field over = fields.FirstOrDefault(i => under.Name.Value.StartsWith(i.Name.Value + ".", StringComparison.Ordinal));
+						if (over != null)
+							errors.Add(under.Name.At, $"machine {name}'s {what} '{under.Name.Value}' sits under '{over.Name.Value}', which is itself an {what}; an {what} holds one value, so name one of them apart");
+					}
+				}
 
+				HashSet<string> read = [];
 				List<Trigger> triggers = [];
 				foreach (P.Trigger trigger in machine.Triggers)
 				{
@@ -496,20 +519,50 @@ namespace ctrlgen.Phases
 						errors.Add(trigger.Name.At, $"machine {name} names trigger '{trigger.Name.Value}' twice");
 						continue;
 					}
-					List<Condition> conditions = [];
+					string said = trigger.Name.Value;
+					List<Comparison> conditions = [];
 					foreach (P.Text when in trigger.WhenAll ?? trigger.When1)
 					{
+						Condition condition;
 						try
 						{
-							conditions.Add(Scalar.Condition(when, (expr, at) => _evaluator.Untyped(expr, at.File)));
+							condition = Scalar.Condition(when, (expr, at) => _evaluator.Untyped(expr, at.File));
 						}
 						catch (ScalarError e)
 						{
 							errors.Add(when.At, e.Message);
+							continue;
 						}
+						Field input = inputs.FirstOrDefault(i => i.Name == condition.Field);
+						if (input == null)
+						{
+							if (!declared.Contains(condition.Field))
+								errors.Add(condition.At, $"trigger '{said}' reads '{condition.Field}', which is no input of machine {name}{Spelling.Suggest(condition.Field, inputs.Select(i => i.Name))}; list it under inputs with its type");
+							continue;
+						}
+						read.Add(input.Name);
+						if (!input.Type.IsScalar)
+						{
+							errors.Add(condition.At, $"trigger '{said}' reads '{condition.Field}', a {input.Type}; a condition compares one value");
+							continue;
+						}
+						if ((input.Type.IsBool || input.Type.Enum != null) && condition.Op != "==" && condition.Op != "!=")
+						{
+							errors.Add(condition.At, $"trigger '{said}' compares '{condition.Field}', a {input.Type}, by '{condition.Op}'; a bool or an enum compares only by == or !=");
+							continue;
+						}
+						object value = condition.Value.Fit(input.Type, out string error);
+						if (value == null)
+						{
+							errors.Add(condition.At, $"trigger '{said}': {error}");
+							continue;
+						}
+						conditions.Add(new Comparison(input.Name, condition.Op, value, input.Type, $"{condition.Value.Written}"));
 					}
-					triggers.Add(new Trigger(trigger.Name.Value, trigger.Command.Value, trigger.When1 != null, conditions, trigger.At));
+					triggers.Add(new Trigger(said, trigger.Command.Value, trigger.When1 != null, conditions, trigger.At));
 				}
+				foreach (Field input in inputs.Where(i => !read.Contains(i.Name)))
+					errors.Add(input.At, $"machine {name}'s input '{input.Name}' is read by no trigger; drop it");
 
 				List<State> states = [];
 				foreach (P.State state in machine.States)
@@ -517,23 +570,18 @@ namespace ctrlgen.Phases
 					List<Event> events = [];
 					foreach (P.SequenceEntry entry in state.Sequence)
 					{
-						long? tick = null;
+						long? time = null;
 						if (entry.Time.Value != Event.EveryCycle)
 						{
-							BigInteger? time = _evaluator.Whole(entry.Time, file, $"state {state.Name.Value}'s time");
-							if (time == null)
+							BigInteger? whole = _evaluator.Whole(entry.Time, file.Path, $"state {state.Name.Value}'s time");
+							if (whole == null)
 								continue;
-							if (time < 0 || time % period != 0)
+							if (whole < 0 || whole > long.MaxValue)
 							{
-								errors.Add(entry.Time.At, $"state {state.Name.Value}'s time {time} is not a whole number of {node}'s cycles of {period} ns");
+								errors.Add(entry.Time.At, $"state {state.Name.Value}'s time is {whole}; a time is the nanoseconds since the state was entered, from 0 to {long.MaxValue}");
 								continue;
 							}
-							if (time / period >= uint.MaxValue)
-							{
-								errors.Add(entry.Time.At, $"state {state.Name.Value}'s time {time} is cycle {time / period} of the state, past the {uint.MaxValue - 1} a state counts to");
-								continue;
-							}
-							tick = (long)(time.Value / period);
+							time = (long)whole.Value;
 						}
 						else if (entry.Timeout != null)
 						{
@@ -548,14 +596,25 @@ namespace ctrlgen.Phases
 								errors.Add(set.Output.At, $"machine {name} has no output '{set.Output.Value}'{Spelling.Suggest(set.Output.Value, outputs.Select(i => i.Name))}");
 								continue;
 							}
-							Value value = _evaluator.Value(set.Value, output.Type, file, $"output '{output.Name}'");
+							Value value = _evaluator.Value(set.Value, output.Type, file.Path, $"output '{output.Name}'");
 							if (value != null)
-								events.Add(new Event(tick, output.Name, value, null, set.Output.At));
+								events.Add(new Event(time, output.Name, value, null, set.Output.At));
 						}
 						if (entry.Timeout != null)
-							events.Add(new Event(tick, null, null, entry.Timeout.Value, entry.Timeout.At));
+							events.Add(new Event(time, null, null, entry.Timeout.Value, entry.Timeout.At));
 					}
 					states.Add(new State(state.Name.Value, state.Phase?.Value, state.Transitions.Select(i => new Transition(i.Command.Value, i.State.Value, i.Command.At)).ToList(), events, state.At));
+				}
+
+				List<string> names = states.Select(i => i.Name).ToList();
+				foreach (State state in states)
+				{
+					foreach (Transition transition in state.Transitions.Where(i => !names.Contains(i.Target)))
+						errors.Add(transition.At, $"state {state.Name} moves to '{transition.Target}' on {transition.Command}, which is no state of machine {name}{Spelling.Suggest(transition.Target, names)}");
+					foreach (Event timeout in state.Events.Where(i => i.Timeout != null && !state.Transitions.Any(j => j.Command == i.Timeout)))
+						errors.Add(timeout.At, $"state {state.Name}'s timeout raises {timeout.Timeout}, which the state has no transition for");
+					foreach (Transition transition in state.Transitions.Where(i => !triggers.Any(j => j.Command == i.Command) && !state.Events.Any(j => j.Timeout == i.Command)))
+						errors.Add(transition.At, $"state {state.Name} moves on {transition.Command}, which no trigger raises and no timeout of its sequence does; a command needs one of them");
 				}
 
 				foreach (P.Phase phase in machine.Phases)
@@ -564,8 +623,12 @@ namespace ctrlgen.Phases
 						errors.Add(same.ElementAt(1).At, $"machine {name}'s phase '{phase.Name.Value}' lists block '{same.Key}' twice");
 				}
 				List<Phase> phases = machine.Phases.Select(i => new Phase(i.Name.Value, i.Blocks.Select(j => j.Value).ToList(), i.Name.At)).ToList();
+				foreach (Phase phase in phases.Where(i => !states.Any(j => j.Phase == i.Name)))
+					errors.Add(phase.At, $"machine {name}'s phase '{phase.Name}' is the phase of no state");
+				foreach (State state in states.Where(i => i.Phase != null && !phases.Any(j => j.Name == i.Phase)))
+					errors.Add(state.At, $"state {state.Name}'s phase '{state.Phase}' is not one of machine {name}'s phases{Spelling.Suggest(state.Phase, phases.Select(i => i.Name))}");
 				bool trace = Flag(machine.Trace, "trace");
-				return new Machine(name, trace, outputs, triggers, states, phases, _symbols.Enum(owner, $"{name}_state"), _symbols.Enum(owner, $"{name}_command"), _symbols.Enum(owner, $"{name}_phase"), file, instance.Source.At);
+				return _machines[file.Path] = new Machine(name, trace, inputs, outputs, triggers, states, phases, _symbols.Enum(owner, $"{name}_state"), _symbols.Enum(owner, $"{name}_command"), _symbols.Enum(owner, $"{name}_phase"), file.Path, machine.At);
 			}
 
 			private static bool Kept(string suffix) => suffix == "alarmed" || suffix == "inhibit" || suffix == "reset" || suffix == "reset_previous" || (suffix.Length > "_count".Length && suffix.EndsWith("_count", StringComparison.Ordinal) && suffix[..^"_count".Length].All(char.IsAsciiDigit));
@@ -852,7 +915,7 @@ namespace ctrlgen.Phases
 					{
 						case C.MachineInstance machine:
 						{
-							Machine expanded = Machine(machine, node.Kind, full, (long)period);
+							Machine expanded = Machine(machine.Machine);
 							if (expanded != null)
 								dispatch.Add(expanded);
 							break;

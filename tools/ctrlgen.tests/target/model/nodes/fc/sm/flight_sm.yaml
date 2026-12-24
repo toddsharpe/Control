@@ -1,5 +1,17 @@
 # The flight's phases.
 name: flight
+imports:
+  - pyro_node
+inputs:
+  - { name: pyro1.seq.current_state, type: pyro.seq_state }
+  - { name: health.motors_healthy, type: bool }
+  - { name: pad1.launch.armed, type: bool }
+  - { name: pad1.launch.ignite, type: bool }
+  - { name: comms.pad, type: bool }
+  - { name: detect.liftoff, type: bool }
+  - { name: detect.burnout, type: bool }
+  - { name: detect.apogee, type: bool }
+  - { name: detect.landed, type: bool }
 outputs:
   - { name: ready_for_launch, type: bool }
   - { name: armed, type: bool }

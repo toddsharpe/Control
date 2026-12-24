@@ -1,5 +1,23 @@
 name: flight
 trace: true
+imports:
+  - fc_gnc_node
+  - motor_node
+  - pyro_node
+inputs:
+  - { name: cmd.launch, type: bool }
+  - { name: alarm.pyro_link, type: bool }
+  - { name: alarm.gnc_link, type: bool }
+  - { name: alarm.motor1_link, type: bool }
+  - { name: alarm.motor2_link, type: bool }
+  - { name: fc_gnc1.gnc.current_state, type: fc_gnc.gnc_state }
+  - { name: motor1.drive.current_state, type: motor.drive_state }
+  - { name: motor2.drive.current_state, type: motor.drive_state }
+  - { name: pyro1.seq.current_state, type: pyro.seq_state }
+  - { name: detect.liftoff, type: bool }
+  - { name: detect.burnout, type: bool }
+  - { name: detect.apogee, type: bool }
+  - { name: detect.landed, type: bool }
 outputs:
   - { name: arm, type: bool }
   - { name: fire, type: bool }

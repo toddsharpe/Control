@@ -1,5 +1,10 @@
 # A motor controller's drive machine.
 name: drive
+imports:
+  - fc_node
+inputs:
+  - { name: axis.homed, type: bool }
+  - { name: fc1.flight.current_state, type: fc.flight_state }
 triggers:
   - name: homed
     command: HOMED

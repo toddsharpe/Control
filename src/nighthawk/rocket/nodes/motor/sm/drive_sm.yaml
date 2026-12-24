@@ -1,5 +1,15 @@
 name: drive
 trace: true
+inputs:
+  - { name: alarm.fin_a_tracking, type: bool }
+  - { name: alarm.fin_b_tracking, type: bool }
+  - { name: alarm.overcurrent, type: bool }
+  - { name: alarm.fc_link, type: bool }
+  - { name: alarm.fin_a_tracking_alarmed, type: bool }
+  - { name: alarm.fin_b_tracking_alarmed, type: bool }
+  - { name: alarm.overcurrent_alarmed, type: bool }
+  - { name: fc1.flight.test, type: bool }
+  - { name: fc1.flight.control, type: bool }
 outputs:
   - { name: sweep, type: f32 }
 triggers:

@@ -1,5 +1,9 @@
 name: gnc
 trace: true
+inputs:
+  - { name: alarm.fc_link, type: bool }
+  - { name: fc1.flight.test, type: bool }
+  - { name: fc1.flight.control, type: bool }
 triggers:
   - name: lost
     command: FAULT

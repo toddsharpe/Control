@@ -4,7 +4,7 @@
 #include "ctrl_rt/Frame.h"
 #include "ctrl_rt/Link.h"
 #include "ctrl_rt/Time.h"
-#include "demo/nodes/fc/fc_node.h"
+#include "demo/nodes/fc/sm/flight_sm.h"
 #include <cstddef>
 #include <cstdint>
 

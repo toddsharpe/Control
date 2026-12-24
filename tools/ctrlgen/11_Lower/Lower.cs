@@ -13,7 +13,7 @@ namespace ctrlgen.Phases
 {
 	public static class Lower
 	{
-		public static readonly string[] Alone = ["svc", "const", "type", "enum", "telem", "share", FindDeps.Block, "alarms"];
+		public static readonly string[] Alone = ["svc", "const", "type", "enum", "telem", "share", FindDeps.Block, "alarms", "sm"];
 
 		public static Code Run(B.Vehicle vehicle, D.Files files, string ns) => new Lowerer(vehicle, files, ns).Run();
 
@@ -24,13 +24,14 @@ namespace ctrlgen.Phases
 			_ when file.Kind == FindDeps.Manifest || Alone.Contains(file.Kind) => null,
 			"devices" => "a device list renders nothing of its own; the telemetry or share that includes it renders its devices",
 			"node" or "task" => $"a {file.Kind} renders as part of its vehicle; give ctrlgen the manifest",
-			"sm" => $"machine {file.Name} reads fields whose types its node gives and counts its times in its node's cycles, so for now it renders as part of its vehicle; give ctrlgen the manifest",
 			_ => "a command set renders nothing of its own; one block of the runtime takes every node's commands, and each node that lists the set puts its commands in its own table"
 		};
 
 		public const string IsValid = "is_valid";
 
 		public const string ToStr = "to_str";
+
+		public const string Noop = "NOOP";
 
 		public static string Last(string name) => $"last_{name}";
 
@@ -68,7 +69,7 @@ namespace ctrlgen.Phases
 						break;
 				}
 			}
-			foreach (IGrouping<(string File, string Owner), G.EnumType> owned in vehicle.Enums.Where(i => i.Owner != null).GroupBy(i => (i.File, i.Owner)))
+			foreach (IGrouping<(string File, string Owner), G.EnumType> owned in vehicle.Enums.Where(i => i.Owner != null && files.ByPath[i.File].Kind != "sm").GroupBy(i => (i.File, i.Owner)))
 				_units.Add(new Unit(Header(files.ByPath[owned.Key.File]), true, [], ["cstdint", "string_view"], [new Namespace(N(ns, owned.Key.Owner), Enums(owned))]));
 			foreach (E.BlockDefinition definition in vehicle.Definitions)
 				Definition(definition);
@@ -76,6 +77,8 @@ namespace ctrlgen.Phases
 				Message(messages.ToList());
 			foreach (E.AlarmSet set in vehicle.Alarms)
 				Alarms(set);
+			foreach (E.Machine machine in vehicle.Machines)
+				Machine(machine);
 			foreach (B.Node node in vehicle.Nodes)
 			{
 				Node(node, null);

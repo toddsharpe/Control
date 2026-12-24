@@ -53,11 +53,11 @@ The launch, as the machines run it:
 
 ```
 $ tools/scripts/rocket.sh --launch
-fc1 | fc1 flight: Idle -> Checks on LAUNCH
-pyro1 | pyro1 seq: Idle -> Arming on ARM
-motor1 | motor1 drive: Idle -> Test on TEST
-pyro_co1 | pyro_co1 interlock: Idle -> Armed on ARM
-pyro1 | pyro1 seq: Arming -> Armed on ARMED
+fc1 | flight: Idle -> Checks on LAUNCH
+motor1 | drive: Idle -> Test on TEST
+pyro1 | seq: Idle -> Arming on ARM
+pyro_co1 | interlock: Idle -> Armed on ARM
+pyro1 | seq: Arming -> Armed on ARMED
 fc_gnc1 | fc_gnc1 gnc: Align -> Ready on ALIGNED
 motor1 | motor1 drive: Test -> Ready on PASS
 fc1 | fc1 flight: Checks -> Ignition on GO
@@ -108,8 +108,9 @@ build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o bui
 | Writes | What |
 |---|---|
 | `svc/`, `imports/`, `share/`, `blocks/`, `nodes/<node>/` | a header per model file, at the file's own place in the model: `share/fc_to_pyro_share.yaml` is `share/fc_to_pyro_share.h` |
-| `nodes/<node>/<node>_node.h` | a kind of node's own enums, and its machines' |
-| `<node>/` | every physical node, a folder each: its state and dispatch in `<node>.h` and `<node>.cpp`, and its machines and tasks |
+| `nodes/<node>/sm/<machine>_sm.h` | a machine whole, its enums and its code, which every physical node of the kind runs; a machine file renders alone as this header |
+| `nodes/<node>/<node>_node.h` | a kind of node's own enums, when its node file declares any |
+| `<node>/` | every physical node, a folder each: its state and dispatch in `<node>.h` and `<node>.cpp`, and its tasks |
 | `<node>/<machine>.dot`, `budget.txt` | a diagram per state machine, and the link budget of each service that names a `limit` |
 | `<node>/node_graph.dot`, `node_state.txt`, `node_blocks.txt` | per node: its data graph, its fields with their types, and each block's inputs, state and outputs |
 | `<node>/node_commands.txt` | per node: each command with its type, and the service they arrive on |

@@ -1,0 +1,32 @@
+name: sweep
+trace: true
+inputs:
+  - { name: cmd.sweep, type: bool }
+  - { name: fins.fault, type: bool }
+outputs:
+  - { name: fin.target, type: f32 }
+  - { name: fin.enabled, type: bool }
+triggers:
+  - name: start
+    command: START
+    when_all:
+      - cmd.sweep == true
+  - name: fault
+    command: FAULT
+    when_all:
+      - fins.fault == true
+states:
+  - name: Idle
+    transitions: { START: Sweep, FAULT: Fault }
+    sequence:
+      - { time: 0, set: { fin.target: 0.0, fin.enabled: false } }
+  - name: Sweep
+    transitions: { DONE: Idle, FAULT: Fault }
+    sequence:
+      - { time: 0, set: { fin.target: 15.0, fin.enabled: true } }
+      - { time: 200_000_000, set: { fin.target: -15.0 } }
+      - { time: 400_000_000, set: { fin.target: 0.0 } }
+      - { time: 600_000_000, timeout: DONE }
+  - name: Fault
+    sequence:
+      - { time: "*", set: { fin.enabled: false } }

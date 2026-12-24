@@ -25,7 +25,7 @@ namespace ctrlgen.Phases
 					Alone(vehicle.Messages.FirstOrDefault(i => i.File == rides.Value.File), rides.Value.Service);
 				foreach (E.Message message in vehicle.Messages)
 					Message(message, null);
-				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, _messages.Values.SelectMany(i => i).ToList(), vehicle.Alarms, nodes);
+				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, _messages.Values.SelectMany(i => i).ToList(), vehicle.Alarms, vehicle.Machines, nodes);
 			}
 
 			private static Port Out(string local, string field, E.DataType type, P.Source at) => new(local, field, type, [], at);
@@ -181,21 +181,9 @@ namespace ctrlgen.Phases
 							string name = machine.Name;
 							if (machine.StateEnum == null)
 								break;
-							List<Port> outputs =
-							[
-								Out("current_state", $"{name}.current_state", E.DataType.Of(machine.StateEnum), machine.At),
-								Out("previous_state", $"{name}.previous_state", E.DataType.Of(machine.StateEnum), machine.At),
-								Out("pending", $"{name}.pending", E.DataType.Of(machine.CommandEnum), machine.At),
-								Out("tick", $"{name}.tick", E.DataType.U32, machine.At),
-								Out("state_entry_time", $"{name}.state_entry_time", E.DataType.I64, machine.At)
-							];
-							if (machine.PhaseEnum != null)
-							{
-								outputs.Add(Out("current_phase", $"{name}.current_phase", E.DataType.Of(machine.PhaseEnum), machine.At));
-								foreach (string enabled in machine.Phases.SelectMany(i => i.Blocks).Distinct())
-									outputs.Add(Out($"enabled.{enabled}", $"{name}.enabled.{Naming.Snake(enabled)}", E.DataType.Bool, machine.At));
-							}
-							outputs.AddRange(machine.Outputs.Select(i => Out(i.Name, $"{name}.{i.Name}", i.Type, i.At)));
+							const string enabled = "enabled.";
+							List<Port> outputs = machine.Written().Select(i => Out(i.Local, i.Local.StartsWith(enabled, System.StringComparison.Ordinal) ? $"{name}.{enabled}{Naming.Snake(i.Local[enabled.Length..])}" : $"{name}.{i.Local}", i.Type,
+								machine.Outputs.FirstOrDefault(j => j.Name == i.Local)?.At ?? machine.At)).ToList();
 							blocks.Add(new MachineBlock(name, machine, outputs));
 							break;
 						}

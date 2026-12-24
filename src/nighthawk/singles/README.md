@@ -10,6 +10,7 @@ Model files that no node lists, each rendered alone to inspect what ctrlgen make
 | `fin_mode_enum.yaml` | enum | `nighthawk/fin_mode_enum.h`: the enum |
 | `Servo_block.yaml` | block | `nighthawk/Servo_block.h`: the block's views, params and the `Init` and `Run` its hand-written code defines |
 | `fins_alarms.yaml` | alarms | `nighthawk/fins_alarms.h`: the alarms' block whole, its limits taken as params |
+| `sweep_sm.yaml` | machine | `nighthawk/sweep_sm.h`: the machine's state and command enums and the machine whole, each state's sequence timed from the cycle's time |
 
 ## Rendering
 
@@ -22,6 +23,7 @@ build/publish/linux-x64/ctrlgen src/nighthawk/singles/units_type.yaml -n nightha
 build/publish/linux-x64/ctrlgen src/nighthawk/singles/fin_mode_enum.yaml -n nighthawk -o build/singles
 build/publish/linux-x64/ctrlgen src/nighthawk/singles/Servo_block.yaml -n nighthawk -o build/singles
 build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_alarms.yaml -n nighthawk -o build/singles
+build/publish/linux-x64/ctrlgen src/nighthawk/singles/sweep_sm.yaml -n nighthawk -o build/singles
 ```
 
 Leave out `-o build/singles` to print a file's header instead.

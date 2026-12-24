@@ -70,9 +70,12 @@ namespace ctrlgen.Phases
 						includes.Add(Header(files.ByPath[send.Message.File]));
 						break;
 					case C.MachineBlock machine:
-						includes.Add($"{folder}/{name}.h");
-						Machine(block, machine, space, folder);
+					{
+						D.File listed = files.ByPath[machine.Machine.File];
+						type = Global([.. Space(listed), machine.Machine.Name]);
+						includes.Add(Header(listed));
 						break;
+					}
 					case C.AlarmsBlock alarms:
 					{
 						D.File listed = files.ByPath[alarms.Alarms.Set.File];

@@ -1,6 +1,11 @@
 # The ignition sequence.
 name: seq
 trace: true
+imports:
+  - fc_node
+inputs:
+  - { name: cmd.arm, type: bool }
+  - { name: fc1.flight.current_state, type: fc.flight_state }
 outputs:
   - { name: igniter.arm, type: bool }
   - { name: igniter.fire, type: bool }

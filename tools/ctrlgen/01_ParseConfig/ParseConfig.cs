@@ -140,15 +140,16 @@ namespace ctrlgen.Phases
 
 			public Machine Machine()
 			{
-				YamlMap p = Root("a machine", "name", "trace", "outputs", "triggers", "states", "phases");
+				YamlMap p = Root("a machine", "name", "trace", "inputs", "outputs", "triggers", "states", "phases");
 				Text name = Named(p, "a machine", "sm");
 				Text trace = Opt(p, "trace", "trace, true or false");
+				List<Field> inputs = Fields(p, "inputs", "its inputs", "an input");
 				List<Field> outputs = Fields(p, "outputs", "its outputs", "an output");
 				List<Trigger> triggers = List(p, "triggers", "its triggers", Trigger);
 				List<State> states = List(p, "states", "its states", State);
 				List<Phase> phases = !p.Has("phases") ? [] : Named(p.Get("phases"), p.Where("phases"), "its phases are a mapping of each phase to the blocks it enables",
 					(phase, blocks) => new Phase(Name(phase, "a phase"), Items(blocks, phase.At, $"phase {phase.Value}'s blocks").Select(i => Scalar(i, "a block's name")).ToList()));
-				return new Machine(name, trace, outputs, triggers, states, phases, Imports(), root.At);
+				return new Machine(name, trace, inputs, outputs, triggers, states, phases, Imports(), root.At);
 			}
 
 			public AlarmSet Alarms()

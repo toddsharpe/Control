@@ -7,14 +7,13 @@
 #include "demo/blocks/Cycle_block.h"
 #include "demo/blocks/Mux_block.h"
 #include "demo/imports/node_id_enum.h"
-#include "demo/nodes/fc/fc_node.h"
+#include "demo/nodes/fc/sm/flight_sm.h"
 #include "demo/nodes/pyro/blocks/BoardRead_block.h"
 #include "demo/nodes/pyro/blocks/BoardWrite_block.h"
 #include "demo/nodes/pyro/blocks/Latch_block.h"
-#include "demo/nodes/pyro/pyro_node.h"
+#include "demo/nodes/pyro/sm/seq_sm.h"
 #include "demo/nodes/pyro/telem/pyro_log_telem.h"
 #include "demo/nodes/pyro/telem/pyro_telemetry_telem.h"
-#include "demo/pyro1/seq.h"
 #include "demo/share/fc_to_pyro_share.h"
 #include "demo/share/pyro_to_fc_share.h"
 #include "demo/svc/services_svc.h"
@@ -81,6 +80,7 @@ namespace demo::pyro1
 			::demo::pyro::seq_command pending;
 			uint32_t tick;
 			int64_t state_entry_time;
+			int64_t last_time;
 			struct igniter_t
 			{
 				bool arm_ctrl;
@@ -137,8 +137,8 @@ namespace demo::pyro1
 		::Control::Commands::Outputs Commands_out;
 		::demo::Share::fc_to_pyro::Rx::Inputs Rx_fc1_fc_to_pyro_in;
 		::demo::Share::fc_to_pyro::Rx::Outputs Rx_fc1_fc_to_pyro_out;
-		::demo::pyro1::seq::Inputs seq_in;
-		::demo::pyro1::seq::Outputs seq_out;
+		::demo::pyro::seq::Inputs seq_in;
+		::demo::pyro::seq::Outputs seq_out;
 		::demo::Block::Mux<bool>::Inputs seq_igniter_arm_mux_in;
 		::demo::Block::Mux<bool>::Outputs seq_igniter_arm_mux_out;
 		::demo::Block::Mux<bool>::Inputs seq_igniter_fire_mux_in;

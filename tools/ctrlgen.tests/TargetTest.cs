@@ -155,7 +155,6 @@ namespace ctrlgen.tests
 			string model = Path.Combine(Tests, "target", "model");
 			(string File, string Why)[] refused =
 			[
-				(Path.Combine(model, "nodes", "pyro", "sm", "seq_sm.yaml"), "machine seq reads fields whose types its node gives"),
 				(Path.Combine(model, "nodes", "fc", "commands", "fc_commands.yaml"), "a command set renders nothing of its own"),
 				(Path.Combine(model, "nodes", "fc", "fc_node.yaml"), "a node renders as part of its vehicle"),
 				(Path.Combine(model, "nodes", "fc", "task", "fc_ctrl_task.yaml"), "a task renders as part of its vehicle")
@@ -239,9 +238,9 @@ namespace ctrlgen.tests
 				Assert.AreEqual(0, exit, output);
 				StringAssert.Contains(output, "0 failed");
 				StringAssert.Contains(output, "Error: ");
-				StringAssert.Contains(output, "pyro1 seq: Safe -> Armed on ARM\n");
-				StringAssert.Contains(output, "pyro1 seq: Armed -> Firing on FIRE\nigniter fired\n");
-				StringAssert.Contains(output, "pyro1 seq: Firing -> Spent on DONE\n");
+				StringAssert.Contains(output, "seq: Safe -> Armed on ARM\n");
+				StringAssert.Contains(output, "seq: Armed -> Firing on FIRE\nigniter fired\n");
+				StringAssert.Contains(output, "seq: Firing -> Spent on DONE\n");
 			}
 			finally
 			{

@@ -3,7 +3,7 @@
 
 #include "demo/blocks/Mux_block.h"
 #include "demo/imports/units_type.h"
-#include "demo/nodes/fc/fc_node.h"
+#include "demo/nodes/fc/sm/flight_sm.h"
 
 namespace demo::Block
 {

@@ -17,9 +17,10 @@ namespace ctrlgen.GatherTypes
 
 	public record Typedef(P.Text Name, P.Text Target, string File);
 
-	public record Symbols(Files Files, List<Constant> Constants, List<EnumType> Enums, Dictionary<string, Typedef> Typedefs, Dictionary<string, HashSet<string>> Imports)
+	public record Symbols(Files Files, List<Constant> Constants, List<EnumType> Enums, Dictionary<string, Typedef> Typedefs, Dictionary<string, HashSet<string>> Imports, Dictionary<string, HashSet<string>> Runners)
 	{
-		public bool Sees(string from, string declared) => from == null || declared == null || from == declared || (Imports.TryGetValue(from, out HashSet<string> seen) && seen.Contains(declared));
+		public bool Sees(string from, string declared) => from == null || declared == null || from == declared || (Imports.TryGetValue(from, out HashSet<string> seen) && seen.Contains(declared))
+			|| (Runners.TryGetValue(declared, out HashSet<string> nodes) && nodes.Any(i => i == from || (seen != null && seen.Contains(i))));
 
 		public IEnumerable<string> ConstantNames => Constants.Select(i => i.Name.Value).Distinct();
 

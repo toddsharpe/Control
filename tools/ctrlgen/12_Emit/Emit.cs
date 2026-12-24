@@ -90,6 +90,14 @@ namespace ctrlgen.Phases
 			Line(text, depth, "}" + tail);
 		}
 
+		private static void Arm(StringBuilder text, int depth, List<Item> body, bool followed)
+		{
+			if (body.Count == 1 && body[0] is not Switch && !(followed && body[0] is If))
+				Write(text, body, depth + 1);
+			else
+				Block(text, depth, body, "");
+		}
+
 		private static void Write(StringBuilder text, Item item, int depth)
 		{
 			switch (item)
@@ -101,6 +109,9 @@ namespace ctrlgen.Phases
 					Line(text, depth, "/*");
 					Line(text, depth, " * " + comment.Text);
 					Line(text, depth, " */");
+					break;
+				case Include include:
+					Line(text, depth, $"#include \"{include.Path}\"");
 					break;
 				case Comment comment:
 					Line(text, depth, "// " + comment.Text);
@@ -118,12 +129,28 @@ namespace ctrlgen.Phases
 					Line(text, depth, "break;");
 					break;
 				case If test:
-					Line(text, depth, $"if ({Spell(test.Condition)})");
-					if (test.Then.Count == 1)
-						Write(text, test.Then, depth + 1);
-					else
-						Block(text, depth, test.Then, "");
+				{
+					If at = test;
+					string lead = "if";
+					while (true)
+					{
+						Line(text, depth, $"{lead} ({Spell(at.Condition)})");
+						Arm(text, depth, at.Then, at.Else != null);
+						if (at.Else is [If chained])
+						{
+							at = chained;
+							lead = "else if";
+							continue;
+						}
+						if (at.Else != null)
+						{
+							Line(text, depth, "else");
+							Arm(text, depth, at.Else, false);
+						}
+						break;
+					}
 					break;
+				}
 				case Switch branch:
 					Line(text, depth, $"switch ({Spell(branch.On)})");
 					Line(text, depth, "{");

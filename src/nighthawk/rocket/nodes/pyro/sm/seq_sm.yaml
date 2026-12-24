@@ -1,5 +1,12 @@
 name: seq
 trace: true
+inputs:
+  - { name: alarm.fc_link, type: bool }
+  - { name: alarm.co_link, type: bool }
+  - { name: fc1.flight.arm, type: bool }
+  - { name: fc1.flight.fire, type: bool }
+  - { name: pyro_co1.interlock.arm, type: bool }
+  - { name: igniter.continuity, type: bool }
 outputs:
   - { name: arm, type: bool }
   - { name: fire, type: bool }

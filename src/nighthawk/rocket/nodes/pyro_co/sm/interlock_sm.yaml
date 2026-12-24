@@ -1,5 +1,8 @@
 name: interlock
 trace: true
+inputs:
+  - { name: alarm.pyro_link, type: bool }
+  - { name: pyro1.seq.arm, type: bool }
 outputs:
   - { name: arm, type: bool }
 triggers:

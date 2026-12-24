@@ -101,7 +101,7 @@ namespace ctrlgen.ParseConfig
 	public record SequenceEntry(Text Time, List<Set> Sets, Text Timeout, Source At);
 	public record State(Text Name, Text Phase, List<Transition> Transitions, List<SequenceEntry> Sequence, Source At);
 	public record Phase(Text Name, List<Text> Blocks);
-	public record Machine(Text Name, Text Trace, List<Field> Outputs, List<Trigger> Triggers, List<State> States, List<Phase> Phases, List<Text> Imports, Source At);
+	public record Machine(Text Name, Text Trace, List<Field> Inputs, List<Field> Outputs, List<Trigger> Triggers, List<State> States, List<Phase> Phases, List<Text> Imports, Source At);
 
 	/*
 	 * Block definition.

@@ -13,15 +13,9 @@ namespace ctrlgen.BuildModel
 	public record Binding(string Local, E.DataType Type, string Field, List<int> Indices, E.Value Constant, List<Binding> Items);
 
 	/*
-	 * State Machine.
-	 */
-	public record Condition(string Field, string Op, object Value, E.DataType Type);
-	public record Trigger(string Name, string Command, bool Any, List<Condition> Conditions);
-
-	/*
 	 * Blocks.
 	 */
-	public record Block(string Name, C.Block Source, List<Binding> Inputs, List<Binding> Outputs, List<Trigger> Triggers, List<string> Gates);
+	public record Block(string Name, C.Block Source, List<Binding> Inputs, List<Binding> Outputs, List<string> Gates);
 
 	/*
 	 * Node.
@@ -31,5 +25,5 @@ namespace ctrlgen.BuildModel
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<C.Message> Messages, List<E.AlarmSet> Alarms, List<Node> Nodes);
+	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<C.Message> Messages, List<E.AlarmSet> Alarms, List<E.Machine> Machines, List<Node> Nodes);
 }

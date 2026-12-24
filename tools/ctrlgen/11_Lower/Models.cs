@@ -55,12 +55,13 @@ namespace ctrlgen.Lower
 	public abstract record Item;
 	public record Blank : Item;
 	public record Comment(string Text, bool Block = false) : Item;
+	public record Include(string Path) : Item;
 
 	public record Do(Expr Expr) : Item;
 	public record Assign(Expr To, Expr From) : Item;
 	public record Return(Expr Value) : Item;
 	public record Break : Item;
-	public record If(Expr Condition, List<Item> Then) : Item;
+	public record If(Expr Condition, List<Item> Then, List<Item> Else = null) : Item;
 	public record Case(Expr Label, List<Item> Body);
 	public record Switch(Expr On, List<Case> Cases) : Item;
 

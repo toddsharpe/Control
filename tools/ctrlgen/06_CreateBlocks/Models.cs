@@ -73,7 +73,7 @@ namespace ctrlgen.CreateBlocks
 	public record ReceiveBlock(string Name, string Peer, Message Message, E.Service Service, List<Port> Outputs, P.Source At);
 	public record MachineBlock(string Name, E.Machine Machine, List<Port> Outputs)
 	{
-		public const int Own = 5;
+		public static readonly int Own = E.Machine.Kept.Length;
 	}
 	public record DefinedBlock(string Name, E.BlockInstance Instance, List<Port> Outputs, List<string> Gates);
 	public record MuxBlock(string Name, string Field, E.DataType Type, E.BlockDefinition Definition);
@@ -90,5 +90,5 @@ namespace ctrlgen.CreateBlocks
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<Message> Messages, List<E.AlarmSet> Alarms, List<Node> Nodes);
+	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<Message> Messages, List<E.AlarmSet> Alarms, List<E.Machine> Machines, List<Node> Nodes);
 }

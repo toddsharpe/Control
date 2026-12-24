@@ -28,7 +28,7 @@ namespace ctrlgen.Phases
 			public Vehicle Run()
 			{
 				List<Node> nodes = vehicle.Nodes.Select(i => Node(i, null)).ToList();
-				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, vehicle.Messages, vehicle.Alarms, nodes);
+				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, vehicle.Messages, vehicle.Alarms, vehicle.Machines, nodes);
 			}
 
 			private static string Said(C.Block block) => block switch
@@ -216,12 +216,12 @@ namespace ctrlgen.Phases
 					{
 						List<Binding> outputs = commands.Commands.Select(i => new Binding(i.Field, i.Type, i.Field, [], null, null)).ToList();
 						outputs.AddRange(commands.Outputs.Skip(commands.Outputs.Count - C.CommandsBlock.Counts.Length).Select(i => Bound(i.Local, table.ByName[i.Field].Field)));
-						return new Block(commands.Name, block, [], outputs, null, []);
+						return new Block(commands.Name, block, [], outputs, []);
 					}
 					case C.ReceiveBlock receive:
 						if (!Timed(table, full, receive.At, $"the share_rx block taking {receive.Message.Name}"))
 							return null;
-						return new Block(receive.Name, block, [Time(table)], receive.Outputs.Select(i => Bound(i.Local, table.ByName[i.Field].Field)).ToList(), null, []);
+						return new Block(receive.Name, block, [Time(table)], receive.Outputs.Select(i => Bound(i.Local, table.ByName[i.Field].Field)).ToList(), []);
 					case C.MuxBlock mux:
 					{
 						List<Binding> inputs = mux.Definition.Inputs.Select(i => i.Name switch
@@ -230,7 +230,7 @@ namespace ctrlgen.Phases
 							TransformInputs.Value2 => new Binding(i.Name, mux.Type, $"{mux.Field}_operator", [], null, null),
 							_ => new Binding(i.Name, E.DataType.Bool, $"{mux.Field}_override", [], null, null)
 						}).ToList();
-						return new Block(mux.Name, block, inputs, [new Binding(TransformInputs.Value, mux.Type, mux.Field, [], null, null)], null, []);
+						return new Block(mux.Name, block, inputs, [new Binding(TransformInputs.Value, mux.Type, mux.Field, [], null, null)], []);
 					}
 					case C.SendBlock send:
 						return Send(send, table, full, read);
@@ -297,7 +297,7 @@ namespace ctrlgen.Phases
 				}
 				Dictionary<string, E.Value> starts = block.Values.ToDictionary(i => i.Output, i => new E.Value([i.Start]));
 				List<Binding> outputs = block.Outputs.Select(i => new Binding(i.Local, i.Type, i.Field, [], starts.GetValueOrDefault(i.Local), null)).ToList();
-				return sound ? new Block(block.Name, block, inputs, outputs, null, []) : null;
+				return sound ? new Block(block.Name, block, inputs, outputs, []) : null;
 			}
 
 			private Block Send(C.SendBlock send, Table table, string full, HashSet<string> read)
@@ -347,7 +347,7 @@ namespace ctrlgen.Phases
 				if (!Timed(table, full, send.At, $"the block sending {name}"))
 					return null;
 				List<Binding> inputs = send.Message.Sent().Where(i => table.ByName.ContainsKey(Source(i.Local))).Select(i => Bound(i.Local, table.ByName[Source(i.Local)].Field)).ToList();
-				return new Block(send.Name, send, inputs, [], null, gates);
+				return new Block(send.Name, send, inputs, [], gates);
 			}
 
 			private Block Machine(C.MachineBlock block, Table table, string full, HashSet<string> read)
@@ -356,58 +356,26 @@ namespace ctrlgen.Phases
 				if (!Timed(table, full, machine.At, $"machine {machine.Name}"))
 					return null;
 				List<Binding> inputs = [Time(table)];
-				List<Trigger> triggers = [];
-				foreach (E.Trigger trigger in machine.Triggers)
+				bool sound = true;
+				foreach (E.Field input in machine.Inputs)
 				{
-					List<Condition> conditions = [];
-					foreach (E.Condition condition in trigger.Conditions)
+					Field field = Find(table, input.Name, input.At, full, $"machine {machine.Name} reads");
+					if (field == null)
 					{
-						Field field = Find(table, condition.Field, condition.At, full, $"trigger '{trigger.Name}' reads");
-						if (field == null)
-							continue;
-						if (!field.Type.IsScalar)
-						{
-							errors.Add(condition.At, $"trigger '{trigger.Name}' reads '{condition.Field}', a {field.Type}; a condition compares one value");
-							continue;
-						}
-						if ((field.Type.IsBool || field.Type.Enum != null) && condition.Op != "==" && condition.Op != "!=")
-						{
-							errors.Add(condition.At, $"trigger '{trigger.Name}' compares '{condition.Field}', a {field.Type}, by '{condition.Op}'; a bool or an enum compares only by == or !=");
-							continue;
-						}
-						object value = condition.Value.Fit(field.Type, out string error);
-						if (value == null)
-						{
-							errors.Add(condition.At, $"trigger '{trigger.Name}': {error}");
-							continue;
-						}
-						read.Add(field.Name);
-						if (!inputs.Any(i => i.Field == field.Name))
-							inputs.Add(Bound(field.Name, field));
-						conditions.Add(new Condition(field.Name, condition.Op, value, field.Type));
+						sound = false;
+						continue;
 					}
-					triggers.Add(new Trigger(trigger.Name, trigger.Command, trigger.Any, conditions));
+					if (!field.Type.Same(input.Type))
+					{
+						errors.Add(input.At, $"machine {machine.Name} reads '{input.Name}' as a {input.Type}, but it is a {field.Type} on {full}");
+						sound = false;
+						continue;
+					}
+					read.Add(field.Name);
+					inputs.Add(Bound(input.Name, field));
 				}
-
-				List<string> states = machine.StateEnum.Members;
-				foreach (E.State state in machine.States)
-				{
-					foreach (E.Transition transition in state.Transitions.Where(i => !states.Contains(i.Target)))
-						errors.Add(transition.At, $"state {state.Name} moves to '{transition.Target}' on {transition.Command}, which is no state of machine {machine.Name}{Spelling.Suggest(transition.Target, states)}");
-					foreach (E.Event timeout in state.Events.Where(i => i.Timeout != null && !state.Transitions.Any(j => j.Command == i.Timeout)))
-						errors.Add(timeout.At, $"state {state.Name}'s timeout raises {timeout.Timeout}, which the state has no transition for");
-					foreach (E.Transition transition in state.Transitions.Where(i => !machine.Triggers.Any(j => j.Command == i.Command) && !state.Events.Any(j => j.Timeout == i.Command)))
-						errors.Add(transition.At, $"state {state.Name} moves on {transition.Command}, which no trigger raises and no timeout of its sequence does; a command needs one of them");
-				}
-				if (machine.States.GroupBy(i => i.Name).Any(i => i.Count() > 1))
-					errors.Add(machine.At, $"machine {machine.Name} names a state twice");
-				foreach (E.Phase phase in machine.Phases.Where(i => !machine.States.Any(j => j.Phase == i.Name)))
-					errors.Add(phase.At, $"machine {machine.Name}'s phase '{phase.Name}' is the phase of no state");
-				foreach (E.State state in machine.States.Where(i => i.Phase != null && !machine.Phases.Any(j => j.Name == i.Phase)))
-					errors.Add(state.At, $"state {state.Name}'s phase '{state.Phase}' is not one of machine {machine.Name}'s phases{Spelling.Suggest(state.Phase, machine.Phases.Select(i => i.Name))}");
-
 				List<Binding> outputs = block.Outputs.Select(i => new Binding(i.Local, i.Type, i.Field, [], null, null)).ToList();
-				return new Block(block.Name, block, inputs, outputs, triggers, []);
+				return sound ? new Block(block.Name, block, inputs, outputs, []) : null;
 			}
 
 			private Block Defined(C.DefinedBlock block, int at, Table table, string full, HashSet<string> read)
@@ -531,7 +499,7 @@ namespace ctrlgen.Phases
 				}
 
 				List<Binding> outputs = block.Outputs.Select(i => new Binding(i.Local, i.Type, i.Field, [], null, null)).ToList();
-				return sound ? new Block(block.Name, block, inputs, outputs, null, block.Gates) : null;
+				return sound ? new Block(block.Name, block, inputs, outputs, block.Gates) : null;
 			}
 		}
 	}

@@ -10,7 +10,30 @@
     },
     "trace": {
       "type": "boolean",
-      "description": "true prints each transition the machine makes, as <node> <machine>: <from> -> <to> on <command>, through Control::Print; false or left out prints nothing."
+      "description": "true prints each transition the machine makes, as <machine>: <from> -> <to> on <command>, through printf; false or left out prints nothing."
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "title": "an input",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The input's name, the node field of that name it reads."
+          },
+          "type": {
+            "type": "string",
+            "description": "Its type, which the node's field has: bool, u8 to u64, i8 to i64, f32, f64, a type or enum of the model, or <node>.<enum> for an enum a node's machine makes, its node imported."
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "description": "The fields its triggers read, each a name and type; the cycle's time it reads without listing it."
     },
     "outputs": {
       "type": "array",
@@ -118,7 +141,7 @@
                     "number",
                     "string"
                   ],
-                  "description": "Nanoseconds since the state was entered, a whole number of the node's cycles, or \"*\" for every cycle in the state."
+                  "description": "Nanoseconds since the state was entered, an entry running on the first cycle at or past it, or \"*\" for every cycle in the state."
                 },
                 "set": {
                   "type": "object",

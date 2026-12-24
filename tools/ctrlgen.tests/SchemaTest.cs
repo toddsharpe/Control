@@ -23,7 +23,7 @@ namespace ctrlgen.tests
 			("node", "a_node.yaml", r => r.Node(), "name: a\ncycle:\n  period: 1\n  zz: 1\ncommands: a_commands\nzz: 1\n" + Enums + Dispatch),
 			("task", "t_task.yaml", r => r.Task(), "name: t\nperiod: 1\nzz: 1\n" + Enums + Dispatch),
 			("block", "W_block.yaml", r => r.Block(), "name: W\nzz: 1\nparams:\n  - { name: p, type: u8, zz: 1 }\ninputs:\n  - { name: i, type: u8, zz: 1 }\noutputs:\n  - { name: o, type: u8, zz: 1 }\nstate:\n  - { name: s, type: u8, zz: 1 }\n"),
-			("sm", "m_sm.yaml", r => r.Machine(), "name: m\nzz: 1\noutputs:\n  - { name: o, type: u8, zz: 1 }\ntriggers:\n  - { name: t, command: GO, when_all: [x == 1], zz: 1 }\nstates:\n  - name: A\n    zz: 1\n    sequence:\n      - { time: 0, timeout: GO, zz: 1 }\n"),
+			("sm", "m_sm.yaml", r => r.Machine(), "name: m\nzz: 1\ninputs:\n  - { name: x, type: u8, zz: 1 }\noutputs:\n  - { name: o, type: u8, zz: 1 }\ntriggers:\n  - { name: t, command: GO, when_all: [x == 1], zz: 1 }\nstates:\n  - name: A\n    zz: 1\n    sequence:\n      - { time: 0, timeout: GO, zz: 1 }\n"),
 			("alarms", "a_alarms.yaml", r => r.Alarms(), "name: a_alarms\nzz: 1\nalarms:\n  - name: hot\n    zz: 1\n    when_all:\n      - { value1: x, op: gt, value2: 1, persistence: 1, zz: 1 }\n"),
 			("telem", "t_telem.yaml", r => r.Telemetry(), "name: t\nperiod: 1\nservice: s\nzz: 1\n" + Devices),
 			("share", "s_share.yaml", r => r.Share(), "name: s\nperiod: 1\nzz: 1\n" + Devices),
@@ -41,6 +41,7 @@ namespace ctrlgen.tests
 			[("block", "an input")] = ["default"],
 			[("block", "an output")] = ["default"],
 			[("block", "a state")] = ["default"],
+			[("sm", "an input")] = ["default"],
 			[("sm", "an output")] = ["default"],
 			[("sm", "a trigger")] = ["when"],
 			[("commands", "a command")] = ["default"]
