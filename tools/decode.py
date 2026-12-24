@@ -39,7 +39,7 @@ Its timestamp is the first sample's, and its schema describes one sample, as a f
 is each device's values together, oldest first, one device after another: a device at offset N of one sample has
 its values from count * N on. A sequence number is a frame's place among its telemetry's frames.
 
-A node's id is all a frame says of its sender. Where ctrlgen's node_ids.txt is at hand, --gen's or build/gen/<namespace>'s,
+A node's id is all a frame says of its sender. Where ctrlgen's node_ids.txt is at hand, --gen's or build/gen/<namespace>/rocket's,
 this names each node by it, and --node takes a name; without it --node takes an id.
 
 Schema text, entries separated by ';', declarations before the devices that use them:
@@ -239,7 +239,7 @@ class Message:
 
 
 def node_ids(gen):
-    """Each node's name by its id, as ctrlgen listed the model's node_id enum in the folder it generated a namespace into; none where it listed nothing."""
+    """Each node's name by its id, as ctrlgen listed the model's node_id enum in the folder it generated the vehicle into; none where it listed nothing."""
     try:
         with open(os.path.join(gen, "node_ids.txt")) as f:
             return {int(number): name for number, name in (line.split() for line in f.read().splitlines()[1:])}
@@ -341,10 +341,10 @@ def main():
     parser.add_argument("--frames", type=int, default=1, help="whole messages to wait for before decoding")
     parser.add_argument("--node", help="decode only this node's frames, by its name or its id; one service carries several")
     parser.add_argument("-n", "--namespace", default="nighthawk", help="the namespace ctrlgen generated the vehicle into, whose node_ids.txt names the nodes; nighthawk when left out")
-    parser.add_argument("--gen", help="the folder ctrlgen generated that namespace into; build/gen/<namespace> when left out")
+    parser.add_argument("--gen", help="the folder ctrlgen generated the vehicle into; build/gen/<namespace>/rocket when left out")
     args = parser.parse_args()
     if args.gen is None:
-        args.gen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "gen", args.namespace)
+        args.gen = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "gen", args.namespace, "rocket")
 
     names = node_ids(args.gen)
     only = None

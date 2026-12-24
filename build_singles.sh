@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+export OPENSSL_FORCE_FIPS_MODE=0
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rid="linux-$(case "$(uname -m)" in aarch64 | arm64) echo arm64 ;; *) echo x64 ;; esac)"
 ctrlgen="$root/build/release/$rid/ctrlgen"
@@ -8,7 +9,7 @@ if [ ! -x "$ctrlgen" ]; then
 	ctrlgen="$root/build/publish/$rid/ctrlgen"
 fi
 singles="$root/src/nighthawk/singles"
-out="$root/build/singles"
+out="$root/build/gen"
 "$ctrlgen" "$singles/bench_svc.yaml" -n nighthawk -o "$out"
 "$ctrlgen" "$singles/fins_const.yaml" -n nighthawk -o "$out"
 "$ctrlgen" "$singles/units_type.yaml" -n nighthawk -o "$out"

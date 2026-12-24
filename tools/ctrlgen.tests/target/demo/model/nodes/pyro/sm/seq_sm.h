@@ -74,7 +74,7 @@ namespace demo::pyro
 	}
 }
 
-#include "demo/nodes/fc/sm/flight_sm.h"
+#include "demo/model/nodes/fc/sm/flight_sm.h"
 
 namespace demo::pyro
 {

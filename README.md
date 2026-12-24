@@ -19,7 +19,7 @@ flowchart LR
 ```
 ./bootstrap.sh                              # fetch the latest release of ctrlgen, to build without .NET
 ./build_rocket.sh                           # build the rocket: ctrlgen, its model, then a Linux program per node
-./build_singles.sh                          # render each model file in src/nighthawk/singles alone, into build/singles
+./build_singles.sh                          # render each model file in src/nighthawk/singles alone, into build/gen/nighthawk/singles
 ./test.sh                                   # ctrlgen's tests, then the build
 tools/scripts/rocket.sh --launch            # fly the rocket on this computer, every node a program of its own
 python3 tools/command.py fc1 cmd.launch=true  # command a node as an operator
@@ -108,10 +108,12 @@ build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o bui
 
 | Option | Meaning |
 |---|---|
-| `-o`, `--out` | the directory the generated code goes in, under a folder named for the namespace |
+| `-o`, `--out` | the directory the generated code goes in, under a folder named for the namespace and in it one named for the model's folder, `build/gen/nighthawk/rocket` |
 | `-n`, `--namespace` | the C++ namespace of the generated code |
 | `--service` | the service a share file rides, when the share is rendered alone |
 | `--side` | `tx` or `rx`: the one end of a share rendered alone to render, its sender or its receiver; left out, both |
+
+Each path below is under the model's folder of the namespace's, `build/gen/nighthawk/rocket/` for the rocket:
 
 | Writes | What |
 |---|---|
@@ -126,7 +128,11 @@ build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o bui
 | `telemetry.txt` | every telemetry's schema hash with its name, which the ground names a frame's telemetry by |
 
 The generated code includes the runtime's headers under the runtime's folder, [src/ctrl_rt/](src/ctrl_rt), as
-`#include "ctrl_rt/Frame.h"`, so a build puts `src` on its include path.
+`#include "ctrl_rt/Frame.h"`, so a build puts `src` on its include path. It includes its own headers by their path under
+`-o`'s directory, `#include "nighthawk/rocket/blocks/Pid_block.h"`, as a block's hand-written code does, so a build puts
+that directory on its include path too. Two models of one namespace generate side by side, the rocket into
+`build/gen/nighthawk/rocket` and the singles into `build/gen/nighthawk/singles`, and a vehicle generated again removes what
+it generated before and no longer does from its own folder alone.
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own

@@ -13,7 +13,7 @@ public static class Program
 		};
 		Option<string> output = new("--out", "-o")
 		{
-			Description = "The directory the generated code goes in, under a folder named for the namespace; one file rendered alone is printed when this is left out."
+			Description = "The directory the generated code goes in, under a folder named for the namespace and in it one named for the model's folder; one file rendered alone is printed when this is left out."
 		};
 		Option<string> ns = new("--namespace", "-n")
 		{
@@ -69,7 +69,7 @@ public static class Program
 			Console.Error.WriteLine("ctrlgen: a vehicle's code is many files; say where they go with --out");
 			return 2;
 		}
-		(int written, int removed) = Emit.Save(result.Files, output, result.Alone == null);
+		(int written, int removed) = Emit.Save(result.Files, output, result.Alone == null ? result.Folder : null);
 		Console.WriteLine(result.Alone != null
 			? $"ctrlgen: {ns}: {result.Alone}, {(written == 1 ? "written" : "unchanged")}"
 			: $"ctrlgen: {ns}: vehicle {result.Vehicle.Name}, {result.Vehicle.Nodes.Count} physical nodes, {result.Files.Count} files, {written} written, {removed} removed");

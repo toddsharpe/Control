@@ -1,4 +1,4 @@
-#include "nighthawk/nodes/fc/blocks/Detect_block.h"
+#include "nighthawk/rocket/nodes/fc/blocks/Detect_block.h"
 #include <cmath>
 
 namespace

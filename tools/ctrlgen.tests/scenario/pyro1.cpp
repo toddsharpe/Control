@@ -1,13 +1,13 @@
-#include "demo/nodes/pyro/blocks/BoardRead_block.h"
-#include "demo/nodes/pyro/blocks/BoardWrite_block.h"
-#include "demo/blocks/Cycle_block.h"
-#include "demo/nodes/pyro/blocks/Latch_block.h"
-#include "demo/blocks/Mux_block.h"
-#include "demo/nodes/pyro/telem/pyro_log_telem.h"
-#include "demo/nodes/pyro/telem/pyro_telemetry_telem.h"
-#include "demo/pyro1/pyro1.h"
-#include "demo/share/fc_to_pyro_share.h"
-#include "demo/share/pyro_to_fc_share.h"
+#include "demo/model/nodes/pyro/blocks/BoardRead_block.h"
+#include "demo/model/nodes/pyro/blocks/BoardWrite_block.h"
+#include "demo/model/blocks/Cycle_block.h"
+#include "demo/model/nodes/pyro/blocks/Latch_block.h"
+#include "demo/model/blocks/Mux_block.h"
+#include "demo/model/nodes/pyro/telem/pyro_log_telem.h"
+#include "demo/model/nodes/pyro/telem/pyro_telemetry_telem.h"
+#include "demo/model/pyro1/pyro1.h"
+#include "demo/model/share/fc_to_pyro_share.h"
+#include "demo/model/share/pyro_to_fc_share.h"
 #include "ctrl_rt/Command.h"
 #include "ctrl_rt/Multi.h"
 #include "ctrl_rt/Frame.h"
@@ -89,7 +89,7 @@ void demo::Block::Cycle::Run(const Inputs&, const Outputs& out)
 	out.cycle.time = now;
 }
 
-#include "demo/blocks/instances/Cycle_block.h"
+#include "demo/model/blocks/instances/Cycle_block.h"
 
 template <typename T>
 bool demo::Block::Mux<T>::Init(const Inputs& in, const Outputs& out)
@@ -104,7 +104,7 @@ void demo::Block::Mux<T>::Run(const Inputs& in, const Outputs& out)
 	out.Value = in.Select ? in.Value2 : in.Value1;
 }
 
-#include "demo/blocks/instances/Mux_block.h"
+#include "demo/model/blocks/instances/Mux_block.h"
 
 bool demo::Block::BoardRead::Init(const Inputs&, const Outputs&) { return true; }
 void demo::Block::BoardRead::Run(const Inputs&, const Outputs& out) { out.board.in.bus = 7.4f; out.board.in.continuity = volts; }

@@ -1,4 +1,4 @@
-#include "nighthawk/blocks/Cycle_block.h"
+#include "nighthawk/rocket/blocks/Cycle_block.h"
 #include "ctrl_rt/Platform.h"
 
 template <nighthawk::Block::Cycle::Params param>
@@ -36,4 +36,4 @@ void nighthawk::Block::Cycle::Run(const Inputs&, const Outputs& out)
 	out.LastCycleTime = cycleTime;
 }
 
-#include "nighthawk/blocks/instances/Cycle_block.h"
+#include "nighthawk/rocket/blocks/instances/Cycle_block.h"

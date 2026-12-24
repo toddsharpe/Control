@@ -6,7 +6,7 @@
 #include "ctrl_rt/Frame.h"
 #include "ctrl_rt/Net.h"
 #include "ctrl_rt/Platform.h"
-#include "demo/svc/services_svc.h"
+#include "demo/model/svc/services_svc.h"
 #include <cstddef>
 #include <cstdint>
 #include <span>

@@ -10,6 +10,7 @@ FOLDER := $(ROOT)/$(VEHICLE)
 MANIFEST := $(wildcard $(FOLDER)/*_manifest.yaml)
 OUT := $(ROOT)/build
 GEN := $(OUT)/gen
+TREE := $(GEN)/$(NAMESPACE)/$(notdir $(abspath $(FOLDER)))
 RID := linux-$(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
 RELEASE := $(ROOT)/build/release/$(RID)/ctrlgen
 PUBLISHED := $(ROOT)/build/publish/$(RID)/ctrlgen
@@ -37,24 +38,24 @@ clean:
 MODEL := $(shell find $(FOLDER) -name '*.yaml')
 GENERATOR := $(shell find $(ROOT)/tools/ctrlgen -name '*.cs' -o -name '*.csproj') $(ROOT)/tools/Directory.Build.props $(ROOT)/tools/scripts/publish.sh
 
-model: $(GEN)/$(NAMESPACE).stamp
+model: $(TREE).stamp
 
 $(PUBLISHED): $(GENERATOR)
-	env -i PATH="$$PATH" HOME="$$HOME" $(ROOT)/tools/scripts/publish.sh $(RID)
+	env -i PATH="$$PATH" HOME="$$HOME" $${OPENSSL_FORCE_FIPS_MODE+OPENSSL_FORCE_FIPS_MODE="$$OPENSSL_FORCE_FIPS_MODE"} $(ROOT)/tools/scripts/publish.sh $(RID)
 	@touch $@
 
-$(GEN)/$(NAMESPACE).ctrlgen: FORCE
+$(TREE).ctrlgen: FORCE
 	$(call record,$(abspath $(CTRLGEN)))
 
-$(GEN)/$(NAMESPACE).stamp: $(MODEL) $(CTRLGEN) $(GEN)/$(NAMESPACE).ctrlgen
+$(TREE).stamp: $(MODEL) $(CTRLGEN) $(TREE).ctrlgen
 	@[ -n "$(MANIFEST)" ] || { echo "no manifest in $(VEHICLE)"; exit 1; }
 	cd $(ROOT) && $(abspath $(CTRLGEN)) "$(abspath $(MANIFEST))" -o "$(abspath $(GEN))" -n $(NAMESPACE)
 	@touch $@
 
 SOURCES := $(shell find $(FOLDER)/blocks $(FOLDER)/nodes/*/blocks -name '*.cpp' 2>/dev/null)
 PLATFORM := $(filter-out Main.cpp,$(wildcard *.cpp)) $(shell find boards/$(NAMESPACE) -name '*.cpp' 2>/dev/null)
-GENERATED := $(shell find $(GEN)/$(NAMESPACE) -name '*.cpp' 2>/dev/null)
-NODES := $(patsubst $(GEN)/$(NAMESPACE)/%/Program.h,%,$(wildcard $(GEN)/$(NAMESPACE)/*/Program.h))
+GENERATED := $(shell find $(TREE) -name '*.cpp' 2>/dev/null)
+NODES := $(patsubst $(TREE)/%/Program.h,%,$(wildcard $(TREE)/*/Program.h))
 OBJECTS := $(SOURCES:$(FOLDER)/%.cpp=$(OBJ)/vehicle/%.o) $(PLATFORM:%.cpp=$(OBJ)/platform/%.o) $(GENERATED:$(GEN)/%.cpp=$(OBJ)/gen/%.o)
 
 nodes: $(NODES:%=$(EXE)/%)
@@ -80,7 +81,7 @@ FORCE:
 
 $(OBJ)/main/%.o: Main.cpp
 	@mkdir -p $(@D)
-	$(COMPILE) -I$(GEN)/$(NAMESPACE)/$* -c $< -o $@
+	$(COMPILE) -I$(TREE)/$* -c $< -o $@
 
 $(OBJ)/platform/%.o: %.cpp
 	@mkdir -p $(@D)

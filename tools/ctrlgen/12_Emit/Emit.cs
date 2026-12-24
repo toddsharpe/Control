@@ -33,7 +33,7 @@ namespace ctrlgen.Phases
 			return files;
 		}
 
-		public static (int Written, int Removed) Save(Dictionary<string, string> files, string root, bool whole)
+		public static (int Written, int Removed) Save(Dictionary<string, string> files, string root, string folder)
 		{
 			int written = 0;
 			foreach ((string path, string text) in files)
@@ -47,10 +47,10 @@ namespace ctrlgen.Phases
 			}
 
 			int removed = 0;
-			if (!whole)
+			if (folder == null)
 				return (written, removed);
 			HashSet<string> kept = files.Keys.Select(i => Path.GetFullPath(Path.Combine(root, i))).ToHashSet();
-			foreach (string folder in files.Keys.Select(i => i.Split('/')[0]).Distinct())
+			if (Directory.Exists(Path.Combine(root, folder)))
 			{
 				foreach (string file in Directory.GetFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories))
 				{

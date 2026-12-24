@@ -28,6 +28,8 @@ namespace ctrlgen
 
 		private static readonly HashSet<string> Sized = ["int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"];
 
+		public static bool Folder(string name) => name.Length > 0 && char.IsAsciiLetterOrDigit(name[0]) && name.All(i => char.IsAsciiLetterOrDigit(i) || i is '_' or '-' or '.');
+
 		public static bool Identifier(string name) => name.Length > 0 && (char.IsAsciiLetter(name[0]) || name[0] == '_') && name.All(i => char.IsAsciiLetterOrDigit(i) || i == '_');
 
 		public static string Taken(string name, bool member = false) => Keywords.Contains(name) ? $"{name} is a word C++ keeps for itself"

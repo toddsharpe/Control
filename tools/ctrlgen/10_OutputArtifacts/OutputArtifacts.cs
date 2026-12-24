@@ -12,10 +12,10 @@ namespace ctrlgen.Phases
 {
 	public static class OutputArtifacts
 	{
-		public static Dictionary<string, string> Run(Vehicle vehicle, string ns)
+		public static Dictionary<string, string> Run(Vehicle vehicle, string root)
 		{
 			Dictionary<string, string> files = [];
-			List<(Node Node, string Folder)> all = vehicle.Nodes.SelectMany(i => i.Tasks.Select(j => (j, $"{ns}/{i.Name}/{j.Name}")).Prepend((i, $"{ns}/{i.Name}"))).ToList();
+			List<(Node Node, string Folder)> all = vehicle.Nodes.SelectMany(i => i.Tasks.Select(j => (j, $"{root}/{i.Name}/{j.Name}")).Prepend((i, $"{root}/{i.Name}"))).ToList();
 
 			foreach ((Node node, string folder) in all)
 			{
@@ -47,13 +47,13 @@ namespace ctrlgen.Phases
 				}
 			}
 			if (budget.Length > 0)
-				files[$"{ns}/budget.txt"] = $"{Emit.Banner}\n{budget}";
+				files[$"{root}/budget.txt"] = $"{Emit.Banner}\n{budget}";
 			G.EnumType ids = vehicle.Enums.FirstOrDefault(i => i.Owner == null && i.Name == Frame.NodeIds);
 			if (ids != null && vehicle.Nodes.Count > 0)
-				files[$"{ns}/node_ids.txt"] = $"{Emit.Banner}\n{string.Concat(ids.Members.Select((name, i) => $"{i} {name}\n"))}";
+				files[$"{root}/node_ids.txt"] = $"{Emit.Banner}\n{string.Concat(ids.Members.Select((name, i) => $"{i} {name}\n"))}";
 			List<C.Message> telemetries = [.. vehicle.Messages.Where(i => i.Telemetry && i.Service != null).OrderBy(i => i.Name, StringComparer.Ordinal)];
 			if (telemetries.Count > 0)
-				files[$"{ns}/telemetry.txt"] = $"{Emit.Banner}\n{string.Concat(telemetries.Select(i => $"{Convert.ToHexStringLower(i.Hash)} {i.Name}\n"))}";
+				files[$"{root}/telemetry.txt"] = $"{Emit.Banner}\n{string.Concat(telemetries.Select(i => $"{Convert.ToHexStringLower(i.Hash)} {i.Name}\n"))}";
 			return files;
 		}
 

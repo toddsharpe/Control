@@ -38,7 +38,8 @@ namespace ctrlgen.tests
 
 		private static Result Render(string root, string service, Side? side, (string Path, string Text)[] changes)
 		{
-			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-" + Guid.NewGuid().ToString("N"));
+			string top = Path.Combine(Path.GetTempPath(), "ctrlgen-" + Guid.NewGuid().ToString("N"));
+			string folder = Path.Combine(top, "model");
 			Dictionary<string, string> files = Base.ToDictionary(i => i.Path, i => i.Text);
 			foreach ((string path, string text) in changes)
 			{
@@ -58,7 +59,7 @@ namespace ctrlgen.tests
 			}
 			finally
 			{
-				Directory.Delete(folder, true);
+				Directory.Delete(top, true);
 			}
 		}
 

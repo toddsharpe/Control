@@ -1,4 +1,4 @@
-#include "nighthawk/nodes/fc/blocks/FlightSim_block.h"
+#include "nighthawk/rocket/nodes/fc/blocks/FlightSim_block.h"
 #include "ctrl_rt/Time.h"
 #include <algorithm>
 #include <cmath>
@@ -109,4 +109,4 @@ void nighthawk::Block::FlightSim::Run(const Inputs& in, const Outputs& out)
 	out.baro.altitude = out.Altitude;
 }
 
-#include "nighthawk/nodes/fc/blocks/instances/FlightSim_block.h"
+#include "nighthawk/rocket/nodes/fc/blocks/instances/FlightSim_block.h"

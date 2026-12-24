@@ -1,4 +1,4 @@
-#include "nighthawk/nodes/pyro/blocks/PyroBoard_block.h"
+#include "nighthawk/rocket/nodes/pyro/blocks/PyroBoard_block.h"
 #include "nodes/pyro/PyroBoard.h"
 #include <cstdio>
 

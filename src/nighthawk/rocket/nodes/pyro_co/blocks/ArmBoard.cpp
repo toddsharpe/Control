@@ -1,4 +1,4 @@
-#include "nighthawk/nodes/pyro_co/blocks/ArmBoard_block.h"
+#include "nighthawk/rocket/nodes/pyro_co/blocks/ArmBoard_block.h"
 #include "nodes/pyro_co/ArmBoard.h"
 
 bool nighthawk::Block::ArmBoard::Init(const Inputs&, const Outputs&)

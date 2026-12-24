@@ -80,7 +80,7 @@ def listed(path):
 
 
 def node_ids(gen):
-    """Each node's id by its name, as ctrlgen listed the model's node_id enum in the folder it generated a namespace into."""
+    """Each node's id by its name, as ctrlgen listed the model's node_id enum in the folder it generated the vehicle into."""
     with open(os.path.join(gen, "node_ids.txt")) as f:
         return {name: int(number) for number, name in (line.split() for line in f.read().splitlines()[1:])}
 
@@ -102,10 +102,10 @@ def main():
     parser.add_argument("node", help="the node the commands are for")
     parser.add_argument("commands", nargs="+", metavar="Name=value", help="a command and its value")
     parser.add_argument("-n", "--namespace", default="nighthawk", help="the namespace ctrlgen generated the vehicle into; nighthawk when left out")
-    parser.add_argument("--gen", help="the folder ctrlgen generated that namespace into; build/gen/<namespace> when left out")
+    parser.add_argument("--gen", help="the folder ctrlgen generated the vehicle into; build/gen/<namespace>/rocket when left out")
     args = parser.parse_args()
     if args.gen is None:
-        args.gen = os.path.join(here, "..", "build", "gen", args.namespace)
+        args.gen = os.path.join(here, "..", "build", "gen", args.namespace, "rocket")
 
     try:
         endpoint, commands = listed(os.path.join(args.gen, args.node, "node_commands.txt"))

@@ -1,4 +1,4 @@
-#include "nighthawk/nodes/fc_gnc/blocks/Nav_block.h"
+#include "nighthawk/rocket/nodes/fc_gnc/blocks/Nav_block.h"
 #include "ctrl_rt/Time.h"
 
 namespace
@@ -46,4 +46,4 @@ void nighthawk::Block::Nav::Run(const Inputs& in, const Outputs& out)
 	out.nav.velocity += (in.Accel - G) * dt + BETA / dt * residual;
 }
 
-#include "nighthawk/nodes/fc_gnc/blocks/instances/Nav_block.h"
+#include "nighthawk/rocket/nodes/fc_gnc/blocks/instances/Nav_block.h"

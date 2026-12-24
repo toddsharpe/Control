@@ -155,6 +155,12 @@ namespace ctrlgen.Phases
 			string configs = Model(Path.GetDirectoryName(full));
 			bool loose = configs == null;
 			configs ??= Path.GetDirectoryName(full);
+			string folder = Path.GetFileName(configs);
+			if (!Spelling.Folder(folder))
+			{
+				errors.Add(null, $"the model's folder '{folder}' names the folder its code goes in, under the namespace's, so it is a plain name: letters, digits, underscores, hyphens and dots, starting with a letter or digit");
+				return null;
+			}
 			string root = Path.GetRelativePath(configs, full).Replace('\\', '/');
 
 			string Show(string path) => Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(configs, path));
@@ -241,7 +247,7 @@ namespace ctrlgen.Phases
 				}
 			}
 
-			return new Files(byPath[Show(root)], byPath, links, loose);
+			return new Files(byPath[Show(root)], byPath, links, loose, folder);
 		}
 
 		private static object Read(string kind, string path, string display, Errors errors, List<Reference> found)

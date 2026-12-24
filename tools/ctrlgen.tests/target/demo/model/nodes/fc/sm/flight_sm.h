@@ -149,7 +149,7 @@ namespace demo::fc
 	}
 }
 
-#include "demo/nodes/pyro/sm/seq_sm.h"
+#include "demo/model/nodes/pyro/sm/seq_sm.h"
 
 namespace demo::fc
 {

@@ -7,7 +7,7 @@ namespace ctrlgen
 {
 	public enum Side { Tx, Rx }
 
-	public sealed record Result(BuildModel.Vehicle Vehicle, Dictionary<string, string> Files, IReadOnlyList<Problem> Problems, string Failed, string Alone);
+	public sealed record Result(BuildModel.Vehicle Vehicle, Dictionary<string, string> Files, IReadOnlyList<Problem> Problems, string Failed, string Alone, string Folder);
 
 	public static class Pipeline
 	{
@@ -44,6 +44,7 @@ namespace ctrlgen
 				return found;
 			});
 			(string File, string Service, bool Loose)? rides = files == null || service == null ? null : (files.Root.Path, service, files.Loose);
+			string root = files == null ? null : Phases.Lower.Root(files, ns);
 			GatherTypes.Symbols symbols = Phase("GatherTypes", () => Phases.GatherTypes.Run(files, errors));
 			CreateNodes.Vehicle nodes = Phase("CreateNodes", () => Phases.CreateNodes.Run(symbols, errors));
 			EvalExpressions.Vehicle expanded = Phase("EvalExpressions", () => Phases.EvalExpressions.Run(nodes, errors));
@@ -51,17 +52,17 @@ namespace ctrlgen
 			CreateBlocks.Vehicle transformed = Phase("TransformInputs", () => Phases.TransformInputs.Run(created, symbols, errors));
 			BuildModel.Vehicle built = Phase("BuildModel", () => Phases.BuildModel.Run(transformed, errors));
 			BuildModel.Vehicle checkedVehicle = Phase("CheckModel", () => Phases.CheckModel.Run(built, errors));
-			Dictionary<string, string> outputs = Phase("OutputArtifacts", () => Phases.OutputArtifacts.Run(checkedVehicle, ns));
+			Dictionary<string, string> outputs = Phase("OutputArtifacts", () => Phases.OutputArtifacts.Run(checkedVehicle, root));
 			Lower.Code code = Phase("Lower", () => Phases.Lower.Run(checkedVehicle, files, ns, side));
 			Dictionary<string, string> text = Phase("Emit", () => Phases.Emit.Run(code));
 			if (text == null || files.Manifest != null)
 			{
 				foreach ((string path, string content) in text == null ? [] : outputs)
 					text[path] = content;
-				return new Result(checkedVehicle, text, errors.List, failed, null);
+				return new Result(checkedVehicle, text, errors.List, failed, null, root);
 			}
-			string alone = Phases.Lower.Header(files.Root, ns, side);
-			return new Result(checkedVehicle, new Dictionary<string, string> { [alone] = text[alone] }, errors.List, failed, alone);
+			string alone = Phases.Lower.Header(files.Root, root, side);
+			return new Result(checkedVehicle, new Dictionary<string, string> { [alone] = text[alone] }, errors.List, failed, alone, root);
 		}
 	}
 }

@@ -15,7 +15,7 @@ namespace ctrlgen.Phases
 		private void Node(B.Node node, B.Node host)
 		{
 			List<string> space = host == null ? [ns, node.Name] : [ns, host.Name, node.Name];
-			string folder = string.Join("/", space);
+			string folder = host == null ? $"{Root}/{node.Name}" : $"{Root}/{host.Name}/{node.Name}";
 			string file = $"{folder}/{node.Name}";
 			string physical = host?.Name ?? node.Name;
 			Name local = N(space);

@@ -39,13 +39,15 @@ namespace ctrlgen.Phases
 
 		public static string Last(string name) => $"last_{name}";
 
-		public static string Header(D.File file, string ns) => $"{ns}/{file.Within[..^".yaml".Length]}.h";
+		public static string Root(D.Files files, string ns) => $"{ns}/{files.Folder}";
 
-		public static string Header(D.File file, string ns, Side? side) => side == null ? Header(file, ns) : $"{ns}/{file.Within[..^".yaml".Length]}_{side.Value.ToString().ToLowerInvariant()}.h";
+		public static string Header(D.File file, string root) => $"{root}/{file.Within[..^".yaml".Length]}.h";
 
-		public static string Instances(D.File file, string ns)
+		public static string Header(D.File file, string root, Side? side) => side == null ? Header(file, root) : $"{root}/{file.Within[..^".yaml".Length]}_{side.Value.ToString().ToLowerInvariant()}.h";
+
+		public static string Instances(D.File file, string root)
 		{
-			string header = Header(file, ns);
+			string header = Header(file, root);
 			int name = header.LastIndexOf('/');
 			return $"{header[..name]}/instances{header[name..]}";
 		}
@@ -96,7 +98,9 @@ namespace ctrlgen.Phases
 			return new Code(_units);
 		}
 
-		private string Header(D.File file) => Lower.Header(file, ns);
+		private string Root => Lower.Root(files, ns);
+
+		private string Header(D.File file) => Lower.Header(file, Root);
 
 		private List<string> Space(D.File file) => file.Owner == null ? [ns] : [ns, file.Owner];
 
@@ -218,7 +222,7 @@ namespace ctrlgen.Phases
 				}).Where(i => i != null).ToList();
 				List<Item> each = given.Select(i => i.Select(j => j with { Alias = null }).ToList()).DistinctBy(i => string.Join(", ", i))
 					.Select(i => (Item)new StructInstance(Then(Ns("Block"), new Part(name, [.. i.Select(TypeOf)])))).ToList();
-				_units.Add(new Unit(Lower.Instances(file, ns), true, Sorted([Header(file), .. TypeIncludes(given.SelectMany(i => i))]), [], [new Namespace(N(ns, "Block"), each)]));
+				_units.Add(new Unit(Lower.Instances(file, Root), true, Sorted([Header(file), .. TypeIncludes(given.SelectMany(i => i))]), [], [new Namespace(N(ns, "Block"), each)]));
 				return;
 			}
 			if (definition.Params.Count == 0)
@@ -233,7 +237,7 @@ namespace ctrlgen.Phases
 				instances.Add(new FunctionInstance(new Function(Spec.None, new Primitive(E.Primitive.Bool), Then(scope, new Part("Init", [set])), views)));
 				instances.Add(new FunctionInstance(new Function(Spec.None, Of("void"), Then(scope, new Part("Run", [set])), views)));
 			}
-			_units.Add(new Unit(Lower.Instances(file, ns), true, [Header(file)], [], [new Namespace(N(ns, "Block"), instances)]));
+			_units.Add(new Unit(Lower.Instances(file, Root), true, [Header(file)], [], [new Namespace(N(ns, "Block"), instances)]));
 		}
 	}
 }

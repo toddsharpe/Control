@@ -95,7 +95,7 @@ namespace ctrlgen.Phases
 				structs.Add(new Struct(message.Name, [.. Constants(message, takes), .. Codec(message, sends, takes)]));
 			}
 			List<Item> aliases = [.. messages.Select(i => (Item)new Alias(i.Name, Of(new Name([new Part("Control"), new Part(Runtime(i), Runs(i, space))]))))];
-			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, ns, side), true, Sorted(includes), ["cstddef", "cstdint"],
+			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, Root, side), true, Sorted(includes), ["cstddef", "cstdint"],
 			[
 				new Namespace(N([.. space, "Message"]), structs),
 				Gap,

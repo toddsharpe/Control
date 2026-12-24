@@ -1,4 +1,4 @@
-#include "nighthawk/nodes/motor/blocks/FinBoard_block.h"
+#include "nighthawk/rocket/nodes/motor/blocks/FinBoard_block.h"
 #include "nodes/motor/FinBoard.h"
 #include <algorithm>
 
@@ -46,4 +46,4 @@ void nighthawk::Block::FinBoard::Run(const Inputs& in, const Outputs& out)
 	out.fin.b.error = powered ? b - read.position[1] : 0.0f;
 }
 
-#include "nighthawk/nodes/motor/blocks/instances/FinBoard_block.h"
+#include "nighthawk/rocket/nodes/motor/blocks/instances/FinBoard_block.h"
