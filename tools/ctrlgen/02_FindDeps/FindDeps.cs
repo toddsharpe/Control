@@ -154,11 +154,6 @@ namespace ctrlgen.Phases
 			}
 			string configs = Model(Path.GetDirectoryName(full));
 			bool loose = configs == null;
-			if (loose && services)
-			{
-				errors.Add(null, $"'{file}' sits under no manifest, so the service it rides has nowhere to be found; a model's services files are looked for in the folder that holds its <name>_manifest.yaml");
-				return null;
-			}
 			configs ??= Path.GetDirectoryName(full);
 			string root = Path.GetRelativePath(configs, full).Replace('\\', '/');
 
@@ -178,7 +173,7 @@ namespace ctrlgen.Phases
 			HashSet<string> seen = [root];
 			HashSet<string> shallow = [];
 			queue.Enqueue(root);
-			foreach (string listed in services && KindOf(root) == "share" ? Services(configs) : [])
+			foreach (string listed in services && !loose && KindOf(root) == "share" ? Services(configs) : [])
 			{
 				if (seen.Add(listed))
 					queue.Enqueue(listed);
@@ -246,7 +241,7 @@ namespace ctrlgen.Phases
 				}
 			}
 
-			return new Files(byPath[Show(root)], byPath, links);
+			return new Files(byPath[Show(root)], byPath, links, loose);
 		}
 
 		private static object Read(string kind, string path, string display, Errors errors, List<Reference> found)

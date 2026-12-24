@@ -5,11 +5,13 @@ using Microsoft.Extensions.Logging;
 
 namespace ctrlgen
 {
+	public enum Side { Tx, Rx }
+
 	public sealed record Result(BuildModel.Vehicle Vehicle, Dictionary<string, string> Files, IReadOnlyList<Problem> Problems, string Failed, string Alone);
 
 	public static class Pipeline
 	{
-		public static Result Run(string file, string ns, string service, ILogger log)
+		public static Result Run(string file, string ns, string service, Side? side, ILogger log)
 		{
 			Errors errors = new();
 			string failed = null;
@@ -36,12 +38,12 @@ namespace ctrlgen
 			FindDeps.Files files = Phase("FindDeps", () =>
 			{
 				FindDeps.Files found = Phases.FindDeps.Run(file, service != null, errors);
-				string refusal = found == null ? null : Phases.Lower.Refusal(found.Root, service);
+				string refusal = found == null ? null : Phases.Lower.Refusal(found.Root, service, side);
 				if (refusal != null)
 					errors.Add(new ParseConfig.Source(found.Root.Path, 1), refusal);
 				return found;
 			});
-			(string File, string Service)? rides = files == null || service == null ? null : (files.Root.Path, service);
+			(string File, string Service, bool Loose)? rides = files == null || service == null ? null : (files.Root.Path, service, files.Loose);
 			GatherTypes.Symbols symbols = Phase("GatherTypes", () => Phases.GatherTypes.Run(files, errors));
 			CreateNodes.Vehicle nodes = Phase("CreateNodes", () => Phases.CreateNodes.Run(symbols, errors));
 			EvalExpressions.Vehicle expanded = Phase("EvalExpressions", () => Phases.EvalExpressions.Run(nodes, errors));
@@ -50,7 +52,7 @@ namespace ctrlgen
 			BuildModel.Vehicle built = Phase("BuildModel", () => Phases.BuildModel.Run(transformed, errors));
 			BuildModel.Vehicle checkedVehicle = Phase("CheckModel", () => Phases.CheckModel.Run(built, errors));
 			Dictionary<string, string> outputs = Phase("OutputArtifacts", () => Phases.OutputArtifacts.Run(checkedVehicle, ns));
-			Lower.Code code = Phase("Lower", () => Phases.Lower.Run(checkedVehicle, files, ns));
+			Lower.Code code = Phase("Lower", () => Phases.Lower.Run(checkedVehicle, files, ns, side));
 			Dictionary<string, string> text = Phase("Emit", () => Phases.Emit.Run(code));
 			if (text == null || files.Manifest != null)
 			{
@@ -58,7 +60,7 @@ namespace ctrlgen
 					text[path] = content;
 				return new Result(checkedVehicle, text, errors.List, failed, null);
 			}
-			string alone = Phases.Lower.Header(files.Root, ns);
+			string alone = Phases.Lower.Header(files.Root, ns, side);
 			return new Result(checkedVehicle, new Dictionary<string, string> { [alone] = text[alone] }, errors.List, failed, alone);
 		}
 	}

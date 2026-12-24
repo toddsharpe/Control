@@ -104,6 +104,7 @@ build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o bui
 | `-o`, `--out` | the directory the generated code goes in, under a folder named for the namespace |
 | `-n`, `--namespace` | the C++ namespace of the generated code |
 | `--service` | the service a share file rides, when the share is rendered alone |
+| `--side` | `tx` or `rx`: the one end of a share rendered alone to render, its sender or its receiver; left out, both |
 
 | Writes | What |
 |---|---|
@@ -118,17 +119,20 @@ build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o bui
 | `telemetry.txt` | every telemetry's schema hash with its name, which the ground names a frame's telemetry by |
 
 The generated code includes the runtime's headers under the runtime's folder, [src/ctrl_rt/](src/ctrl_rt), as
-`#include "ctrl_rt/Link.h"`, so a build puts `src` on its include path.
+`#include "ctrl_rt/Frame.h"`, so a build puts `src` on its include path.
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own
 folder, finding the files it imports beside it and naming nothing else to look for, as those in [src/nighthawk/singles/](src/nighthawk/singles) do.
 Without `-o` the header is printed; with it, it is written where the vehicle's build puts it, and nothing else is touched. A share rendered alone is told
-the service it rides with `--service`, since that is named for the two physical nodes.
+the service it rides with `--service`, since that is named for the two physical nodes; under no manifest, it finds that
+service among the services files it imports. Told `--side tx` or `--side rx`, it renders only its sender or only its
+receiver, into a header named for that end, `share/fc_to_pyro_share_rx.h`.
 
 ```
 build/publish/linux-x64/ctrlgen src/nighthawk/rocket/svc/services_svc.yaml -n nighthawk
 build/publish/linux-x64/ctrlgen src/nighthawk/rocket/share/fc_to_pyro_share.yaml --service fc1_to_pyro1 -n nighthawk -o build/gen
+build/publish/linux-x64/ctrlgen src/nighthawk/rocket/share/fc_to_pyro_share.yaml --service fc1_to_pyro1 --side rx -n nighthawk -o build/gen
 ```
 
 It works in twelve passes, [a numbered folder each](tools/ctrlgen). Each reports every error it finds as
@@ -142,7 +146,7 @@ no longer does is removed.
 |---|---|
 | [src/nighthawk/rocket/](src/nighthawk/rocket) | the rocket: its manifest, services, `imports/`, shared `share/` and `blocks/`, and a folder per node under `nodes/` with its node file, blocks, commands, alarms, machine, telemetry and board interface |
 | [src/nighthawk/singles/](src/nighthawk/singles) | model files no node lists, under no manifest, each rendered alone to inspect what ctrlgen makes of it |
-| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime: wire packing, frames, telemetry, shares, commands, state machines, alarms, addresses, time, the error macro, and the platform's interface |
+| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime: wire packing, frames, telemetry, command frames, state machines, alarms, addresses, time, the error macro, and the platform's interface |
 | [src/platform/linux/](src/platform/linux) | the Linux platform: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; the Makefile that builds a vehicle's nodes into `build/exe/<namespace>`; and the rocket's simulated boards in `boards/nighthawk/` |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests, a model fixture and the generated code pinned against it |

@@ -12,9 +12,9 @@ namespace ctrlgen.Phases
 {
 	public static class CreateBlocks
 	{
-		public static Vehicle Run(E.Vehicle vehicle, (string File, string Service)? rides, Errors errors) => new Creator(vehicle, rides, errors).Run();
+		public static Vehicle Run(E.Vehicle vehicle, (string File, string Service, bool Loose)? rides, Errors errors) => new Creator(vehicle, rides, errors).Run();
 
-		private sealed class Creator(E.Vehicle vehicle, (string File, string Service)? rides, Errors errors)
+		private sealed class Creator(E.Vehicle vehicle, (string File, string Service, bool Loose)? rides, Errors errors)
 		{
 			private readonly Dictionary<string, List<Message>> _messages = [];
 
@@ -38,7 +38,7 @@ namespace ctrlgen.Phases
 				string link = share.Link == null ? "" : $"_{share.Link}";
 				int ends = name.IndexOf("_to_", StringComparison.Ordinal);
 				if (service == null)
-					errors.Add(share.At, $"{share.Name} is to ride '{name}', which the model's services do not declare{Spelling.Suggest(name, vehicle.Services.Select(i => i.Name))}");
+					errors.Add(share.At, $"{share.Name} is to ride '{name}', which {(rides.Value.Loose ? "the services files it imports" : "the model's services")} do not declare{Spelling.Suggest(name, vehicle.Services.Select(i => i.Name))}");
 				else if (ends < 1 || !name.EndsWith(link, StringComparison.Ordinal) || ends + "_to_".Length >= name.Length - link.Length)
 					errors.Add(share.At, $"{share.Name} rides a service named for its two ends, <sender>_to_<receiver>{link}, which '{name}' is not");
 				else

@@ -11,10 +11,10 @@ nodes:
   - node: motor
     name: motor1
     overrides:
-      FinDrive:
+      FinBoard:
         Axis: fc1.fc_gnc1.ctrl.pitch
   - node: motor
     name: motor2
     overrides:
-      FinDrive:
+      FinBoard:
         Axis: fc1.fc_gnc1.ctrl.yaw

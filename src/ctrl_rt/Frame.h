@@ -158,6 +158,11 @@ namespace Control
 			memcmp(header.hash, spec.hash.data(), HASH_SIZE) == 0;
 	}
 
+	inline nano_t Stamp(const uint8_t* const frame)
+	{
+		return reinterpret_cast<const devices_header_t*>(frame)->timestamp;
+	}
+
 	/**
 	 * Writes a value into a frame, little-endian, as the bytes it holds.
 	 *

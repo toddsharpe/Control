@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace Control::Platform
@@ -31,45 +33,57 @@ namespace Control::Platform
 	class TripleBuffer
 	{
 	public:
-		bool Init(const char*)
+		bool Init(const char* const name)
 		{
+			shared = &Named()[name];
 			return true;
 		}
 
 		T& Back()
 		{
-			return slots[back];
+			return shared->slots[shared->back];
 		}
 
 		void Publish()
 		{
-			const int published = back;
-			back = middle;
-			middle = published;
-			fresh = true;
+			const int published = shared->back;
+			shared->back = shared->middle;
+			shared->middle = published;
+			shared->fresh = true;
 		}
 
 		bool Take()
 		{
-			if (!fresh)
+			if (!shared->fresh)
 				return false;
-			const int taken = middle;
-			middle = front;
-			front = taken;
-			fresh = false;
+			const int taken = shared->middle;
+			shared->middle = shared->front;
+			shared->front = taken;
+			shared->fresh = false;
 			return true;
 		}
 
 		const T& Front() const
 		{
-			return slots[front];
+			return shared->slots[shared->front];
 		}
 
 	private:
-		T slots[3] = {};
-		int back = 0;
-		int middle = 1;
-		int front = 2;
-		bool fresh = false;
+		struct Shared
+		{
+			T slots[3] = {};
+			int back = 0;
+			int middle = 1;
+			int front = 2;
+			bool fresh = false;
+		};
+
+		static std::map<std::string, Shared>& Named()
+		{
+			static std::map<std::string, Shared> named;
+			return named;
+		}
+
+		Shared* shared = nullptr;
 	};
 }

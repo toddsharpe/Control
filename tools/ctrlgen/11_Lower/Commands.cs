@@ -13,6 +13,10 @@ namespace ctrlgen.Phases
 
 		private const string Udp = "udp";
 
+		private const string Buffer = "buffer";
+
+		private const string FrameSpec = "spec";
+
 		private IEnumerable<C.Block> Blocks => vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks).Select(i => i.Source);
 
 		private static bool Same(E.Service one, E.Service other) => !one.Local && !other.Local && one.Port == other.Port && one.Address.SequenceEqual(other.Address);
@@ -20,18 +24,10 @@ namespace ctrlgen.Phases
 		private int Burst(C.CommandsBlock commands) =>
 			System.Math.Max(Frames, Blocks.Sum(i => i is C.CommandsBlock other && Same(other.Service, commands.Service) ? other.Commands.Count : 0));
 
-		private List<int> Arriving(C.Message message)
+		private int Largest(C.Message message)
 		{
-			List<int> most = [];
-			foreach (C.Block block in Blocks)
-			{
-				if (block is not C.ReceiveBlock receive || receive.Message.File != message.File || receive.Service.Local)
-					continue;
-				List<int> frames = Blocks.SelectMany(i => i is C.SendBlock send && Same(send.Service, receive.Service) ? send.Message.Burst : []).ToList();
-				if (frames.Count > most.Count)
-					most = frames;
-			}
-			return most;
+			List<E.Service> services = [.. Blocks.Select(i => i is C.ReceiveBlock receive && receive.Message.File == message.File ? receive.Service : null).Where(i => i != null)];
+			return Blocks.SelectMany(i => i is C.SendBlock send && services.Any(j => Same(send.Service, j)) ? send.Message.Burst : []).Append(message.Size).Max();
 		}
 
 		private static Init Endpoint(E.Service service) =>

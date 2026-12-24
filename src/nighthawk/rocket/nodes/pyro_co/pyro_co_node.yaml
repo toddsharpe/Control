@@ -9,7 +9,7 @@ share_rx:
 dispatch:
   - alarms: pyro_co_alarms
   - machine: interlock
-  - block: ArmLine
+  - block: ArmBoard
     bind:
       Arm: interlock.arm
 share_tx:

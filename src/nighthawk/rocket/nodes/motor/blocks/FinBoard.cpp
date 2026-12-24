@@ -1,15 +1,15 @@
-#include "nighthawk/nodes/motor/blocks/FinDrive_block.h"
+#include "nighthawk/nodes/motor/blocks/FinBoard_block.h"
 #include "nodes/motor/FinBoard.h"
 #include <algorithm>
 
-template <nighthawk::Block::FinDrive::Params>
-bool nighthawk::Block::FinDrive::Init(const Inputs&, const Outputs&)
+template <nighthawk::Block::FinBoard::Params>
+bool nighthawk::Block::FinBoard::Init(const Inputs&, const Outputs&)
 {
 	return nighthawk::FinBoard::Init();
 }
 
-template <nighthawk::Block::FinDrive::Params param>
-void nighthawk::Block::FinDrive::Run(const Inputs& in, const Outputs& out)
+template <nighthawk::Block::FinBoard::Params param>
+void nighthawk::Block::FinBoard::Run(const Inputs& in, const Outputs& out)
 {
 	// The two fins face each other: one axis turns them opposite ways, roll turns both the same way.
 	const bool powered = in.Test || in.Hold || in.Track;
@@ -46,4 +46,4 @@ void nighthawk::Block::FinDrive::Run(const Inputs& in, const Outputs& out)
 	out.fin.b.error = powered ? b - read.position[1] : 0.0f;
 }
 
-#include "nighthawk/nodes/motor/blocks/instances/FinDrive_block.h"
+#include "nighthawk/nodes/motor/blocks/instances/FinBoard_block.h"

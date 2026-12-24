@@ -1,0 +1,13 @@
+name: fins_tm
+imports:
+  - bench_svc
+  - fin_mode_enum
+  - units_type
+period: 20_000_000
+sample_period: 5_000_000
+service: telem_bench
+devices:
+  - { name: fins.mode, type: fin_mode }
+  - { name: fins.angle, type: degrees }
+  - { name: fins.current, type: amps }
+  - { name: fins.enabled, type: bool }

@@ -32,7 +32,11 @@ namespace ctrlgen.tests
 
 		public static Result Alone(string root, params (string Path, string Text)[] changes) => Rides(root, null, changes);
 
-		public static Result Rides(string root, string service, params (string Path, string Text)[] changes)
+		public static Result Rides(string root, string service, params (string Path, string Text)[] changes) => Render(root, service, null, changes);
+
+		public static Result Rides(string root, string service, Side side, params (string Path, string Text)[] changes) => Render(root, service, side, changes);
+
+		private static Result Render(string root, string service, Side? side, (string Path, string Text)[] changes)
 		{
 			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-" + Guid.NewGuid().ToString("N"));
 			Dictionary<string, string> files = Base.ToDictionary(i => i.Path, i => i.Text);
@@ -50,7 +54,7 @@ namespace ctrlgen.tests
 					Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(folder, path)));
 					File.WriteAllText(Path.Combine(folder, path), text);
 				}
-				return Pipeline.Run(Path.Combine(folder, root), "v", service, null);
+				return Pipeline.Run(Path.Combine(folder, root), "v", service, side, null);
 			}
 			finally
 			{

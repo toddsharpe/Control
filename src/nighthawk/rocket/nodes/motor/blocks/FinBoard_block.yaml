@@ -1,4 +1,4 @@
-name: FinDrive
+name: FinBoard
 params:
   - { name: Limit, type: f32 }
 inputs:

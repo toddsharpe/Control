@@ -25,14 +25,20 @@ public static class Program
 			Description = "The service a share file rendered alone rides, <sender>_to_<receiver>, which says whether it goes by socket or through shared memory."
 		};
 
-		RootCommand root = new("Generates a vehicle's code from its model, or one file's.") { file, output, ns, service };
-		root.SetAction(result => Generate(result.GetValue(file), result.GetValue(output), result.GetValue(ns), result.GetValue(service)));
+		Option<string> side = new("--side")
+		{
+			Description = "The end of a share file rendered alone to render, tx for its sender or rx for its receiver; left out, it renders both."
+		};
+		side.AcceptOnlyFromAmong("tx", "rx");
+
+		RootCommand root = new("Generates a vehicle's code from its model, or one file's.") { file, output, ns, service, side };
+		root.SetAction(result => Generate(result.GetValue(file), result.GetValue(output), result.GetValue(ns), result.GetValue(service), result.GetValue(side) switch { "tx" => Side.Tx, "rx" => Side.Rx, _ => null }));
 		ParseResult parsed = root.Parse(args);
 		int code = parsed.Invoke();
 		return parsed.Errors.Count > 0 ? 2 : code;
 	}
 
-	private static int Generate(string file, string output, string ns, string service)
+	private static int Generate(string file, string output, string ns, string service, Side? side)
 	{
 		if (!Spelling.Identifier(ns))
 		{
@@ -45,7 +51,7 @@ public static class Program
 			return 2;
 		}
 
-		Result result = Pipeline.Run(file, ns, service, null);
+		Result result = Pipeline.Run(file, ns, service, side, null);
 		foreach (Problem problem in result.Problems)
 			Console.Error.WriteLine(problem);
 		if (result.Failed != null)

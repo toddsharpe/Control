@@ -15,12 +15,13 @@ namespace ctrlgen.Phases
 	{
 		public static readonly string[] Alone = ["svc", "const", "type", "enum", "telem", "share", FindDeps.Block, "alarms", "sm", "commands"];
 
-		public static Code Run(B.Vehicle vehicle, D.Files files, string ns) => new Lowerer(vehicle, files, ns).Run();
+		public static Code Run(B.Vehicle vehicle, D.Files files, string ns, Side? side) => new Lowerer(vehicle, files, ns, side).Run();
 
-		public static string Refusal(D.File file, string service) => file.Kind switch
+		public static string Refusal(D.File file, string service, Side? side) => file.Kind switch
 		{
 			"share" when service == null => $"{file.Name} rides a service named for its two ends, which says whether it goes by socket or through shared memory; name one with --service, as --service <sender>_to_<receiver>",
 			_ when service != null && file.Kind != "share" => $"--service names the service a share file rides when it renders alone, and this is not a share",
+			_ when side != null && file.Kind != "share" => $"--side names the end of a share file it renders alone, and this is not a share",
 			_ when file.Kind == FindDeps.Manifest || Alone.Contains(file.Kind) => null,
 			"devices" => "a device list renders nothing of its own; the telemetry or share that includes it renders its devices",
 			_ => $"a {file.Kind} renders as part of its vehicle; give ctrlgen the manifest"
@@ -39,6 +40,8 @@ namespace ctrlgen.Phases
 		public static string Last(string name) => $"last_{name}";
 
 		public static string Header(D.File file, string ns) => $"{ns}/{file.Within[..^".yaml".Length]}.h";
+
+		public static string Header(D.File file, string ns, Side? side) => side == null ? Header(file, ns) : $"{ns}/{file.Within[..^".yaml".Length]}_{side.Value.ToString().ToLowerInvariant()}.h";
 
 		public static string Instances(D.File file, string ns)
 		{

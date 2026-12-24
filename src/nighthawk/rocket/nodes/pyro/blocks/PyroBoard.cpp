@@ -1,13 +1,13 @@
-#include "nighthawk/nodes/pyro/blocks/Igniter_block.h"
+#include "nighthawk/nodes/pyro/blocks/PyroBoard_block.h"
 #include "nodes/pyro/PyroBoard.h"
 #include <cstdio>
 
-bool nighthawk::Block::Igniter::Init(const Inputs&, const Outputs&)
+bool nighthawk::Block::PyroBoard::Init(const Inputs&, const Outputs&)
 {
 	return nighthawk::PyroBoard::Init();
 }
 
-void nighthawk::Block::Igniter::Run(const Inputs& in, const Outputs& out)
+void nighthawk::Block::PyroBoard::Run(const Inputs& in, const Outputs& out)
 {
 	nighthawk::PyroBoard::Write({ in.Arm, in.Fire });
 

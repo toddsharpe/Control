@@ -9,7 +9,7 @@ using G = ctrlgen.GatherTypes;
 
 namespace ctrlgen.Phases
 {
-	internal sealed partial class Lowerer(B.Vehicle vehicle, D.Files files, string ns)
+	internal sealed partial class Lowerer(B.Vehicle vehicle, D.Files files, string ns, Side? side)
 	{
 		private sealed class Tree<T>
 		{

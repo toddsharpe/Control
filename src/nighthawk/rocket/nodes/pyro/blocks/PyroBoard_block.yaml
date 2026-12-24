@@ -1,4 +1,4 @@
-name: Igniter
+name: PyroBoard
 inputs:
   - { name: Arm, type: bool }
   - { name: Fire, type: bool }

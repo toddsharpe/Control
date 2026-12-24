@@ -25,7 +25,7 @@ namespace ctrlgen.Lower
 	/*
 	 * Expressions.
 	 */
-	public enum Op { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual, And, Or }
+	public enum Op { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual, And, Or, Sub, Div, Mod }
 	public enum NumberKind { Plain, Unsigned, UnsignedLong, Long, HexByte, HexUnsigned }
 	public enum Layout { Inline, Lines, Rows }
 
@@ -33,6 +33,7 @@ namespace ctrlgen.Lower
 	public record Ident(Name Name) : Expr;
 	public record Member(Expr Of, string Field) : Expr;
 	public record Index(Expr Of, int At) : Expr;
+	public record Subscript(Expr Of, Expr At) : Expr;
 	public record AddressOf(Expr Of) : Expr;
 	public record Not(Expr Of) : Expr;
 	public record Increment(Expr Of) : Expr;

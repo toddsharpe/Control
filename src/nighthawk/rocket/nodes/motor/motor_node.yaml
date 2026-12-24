@@ -10,7 +10,7 @@ share_rx:
 dispatch:
   - alarms: motor_alarms
   - machine: drive
-  - block: FinDrive
+  - block: FinBoard
     bind:
       Limit: FinLimit
       Test: drive.enabled.test

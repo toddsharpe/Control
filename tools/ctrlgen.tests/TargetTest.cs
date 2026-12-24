@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -11,7 +12,7 @@ namespace ctrlgen.tests
 
 		private static Result Generate()
 		{
-			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "rocket_manifest.yaml"), "demo", null, null);
+			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "rocket_manifest.yaml"), "demo", null, null, null);
 			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
 			return result;
 		}
@@ -57,7 +58,7 @@ namespace ctrlgen.tests
 		{
 			Result result = Generate();
 			string share = result.Files["demo/share/fc_to_fc_gnc_share.h"];
-			StringAssert.Contains(share, "using fc_to_fc_gnc = Control::Shared<::demo::Message::fc_to_fc_gnc>;");
+			StringAssert.Contains(share, "\t\t\tstatic inline Control::Platform::TripleBuffer<Control::frame_t<SIZE>> buffer;\n");
 			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_rejected;\n\t\t};\n");
 			StringAssert.Contains(result.Files["demo/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
@@ -141,7 +142,7 @@ namespace ctrlgen.tests
 			{
 				string service = routes.FirstOrDefault(i => Path.GetFullPath(i.Message.File) == file)?.Service.Name;
 				Assert.AreEqual(Phases.FindDeps.KindOf(Path.GetFileName(file)) == "share", service != null, file);
-				Result result = Pipeline.Run(file, "demo", service, null);
+				Result result = Pipeline.Run(file, "demo", service, null, null);
 				Assert.AreEqual(0, result.Problems.Count, $"{file}:\n{string.Join("\n", result.Problems)}");
 				Assert.AreEqual(1, result.Files.Count, file);
 				Assert.IsTrue(vehicle.Files.ContainsKey(result.Alone), $"{file} renders {result.Alone}, which its vehicle has not");
@@ -160,7 +161,7 @@ namespace ctrlgen.tests
 			];
 			foreach ((string file, string why) in refused)
 			{
-				Result result = Pipeline.Run(file, "demo", null, null);
+				Result result = Pipeline.Run(file, "demo", null, null, null);
 				Assert.AreEqual("FindDeps", result.Failed, file);
 				StringAssert.Contains(string.Join("\n", result.Problems), why);
 			}
@@ -169,7 +170,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void AServicesFileRendersAnEndpointForEachServiceWithAnAddressAndTheNameOfEachSharedOne()
 		{
-			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "svc", "services_svc.yaml"), "demo", null, null);
+			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "svc", "services_svc.yaml"), "demo", null, null, null);
 			Assert.AreEqual("demo/svc/services_svc.h", result.Alone);
 			string text = result.Files[result.Alone];
 			StringAssert.Contains(text, "namespace demo::Service\n{\n\tinline constexpr Net::endpoint_t telem_general = { Net::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
@@ -244,6 +245,53 @@ namespace ctrlgen.tests
 			finally
 			{
 				Directory.Delete(folder, true);
+			}
+		}
+
+		[TestMethod]
+		public void TheSinglesHoldAFileOfEveryKindThatRendersAloneAndTheScriptRendersEachIntoAHeaderThatCompiles()
+		{
+			string singles = Path.Combine(Harness.Root, "src", "nighthawk", "singles");
+			string[] files = [.. Directory.GetFiles(singles, "*.yaml").Select(Path.GetFileName).Order(StringComparer.Ordinal)];
+			CollectionAssert.AreEquivalent(Phases.Lower.Alone, files.Select(Phases.FindDeps.KindOf).Distinct().ToArray(), "a single of every kind that renders alone, and of no other");
+
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-singles-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				List<string> rendered = [];
+				List<string> headers = [];
+				foreach (string line in File.ReadAllLines(Path.Combine(Harness.Root, "build_singles.sh")).Where(i => i.StartsWith("\"$ctrlgen\" \"$singles/", StringComparison.Ordinal)))
+				{
+					string[] words = line.Split(' ');
+					string Value(string option) => Array.IndexOf(words, option) is int at && at > 0 ? words[at + 1] : null;
+					string file = words[1].Trim('"')["$singles/".Length..];
+					Side? side = Value("--side") switch { "tx" => Side.Tx, "rx" => Side.Rx, _ => null };
+					Result result = Pipeline.Run(Path.Combine(singles, file), Value("-n"), Value("--service"), side, null);
+					Assert.AreEqual(0, result.Problems.Count, $"{line}\n{string.Join("\n", result.Problems)}");
+					Assert.IsNotNull(result.Alone, line);
+					Phases.Emit.Save(result.Files, folder, false);
+					rendered.Add(file);
+					headers.Add(result.Alone);
+				}
+				CollectionAssert.AreEquivalent(files, rendered.Distinct().ToArray(), "build_singles.sh renders every single");
+				Assert.AreEqual(headers.Count, headers.Distinct().Count(), "no two renders of the script write one header");
+
+				if (!Harness.Has("g++"))
+					Assert.Inconclusive("no g++");
+				List<string> checks = [];
+				foreach (string header in headers)
+				{
+					string check = $"check_{checks.Count}.cpp";
+					File.WriteAllText(Path.Combine(folder, check), $"#include \"{header}\"\n");
+					checks.Add(check);
+				}
+				(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -fsyntax-only {Harness.Includes} -I \"{folder}\" {string.Join(" ", checks)}", folder);
+				Assert.AreEqual(0, exit, output);
+			}
+			finally
+			{
+				if (Directory.Exists(folder))
+					Directory.Delete(folder, true);
 			}
 		}
 	}

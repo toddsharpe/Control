@@ -1,0 +1,15 @@
+name: fins_to_gnc
+imports:
+  - bench_svc
+  - fin_mode_enum
+  - units_type
+period: 10_000_000
+phase: 2_000_000
+gates:
+  - fins.enabled
+devices:
+  - { name: fins.mode, type: fin_mode }
+  - { name: fins.angle, type: degrees }
+  - { name: fins.error, type: degrees }
+  - { name: fins.current, type: amps }
+  - { name: fins.faults, type: u32 }

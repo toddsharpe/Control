@@ -11,7 +11,7 @@ namespace ctrlgen.FindDeps
 		public string Name => System.IO.Path.GetFileName(Path)[..^(Phases.FindDeps.Whole.Contains(Kind) ? ".yaml".Length : $"_{Kind}.yaml".Length)];
 	}
 
-	public record Files(File Root, Dictionary<string, File> ByPath, Dictionary<(string From, string Kind, string Name), string> Links)
+	public record Files(File Root, Dictionary<string, File> ByPath, Dictionary<(string From, string Kind, string Name), string> Links, bool Loose)
 	{
 		public File Manifest => Root.Kind == Phases.FindDeps.Manifest ? Root : null;
 

@@ -10,7 +10,7 @@ share_rx:
 dispatch:
   - alarms: pyro_alarms
   - machine: seq
-  - block: Igniter
+  - block: PyroBoard
     bind:
       Arm: pyro_co1.interlock.arm
       Fire: seq.fire
