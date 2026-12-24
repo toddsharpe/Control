@@ -1,5 +1,5 @@
-# Builds ctrlgen natively on each platform, checks each build generates the tests' target model byte for byte as the tests pin it and generates every model, and publishes them as a release when a v* tag is pushed.
-# A pull request changing ctrlgen or how it is released, or a run by hand, builds and checks each platform without releasing.
+# Builds ctrlgen natively for linux-x64, checks the build generates the tests' target model byte for byte as the tests pin it and generates every model, and publishes it as a release when a v* tag is pushed.
+# A pull request changing ctrlgen or how it is released, or a run by hand, builds and checks it without releasing.
 name: Release
 
 on:
@@ -14,24 +14,9 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Ubuntu 22.04's glibc, so a Linux build runs there and on every newer distribution.
-          - { os: ubuntu-22.04, rid: linux-x64 }
-          - { os: ubuntu-22.04-arm, rid: linux-arm64 }
-          - { os: macos-latest, rid: osx-arm64 }
-          - { os: windows-latest, rid: win-x64 }
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
+    # Ubuntu 22.04's glibc, so the build runs there and on every newer distribution.
+    runs-on: ubuntu-22.04
     steps:
-      # The files as committed, so a Windows build reads the bytes a Linux one does.
-      - if: runner.os == 'Windows'
-        run: git config --global core.autocrlf false
-
       - uses: actions/checkout@v4
 
       # The SDK for net11.0, which ctrlgen targets.
@@ -43,38 +28,34 @@ jobs:
         with:
           python-version: '3.x'
 
-      # NativeAOT links with clang on Linux, and its runtime needs zlib's headers.
-      - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+      # NativeAOT links with clang, and its runtime needs zlib's headers.
+      - run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
 
       # A tag's version, v1.0.0 as 1.0.0, or 0.0.0 for a run by hand.
       - name: Version
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; else echo "VERSION=0.0.0" >> "$GITHUB_ENV"; fi
-          echo "EXE=build/publish/${{ matrix.rid }}/ctrlgen$([ "$RUNNER_OS" = Windows ] && echo .exe)" >> "$GITHUB_ENV"
 
       - name: Publish
-        run: tools/scripts/publish.sh ${{ matrix.rid }} "$VERSION"
+        run: tools/scripts/publish.sh linux-x64 "$VERSION"
 
       - name: Check
         run: |
-          "$EXE" --version
-          "$EXE" tools/ctrlgen.tests/target/model/rocket_manifest.yaml -o build/check -n demo
+          build/publish/linux-x64/ctrlgen --version
+          build/publish/linux-x64/ctrlgen tools/ctrlgen.tests/target/model/rocket_manifest.yaml -o build/check -n demo
           python tools/golden.py build/check
-          "$EXE" src/nighthawk/rocket/rocket_manifest.yaml -o build/vehicles -n nighthawk
-          ls -l "$EXE"
+          build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o build/vehicles -n nighthawk
+          ls -l build/publish/linux-x64/ctrlgen
 
       - name: Package
         run: |
           mkdir -p dist
-          name="ctrlgen-v$VERSION-${{ matrix.rid }}"
-          cd "build/publish/${{ matrix.rid }}"
-          if [ "$RUNNER_OS" = Windows ]; then 7z a -tzip -mx=9 "$GITHUB_WORKSPACE/dist/$name.zip" ctrlgen.exe; else tar -cJf "$GITHUB_WORKSPACE/dist/$name.tar.xz" ctrlgen; fi
-          ls -l "$GITHUB_WORKSPACE/dist"
+          tar -cJf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz" -C build/publish/linux-x64 ctrlgen
+          ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ctrlgen-${{ matrix.rid }}
+          name: ctrlgen-linux-x64
           path: dist/*
 
   release:
