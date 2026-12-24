@@ -16,17 +16,17 @@ triggers:
     when_all:
       - fins.fault == true
 states:
-  - name: Idle
-    transitions: { START: Sweep, FAULT: Fault }
+  - name: IDLE
+    transitions: { START: SWEEP, FAULT: FAULT }
     sequence:
       - { time: 0, set: { fin.target: 0.0, fin.enabled: false } }
-  - name: Sweep
-    transitions: { DONE: Idle, FAULT: Fault }
+  - name: SWEEP
+    transitions: { DONE: IDLE, FAULT: FAULT }
     sequence:
       - { time: 0, set: { fin.target: 15.0, fin.enabled: true } }
       - { time: 200_000_000, set: { fin.target: -15.0 } }
       - { time: 400_000_000, set: { fin.target: 0.0 } }
       - { time: 600_000_000, timeout: DONE }
-  - name: Fault
+  - name: FAULT
     sequence:
       - { time: "*", set: { fin.enabled: false } }

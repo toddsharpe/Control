@@ -21,21 +21,21 @@ triggers:
   - name: fire
     command: FIRE
     when_all:
-      - fc1.flight.current_state == Ignition
+      - fc1.flight.current_state == IGNITION
 states:
-  - name: Safe
-    transitions: { ARM: Armed }
+  - name: SAFE
+    transitions: { ARM: ARMED }
     sequence:
       - { time: 0, set: { igniter.arm: false } }
-  - name: Armed
-    transitions: { FIRE: Firing, DISARM: Safe }
+  - name: ARMED
+    transitions: { FIRE: FIRING, DISARM: SAFE }
     sequence:
       - { time: 0, set: { igniter.arm: true } }
-  - name: Firing
-    transitions: { DONE: Spent }
+  - name: FIRING
+    transitions: { DONE: SPENT }
     sequence:
       - { time: 0, set: { igniter.fire: true } }
       - { time: 500_000_000, set: { igniter.fire: false }, timeout: DONE }
-  - name: Spent
+  - name: SPENT
     sequence:
       - { time: 0, set: { igniter.arm: false } }

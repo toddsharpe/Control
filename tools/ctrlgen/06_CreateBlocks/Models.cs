@@ -78,8 +78,7 @@ namespace ctrlgen.CreateBlocks
 	public record DefinedBlock(string Name, E.BlockInstance Instance, List<Port> Outputs, List<string> Gates);
 	public record MuxBlock(string Name, string Field, E.DataType Type, E.BlockDefinition Definition);
 	public record SendBlock(string Name, string Peer, Message Message, E.Service Service, P.Source At);
-	public record AlarmValue(string Output, E.DataType Type, object Start);
-	public record AlarmsBlock(string Name, E.AlarmsBlock Alarms, List<Port> Outputs, bool Commanded, List<AlarmValue> Values);
+	public record AlarmsBlock(string Name, E.AlarmsBlock Alarms, List<Port> Outputs, bool Commanded);
 	public union Block(CommandsBlock, ReceiveBlock, MachineBlock, DefinedBlock, MuxBlock, SendBlock, AlarmsBlock);
 
 	/*

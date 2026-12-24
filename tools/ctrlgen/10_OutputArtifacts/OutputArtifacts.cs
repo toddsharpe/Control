@@ -125,8 +125,7 @@ namespace ctrlgen.Phases
 				case C.AlarmsBlock alarms:
 				{
 					int first = alarms.Alarms.Set.Alarms.Count;
-					int last = all.Count - alarms.Values.Count;
-					return (Where((_, i) => i >= first && i < last), Where((_, i) => i < first || i >= last));
+					return (Where((_, i) => i >= first), Where((_, i) => i < first));
 				}
 				case C.ReceiveBlock:
 					return (Where((i, _) => Health(i)), Where((i, _) => !Health(i)));

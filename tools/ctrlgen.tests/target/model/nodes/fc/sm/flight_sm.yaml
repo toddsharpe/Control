@@ -22,12 +22,12 @@ triggers:
   - name: ready
     command: READY
     when_all:
-      - pyro1.seq.current_state == Armed
+      - pyro1.seq.current_state == ARMED
       - health.motors_healthy == true
   - name: pyro_safe
     command: NOTREADY
     when_all:
-      - pyro1.seq.current_state != Armed
+      - pyro1.seq.current_state != ARMED
   - name: motors_unhealthy
     command: NOTREADY
     when_all:
@@ -67,47 +67,47 @@ triggers:
     when_all:
       - detect.landed == true
 states:
-  - name: Init
+  - name: INIT
     phase: Pad
-    transitions: { GO: Pad }
+    transitions: { GO: PAD }
     sequence:
       - { time: 0, timeout: GO }
-  - name: Pad
+  - name: PAD
     phase: Pad
-    transitions: { READY: Ready }
+    transitions: { READY: READY }
     sequence:
       - { time: 0, set: { ready_for_launch: false, armed: false, radio.enabled: false } }
-  - name: Ready
+  - name: READY
     phase: Pad
-    transitions: { ARM: Armed, NOTREADY: Pad }
+    transitions: { ARM: ARMED, NOTREADY: PAD }
     sequence:
       - { time: 0, set: { ready_for_launch: true, armed: false, radio.enabled: false } }
-  - name: Armed
+  - name: ARMED
     phase: Pad
-    transitions: { IGNITE: Ignition, DISARM: Pad }
+    transitions: { IGNITE: IGNITION, DISARM: PAD }
     sequence:
       - { time: 0, set: { ready_for_launch: false, armed: true, radio.enabled: true } }
-  - name: Ignition
+  - name: IGNITION
     phase: Ignition
-    transitions: { LIFTOFF: Boost, NOLIGHT: Abort }
+    transitions: { LIFTOFF: BOOST, NOLIGHT: ABORT }
     sequence:
       - { time: 0, set: { log.record: true } }
       - { time: 3_000_000_000, timeout: NOLIGHT }
-  - name: Boost
+  - name: BOOST
     phase: Boost
-    transitions: { BURNOUT: Coast }
+    transitions: { BURNOUT: COAST }
     sequence:
       - { time: 0, set: { armed: false } }
-  - name: Coast
+  - name: COAST
     phase: Coast
-    transitions: { APOGEE: Descent }
-  - name: Descent
+    transitions: { APOGEE: DESCENT }
+  - name: DESCENT
     phase: Descent
-    transitions: { LANDED: Landed }
-  - name: Landed
+    transitions: { LANDED: LANDED }
+  - name: LANDED
     sequence:
       - { time: 0, set: { recovery.beacon: true } }
-  - name: Abort
+  - name: ABORT
 phases:
   Pad: []
   Ignition:

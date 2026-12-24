@@ -50,7 +50,7 @@ namespace ctrlgen.Phases
 					{
 						D.File listed = files.ByPath[commands.Set.File];
 						type = Global([.. Space(listed), commands.Set.Name]);
-						arguments = [new Init(Of(Then(type, "Params")), [Id(Then(global, "NODE_ID")), new Number(Burst(commands))])];
+						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands)), Id(Then(global, "NODE_ID"))])];
 						includes.Add(CtrlRt.Header("Command.h"));
 						includes.Add(Header(listed));
 						break;
@@ -84,8 +84,6 @@ namespace ctrlgen.Phases
 						D.File listed = files.ByPath[alarms.Alarms.Set.File];
 						type = Global([.. Space(listed), alarms.Alarms.Set.Name]);
 						includes.Add(Header(listed));
-						if (alarms.Values.Count > 0)
-							starts = [new Init(Of(Then(type, "Params")), [.. alarms.Values.Select(i => Literal(i.Start, i.Type))])];
 						break;
 					}
 				}
@@ -144,8 +142,8 @@ namespace ctrlgen.Phases
 
 				members.Add(new Variable(Spec.None, Of(Then(type, "Inputs")), N($"{name}_in")));
 				members.Add(new Variable(Spec.None, Of(Then(type, "Outputs")), N($"{name}_out")));
-				binds.Add(new Designated($"{name}_in", new Init(null, Items(read))));
-				binds.Add(new Designated($"{name}_out", new Init(null, Items(written))));
+				binds.Add(new Designated($"{name}_in", new Init(null, Items(read.Sorted()))));
+				binds.Add(new Designated($"{name}_out", new Init(null, Items(written.Sorted()))));
 				starts ??= arguments;
 				List<Expr> ends = [new Member(views, $"{name}_in"), new Member(views, $"{name}_out")];
 				Expr init = new Call(Id(Then(type, new Part("Init", starts))), ends);
@@ -168,7 +166,7 @@ namespace ctrlgen.Phases
 				Gap,
 				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "nano_t"), N("PERIOD"), new Number(node.Period)),
 				Gap,
-				new Struct("State", Members(fields)),
+				new Struct("State", Members(fields.Sorted())),
 				Gap,
 				new Struct("Views", members),
 				Gap,

@@ -31,20 +31,20 @@ triggers:
     when_all:
       - alarm.fc_link == false
 states:
-  - name: Idle
-    transitions: { FAULT: Fault, TEST: Align }
-  - name: Align
+  - name: IDLE
+    transitions: { FAULT: FAULT, TEST: ALIGN }
+  - name: ALIGN
     phase: Align
-    transitions: { FAULT: Fault, STOP: Idle, ALIGNED: Ready }
+    transitions: { FAULT: FAULT, STOP: IDLE, ALIGNED: READY }
     sequence:
       - { time: 1_000_000_000, timeout: ALIGNED }
-  - name: Ready
-    transitions: { FAULT: Fault, CONTROL: Active, STOP: Idle }
-  - name: Active
+  - name: READY
+    transitions: { FAULT: FAULT, CONTROL: ACTIVE, STOP: IDLE }
+  - name: ACTIVE
     phase: Active
-    transitions: { FAULT: Fault, RELEASE: Ready }
-  - name: Fault
-    transitions: { CLEAR: Idle }
+    transitions: { FAULT: FAULT, RELEASE: READY }
+  - name: FAULT
+    transitions: { CLEAR: IDLE }
 phases:
   Align:
     - align

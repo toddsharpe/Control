@@ -13,30 +13,30 @@ triggers:
   - name: engage
     command: ENGAGE
     when_all:
-      - fc1.flight.current_state == Ignition
+      - fc1.flight.current_state == IGNITION
   - name: lifted
     command: ENGAGE
     when_all:
-      - fc1.flight.current_state == Boost
+      - fc1.flight.current_state == BOOST
   - name: release
     command: RELEASE
     when_all:
-      - fc1.flight.current_state == Coast
+      - fc1.flight.current_state == COAST
 states:
-  - name: Off
-    transitions: { POWER: Homing }
+  - name: OFF
+    transitions: { POWER: HOMING }
     sequence:
       - { time: 0, timeout: POWER }
-  - name: Homing
+  - name: HOMING
     phase: Homing
-    transitions: { HOMED: Ready }
-  - name: Ready
+    transitions: { HOMED: READY }
+  - name: READY
     phase: Hold
-    transitions: { ENGAGE: Active }
-  - name: Active
+    transitions: { ENGAGE: ACTIVE }
+  - name: ACTIVE
     phase: Track
-    transitions: { RELEASE: Safe }
-  - name: Safe
+    transitions: { RELEASE: SAFE }
+  - name: SAFE
     phase: Hold
 phases:
   Homing:

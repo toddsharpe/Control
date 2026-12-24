@@ -107,7 +107,8 @@ namespace ctrlgen.Phases
 					break;
 				case Comment { Block: true } comment:
 					Line(text, depth, "/*");
-					Line(text, depth, " * " + comment.Text);
+					foreach (string line in comment.Text.Split('\n'))
+						Line(text, depth, " * " + line);
 					Line(text, depth, " */");
 					break;
 				case Include include:
@@ -326,6 +327,7 @@ namespace ctrlgen.Phases
 			Index index => $"{Spell(index.Of)}[{index.At}]",
 			AddressOf address => "&" + Spell(address.Of),
 			Not not => "!" + Spell(not.Of),
+			Negate negate => "-" + Spell(negate.Of),
 			Increment increment => Spell(increment.Of) + "++",
 			Binary binary => $"{Spell(binary.Left)} {Symbol(binary.Op)} {Spell(binary.Right)}",
 			Paren paren => $"({Spell(paren.Of)})",
@@ -377,6 +379,11 @@ namespace ctrlgen.Phases
 			Op.Greater => ">",
 			Op.GreaterEqual => ">=",
 			Op.And => "&&",
+			Op.Add => "+",
+			Op.Sub => "-",
+			Op.Mul => "*",
+			Op.Div => "/",
+			Op.Mod => "%",
 			_ => "||"
 		};
 

@@ -29,95 +29,95 @@ namespace demo::pyro1
 
 	struct State
 	{
-		struct cycle_t
+		struct board_t
 		{
-			int64_t time_ctrl;
-			bool time_override;
-			int64_t time_operator;
-			int64_t time;
-			uint32_t skipped_ctrl;
-			bool skipped_override;
-			uint32_t skipped_operator;
-			uint32_t skipped;
-			int64_t latency_ctrl;
-			bool latency_override;
-			int64_t latency_operator;
-			int64_t latency;
-			int64_t duration_ctrl;
-			bool duration_override;
-			int64_t duration_operator;
-			int64_t duration;
-			int64_t last_cycle_time;
-		} cycle;
+			struct in_t
+			{
+				float bus;
+				float bus_ctrl;
+				float bus_operator;
+				bool bus_override;
+				float continuity;
+				float continuity_ctrl;
+				float continuity_operator;
+				bool continuity_override;
+			} in;
+		} board;
 		struct cmd_t
 		{
 			bool arm;
 		} cmd;
 		struct commands_t
 		{
-			uint32_t rx_valid;
 			uint32_t rx_invalid;
 			uint32_t rx_rejected;
+			uint32_t rx_valid;
 		} commands;
+		struct cycle_t
+		{
+			int64_t duration;
+			int64_t duration_ctrl;
+			int64_t duration_operator;
+			bool duration_override;
+			int64_t last_cycle_time;
+			int64_t latency;
+			int64_t latency_ctrl;
+			int64_t latency_operator;
+			bool latency_override;
+			uint32_t skipped;
+			uint32_t skipped_ctrl;
+			uint32_t skipped_operator;
+			bool skipped_override;
+			int64_t time;
+			int64_t time_ctrl;
+			int64_t time_operator;
+			bool time_override;
+		} cycle;
 		struct fc1_t
 		{
+			struct fc_to_pyro_t
+			{
+				bool rx_connected;
+				uint32_t rx_count;
+				uint32_t rx_rejected;
+				int64_t rx_stamp;
+				int64_t rx_time;
+			} fc_to_pyro;
 			struct flight_t
 			{
 				::demo::fc::flight_state current_state;
 			} flight;
-			struct fc_to_pyro_t
-			{
-				uint32_t rx_count;
-				int64_t rx_time;
-				int64_t rx_stamp;
-				bool rx_connected;
-				uint32_t rx_rejected;
-			} fc_to_pyro;
 		} fc1;
+		struct igniter_t
+		{
+			bool continuity;
+			bool continuity_ctrl;
+			bool continuity_operator;
+			bool continuity_override;
+			bool fired;
+			bool fired_ctrl;
+			bool fired_operator;
+			bool fired_override;
+		} igniter;
 		struct seq_t
 		{
 			::demo::pyro::seq_state current_state;
-			::demo::pyro::seq_state previous_state;
-			::demo::pyro::seq_command pending;
-			int64_t state_entry_time;
-			int64_t last_time;
 			struct igniter_t
 			{
-				bool arm_ctrl;
-				bool arm_override;
-				bool arm_operator;
 				bool arm;
-				bool fire_ctrl;
-				bool fire_override;
-				bool fire_operator;
+				bool arm_ctrl;
+				bool arm_operator;
+				bool arm_override;
 				bool fire;
+				bool fire_ctrl;
+				bool fire_operator;
+				bool fire_override;
 			} igniter;
+			int64_t last_time;
+			::demo::pyro::seq_command pending;
+			::demo::pyro::seq_state previous_state;
+			int64_t state_entry_time;
 		} seq;
-		struct board_t
-		{
-			struct in_t
-			{
-				float bus_ctrl;
-				bool bus_override;
-				float bus_operator;
-				float bus;
-				float continuity_ctrl;
-				bool continuity_override;
-				float continuity_operator;
-				float continuity;
-			} in;
-		} board;
-		struct igniter_t
-		{
-			bool continuity_ctrl;
-			bool continuity_override;
-			bool continuity_operator;
-			bool continuity;
-			bool fired_ctrl;
-			bool fired_override;
-			bool fired_operator;
-			bool fired;
-		} igniter;
 	};
 
 	struct Views

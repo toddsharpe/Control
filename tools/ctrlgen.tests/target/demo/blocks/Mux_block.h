@@ -8,13 +8,21 @@ namespace demo::Block
 	template <typename T>
 	struct Mux
 	{
+		/*
+		 * Select  bool
+		 * Value1  T
+		 * Value2  T
+		 */
 		struct Inputs
 		{
+			const bool& Select;
 			const T& Value1;
 			const T& Value2;
-			const bool& Select;
 		};
 
+		/*
+		 * Value  T
+		 */
 		struct Outputs
 		{
 			T& Value;

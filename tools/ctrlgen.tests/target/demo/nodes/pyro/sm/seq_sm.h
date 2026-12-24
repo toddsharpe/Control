@@ -10,10 +10,10 @@ namespace demo::pyro
 {
 	enum class seq_state : uint32_t
 	{
-		Safe,
-		Armed,
-		Firing,
-		Spent,
+		SAFE,
+		ARMED,
+		FIRING,
+		SPENT,
 		last_seq_state
 	};
 
@@ -26,14 +26,14 @@ namespace demo::pyro
 	{
 		switch (value)
 		{
-			case seq_state::Safe:
-				return "Safe";
-			case seq_state::Armed:
-				return "Armed";
-			case seq_state::Firing:
-				return "Firing";
-			case seq_state::Spent:
-				return "Spent";
+			case seq_state::SAFE:
+				return "SAFE";
+			case seq_state::ARMED:
+				return "ARMED";
+			case seq_state::FIRING:
+				return "FIRING";
+			case seq_state::SPENT:
+				return "SPENT";
 			default:
 				return "";
 		}
@@ -80,13 +80,18 @@ namespace demo::pyro
 {
 	struct seq
 	{
+		/*
+		 * cmd.arm                   bool
+		 * cycle_time                i64
+		 * fc1.flight.current_state  fc.flight_state
+		 */
 		struct Inputs
 		{
-			const int64_t& cycle_time;
 			struct cmd_t
 			{
 				const bool& arm;
 			} cmd;
+			const int64_t& cycle_time;
 			struct fc1_t
 			{
 				struct flight_t
@@ -96,18 +101,27 @@ namespace demo::pyro
 			} fc1;
 		};
 
+		/*
+		 * current_state     pyro.seq_state
+		 * igniter.arm       bool
+		 * igniter.fire      bool
+		 * last_time         i64
+		 * pending           pyro.seq_command
+		 * previous_state    pyro.seq_state
+		 * state_entry_time  i64
+		 */
 		struct Outputs
 		{
 			::demo::pyro::seq_state& current_state;
-			::demo::pyro::seq_state& previous_state;
-			::demo::pyro::seq_command& pending;
-			int64_t& state_entry_time;
-			int64_t& last_time;
 			struct igniter_t
 			{
 				bool& arm;
 				bool& fire;
 			} igniter;
+			int64_t& last_time;
+			::demo::pyro::seq_command& pending;
+			::demo::pyro::seq_state& previous_state;
+			int64_t& state_entry_time;
 		};
 
 		static bool Init(const Inputs&, const Outputs&)
@@ -129,14 +143,14 @@ namespace demo::pyro
 			{
 				switch (out.current_state)
 				{
-					case ::demo::pyro::seq_state::Safe:
+					case ::demo::pyro::seq_state::SAFE:
 						if (in.cmd.arm == true)
 							out.pending = ::demo::pyro::seq_command::ARM;
 						break;
-					case ::demo::pyro::seq_state::Armed:
+					case ::demo::pyro::seq_state::ARMED:
 						if (in.cmd.arm == false)
 							out.pending = ::demo::pyro::seq_command::DISARM;
-						else if (in.fc1.flight.current_state == ::demo::fc::flight_state::Ignition)
+						else if (in.fc1.flight.current_state == ::demo::fc::flight_state::IGNITION)
 							out.pending = ::demo::pyro::seq_command::FIRE;
 						break;
 					default:
@@ -149,30 +163,30 @@ namespace demo::pyro
 			 */
 			switch (out.current_state)
 			{
-				case ::demo::pyro::seq_state::Safe:
+				case ::demo::pyro::seq_state::SAFE:
 					if (out.pending == ::demo::pyro::seq_command::ARM)
 					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::Armed);
-						printf("seq: Safe -> Armed on ARM\n");
+						Control::Machine::Move(in, out, ::demo::pyro::seq_state::ARMED);
+						printf("seq: SAFE -> ARMED on ARM\n");
 					}
 					break;
-				case ::demo::pyro::seq_state::Armed:
+				case ::demo::pyro::seq_state::ARMED:
 					if (out.pending == ::demo::pyro::seq_command::FIRE)
 					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::Firing);
-						printf("seq: Armed -> Firing on FIRE\n");
+						Control::Machine::Move(in, out, ::demo::pyro::seq_state::FIRING);
+						printf("seq: ARMED -> FIRING on FIRE\n");
 					}
 					if (out.pending == ::demo::pyro::seq_command::DISARM)
 					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::Safe);
-						printf("seq: Armed -> Safe on DISARM\n");
+						Control::Machine::Move(in, out, ::demo::pyro::seq_state::SAFE);
+						printf("seq: ARMED -> SAFE on DISARM\n");
 					}
 					break;
-				case ::demo::pyro::seq_state::Firing:
+				case ::demo::pyro::seq_state::FIRING:
 					if (out.pending == ::demo::pyro::seq_command::DONE)
 					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::Spent);
-						printf("seq: Firing -> Spent on DONE\n");
+						Control::Machine::Move(in, out, ::demo::pyro::seq_state::SPENT);
+						printf("seq: FIRING -> SPENT on DONE\n");
 					}
 					break;
 				default:
@@ -185,15 +199,15 @@ namespace demo::pyro
 			 */
 			switch (out.current_state)
 			{
-				case ::demo::pyro::seq_state::Safe:
+				case ::demo::pyro::seq_state::SAFE:
 					if (Control::Machine::Due(in, out, 0))
 						out.igniter.arm = false;
 					break;
-				case ::demo::pyro::seq_state::Armed:
+				case ::demo::pyro::seq_state::ARMED:
 					if (Control::Machine::Due(in, out, 0))
 						out.igniter.arm = true;
 					break;
-				case ::demo::pyro::seq_state::Firing:
+				case ::demo::pyro::seq_state::FIRING:
 					if (Control::Machine::Due(in, out, 0))
 						out.igniter.fire = true;
 					if (Control::Machine::Due(in, out, 500000000))
@@ -202,7 +216,7 @@ namespace demo::pyro
 						out.pending = ::demo::pyro::seq_command::DONE;
 					}
 					break;
-				case ::demo::pyro::seq_state::Spent:
+				case ::demo::pyro::seq_state::SPENT:
 					if (Control::Machine::Due(in, out, 0))
 						out.igniter.arm = false;
 					break;

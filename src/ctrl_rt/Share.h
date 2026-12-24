@@ -110,7 +110,7 @@ namespace Control
 	{
 		struct Tx
 		{
-			using Inputs = typename M::Sent;
+			using Inputs = typename M::Inputs;
 
 			struct Outputs
 			{
@@ -160,7 +160,7 @@ namespace Control
 				const nano_t& cycle_time;
 			};
 
-			using Outputs = typename M::Taken;
+			using Outputs = typename M::Outputs;
 
 			struct Params
 			{

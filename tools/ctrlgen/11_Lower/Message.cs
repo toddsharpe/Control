@@ -22,7 +22,7 @@ namespace ctrlgen.Phases
 			static List<Expr> Bytes(IEnumerable<byte> bytes) => [.. bytes.Select(i => (Expr)new Number(i, NumberKind.HexByte))];
 			List<Item> lines =
 			[
-				new Comment(frame.Schema),
+				new Comment(string.Join('\n', frame.Schema.Split(';')), true),
 				new Variable(constant, new Array(new Primitive(E.Primitive.U8), []), N("SCHEMA"), new Init(null, Bytes(frame.Stream), Layout.Rows, 16)),
 				new Variable(constant, Of("Control", "hash_t"), N("HASH"), new Init(null, Bytes(frame.Hash))),
 				new Variable(constant, new Primitive(E.Primitive.U16), N("FRAGMENTS"), new Number(frame.Fragments)),
@@ -48,7 +48,7 @@ namespace ctrlgen.Phases
 			Tree<Item> tree = new();
 			foreach ((string local, E.DataType type) in fields)
 				tree.Add(local, Reference(type, local.Split('.')[^1], constant));
-			return Members(tree);
+			return Members(tree.Sorted());
 		}
 
 		private static List<Item> Packing(IEnumerable<C.Device> devices, bool put) =>
@@ -60,15 +60,17 @@ namespace ctrlgen.Phases
 			takes &= !message.Telemetry;
 			List<Item> items = [];
 			if (sends)
-				items.AddRange([Gap, new Struct("Sent", Fields(message.Sent(), true))]);
+				items.AddRange([Gap, .. Listing(message.Sent().Select(i => (i.Local, i.Type.ToString()))), new Struct("Inputs", Fields(message.Sent(), true))]);
 			if (takes)
-				items.AddRange([Gap, new Struct("Taken", Fields(message.Taken(), false))]);
+				items.AddRange([Gap, .. Listing(message.Taken().Select(i => (i.Local, i.Type.ToString()))), new Struct("Outputs", Fields(message.Taken(), false))]);
+			else if (message.Telemetry)
+				items.AddRange([Gap, new Struct("Outputs", [])]);
 			if (sends && message.Gates.Count > 0)
-				items.AddRange([Gap, new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Gate"), [In("Sent", "in")], [new Return(All(Op.And, message.Gates.Select(i => Path(Id("in"), i.Value))))])]);
+				items.AddRange([Gap, new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Gate"), [In("Inputs", "in")], [new Return(All(Op.And, message.Gates.Select(i => Path(Id("in"), i.Value))))])]);
 			if (sends)
-				items.AddRange([Gap, new Function(Spec.Static, Of("void"), N("Pack"), [new Param(new Pointer(bytes, true), "payload"), In("Sent", "in")], Packing(message.Devices, true))]);
+				items.AddRange([Gap, new Function(Spec.Static, Of("void"), N("Pack"), [new Param(new Pointer(bytes, true), "payload"), In("Inputs", "in")], Packing(message.Devices, true))]);
 			if (takes)
-				items.AddRange([Gap, new Function(Spec.Static, Of("void"), N("Unpack"), [new Param(new Pointer(new Const(bytes), true), "payload"), In("Taken", "out")], Packing(message.Devices, false))]);
+				items.AddRange([Gap, new Function(Spec.Static, Of("void"), N("Unpack"), [new Param(new Pointer(new Const(bytes), true), "payload"), In("Outputs", "out")], Packing(message.Devices, false))]);
 			return items;
 		}
 

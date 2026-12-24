@@ -179,13 +179,13 @@ namespace ctrlgen.Phases
 			Tree<Item> written = new();
 			foreach ((string local, E.DataType type) in outputs)
 				written.Add(local, Reference(type, local.Split('.')[^1], false));
-			return [new Struct("Inputs", Members(read)), Gap, new Struct("Outputs", Members(written)), Gap];
+			return [.. Listing(inputs.Select(i => (i.Local, i.Type.ToString()))), new Struct("Inputs", Members(read.Sorted())), Gap, .. Listing(outputs.Select(i => (i.Local, i.Type.ToString()))), new Struct("Outputs", Members(written.Sorted())), Gap];
 		}
 
 		private static IEnumerable<(string Local, E.DataType Type)> Ports(IEnumerable<B.Binding> bindings) => bindings.Select(i => (i.Local, i.Type));
 
 		private Init Params(E.BlockInstance instance) =>
-			new(Of(Ns("Block", instance.Resolved.Name, "Params")), [.. instance.Resolved.Params.Select((p, i) => Literal(instance.Params[i], p.Type))]);
+			new(Of(Ns("Block", instance.Resolved.Name, "Params")), [.. instance.Resolved.Params.Select((p, i) => (p, i)).OrderBy(i => i.p.Name, Alphabetical).Select(i => Literal(instance.Params[i.i], i.p.Type))]);
 
 		private static string Key(E.BlockInstance instance) =>
 			string.Join("|", instance.Params.Select(i => string.Join(",", i.Elements.Select(j => j is E.Service service ? service.Name : System.Convert.ToString(j, CultureInfo.InvariantCulture)))));
@@ -196,7 +196,7 @@ namespace ctrlgen.Phases
 			List<Item> body = Views(definition.Inputs.Select(i => (i.Name, i.Type)), definition.Outputs.Concat(definition.State).Select(i => (i.Name, i.Type)));
 			if (definition.Params.Count > 0)
 			{
-				body.Add(new Struct("Params", definition.Params.Select(i => (Item)Field(i.Type, i.Name)).ToList()));
+				body.Add(new Struct("Params", definition.Params.OrderBy(i => i.Name, Alphabetical).Select(i => (Item)Field(i.Type, i.Name)).ToList()));
 				body.Add(Gap);
 			}
 			body.AddRange(Signatures(definition.Params.Count > 0));

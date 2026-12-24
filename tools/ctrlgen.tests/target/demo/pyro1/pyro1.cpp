@@ -7,14 +7,14 @@ constinit demo::pyro1::State demo::pyro1::Node::state{};
 constinit const demo::pyro1::Views demo::pyro1::Node::views =
 {
 	.Cycle_in{},
-	.Cycle_out{ { state.cycle.time_ctrl, state.cycle.skipped_ctrl, state.cycle.latency_ctrl, state.cycle.duration_ctrl }, state.cycle.last_cycle_time },
-	.cycle_time_mux_in{ state.cycle.time_ctrl, state.cycle.time_operator, state.cycle.time_override },
+	.Cycle_out{ { state.cycle.duration_ctrl, state.cycle.latency_ctrl, state.cycle.skipped_ctrl, state.cycle.time_ctrl }, state.cycle.last_cycle_time },
+	.cycle_time_mux_in{ state.cycle.time_override, state.cycle.time_ctrl, state.cycle.time_operator },
 	.cycle_time_mux_out{ state.cycle.time },
-	.cycle_skipped_mux_in{ state.cycle.skipped_ctrl, state.cycle.skipped_operator, state.cycle.skipped_override },
+	.cycle_skipped_mux_in{ state.cycle.skipped_override, state.cycle.skipped_ctrl, state.cycle.skipped_operator },
 	.cycle_skipped_mux_out{ state.cycle.skipped },
-	.cycle_latency_mux_in{ state.cycle.latency_ctrl, state.cycle.latency_operator, state.cycle.latency_override },
+	.cycle_latency_mux_in{ state.cycle.latency_override, state.cycle.latency_ctrl, state.cycle.latency_operator },
 	.cycle_latency_mux_out{ state.cycle.latency },
-	.cycle_duration_mux_in{ state.cycle.duration_ctrl, state.cycle.duration_operator, state.cycle.duration_override },
+	.cycle_duration_mux_in{ state.cycle.duration_override, state.cycle.duration_ctrl, state.cycle.duration_operator },
 	.cycle_duration_mux_out{ state.cycle.duration },
 	.Commands_table
 	{
@@ -40,53 +40,53 @@ constinit const demo::pyro1::Views demo::pyro1::Node::views =
 		{ 0x9f6c0081fe0c9f16u, state.igniter.fired_operator }
 	},
 	.Commands_in{},
-	.Commands_out{ { state.cmd.arm }, views.Commands_table, state.commands.rx_valid, state.commands.rx_invalid, state.commands.rx_rejected },
+	.Commands_out{ { state.cmd.arm }, state.commands.rx_invalid, state.commands.rx_rejected, state.commands.rx_valid, views.Commands_table },
 	.Rx_fc1_fc_to_pyro_in{ state.cycle.time },
-	.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_time, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_connected, state.fc1.fc_to_pyro.rx_rejected },
-	.seq_in{ state.cycle.time, { state.cmd.arm }, { { state.fc1.flight.current_state } } },
-	.seq_out{ state.seq.current_state, state.seq.previous_state, state.seq.pending, state.seq.state_entry_time, state.seq.last_time, { state.seq.igniter.arm_ctrl, state.seq.igniter.fire_ctrl } },
-	.seq_igniter_arm_mux_in{ state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator, state.seq.igniter.arm_override },
+	.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, state.fc1.fc_to_pyro.rx_connected, state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_rejected, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_time },
+	.seq_in{ { state.cmd.arm }, state.cycle.time, { { state.fc1.flight.current_state } } },
+	.seq_out{ state.seq.current_state, { state.seq.igniter.arm_ctrl, state.seq.igniter.fire_ctrl }, state.seq.last_time, state.seq.pending, state.seq.previous_state, state.seq.state_entry_time },
+	.seq_igniter_arm_mux_in{ state.seq.igniter.arm_override, state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator },
 	.seq_igniter_arm_mux_out{ state.seq.igniter.arm },
-	.seq_igniter_fire_mux_in{ state.seq.igniter.fire_ctrl, state.seq.igniter.fire_operator, state.seq.igniter.fire_override },
+	.seq_igniter_fire_mux_in{ state.seq.igniter.fire_override, state.seq.igniter.fire_ctrl, state.seq.igniter.fire_operator },
 	.seq_igniter_fire_mux_out{ state.seq.igniter.fire },
 	.BoardRead_in{},
 	.BoardRead_out{ { { state.board.in.bus_ctrl, state.board.in.continuity_ctrl } } },
-	.board_in_bus_mux_in{ state.board.in.bus_ctrl, state.board.in.bus_operator, state.board.in.bus_override },
+	.board_in_bus_mux_in{ state.board.in.bus_override, state.board.in.bus_ctrl, state.board.in.bus_operator },
 	.board_in_bus_mux_out{ state.board.in.bus },
-	.board_in_continuity_mux_in{ state.board.in.continuity_ctrl, state.board.in.continuity_operator, state.board.in.continuity_override },
+	.board_in_continuity_mux_in{ state.board.in.continuity_override, state.board.in.continuity_ctrl, state.board.in.continuity_operator },
 	.board_in_continuity_mux_out{ state.board.in.continuity },
-	.Latch_in{ { { state.seq.igniter.fire } }, state.board.in.continuity },
+	.Latch_in{ state.board.in.continuity, { { state.seq.igniter.fire } } },
 	.Latch_out{ { state.igniter.continuity_ctrl, state.igniter.fired_ctrl } },
-	.igniter_continuity_mux_in{ state.igniter.continuity_ctrl, state.igniter.continuity_operator, state.igniter.continuity_override },
+	.igniter_continuity_mux_in{ state.igniter.continuity_override, state.igniter.continuity_ctrl, state.igniter.continuity_operator },
 	.igniter_continuity_mux_out{ state.igniter.continuity },
-	.igniter_fired_mux_in{ state.igniter.fired_ctrl, state.igniter.fired_operator, state.igniter.fired_override },
+	.igniter_fired_mux_in{ state.igniter.fired_override, state.igniter.fired_ctrl, state.igniter.fired_operator },
 	.igniter_fired_mux_out{ state.igniter.fired },
 	.BoardWrite_in{ state.seq.igniter.arm, state.seq.igniter.fire },
 	.BoardWrite_out{},
-	.Tx_fc1_pyro_to_fc_in{ state.cycle.time, { state.seq.current_state }, { state.igniter.continuity, state.igniter.fired } },
+	.Tx_fc1_pyro_to_fc_in{ state.cycle.time, { state.igniter.continuity, state.igniter.fired }, { state.seq.current_state } },
 	.Tx_fc1_pyro_to_fc_out{},
-	.Tx_pyro_telemetry_0_in{ state.cycle.time, { state.seq.current_state }, { { state.board.in.bus, state.board.in.bus_ctrl, state.board.in.bus_operator, state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator } }, { { state.fc1.flight.current_state } } },
+	.Tx_pyro_telemetry_0_in{ { { state.board.in.bus, state.board.in.bus_ctrl, state.board.in.bus_operator, state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator } }, state.cycle.time, { { state.fc1.flight.current_state } }, { state.seq.current_state } },
 	.Tx_pyro_telemetry_0_out{},
-	.Tx_pyro_telemetry_1_in{ state.cycle.time, { state.commands.rx_valid, state.commands.rx_invalid }, { { state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_rejected } }, { state.cycle.time, state.cycle.time_ctrl } },
+	.Tx_pyro_telemetry_1_in{ { state.commands.rx_invalid, state.commands.rx_valid }, { state.cycle.time, state.cycle.time_ctrl }, state.cycle.time, { { state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_rejected } } },
 	.Tx_pyro_telemetry_1_out{},
-	.Tx_pyro_telemetry_2_in{ state.cycle.time, { state.cycle.time_operator, state.cycle.skipped, state.cycle.skipped_ctrl, state.cycle.skipped_operator, state.cycle.latency } },
+	.Tx_pyro_telemetry_2_in{ { state.cycle.latency, state.cycle.skipped, state.cycle.skipped_ctrl, state.cycle.skipped_operator, state.cycle.time_operator }, state.cycle.time },
 	.Tx_pyro_telemetry_2_out{},
-	.Tx_pyro_telemetry_3_in{ state.cycle.time, { state.cycle.latency_ctrl, state.cycle.latency_operator }, { { state.seq.igniter.arm, state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator, state.seq.igniter.fire, state.seq.igniter.fire_ctrl, state.seq.igniter.fire_operator, state.seq.igniter.arm_override, state.seq.igniter.fire_override } }, { state.igniter.continuity, state.igniter.continuity_ctrl, state.igniter.continuity_operator, state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator }, { { state.board.in.bus_override, state.board.in.continuity_override } } },
+	.Tx_pyro_telemetry_3_in{ { { state.board.in.bus_override, state.board.in.continuity_override } }, { state.cycle.latency_ctrl, state.cycle.latency_operator }, state.cycle.time, { state.igniter.continuity, state.igniter.continuity_ctrl, state.igniter.continuity_operator, state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator }, { { state.seq.igniter.arm, state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator, state.seq.igniter.arm_override, state.seq.igniter.fire, state.seq.igniter.fire_ctrl, state.seq.igniter.fire_operator, state.seq.igniter.fire_override } } },
 	.Tx_pyro_telemetry_3_out{},
-	.Tx_pyro_telemetry_4_in{ state.cycle.time, { state.igniter.continuity_override, state.igniter.fired_override }, { state.cycle.time_override, state.cycle.skipped_override, state.cycle.latency_override } },
+	.Tx_pyro_telemetry_4_in{ { state.cycle.latency_override, state.cycle.skipped_override, state.cycle.time_override }, state.cycle.time, { state.igniter.continuity_override, state.igniter.fired_override } },
 	.Tx_pyro_telemetry_4_out{},
-	.Tx_pyro_log_in{ state.cycle.time, { state.seq.current_state }, { state.cycle.time, state.cycle.time_ctrl, state.cycle.time_operator, state.cycle.time_override }, { { state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator, state.board.in.continuity_override } }, { state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator, state.igniter.fired_override, state.igniter.continuity } },
+	.Tx_pyro_log_in{ { { state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator, state.board.in.continuity_override } }, { state.cycle.time, state.cycle.time_ctrl, state.cycle.time_operator, state.cycle.time_override }, state.cycle.time, { state.igniter.continuity, state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator, state.igniter.fired_override }, { state.seq.current_state } },
 	.Tx_pyro_log_out{}
 };
 
 bool demo::pyro1::Node::Init()
 {
-	RET_IF_NOT((::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ false, 20000000LL }>(views.Cycle_in, views.Cycle_out)), false);
+	RET_IF_NOT((::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 20000000LL, false }>(views.Cycle_in, views.Cycle_out)), false);
 	RET_IF_NOT(::demo::Block::Mux<int64_t>::Init(views.cycle_time_mux_in, views.cycle_time_mux_out), false);
 	RET_IF_NOT(::demo::Block::Mux<uint32_t>::Init(views.cycle_skipped_mux_in, views.cycle_skipped_mux_out), false);
 	RET_IF_NOT(::demo::Block::Mux<int64_t>::Init(views.cycle_latency_mux_in, views.cycle_latency_mux_out), false);
 	RET_IF_NOT(::demo::Block::Mux<int64_t>::Init(views.cycle_duration_mux_in, views.cycle_duration_mux_out), false);
-	RET_IF_NOT((::demo::pyro::pyro_commands::Init<::demo::pyro::pyro_commands::Params{ ::demo::pyro1::NODE_ID, 21 }>(views.Commands_in, views.Commands_out)), false);
+	RET_IF_NOT((::demo::pyro::pyro_commands::Init<::demo::pyro::pyro_commands::Params{ 21, ::demo::pyro1::NODE_ID }>(views.Commands_in, views.Commands_out)), false);
 	RET_IF_NOT((::demo::Share::fc_to_pyro::Rx::Init<::demo::Share::fc_to_pyro::Rx::Params{ static_cast<Control::node_id_t>(::demo::node_id::fc1), ::demo::Service::fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out)), false);
 	RET_IF_NOT(::demo::pyro::seq::Init(views.seq_in, views.seq_out), false);
 	RET_IF_NOT(::demo::Block::Mux<bool>::Init(views.seq_igniter_arm_mux_in, views.seq_igniter_arm_mux_out), false);
@@ -110,12 +110,12 @@ bool demo::pyro1::Node::Init()
 
 void demo::pyro1::Node::Dispatch()
 {
-	::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ false, 20000000LL }>(views.Cycle_in, views.Cycle_out);
+	::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 20000000LL, false }>(views.Cycle_in, views.Cycle_out);
 	::demo::Block::Mux<int64_t>::Run(views.cycle_time_mux_in, views.cycle_time_mux_out);
 	::demo::Block::Mux<uint32_t>::Run(views.cycle_skipped_mux_in, views.cycle_skipped_mux_out);
 	::demo::Block::Mux<int64_t>::Run(views.cycle_latency_mux_in, views.cycle_latency_mux_out);
 	::demo::Block::Mux<int64_t>::Run(views.cycle_duration_mux_in, views.cycle_duration_mux_out);
-	::demo::pyro::pyro_commands::Run<::demo::pyro::pyro_commands::Params{ ::demo::pyro1::NODE_ID, 21 }>(views.Commands_in, views.Commands_out);
+	::demo::pyro::pyro_commands::Run<::demo::pyro::pyro_commands::Params{ 21, ::demo::pyro1::NODE_ID }>(views.Commands_in, views.Commands_out);
 	::demo::Share::fc_to_pyro::Rx::Run<::demo::Share::fc_to_pyro::Rx::Params{ static_cast<Control::node_id_t>(::demo::node_id::fc1), ::demo::Service::fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out);
 	::demo::pyro::seq::Run(views.seq_in, views.seq_out);
 	::demo::Block::Mux<bool>::Run(views.seq_igniter_arm_mux_in, views.seq_igniter_arm_mux_out);

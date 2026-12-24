@@ -171,9 +171,8 @@ namespace ctrlgen.Phases
 						}
 						case E.AlarmsBlock listed:
 						{
-							List<Port> outputs = listed.Set.Outputs().Select(i => Out(i.Local, i.Field, i.Type, i.At)).ToList();
-							List<AlarmValue> values = E.AlarmSet.Held(listed.Alarms).Select(i => new AlarmValue(E.AlarmSet.HeldLocal(i.Alarm.Name, i.Condition), i.Held.Type, i.Held.Start)).ToList();
-							blocks.Add(new AlarmsBlock(listed.Set.Name, listed, outputs, false, values));
+							List<Port> outputs = listed.Set.Outputs().Select(i => Out(i.Field, i.Field, i.Type, i.At)).ToList();
+							blocks.Add(new AlarmsBlock(listed.Set.Name, listed, outputs, false));
 							break;
 						}
 						case E.Machine machine:

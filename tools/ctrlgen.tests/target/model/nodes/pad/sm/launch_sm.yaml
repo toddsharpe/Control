@@ -52,29 +52,29 @@ triggers:
       - cmd.launch == false
       - fc1.flight.ready_for_launch == true
 states:
-  - name: Idle
-    transitions: { ARM: Armed }
+  - name: IDLE
+    transitions: { ARM: ARMED }
     sequence:
       - { time: 0, set: { armed: false, counting: false, ignite: false, abort: false } }
-  - name: Armed
-    transitions: { DISARM: Idle, LAUNCH: Countdown }
+  - name: ARMED
+    transitions: { DISARM: IDLE, LAUNCH: COUNTDOWN }
     sequence:
       - { time: 0, set: { armed: true, counting: false, ignite: false, abort: false } }
-  - name: Countdown
-    transitions: { DISARM: Aborted, RELEASE: Aborted, LOST: Aborted, IGNITE: Ignition }
+  - name: COUNTDOWN
+    transitions: { DISARM: ABORTED, RELEASE: ABORTED, LOST: ABORTED, IGNITE: IGNITION }
     sequence:
       - { time: 0, set: { armed: true, counting: true, ignite: false, abort: false } }
       - { time: 5_000_000_000, timeout: IGNITE }
-  - name: Ignition
-    transitions: { DONE: Cooldown }
+  - name: IGNITION
+    transitions: { DONE: COOLDOWN }
     sequence:
       - { time: 0, set: { armed: true, counting: false, ignite: true, abort: false } }
       - { time: 1_000_000_000, timeout: DONE }
-  - name: Aborted
-    transitions: { CLEAR: Idle }
+  - name: ABORTED
+    transitions: { CLEAR: IDLE }
     sequence:
       - { time: 0, set: { armed: false, counting: false, ignite: false, abort: true } }
-  - name: Cooldown
-    transitions: { RELEASE: Idle }
+  - name: COOLDOWN
+    transitions: { RELEASE: IDLE }
     sequence:
       - { time: 0, set: { armed: false, counting: false, ignite: false, abort: false } }

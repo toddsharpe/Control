@@ -28,7 +28,17 @@ namespace ctrlgen.Phases
 					Children.Add((parts[0], child = new Tree<T>()));
 				child.Add(parts[1], leaf);
 			}
+
+			public Tree<T> Sorted()
+			{
+				Tree<T> sorted = new();
+				foreach ((string name, object value) in Children.OrderBy(i => i.Name, Alphabetical))
+					sorted.Children.Add((name, value is Tree<T> child ? child.Sorted() : value));
+				return sorted;
+			}
 		}
+
+		private static readonly Comparer<string> Alphabetical = Comparer<string>.Create((a, b) => string.Compare(a, b, System.StringComparison.OrdinalIgnoreCase) is int c && c != 0 ? c : string.CompareOrdinal(a, b));
 
 		private static Blank Gap => new();
 
@@ -115,6 +125,15 @@ namespace ctrlgen.Phases
 
 		private Expr Literal(E.Value value, E.DataType type) =>
 			type.IsArray ? new Init(null, [.. value.Elements.Select(i => Literal(i, type.Element()))]) : Literal(value.Elements[0], type);
+
+		private static IEnumerable<Item> Listing(IEnumerable<(string Path, string Type)> members)
+		{
+			List<(string Path, string Type)> all = [.. members.OrderBy(i => i.Path, Alphabetical)];
+			if (all.Count == 0)
+				yield break;
+			int width = all.Max(i => i.Path.Length);
+			yield return new Comment(string.Join('\n', all.Select(i => $"{i.Path.PadRight(width)}  {i.Type}")), true);
+		}
 
 		private static List<Item> Members(Tree<Item> tree)
 		{

@@ -70,8 +70,9 @@ namespace ctrlgen.Phases
 			written.Add(E.CommandSet.Table, new Variable(Spec.None, Of(new Name([new Part("std"), new Part("span", [new Const(Of("Control", "command_t"))])])), N(E.CommandSet.Table)));
 			foreach (string count in C.CommandsBlock.Counts)
 				written.Add(count, Reference(E.DataType.U32, count, false));
-			body.AddRange([new Struct("Inputs", []), Gap, new Struct("Outputs", Members(written)), Gap]);
-			body.AddRange([new Struct("Params", [new Variable(Spec.None, Of("Control", "node_id_t"), N("Node")), new Variable(Spec.None, Of("size_t"), N("Frames"))]), Gap]);
+			IEnumerable<(string, string)> listed = [.. set.Commands.Select(i => (i.Name, i.Type.ToString())), (E.CommandSet.Table, "command_t[]"), .. C.CommandsBlock.Counts.Select(i => (i, E.DataType.U32.ToString()))];
+			body.AddRange([new Struct("Inputs", []), Gap, .. Listing(listed), new Struct("Outputs", Members(written.Sorted())), Gap]);
+			body.AddRange([new Struct("Params", [new Variable(Spec.None, Of("size_t"), N("Frames")), new Variable(Spec.None, Of("Control", "node_id_t"), N("Node"))]), Gap]);
 
 			Expr open = new Call(new Member(udp, "Init"), [Id(Lower.Service), new Member(param, "Frames"), Id("Control", "COMMAND_SIZE")]);
 			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs"), In("Outputs")], [Check(open), new Return(new Bool(true))], template));

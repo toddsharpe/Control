@@ -36,9 +36,9 @@ triggers:
       - alarm.gnc_link == true
       - alarm.motor1_link == true
       - alarm.motor2_link == true
-      - fc_gnc1.gnc.current_state == Fault
-      - motor1.drive.current_state == Fault
-      - motor2.drive.current_state == Fault
+      - fc_gnc1.gnc.current_state == FAULT
+      - motor1.drive.current_state == FAULT
+      - motor2.drive.current_state == FAULT
   - name: launch
     command: LAUNCH
     when_all:
@@ -46,10 +46,10 @@ triggers:
   - name: go
     command: GO
     when_all:
-      - pyro1.seq.current_state == Armed
-      - fc_gnc1.gnc.current_state == Ready
-      - motor1.drive.current_state == Ready
-      - motor2.drive.current_state == Ready
+      - pyro1.seq.current_state == ARMED
+      - fc_gnc1.gnc.current_state == READY
+      - motor1.drive.current_state == READY
+      - motor2.drive.current_state == READY
   - name: liftoff
     command: LIFTOFF
     when_all:
@@ -71,32 +71,32 @@ triggers:
     when_all:
       - cmd.launch == false
 states:
-  - name: Idle
-    transitions: { LAUNCH: Checks }
+  - name: IDLE
+    transitions: { LAUNCH: CHECKS }
     sequence:
       - { time: 0, set: { arm: false, fire: false, test: false, control: false, chute: false } }
-  - name: Checks
-    transitions: { ABORT: Abort, GO: Ignition, TIMEOUT: Abort }
+  - name: CHECKS
+    transitions: { ABORT: ABORT, GO: IGNITION, TIMEOUT: ABORT }
     sequence:
       - { time: 0, set: { arm: true, test: true } }
       - { time: 5_000_000_000, timeout: TIMEOUT }
-  - name: Ignition
-    transitions: { LIFTOFF: Boost, NOLIGHT: Abort }
+  - name: IGNITION
+    transitions: { LIFTOFF: BOOST, NOLIGHT: ABORT }
     sequence:
       - { time: 0, set: { test: false, fire: true, control: true } }
       - { time: 2_000_000_000, timeout: NOLIGHT }
-  - name: Boost
-    transitions: { BURNOUT: Coast }
+  - name: BOOST
+    transitions: { BURNOUT: COAST }
     sequence:
       - { time: 0, set: { arm: false, fire: false } }
-  - name: Coast
-    transitions: { APOGEE: Descent }
-  - name: Descent
-    transitions: { LANDED: Landed }
+  - name: COAST
+    transitions: { APOGEE: DESCENT }
+  - name: DESCENT
+    transitions: { LANDED: LANDED }
     sequence:
       - { time: 0, set: { control: false, chute: true } }
-  - name: Landed
-  - name: Abort
-    transitions: { RESET: Idle }
+  - name: LANDED
+  - name: ABORT
+    transitions: { RESET: IDLE }
     sequence:
       - { time: 0, set: { arm: false, fire: false, test: false, control: false } }

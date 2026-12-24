@@ -7,8 +7,13 @@ namespace demo::Block
 {
 	struct Latch
 	{
+		/*
+		 * Continuity        f32
+		 * seq.igniter.fire  bool
+		 */
 		struct Inputs
 		{
+			const float& Continuity;
 			struct seq_t
 			{
 				struct igniter_t
@@ -16,9 +21,12 @@ namespace demo::Block
 					const bool& fire;
 				} igniter;
 			} seq;
-			const float& Continuity;
 		};
 
+		/*
+		 * igniter.continuity  bool
+		 * igniter.fired       bool
+		 */
 		struct Outputs
 		{
 			struct igniter_t

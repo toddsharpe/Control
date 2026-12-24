@@ -75,7 +75,7 @@ namespace ctrlgen.Phases
 				{
 					MachineBlock m => (m.Name, m.Outputs, m.Outputs.Count - m.Machine.Outputs.Count, 0),
 					DefinedBlock c => (c.Name, c.Outputs, 0, c.Instance.Resolved.State.Count),
-					AlarmsBlock a => (a.Name, a.Outputs, a.Outputs.Count - a.Values.Count, 0),
+					AlarmsBlock a => (a.Name, a.Outputs, a.Outputs.Count, 0),
 					_ => (null, null, 0, 0)
 				};
 				if (name == null)

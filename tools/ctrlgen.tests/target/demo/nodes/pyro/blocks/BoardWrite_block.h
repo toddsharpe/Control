@@ -7,6 +7,10 @@ namespace demo::Block
 {
 	struct BoardWrite
 	{
+		/*
+		 * Arm   bool
+		 * Fire  bool
+		 */
 		struct Inputs
 		{
 			const bool& Arm;

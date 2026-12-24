@@ -59,7 +59,7 @@ namespace ctrlgen.tests
 			Result result = Generate();
 			string share = result.Files["demo/share/fc_to_fc_gnc_share.h"];
 			StringAssert.Contains(share, "using fc_to_fc_gnc = Control::Share<::demo::Message::fc_to_fc_gnc, Control::Memory>;");
-			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_rejected;\n\t\t};\n");
+			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t};\n");
 			StringAssert.Contains(result.Files["demo/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
 			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], "::demo::Share::fc_to_fc_gnc::Tx::Params{ ::demo::fc1::NODE_ID, ::demo::Service::fc1_to_fc_gnc1 }");
@@ -193,12 +193,9 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void ACommandsTableEntryCountsAnEnumsMembersAndItsListingNamesThemAndATypedefsPrimitive()
+		public void ACommandsListingNamesATypedefsPrimitive()
 		{
 			Result result = Generate();
-			const string command = "alarm.armed_unhealthy_1_value2_operator";
-			StringAssert.Contains(result.Files["demo/fc1/fc1.cpp"], $"\t\t{{ 0x{CreateBlocks.Schema.CommandHash(command):x16}u, state.{command}, 10u }},\n");
-			StringAssert.Contains(result.Files["demo/fc1/node_commands.txt"], $"\n{command}  u32  Init Pad Ready Armed Ignition Boost Coast Descent Landed Abort\n");
 			StringAssert.Matches(result.Files["demo/fc_gnc1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"\nnav\.altitude_operator +f32\n"));
 			StringAssert.Contains(result.Files["demo/fc_gnc1/fc_gnc1.h"], "::demo::meters altitude_operator;");
 		}
@@ -238,9 +235,9 @@ namespace ctrlgen.tests
 				Assert.AreEqual(0, exit, output);
 				StringAssert.Contains(output, "0 failed");
 				StringAssert.Contains(output, "Error: ");
-				StringAssert.Contains(output, "seq: Safe -> Armed on ARM\n");
-				StringAssert.Contains(output, "seq: Armed -> Firing on FIRE\nigniter fired\n");
-				StringAssert.Contains(output, "seq: Firing -> Spent on DONE\n");
+				StringAssert.Contains(output, "seq: SAFE -> ARMED on ARM\n");
+				StringAssert.Contains(output, "seq: ARMED -> FIRING on FIRE\nigniter fired\n");
+				StringAssert.Contains(output, "seq: FIRING -> SPENT on DONE\n");
 			}
 			finally
 			{

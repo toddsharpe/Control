@@ -5,10 +5,10 @@
 
 namespace demo::Block
 {
-	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ false, 10000000LL }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ false, 10000000LL }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ false, 20000000LL }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ false, 20000000LL }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ false, 100000000LL }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ false, 100000000LL }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 10000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 10000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 20000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 20000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 100000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 100000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
 }

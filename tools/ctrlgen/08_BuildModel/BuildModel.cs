@@ -247,26 +247,15 @@ namespace ctrlgen.Phases
 
 			private Block Alarms(C.AlarmsBlock block, Table table, string full, HashSet<string> read)
 			{
-				List<Binding> inputs = [];
 				bool sound = true;
 				foreach (E.Alarm alarm in block.Alarms.Alarms)
 				{
-					foreach ((string local, string field) in ((string, string)[])[(E.AlarmSet.InhibitLocal(alarm.Name), E.AlarmSet.Inhibit(alarm.Name)), (E.AlarmSet.ResetLocal(alarm.Name), E.AlarmSet.Reset(alarm.Name))])
-						inputs.Add(block.Commanded ? Bound(local, table.ByName[field].Field) : new Binding(local, E.DataType.Bool, null, [], new E.Value([false]), null));
 					for (int i = 0; i < alarm.Conditions.Count; i++)
 					{
 						E.AlarmCondition condition = alarm.Conditions[i];
 						string what = $"alarm {alarm.Name}'s condition {i + 1}";
-						E.Bind[] sides = [condition.Value1, condition.Value2];
-						for (int k = 0; k < 2; k++)
+						foreach (E.Bind side in E.AlarmSet.Channels(condition))
 						{
-							E.Bind side = sides[k];
-							string local = E.AlarmSet.ValueLocal(alarm.Name, i + 1, k + 1);
-							if (condition.Held == k + 1)
-							{
-								inputs.Add(Bound(local, table.ByName[E.AlarmSet.Value(alarm.Name, i + 1, k + 1)].Field));
-								continue;
-							}
 							if (!table.ByName.TryGetValue(side.Path, out (Field Field, int Written, string Peer) found))
 							{
 								errors.Add(side.At, $"{what} reads '{side.Path}', which is not a field of {full}{Spelling.Suggest(side.Path, table.ByName.Keys)}");
@@ -291,12 +280,21 @@ namespace ctrlgen.Phases
 								continue;
 							}
 							read.Add(side.Path);
-							inputs.Add(new Binding(local, condition.Type, side.Path, side.Indices, null, null));
 						}
 					}
 				}
-				Dictionary<string, E.Value> starts = block.Values.ToDictionary(i => i.Output, i => new E.Value([i.Start]));
-				List<Binding> outputs = block.Outputs.Select(i => new Binding(i.Local, i.Type, i.Field, [], starts.GetValueOrDefault(i.Local), null)).ToList();
+				List<Binding> inputs = [];
+				HashSet<string> kept = [.. block.Alarms.Alarms.SelectMany(i => (string[])[E.AlarmSet.Inhibit(i.Name), E.AlarmSet.Reset(i.Name)])];
+				foreach ((string path, E.DataType type, E.Bind channel) in (block.Alarms.Set with { Alarms = block.Alarms.Alarms }).Inputs())
+				{
+					if (channel != null)
+						inputs.Add(new Binding(path, type, channel.Path, [], null, null));
+					else if (kept.Contains(path) && !block.Commanded)
+						inputs.Add(new Binding(path, E.DataType.Bool, null, [], new E.Value([false]), null));
+					else
+						inputs.Add(Bound(path, table.ByName[path].Field));
+				}
+				List<Binding> outputs = block.Outputs.Select(i => new Binding(i.Local, i.Type, i.Field, [], null, null)).ToList();
 				return sound ? new Block(block.Name, block, inputs, outputs, []) : null;
 			}
 

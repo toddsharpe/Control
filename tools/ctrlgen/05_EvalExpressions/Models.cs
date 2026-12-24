@@ -216,39 +216,54 @@ namespace ctrlgen.EvalExpressions
 	public record AlarmsBlock(AlarmSet Set, List<Alarm> Alarms, P.Source At);
 	public record AlarmSet(string Name, List<Alarm> Alarms, string File, P.Source At)
 	{
-		public IEnumerable<(string Local, DataType Type)> Inputs()
+		public IEnumerable<(string Path, DataType Type, Bind Channel)> Inputs()
 		{
+			HashSet<string> seen = [];
+			foreach (AlarmCondition condition in Alarms.SelectMany(i => i.Conditions))
+			{
+				foreach (Bind side in Channels(condition))
+				{
+					if (seen.Add(side.Path))
+						yield return (side.Path, condition.Type, side);
+				}
+			}
 			foreach (Alarm alarm in Alarms)
 			{
-				yield return (InhibitLocal(alarm.Name), DataType.Bool);
-				yield return (ResetLocal(alarm.Name), DataType.Bool);
-				for (int i = 0; i < alarm.Conditions.Count; i++)
+				foreach (string kept in (string[])[Inhibit(alarm.Name), Reset(alarm.Name)])
 				{
-					yield return (ValueLocal(alarm.Name, i + 1, 1), alarm.Conditions[i].Type);
-					yield return (ValueLocal(alarm.Name, i + 1, 2), alarm.Conditions[i].Type);
+					if (seen.Add(kept))
+						yield return (kept, DataType.Bool, null);
 				}
 			}
 		}
 
-		public IEnumerable<(string Local, string Field, DataType Type, P.Source At)> Outputs()
+		public IEnumerable<(string Field, DataType Type, P.Source At)> Outputs()
 		{
 			foreach (Alarm alarm in Alarms)
-				yield return (Field(alarm.Name), Field(alarm.Name), DataType.Bool, alarm.At);
+				yield return (Field(alarm.Name), DataType.Bool, alarm.At);
 			foreach (Alarm alarm in Alarms)
-				yield return (LatchLocal(alarm.Name), Latch(alarm.Name), DataType.Bool, alarm.At);
+				yield return (Latch(alarm.Name), DataType.Bool, alarm.At);
 			foreach (Alarm alarm in Alarms)
 			{
 				for (int i = 0; i < alarm.Conditions.Count; i++)
 				{
 					if (alarm.Conditions[i].Persistence > 1)
-						yield return (CountLocal(alarm.Name, i + 1), Count(alarm.Name, i + 1), DataType.U32, alarm.Conditions[i].At);
+						yield return (Count(alarm.Name, i + 1), DataType.U32, alarm.Conditions[i].At);
 				}
 			}
 			foreach (Alarm alarm in Alarms)
-				yield return (PreviousLocal(alarm.Name), Previous(alarm.Name), DataType.Bool, alarm.At);
-			foreach ((Alarm alarm, int condition, AlarmCondition held) in Held(Alarms))
-				yield return (HeldLocal(alarm.Name, condition), Value(alarm.Name, condition, held.Held), held.Type, (held.Held == 1 ? held.Value1 : held.Value2).At);
+				yield return (Previous(alarm.Name), DataType.Bool, alarm.At);
 		}
+
+		public static IEnumerable<Bind> Channels(AlarmCondition condition)
+		{
+			if (condition.Held != 1)
+				yield return condition.Value1;
+			if (condition.Held != 2)
+				yield return condition.Value2;
+		}
+
+		public static string Key(string alarm, int condition, int value) => $"{alarm}.{condition}.value{value}";
 
 		public static IEnumerable<(Alarm Alarm, int Condition, AlarmCondition Held)> Held(List<Alarm> alarms)
 		{
@@ -274,23 +289,7 @@ namespace ctrlgen.EvalExpressions
 
 		public static string Previous(string alarm) => $"alarm.{alarm}_reset_previous";
 
-		public static string LatchLocal(string alarm) => $"alarmed.{alarm}";
-
-		public static string PreviousLocal(string alarm) => $"reset_previous.{alarm}";
-
-		public static string InhibitLocal(string alarm) => $"{alarm}.inhibit";
-
-		public static string ResetLocal(string alarm) => $"{alarm}.reset";
-
-		public static string CountLocal(string alarm, int condition) => $"counts.{alarm}.c{condition}";
-
-		public static string ValueLocal(string alarm, int condition, int value) => $"{alarm}.c{condition}.value{value}";
-
-		public static string HeldLocal(string alarm, int condition) => $"values.{alarm}.c{condition}";
-
 		public static string Count(string alarm, int condition) => $"alarm.{alarm}_{condition}_count";
-
-		public static string Value(string alarm, int condition, int value) => $"alarm.{alarm}_{condition}_value{value}";
 
 		public static string Param(string alarm, int condition) => $"{alarm}_c{condition}";
 	}

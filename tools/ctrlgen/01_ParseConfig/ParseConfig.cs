@@ -341,7 +341,7 @@ namespace ctrlgen.Phases
 			{
 				YamlMap p = Props(item, "a trigger", "name", "command", "when_all", "when_1", "when");
 				Text name = Need(p, "name", "a trigger", "the trigger's name");
-				Text command = Name(Need(p, "command", "a trigger", "the command it raises"), "a command", member: true);
+				Text command = Capitals(Name(Need(p, "command", "a trigger", "the command it raises"), "a command", member: true), "a command");
 				if (p.Has("when"))
 					Fail(p.Where("when"), $"trigger {name.Value}'s conditions are when_all, every one holding, or when_1, any one holding; 'when' is neither");
 				if (p.Has("when_all") && p.Has("when_1"))
@@ -357,10 +357,10 @@ namespace ctrlgen.Phases
 			private State State(object item)
 			{
 				YamlMap p = Props(item, "a state", "name", "phase", "transitions", "sequence");
-				Text name = Name(Need(p, "name", "a state", "the state's name"), "a state", member: true);
+				Text name = Capitals(Name(Need(p, "name", "a state", "the state's name"), "a state", member: true), "a state");
 				Text phase = Opt(p, "phase", "the state's phase");
 				List<Transition> transitions = !p.Has("transitions") ? [] : Named(p.Get("transitions"), p.Where("transitions"), $"state {name.Value}'s transitions are a mapping of each command to the state it moves to",
-					(command, target) => new Transition(Name(command, "a command", member: true), Scalar(target, "the state it moves to")));
+					(command, target) => new Transition(Capitals(Name(command, "a command", member: true), "a command"), Capitals(Scalar(target, "the state it moves to"), "a state")));
 				return new State(name, phase, transitions, List(p, "sequence", $"state {name.Value}'s sequence", SequenceEntry), p.At);
 			}
 
@@ -373,7 +373,7 @@ namespace ctrlgen.Phases
 				List<Set> sets = !p.Has("set") ? [] : Named(p.Get("set"), p.Where("set"), "the outputs it sets are a mapping of each output to its value", (output, value) => new Set(output, ValueOf(value, output.At, "a value")));
 				Text timeout = Opt(p, "timeout", "the command the timeout raises");
 				if (timeout != null)
-					Name(timeout, "a command", member: true);
+					Capitals(Name(timeout, "a command", member: true), "a command");
 				return new SequenceEntry(time, sets, timeout, p.At);
 			}
 
@@ -437,6 +437,13 @@ namespace ctrlgen.Phases
 				string fault = parts.Select((i, at) => Spelling.Fault(i, dotted || member) ?? (at < parts.Length - 1 ? Spelling.Group(i) : null)).FirstOrDefault(i => i != null);
 				if (fault != null)
 					errors.Add(name.At, $"'{name.Value}' cannot name {what}: {fault}{(dotted && name.Value.Contains('.') ? ", and a field's name is such names joined by dots" : "")}");
+				return name;
+			}
+
+			private Text Capitals(Text name, string what)
+			{
+				if (name != null && name.Value != name.Value.ToUpperInvariant())
+					errors.Add(name.At, $"'{name.Value}' cannot name {what}: a machine's states and commands are written in capitals, as {name.Value.ToUpperInvariant()}");
 				return name;
 			}
 

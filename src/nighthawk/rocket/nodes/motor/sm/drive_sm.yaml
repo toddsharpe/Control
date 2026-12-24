@@ -47,24 +47,24 @@ triggers:
       - alarm.fin_b_tracking_alarmed == false
       - alarm.overcurrent_alarmed == false
 states:
-  - name: Idle
-    transitions: { FAULT: Fault, TEST: Test }
-  - name: Test
+  - name: IDLE
+    transitions: { FAULT: FAULT, TEST: TEST }
+  - name: TEST
     phase: Test
-    transitions: { FAULT: Fault, STOP: Idle, PASS: Ready }
+    transitions: { FAULT: FAULT, STOP: IDLE, PASS: READY }
     sequence:
       - { time: 0, set: { sweep: 10.0 } }
       - { time: 400_000_000, set: { sweep: -10.0 } }
       - { time: 800_000_000, set: { sweep: 0.0 } }
       - { time: 1_200_000_000, timeout: PASS }
-  - name: Ready
+  - name: READY
     phase: Hold
-    transitions: { FAULT: Fault, STOP: Idle, CONTROL: Active }
-  - name: Active
+    transitions: { FAULT: FAULT, STOP: IDLE, CONTROL: ACTIVE }
+  - name: ACTIVE
     phase: Track
-    transitions: { FAULT: Fault, STOP: Idle, RELEASE: Ready }
-  - name: Fault
-    transitions: { CLEAR: Idle }
+    transitions: { FAULT: FAULT, STOP: IDLE, RELEASE: READY }
+  - name: FAULT
+    transitions: { CLEAR: IDLE }
 phases:
   Test:
     - test

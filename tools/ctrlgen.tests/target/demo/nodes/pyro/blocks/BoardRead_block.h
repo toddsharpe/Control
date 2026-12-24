@@ -11,6 +11,10 @@ namespace demo::Block
 		{
 		};
 
+		/*
+		 * board.in.bus         f32
+		 * board.in.continuity  f32
+		 */
 		struct Outputs
 		{
 			struct board_t

@@ -15,34 +15,52 @@ namespace demo::pyro::Message
 {
 	struct pyro_telemetry_0
 	{
-		// e:[Safe|Armed|Firing|Spent]:pyro.seq_state;e:[Init|Pad|Ready|Armed|Ignition|Boost|Coast|Descent|Landed|Abort]:fc.flight_state;pyro.seq_state:seq.current_state;f32:board.in.bus;f32:board.in.bus_ctrl;f32:board.in.bus_operator;f32:board.in.continuity;f32:board.in.continuity_ctrl;f32:board.in.continuity_operator;fc.flight_state:fc1.flight.current_state
+		/*
+		 * e:[SAFE|ARMED|FIRING|SPENT]:pyro.seq_state
+		 * e:[INIT|PAD|READY|ARMED|IGNITION|BOOST|COAST|DESCENT|LANDED|ABORT]:fc.flight_state
+		 * pyro.seq_state:seq.current_state
+		 * f32:board.in.bus
+		 * f32:board.in.bus_ctrl
+		 * f32:board.in.bus_operator
+		 * f32:board.in.continuity
+		 * f32:board.in.continuity_ctrl
+		 * f32:board.in.continuity_operator
+		 * fc.flight_state:fc1.flight.current_state
+		 */
 		static constexpr uint8_t SCHEMA[] = {
-			0x75, 0x8f, 0xc1, 0x0a, 0xc2, 0x30, 0x0c, 0x40, 0xff, 0xa8, 0xa0, 0xde, 0xea, 0x69, 0x2a, 0xc2,
-			0xc0, 0x83, 0xb8, 0xe3, 0x90, 0xd1, 0xb5, 0xe9, 0x2c, 0xcc, 0x66, 0xa6, 0xd9, 0x61, 0xd0, 0x8f,
-			0xb7, 0x87, 0x82, 0x96, 0xe9, 0x25, 0x84, 0x97, 0xe4, 0x25, 0x01, 0xd9, 0x36, 0xca, 0x42, 0xac,
-			0xe8, 0x09, 0x26, 0x9e, 0x1d, 0x39, 0x3f, 0xc4, 0x66, 0x02, 0xcf, 0x77, 0x39, 0x2d, 0x84, 0x22,
-			0xc0, 0xab, 0x0b, 0xac, 0x18, 0xf6, 0x20, 0xdb, 0xda, 0x3b, 0x8e, 0x57, 0x65, 0xe2, 0x0d, 0x94,
-			0x59, 0xf2, 0x50, 0x3d, 0x24, 0xea, 0xd0, 0xc7, 0x03, 0x62, 0xe0, 0x78, 0x44, 0x95, 0xe2, 0x09,
-			0x82, 0x4e, 0x92, 0x78, 0x51, 0xde, 0xa4, 0x9e, 0xaa, 0x47, 0x4a, 0x46, 0xab, 0x85, 0x1d, 0xdd,
-			0xf0, 0xe0, 0xac, 0x2c, 0x37, 0xc8, 0x94, 0x09, 0x3d, 0x13, 0xa5, 0xc1, 0xdc, 0x60, 0x77, 0x5b,
-			0xd9, 0xa3, 0x22, 0x23, 0x9c, 0x17, 0xfd, 0x1c, 0x56, 0xa0, 0xd3, 0x4c, 0xe3, 0x9a, 0xe2, 0x04,
-			0xa4, 0x18, 0xa9, 0xac, 0x68, 0xf4, 0xec, 0xfc, 0xec, 0x78, 0xf9, 0xc7, 0x7f, 0xe8, 0xbe, 0x8a,
-			0x1f, 0x6b, 0xf9, 0x47, 0xfa, 0x6b, 0x93, 0x41, 0x79, 0xff, 0x1b, 0x00, 0x00, 0x00, 0x00, 0x00,
+			0x75, 0x8f, 0xc1, 0x0a, 0x83, 0x30, 0x0c, 0x40, 0xff, 0xa8, 0xb0, 0xed, 0xd6, 0x9d, 0xaa, 0xad,
+			0x52, 0xd8, 0x5a, 0xb1, 0x5e, 0x86, 0x0c, 0x51, 0x57, 0xb7, 0x82, 0x58, 0x57, 0xeb, 0x41, 0xe8,
+			0xc7, 0xaf, 0x07, 0xc7, 0x56, 0xdc, 0x2e, 0x21, 0xbc, 0x24, 0x2f, 0x89, 0x84, 0xa5, 0x40, 0x09,
+			0x71, 0x28, 0x3f, 0x13, 0xec, 0x12, 0x9a, 0x53, 0x96, 0x3a, 0x91, 0x11, 0x56, 0x5c, 0xe1, 0xb8,
+			0x18, 0x0d, 0x26, 0xf9, 0xac, 0x26, 0x5b, 0x5b, 0x79, 0x94, 0xb0, 0xa4, 0x8c, 0x16, 0x2e, 0x43,
+			0xd8, 0xe5, 0x04, 0xe1, 0xcb, 0x3a, 0x44, 0x53, 0x4f, 0x29, 0x67, 0x2e, 0xe2, 0x5c, 0x14, 0x2e,
+			0xe6, 0xc8, 0x47, 0x4c, 0x44, 0xec, 0x25, 0xee, 0x84, 0x18, 0xf6, 0x3d, 0x28, 0xe2, 0xb9, 0x37,
+			0x76, 0x2d, 0xe8, 0x7a, 0x75, 0x7f, 0xd8, 0x55, 0x19, 0x6e, 0x80, 0x3e, 0x03, 0xed, 0x6c, 0x8c,
+			0x1c, 0xde, 0x0d, 0xdd, 0x61, 0x0f, 0x1b, 0x5d, 0x9b, 0x1b, 0x50, 0x03, 0x68, 0xe6, 0x69, 0x03,
+			0xaa, 0xd6, 0x9a, 0x7e, 0x4b, 0xf5, 0x28, 0x4d, 0x6d, 0xb5, 0x09, 0x2b, 0xad, 0x1e, 0xac, 0x1a,
+			0x66, 0x65, 0x97, 0x7f, 0xfc, 0x87, 0xee, 0xab, 0xf8, 0xb1, 0x86, 0x7f, 0xf8, 0xbf, 0x76, 0x2b,
+			0x08, 0xef, 0x7f, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 		};
-		static constexpr Control::hash_t HASH = { 0xc2, 0x06, 0xad, 0x75, 0x58, 0x91, 0x9f, 0x48, 0xb2, 0xb3, 0x1e, 0xdd, 0xd2, 0xd8, 0xc6, 0x07 };
-		static constexpr uint16_t FRAGMENTS = 11;
+		static constexpr Control::hash_t HASH = { 0xa1, 0x2e, 0xe8, 0xb0, 0x3a, 0xa3, 0x8b, 0xad, 0x7f, 0x7e, 0xff, 0x37, 0x2e, 0x0e, 0x5e, 0xdd };
+		static constexpr uint16_t FRAGMENTS = 12;
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
 		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
 
-		struct Sent
+		/*
+		 * board.in.bus                  f32
+		 * board.in.bus_ctrl             f32
+		 * board.in.bus_operator         f32
+		 * board.in.continuity           f32
+		 * board.in.continuity_ctrl      f32
+		 * board.in.continuity_operator  f32
+		 * cycle_time                    i64
+		 * fc1.flight.current_state      fc.flight_state
+		 * seq.current_state             pyro.seq_state
+		 */
+		struct Inputs
 		{
-			const int64_t& cycle_time;
-			struct seq_t
-			{
-				const ::demo::pyro::seq_state& current_state;
-			} seq;
 			struct board_t
 			{
 				struct in_t
@@ -55,6 +73,7 @@ namespace demo::pyro::Message
 					const float& continuity_operator;
 				} in;
 			} board;
+			const int64_t& cycle_time;
 			struct fc1_t
 			{
 				struct flight_t
@@ -62,9 +81,17 @@ namespace demo::pyro::Message
 					const ::demo::fc::flight_state& current_state;
 				} flight;
 			} fc1;
+			struct seq_t
+			{
+				const ::demo::pyro::seq_state& current_state;
+			} seq;
 		};
 
-		static void Pack(uint8_t* const payload, const Sent& in)
+		struct Outputs
+		{
+		};
+
+		static void Pack(uint8_t* const payload, const Inputs& in)
 		{
 			Control::Put(&payload[0], in.seq.current_state);
 			Control::Put(&payload[4], in.board.in.bus);
@@ -79,7 +106,14 @@ namespace demo::pyro::Message
 
 	struct pyro_telemetry_1
 	{
-		// u32:commands.rx_valid;u32:commands.rx_invalid;u32:fc1.fc_to_pyro.rx_count;u32:fc1.fc_to_pyro.rx_rejected;i64:cycle.time;i64:cycle.time_ctrl
+		/*
+		 * u32:commands.rx_valid
+		 * u32:commands.rx_invalid
+		 * u32:fc1.fc_to_pyro.rx_count
+		 * u32:fc1.fc_to_pyro.rx_rejected
+		 * i64:cycle.time
+		 * i64:cycle.time_ctrl
+		 */
 		static constexpr uint8_t SCHEMA[] = {
 			0x75, 0xc9, 0x4d, 0x0a, 0x80, 0x20, 0x10, 0x40, 0xe1, 0x1b, 0x09, 0xfd, 0xd0, 0x42, 0x0f, 0x33,
 			0xc8, 0x38, 0x82, 0xa1, 0x4e, 0x4c, 0x63, 0xe4, 0xed, 0xa3, 0x55, 0x20, 0xb4, 0x7c, 0xdf, 0x6b,
@@ -95,14 +129,28 @@ namespace demo::pyro::Message
 		static constexpr Control::nano_t PHASE = 0;
 		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
 
-		struct Sent
+		/*
+		 * commands.rx_invalid         u32
+		 * commands.rx_valid           u32
+		 * cycle.time                  i64
+		 * cycle.time_ctrl             i64
+		 * cycle_time                  i64
+		 * fc1.fc_to_pyro.rx_count     u32
+		 * fc1.fc_to_pyro.rx_rejected  u32
+		 */
+		struct Inputs
 		{
-			const int64_t& cycle_time;
 			struct commands_t
 			{
-				const uint32_t& rx_valid;
 				const uint32_t& rx_invalid;
+				const uint32_t& rx_valid;
 			} commands;
+			struct cycle_t
+			{
+				const int64_t& time;
+				const int64_t& time_ctrl;
+			} cycle;
+			const int64_t& cycle_time;
 			struct fc1_t
 			{
 				struct fc_to_pyro_t
@@ -111,14 +159,13 @@ namespace demo::pyro::Message
 					const uint32_t& rx_rejected;
 				} fc_to_pyro;
 			} fc1;
-			struct cycle_t
-			{
-				const int64_t& time;
-				const int64_t& time_ctrl;
-			} cycle;
 		};
 
-		static void Pack(uint8_t* const payload, const Sent& in)
+		struct Outputs
+		{
+		};
+
+		static void Pack(uint8_t* const payload, const Inputs& in)
 		{
 			Control::Put(&payload[0], in.commands.rx_valid);
 			Control::Put(&payload[4], in.commands.rx_invalid);
@@ -131,7 +178,13 @@ namespace demo::pyro::Message
 
 	struct pyro_telemetry_2
 	{
-		// i64:cycle.time_operator;u32:cycle.skipped;u32:cycle.skipped_ctrl;u32:cycle.skipped_operator;i64:cycle.latency
+		/*
+		 * i64:cycle.time_operator
+		 * u32:cycle.skipped
+		 * u32:cycle.skipped_ctrl
+		 * u32:cycle.skipped_operator
+		 * i64:cycle.latency
+		 */
 		static constexpr uint8_t SCHEMA[] = {
 			0xcb, 0x34, 0x33, 0xb1, 0x4a, 0xae, 0x4c, 0xce, 0x49, 0xd5, 0x2b, 0xc9, 0xcc, 0x4d, 0x8d, 0xcf,
 			0x2f, 0x48, 0x2d, 0x4a, 0x2c, 0xc9, 0x2f, 0xb2, 0x2e, 0x35, 0x36, 0x82, 0x8a, 0x17, 0x67, 0x67,
@@ -145,20 +198,32 @@ namespace demo::pyro::Message
 		static constexpr Control::nano_t PHASE = 0;
 		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
 
-		struct Sent
+		/*
+		 * cycle.latency           i64
+		 * cycle.skipped           u32
+		 * cycle.skipped_ctrl      u32
+		 * cycle.skipped_operator  u32
+		 * cycle.time_operator     i64
+		 * cycle_time              i64
+		 */
+		struct Inputs
 		{
-			const int64_t& cycle_time;
 			struct cycle_t
 			{
-				const int64_t& time_operator;
+				const int64_t& latency;
 				const uint32_t& skipped;
 				const uint32_t& skipped_ctrl;
 				const uint32_t& skipped_operator;
-				const int64_t& latency;
+				const int64_t& time_operator;
 			} cycle;
+			const int64_t& cycle_time;
 		};
 
-		static void Pack(uint8_t* const payload, const Sent& in)
+		struct Outputs
+		{
+		};
+
+		static void Pack(uint8_t* const payload, const Inputs& in)
 		{
 			Control::Put(&payload[0], in.cycle.time_operator);
 			Control::Put(&payload[8], in.cycle.skipped);
@@ -170,7 +235,26 @@ namespace demo::pyro::Message
 
 	struct pyro_telemetry_3
 	{
-		// i64:cycle.latency_ctrl;i64:cycle.latency_operator;bool:seq.igniter.arm;bool:seq.igniter.arm_ctrl;bool:seq.igniter.arm_operator;bool:seq.igniter.fire;bool:seq.igniter.fire_ctrl;bool:seq.igniter.fire_operator;bool:igniter.continuity;bool:igniter.continuity_ctrl;bool:igniter.continuity_operator;bool:igniter.fired;bool:igniter.fired_ctrl;bool:igniter.fired_operator;bool:board.in.bus_override;bool:board.in.continuity_override;bool:seq.igniter.arm_override;bool:seq.igniter.fire_override
+		/*
+		 * i64:cycle.latency_ctrl
+		 * i64:cycle.latency_operator
+		 * bool:seq.igniter.arm
+		 * bool:seq.igniter.arm_ctrl
+		 * bool:seq.igniter.arm_operator
+		 * bool:seq.igniter.fire
+		 * bool:seq.igniter.fire_ctrl
+		 * bool:seq.igniter.fire_operator
+		 * bool:igniter.continuity
+		 * bool:igniter.continuity_ctrl
+		 * bool:igniter.continuity_operator
+		 * bool:igniter.fired
+		 * bool:igniter.fired_ctrl
+		 * bool:igniter.fired_operator
+		 * bool:board.in.bus_override
+		 * bool:board.in.continuity_override
+		 * bool:seq.igniter.arm_override
+		 * bool:seq.igniter.fire_override
+		 */
 		static constexpr uint8_t SCHEMA[] = {
 			0x75, 0x90, 0x4b, 0x0e, 0xc2, 0x40, 0x08, 0x40, 0x6f, 0xc4, 0xca, 0xb8, 0x68, 0x0f, 0xd3, 0xcc,
 			0x07, 0x0d, 0xc9, 0x08, 0x4a, 0xa9, 0xc9, 0xdc, 0xde, 0xe8, 0x68, 0xd2, 0xb1, 0xcc, 0xf6, 0x3d,
@@ -189,28 +273,43 @@ namespace demo::pyro::Message
 		static constexpr Control::nano_t PHASE = 0;
 		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
 
-		struct Sent
+		/*
+		 * board.in.bus_override         bool
+		 * board.in.continuity_override  bool
+		 * cycle.latency_ctrl            i64
+		 * cycle.latency_operator        i64
+		 * cycle_time                    i64
+		 * igniter.continuity            bool
+		 * igniter.continuity_ctrl       bool
+		 * igniter.continuity_operator   bool
+		 * igniter.fired                 bool
+		 * igniter.fired_ctrl            bool
+		 * igniter.fired_operator        bool
+		 * seq.igniter.arm               bool
+		 * seq.igniter.arm_ctrl          bool
+		 * seq.igniter.arm_operator      bool
+		 * seq.igniter.arm_override      bool
+		 * seq.igniter.fire              bool
+		 * seq.igniter.fire_ctrl         bool
+		 * seq.igniter.fire_operator     bool
+		 * seq.igniter.fire_override     bool
+		 */
+		struct Inputs
 		{
-			const int64_t& cycle_time;
+			struct board_t
+			{
+				struct in_t
+				{
+					const bool& bus_override;
+					const bool& continuity_override;
+				} in;
+			} board;
 			struct cycle_t
 			{
 				const int64_t& latency_ctrl;
 				const int64_t& latency_operator;
 			} cycle;
-			struct seq_t
-			{
-				struct igniter_t
-				{
-					const bool& arm;
-					const bool& arm_ctrl;
-					const bool& arm_operator;
-					const bool& fire;
-					const bool& fire_ctrl;
-					const bool& fire_operator;
-					const bool& arm_override;
-					const bool& fire_override;
-				} igniter;
-			} seq;
+			const int64_t& cycle_time;
 			struct igniter_t
 			{
 				const bool& continuity;
@@ -220,17 +319,27 @@ namespace demo::pyro::Message
 				const bool& fired_ctrl;
 				const bool& fired_operator;
 			} igniter;
-			struct board_t
+			struct seq_t
 			{
-				struct in_t
+				struct igniter_t
 				{
-					const bool& bus_override;
-					const bool& continuity_override;
-				} in;
-			} board;
+					const bool& arm;
+					const bool& arm_ctrl;
+					const bool& arm_operator;
+					const bool& arm_override;
+					const bool& fire;
+					const bool& fire_ctrl;
+					const bool& fire_operator;
+					const bool& fire_override;
+				} igniter;
+			} seq;
 		};
 
-		static void Pack(uint8_t* const payload, const Sent& in)
+		struct Outputs
+		{
+		};
+
+		static void Pack(uint8_t* const payload, const Inputs& in)
 		{
 			Control::Put(&payload[0], in.cycle.latency_ctrl);
 			Control::Put(&payload[8], in.cycle.latency_operator);
@@ -255,7 +364,13 @@ namespace demo::pyro::Message
 
 	struct pyro_telemetry_4
 	{
-		// bool:igniter.continuity_override;bool:igniter.fired_override;bool:cycle.time_override;bool:cycle.skipped_override;bool:cycle.latency_override
+		/*
+		 * bool:igniter.continuity_override
+		 * bool:igniter.fired_override
+		 * bool:cycle.time_override
+		 * bool:cycle.skipped_override
+		 * bool:cycle.latency_override
+		 */
 		static constexpr uint8_t SCHEMA[] = {
 			0x75, 0x8d, 0x41, 0x0a, 0x80, 0x30, 0x0c, 0x04, 0x7f, 0xe4, 0x03, 0xf4, 0x31, 0x62, 0xd3, 0x55,
 			0x16, 0x6b, 0x52, 0x62, 0x14, 0xfa, 0x7b, 0x8f, 0x8a, 0xe8, 0x79, 0x66, 0x98, 0x64, 0x56, 0x7a,
@@ -270,23 +385,35 @@ namespace demo::pyro::Message
 		static constexpr Control::nano_t PHASE = 0;
 		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
 
-		struct Sent
+		/*
+		 * cycle.latency_override       bool
+		 * cycle.skipped_override       bool
+		 * cycle.time_override          bool
+		 * cycle_time                   i64
+		 * igniter.continuity_override  bool
+		 * igniter.fired_override       bool
+		 */
+		struct Inputs
 		{
+			struct cycle_t
+			{
+				const bool& latency_override;
+				const bool& skipped_override;
+				const bool& time_override;
+			} cycle;
 			const int64_t& cycle_time;
 			struct igniter_t
 			{
 				const bool& continuity_override;
 				const bool& fired_override;
 			} igniter;
-			struct cycle_t
-			{
-				const bool& time_override;
-				const bool& skipped_override;
-				const bool& latency_override;
-			} cycle;
 		};
 
-		static void Pack(uint8_t* const payload, const Sent& in)
+		struct Outputs
+		{
+		};
+
+		static void Pack(uint8_t* const payload, const Inputs& in)
 		{
 			Control::Put(&payload[0], in.igniter.continuity_override);
 			Control::Put(&payload[1], in.igniter.fired_override);

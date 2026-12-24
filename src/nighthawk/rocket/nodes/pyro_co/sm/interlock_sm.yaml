@@ -19,11 +19,11 @@ triggers:
     when_all:
       - pyro1.seq.arm == false
 states:
-  - name: Idle
-    transitions: { ARM: Armed }
+  - name: IDLE
+    transitions: { ARM: ARMED }
     sequence:
       - { time: 0, set: { arm: false } }
-  - name: Armed
-    transitions: { SAFE: Idle }
+  - name: ARMED
+    transitions: { SAFE: IDLE }
     sequence:
       - { time: 0, set: { arm: true } }

@@ -29,22 +29,29 @@ namespace demo::pyro
 		{
 		};
 
+		/*
+		 * cmd.arm      bool
+		 * rx_invalid   u32
+		 * rx_rejected  u32
+		 * rx_valid     u32
+		 * table        command_t[]
+		 */
 		struct Outputs
 		{
 			struct cmd_t
 			{
 				bool& arm;
 			} cmd;
-			std::span<const Control::command_t> table;
-			uint32_t& rx_valid;
 			uint32_t& rx_invalid;
 			uint32_t& rx_rejected;
+			uint32_t& rx_valid;
+			std::span<const Control::command_t> table;
 		};
 
 		struct Params
 		{
-			Control::node_id_t Node;
 			size_t Frames;
+			Control::node_id_t Node;
 		};
 
 		template <Params param>

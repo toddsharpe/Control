@@ -34,21 +34,21 @@ triggers:
     when_all:
       - fc1.flight.fire == true
 states:
-  - name: Idle
-    transitions: { ARM: Arming }
+  - name: IDLE
+    transitions: { ARM: ARMING }
     sequence:
       - { time: 0, set: { arm: false, fire: false } }
-  - name: Arming
-    transitions: { SAFE: Idle, ARMED: Armed }
+  - name: ARMING
+    transitions: { SAFE: IDLE, ARMED: ARMED }
     sequence:
       - { time: 0, set: { arm: true } }
-  - name: Armed
-    transitions: { SAFE: Idle, FIRE: Firing }
-  - name: Firing
-    transitions: { DONE: Spent }
+  - name: ARMED
+    transitions: { SAFE: IDLE, FIRE: FIRING }
+  - name: FIRING
+    transitions: { DONE: SPENT }
     sequence:
       - { time: 0, set: { fire: true } }
       - { time: 500_000_000, set: { fire: false }, timeout: DONE }
-  - name: Spent
+  - name: SPENT
     sequence:
       - { time: 0, set: { arm: false, fire: false } }

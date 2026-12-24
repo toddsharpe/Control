@@ -11,7 +11,7 @@ alarms:
       - { T: meters, value1: fc_gnc1.nav.altitude, op: lt, value2: fc_gnc1.stats.apogee, persistence: 5 }
   - name: armed_unhealthy
     when_all:
-      - { T: flight_state, value1: flight.current_state, op: eq, value2: Armed, persistence: 1 }
+      - { T: flight_state, value1: flight.current_state, op: eq, value2: ARMED, persistence: 1 }
       - { T: bool, value1: health.motors_healthy, op: eq, value2: false, persistence: 1 }
   - name: late_cycle
     when_1:

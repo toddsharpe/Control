@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <cstdint>
 
 namespace Control
@@ -11,17 +10,16 @@ namespace Control
 	struct Alarm
 	{
 		/**
-		 * Counts the cycles in a row a condition has held, up to its persistence, and starts again from none when it does not hold.
+		 * Counts the cycles in a row a condition has held, stopping at the most a count holds rather than wrapping to none, and starts again from none when it does not hold.
 		 *
 		 * @param held Whether the condition holds this cycle.
 		 * @param count The count before this cycle.
-		 * @param persistence The cycles in a row the condition holds for before it counts toward its alarm.
 		 *
 		 * @return The count after this cycle.
 		 */
-		static uint32_t Count(const bool held, const uint32_t count, const uint32_t persistence)
+		static uint32_t Count(const bool held, const uint32_t count)
 		{
-			return held ? std::min(count + 1u, persistence) : 0u;
+			return held ? (count == UINT32_MAX ? count : count + 1u) : 0u;
 		}
 
 		/**

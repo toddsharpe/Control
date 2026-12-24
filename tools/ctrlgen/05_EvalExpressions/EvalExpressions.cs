@@ -671,6 +671,7 @@ namespace ctrlgen.Phases
 			private AlarmSet Alarms(P.AlarmSet set, D.File file)
 			{
 				List<Alarm> alarms = [];
+				Dictionary<string, (DataType Type, int Indices, string What)> reads = [];
 				bool sound = true;
 				foreach (P.Alarm alarm in set.Alarms)
 				{
@@ -727,8 +728,8 @@ namespace ctrlgen.Phases
 							errors.Add(condition.Op.At, $"{what} compares a {type} by '{condition.Op.Value}'; a bool or an enum compares only by eq or ne");
 							held = false;
 						}
-						Bind first = Side(AlarmSet.ValueLocal(name, i + 1, 1), condition.Value1, what);
-						Bind second = Side(AlarmSet.ValueLocal(name, i + 1, 2), condition.Value2, what);
+						Bind first = Side(AlarmSet.Key(name, i + 1, 1), condition.Value1, what);
+						Bind second = Side(AlarmSet.Key(name, i + 1, 2), condition.Value2, what);
 						if (type == null || first == null || second == null || !held)
 						{
 							sound = false;
@@ -754,11 +755,47 @@ namespace ctrlgen.Phases
 								continue;
 							}
 						}
-						conditions.Add(new AlarmCondition(condition.Op.Value, type, first, second, side, start, (long)persistence.Value, condition.At));
+						AlarmCondition made = new(condition.Op.Value, type, first, second, side, start, (long)persistence.Value, condition.At);
+						bool alike = true;
+						foreach (Bind read in AlarmSet.Channels(made))
+						{
+							string[] parts = read.Path.Split('.');
+							string fault = parts.Select((j, at) => Spelling.Fault(j, true) ?? (at < parts.Length - 1 ? Spelling.Group(j) : null)).FirstOrDefault(j => j != null);
+							if (fault != null)
+							{
+								errors.Add(read.At, $"{what} reads '{read.Path}', which cannot name a field: {fault}");
+								alike = false;
+								continue;
+							}
+							if (!reads.TryGetValue(read.Path, out (DataType Type, int Indices, string What) earlier))
+							{
+								reads[read.Path] = (type, read.Indices.Count, what);
+								continue;
+							}
+							if ((earlier.Type with { Alias = null }).Same(type with { Alias = null }) && earlier.Indices == read.Indices.Count)
+								continue;
+							string Kind(DataType t, int n) => n > 0 ? $"a {t} element of an array" : $"a {t}";
+							errors.Add(read.At, $"{what} reads '{read.Path}' as {Kind(type, read.Indices.Count)}, and {earlier.What} reads it as {Kind(earlier.Type, earlier.Indices)}; the alarms' block reads each field once, so every condition reads it alike");
+							alike = false;
+						}
+						if (!alike)
+						{
+							sound = false;
+							continue;
+						}
+						conditions.Add(made);
 					}
 					alarms.Add(new Alarm(name, alarm.When1 != null, conditions, alarm.At));
 				}
-				return sound ? new AlarmSet(set.Name.Value, alarms, file.Path, set.At) : null;
+				AlarmSet built = new(set.Name.Value, alarms, file.Path, set.At);
+				List<string> paths = [.. built.Inputs().Select(i => i.Path)];
+				string group = paths.FirstOrDefault(i => paths.Any(j => j.StartsWith(i + ".", StringComparison.Ordinal)));
+				if (group != null)
+				{
+					errors.Add(set.At, $"{set.Name.Value} reads '{group}' and '{paths.First(i => i.StartsWith(group + ".", StringComparison.Ordinal))}'; a field is one value or a group of fields, never both");
+					sound = false;
+				}
+				return sound ? built : null;
 			}
 
 			private AlarmsBlock Alarms(C.AlarmsBlock block, string node)
@@ -766,63 +803,9 @@ namespace ctrlgen.Phases
 				AlarmSet set = Alarms(block.Alarms);
 				if (set == null)
 					return null;
-				Dictionary<string, P.Bind> replaced = [];
 				foreach (P.Bind bind in block.Overrides)
-					replaced[bind.Local.Value] = bind;
-				HashSet<string> keys = [];
-				List<Alarm> alarms = [];
-				bool sound = true;
-				foreach (Alarm alarm in set.Alarms)
-				{
-					List<AlarmCondition> conditions = [];
-					for (int i = 0; i < alarm.Conditions.Count; i++)
-					{
-						AlarmCondition condition = alarm.Conditions[i];
-						Bind[] sides = [condition.Value1, condition.Value2];
-						object start = condition.Start;
-						for (int k = 0; k < 2; k++)
-						{
-							string key = $"{alarm.Name}.{i + 1}.value{k + 1}";
-							keys.Add(key);
-							if (!replaced.TryGetValue(key, out P.Bind other))
-								continue;
-							Bind bind = Side(AlarmSet.ValueLocal(alarm.Name, i + 1, k + 1), other.Value, $"{node}'s {key}");
-							if (bind == null)
-							{
-								sound = false;
-								continue;
-							}
-							bool channel = Channel(bind, condition.Type);
-							if (channel != (condition.Held != k + 1))
-							{
-								errors.Add(other.Value.At, channel
-									? $"{node}'s {set.Name} gives {key} a channel, and its file gives it a value; a node changes a value for its own, and reads the channels its file names"
-									: $"{node}'s {set.Name} gives {key} a value, and its file reads a channel there; a node changes a value for its own, and reads the channels its file names");
-								sound = false;
-								continue;
-							}
-							if (!channel)
-							{
-								start = bind.Value.Fit(condition.Type, out string error);
-								if (start == null)
-								{
-									errors.Add(other.Value.At, $"{node}'s {key}: {error}");
-									sound = false;
-									continue;
-								}
-							}
-							sides[k] = bind;
-						}
-						conditions.Add(condition with { Value1 = sides[0], Value2 = sides[1], Start = start });
-					}
-					alarms.Add(alarm with { Conditions = conditions });
-				}
-				foreach (P.Bind bind in block.Overrides.Where(i => !keys.Contains(i.Local.Value)))
-				{
-					errors.Add(bind.Local.At, $"{node}'s {set.Name} has no value '{bind.Local.Value}'; an alarm's value is <alarm>.<condition>.value1 or value2, counting conditions from 1{Spelling.Suggest(bind.Local.Value, keys)}");
-					sound = false;
-				}
-				return sound ? new AlarmsBlock(set, alarms, block.At) : null;
+					errors.Add(bind.Local.At, $"{node} overrides {bind.Local.Value} of {set.Name}; an alarms block's values are written into its code, which every node that runs it shares, and its channels are its file's, so change its file");
+				return block.Overrides.Count > 0 ? null : new AlarmsBlock(set, set.Alarms, block.At);
 			}
 
 			private BlockInstance Instance(C.BlockInstance instance, string node)

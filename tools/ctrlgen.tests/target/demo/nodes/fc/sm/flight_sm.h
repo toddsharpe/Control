@@ -9,16 +9,16 @@ namespace demo::fc
 {
 	enum class flight_state : uint32_t
 	{
-		Init,
-		Pad,
-		Ready,
-		Armed,
-		Ignition,
-		Boost,
-		Coast,
-		Descent,
-		Landed,
-		Abort,
+		INIT,
+		PAD,
+		READY,
+		ARMED,
+		IGNITION,
+		BOOST,
+		COAST,
+		DESCENT,
+		LANDED,
+		ABORT,
 		last_flight_state
 	};
 
@@ -31,26 +31,26 @@ namespace demo::fc
 	{
 		switch (value)
 		{
-			case flight_state::Init:
-				return "Init";
-			case flight_state::Pad:
-				return "Pad";
-			case flight_state::Ready:
-				return "Ready";
-			case flight_state::Armed:
-				return "Armed";
-			case flight_state::Ignition:
-				return "Ignition";
-			case flight_state::Boost:
-				return "Boost";
-			case flight_state::Coast:
-				return "Coast";
-			case flight_state::Descent:
-				return "Descent";
-			case flight_state::Landed:
-				return "Landed";
-			case flight_state::Abort:
-				return "Abort";
+			case flight_state::INIT:
+				return "INIT";
+			case flight_state::PAD:
+				return "PAD";
+			case flight_state::READY:
+				return "READY";
+			case flight_state::ARMED:
+				return "ARMED";
+			case flight_state::IGNITION:
+				return "IGNITION";
+			case flight_state::BOOST:
+				return "BOOST";
+			case flight_state::COAST:
+				return "COAST";
+			case flight_state::DESCENT:
+				return "DESCENT";
+			case flight_state::LANDED:
+				return "LANDED";
+			case flight_state::ABORT:
+				return "ABORT";
 			default:
 				return "";
 		}
@@ -155,16 +155,32 @@ namespace demo::fc
 {
 	struct flight
 	{
+		/*
+		 * comms.pad                bool
+		 * cycle_time               i64
+		 * detect.apogee            bool
+		 * detect.burnout           bool
+		 * detect.landed            bool
+		 * detect.liftoff           bool
+		 * health.motors_healthy    bool
+		 * pad1.launch.armed        bool
+		 * pad1.launch.ignite       bool
+		 * pyro1.seq.current_state  pyro.seq_state
+		 */
 		struct Inputs
 		{
-			const int64_t& cycle_time;
-			struct pyro1_t
+			struct comms_t
 			{
-				struct seq_t
-				{
-					const ::demo::pyro::seq_state& current_state;
-				} seq;
-			} pyro1;
+				const bool& pad;
+			} comms;
+			const int64_t& cycle_time;
+			struct detect_t
+			{
+				const bool& apogee;
+				const bool& burnout;
+				const bool& landed;
+				const bool& liftoff;
+			} detect;
 			struct health_t
 			{
 				const bool& motors_healthy;
@@ -177,49 +193,63 @@ namespace demo::fc
 					const bool& ignite;
 				} launch;
 			} pad1;
-			struct comms_t
+			struct pyro1_t
 			{
-				const bool& pad;
-			} comms;
-			struct detect_t
-			{
-				const bool& liftoff;
-				const bool& burnout;
-				const bool& apogee;
-				const bool& landed;
-			} detect;
+				struct seq_t
+				{
+					const ::demo::pyro::seq_state& current_state;
+				} seq;
+			} pyro1;
 		};
 
+		/*
+		 * armed                  bool
+		 * current_phase          fc.flight_phase
+		 * current_state          fc.flight_state
+		 * enabled.ApogeeDetect   bool
+		 * enabled.BurnoutDetect  bool
+		 * enabled.Guide          bool
+		 * enabled.LandedDetect   bool
+		 * enabled.LiftoffDetect  bool
+		 * last_time              i64
+		 * log.record             bool
+		 * pending                fc.flight_command
+		 * previous_state         fc.flight_state
+		 * radio.enabled          bool
+		 * ready_for_launch       bool
+		 * recovery.beacon        bool
+		 * state_entry_time       i64
+		 */
 		struct Outputs
 		{
-			::demo::fc::flight_state& current_state;
-			::demo::fc::flight_state& previous_state;
-			::demo::fc::flight_command& pending;
-			int64_t& state_entry_time;
-			int64_t& last_time;
+			bool& armed;
 			::demo::fc::flight_phase& current_phase;
+			::demo::fc::flight_state& current_state;
 			struct enabled_t
 			{
-				bool& LiftoffDetect;
-				bool& Guide;
-				bool& BurnoutDetect;
 				bool& ApogeeDetect;
+				bool& BurnoutDetect;
+				bool& Guide;
 				bool& LandedDetect;
+				bool& LiftoffDetect;
 			} enabled;
-			bool& ready_for_launch;
-			bool& armed;
-			struct recovery_t
-			{
-				bool& beacon;
-			} recovery;
-			struct radio_t
-			{
-				bool& enabled;
-			} radio;
+			int64_t& last_time;
 			struct log_t
 			{
 				bool& record;
 			} log;
+			::demo::fc::flight_command& pending;
+			::demo::fc::flight_state& previous_state;
+			struct radio_t
+			{
+				bool& enabled;
+			} radio;
+			bool& ready_for_launch;
+			struct recovery_t
+			{
+				bool& beacon;
+			} recovery;
+			int64_t& state_entry_time;
 		};
 
 		static bool Init(const Inputs&, const Outputs&)
@@ -241,19 +271,19 @@ namespace demo::fc
 			{
 				switch (out.current_state)
 				{
-					case ::demo::fc::flight_state::Pad:
-						if (in.pyro1.seq.current_state == ::demo::pyro::seq_state::Armed && in.health.motors_healthy == true)
+					case ::demo::fc::flight_state::PAD:
+						if (in.pyro1.seq.current_state == ::demo::pyro::seq_state::ARMED && in.health.motors_healthy == true)
 							out.pending = ::demo::fc::flight_command::READY;
 						break;
-					case ::demo::fc::flight_state::Ready:
-						if (in.pyro1.seq.current_state != ::demo::pyro::seq_state::Armed)
+					case ::demo::fc::flight_state::READY:
+						if (in.pyro1.seq.current_state != ::demo::pyro::seq_state::ARMED)
 							out.pending = ::demo::fc::flight_command::NOTREADY;
 						else if (in.health.motors_healthy == false)
 							out.pending = ::demo::fc::flight_command::NOTREADY;
 						else if (in.pad1.launch.armed == true && in.comms.pad == true)
 							out.pending = ::demo::fc::flight_command::ARM;
 						break;
-					case ::demo::fc::flight_state::Armed:
+					case ::demo::fc::flight_state::ARMED:
 						if (in.pad1.launch.ignite == true && in.comms.pad == true)
 							out.pending = ::demo::fc::flight_command::IGNITE;
 						else if (in.pad1.launch.armed == false)
@@ -261,19 +291,19 @@ namespace demo::fc
 						else if (in.comms.pad == false)
 							out.pending = ::demo::fc::flight_command::DISARM;
 						break;
-					case ::demo::fc::flight_state::Ignition:
+					case ::demo::fc::flight_state::IGNITION:
 						if (in.detect.liftoff == true)
 							out.pending = ::demo::fc::flight_command::LIFTOFF;
 						break;
-					case ::demo::fc::flight_state::Boost:
+					case ::demo::fc::flight_state::BOOST:
 						if (in.detect.burnout == true)
 							out.pending = ::demo::fc::flight_command::BURNOUT;
 						break;
-					case ::demo::fc::flight_state::Coast:
+					case ::demo::fc::flight_state::COAST:
 						if (in.detect.apogee == true)
 							out.pending = ::demo::fc::flight_command::APOGEE;
 						break;
-					case ::demo::fc::flight_state::Descent:
+					case ::demo::fc::flight_state::DESCENT:
 						if (in.detect.landed == true)
 							out.pending = ::demo::fc::flight_command::LANDED;
 						break;
@@ -287,43 +317,43 @@ namespace demo::fc
 			 */
 			switch (out.current_state)
 			{
-				case ::demo::fc::flight_state::Init:
+				case ::demo::fc::flight_state::INIT:
 					if (out.pending == ::demo::fc::flight_command::GO)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Pad);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::PAD);
 					break;
-				case ::demo::fc::flight_state::Pad:
+				case ::demo::fc::flight_state::PAD:
 					if (out.pending == ::demo::fc::flight_command::READY)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Ready);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::READY);
 					break;
-				case ::demo::fc::flight_state::Ready:
+				case ::demo::fc::flight_state::READY:
 					if (out.pending == ::demo::fc::flight_command::ARM)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Armed);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::ARMED);
 					if (out.pending == ::demo::fc::flight_command::NOTREADY)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Pad);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::PAD);
 					break;
-				case ::demo::fc::flight_state::Armed:
+				case ::demo::fc::flight_state::ARMED:
 					if (out.pending == ::demo::fc::flight_command::IGNITE)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Ignition);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::IGNITION);
 					if (out.pending == ::demo::fc::flight_command::DISARM)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Pad);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::PAD);
 					break;
-				case ::demo::fc::flight_state::Ignition:
+				case ::demo::fc::flight_state::IGNITION:
 					if (out.pending == ::demo::fc::flight_command::LIFTOFF)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Boost);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::BOOST);
 					if (out.pending == ::demo::fc::flight_command::NOLIGHT)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Abort);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::ABORT);
 					break;
-				case ::demo::fc::flight_state::Boost:
+				case ::demo::fc::flight_state::BOOST:
 					if (out.pending == ::demo::fc::flight_command::BURNOUT)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Coast);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::COAST);
 					break;
-				case ::demo::fc::flight_state::Coast:
+				case ::demo::fc::flight_state::COAST:
 					if (out.pending == ::demo::fc::flight_command::APOGEE)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Descent);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::DESCENT);
 					break;
-				case ::demo::fc::flight_state::Descent:
+				case ::demo::fc::flight_state::DESCENT:
 					if (out.pending == ::demo::fc::flight_command::LANDED)
-						Control::Machine::Move(in, out, ::demo::fc::flight_state::Landed);
+						Control::Machine::Move(in, out, ::demo::fc::flight_state::LANDED);
 					break;
 				default:
 					break;
@@ -335,7 +365,7 @@ namespace demo::fc
 			 */
 			switch (out.current_state)
 			{
-				case ::demo::fc::flight_state::Init:
+				case ::demo::fc::flight_state::INIT:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -343,7 +373,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Pad;
 					break;
-				case ::demo::fc::flight_state::Pad:
+				case ::demo::fc::flight_state::PAD:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -351,7 +381,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Pad;
 					break;
-				case ::demo::fc::flight_state::Ready:
+				case ::demo::fc::flight_state::READY:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -359,7 +389,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Pad;
 					break;
-				case ::demo::fc::flight_state::Armed:
+				case ::demo::fc::flight_state::ARMED:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -367,7 +397,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Pad;
 					break;
-				case ::demo::fc::flight_state::Ignition:
+				case ::demo::fc::flight_state::IGNITION:
 					out.enabled.LiftoffDetect = true;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -375,7 +405,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Ignition;
 					break;
-				case ::demo::fc::flight_state::Boost:
+				case ::demo::fc::flight_state::BOOST:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = true;
 					out.enabled.BurnoutDetect = true;
@@ -383,7 +413,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Boost;
 					break;
-				case ::demo::fc::flight_state::Coast:
+				case ::demo::fc::flight_state::COAST:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -391,7 +421,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::Coast;
 					break;
-				case ::demo::fc::flight_state::Descent:
+				case ::demo::fc::flight_state::DESCENT:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -399,7 +429,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = true;
 					out.current_phase = ::demo::fc::flight_phase::Descent;
 					break;
-				case ::demo::fc::flight_state::Landed:
+				case ::demo::fc::flight_state::LANDED:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -407,7 +437,7 @@ namespace demo::fc
 					out.enabled.LandedDetect = false;
 					out.current_phase = ::demo::fc::flight_phase::None;
 					break;
-				case ::demo::fc::flight_state::Abort:
+				case ::demo::fc::flight_state::ABORT:
 					out.enabled.LiftoffDetect = false;
 					out.enabled.Guide = false;
 					out.enabled.BurnoutDetect = false;
@@ -424,11 +454,11 @@ namespace demo::fc
 			 */
 			switch (out.current_state)
 			{
-				case ::demo::fc::flight_state::Init:
+				case ::demo::fc::flight_state::INIT:
 					if (Control::Machine::Due(in, out, 0))
 						out.pending = ::demo::fc::flight_command::GO;
 					break;
-				case ::demo::fc::flight_state::Pad:
+				case ::demo::fc::flight_state::PAD:
 					if (Control::Machine::Due(in, out, 0))
 					{
 						out.ready_for_launch = false;
@@ -436,7 +466,7 @@ namespace demo::fc
 						out.radio.enabled = false;
 					}
 					break;
-				case ::demo::fc::flight_state::Ready:
+				case ::demo::fc::flight_state::READY:
 					if (Control::Machine::Due(in, out, 0))
 					{
 						out.ready_for_launch = true;
@@ -444,7 +474,7 @@ namespace demo::fc
 						out.radio.enabled = false;
 					}
 					break;
-				case ::demo::fc::flight_state::Armed:
+				case ::demo::fc::flight_state::ARMED:
 					if (Control::Machine::Due(in, out, 0))
 					{
 						out.ready_for_launch = false;
@@ -452,17 +482,17 @@ namespace demo::fc
 						out.radio.enabled = true;
 					}
 					break;
-				case ::demo::fc::flight_state::Ignition:
+				case ::demo::fc::flight_state::IGNITION:
 					if (Control::Machine::Due(in, out, 0))
 						out.log.record = true;
 					if (Control::Machine::Due(in, out, 3000000000))
 						out.pending = ::demo::fc::flight_command::NOLIGHT;
 					break;
-				case ::demo::fc::flight_state::Boost:
+				case ::demo::fc::flight_state::BOOST:
 					if (Control::Machine::Due(in, out, 0))
 						out.armed = false;
 					break;
-				case ::demo::fc::flight_state::Landed:
+				case ::demo::fc::flight_state::LANDED:
 					if (Control::Machine::Due(in, out, 0))
 						out.recovery.beacon = true;
 					break;

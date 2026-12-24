@@ -30,7 +30,7 @@ The build needs GNU make, g++ with C++20, clang, zlib's headers and the .NET 11 
 ## The rocket
 
 [src/nighthawk/rocket/](src/nighthawk/rocket), namespace `nighthawk`, is a small rocket of six physical nodes, each
-its own Linux program. Each boots to `Idle`, each runs an alarms block and a state machine, and each machine prints its
+its own Linux program. Each boots to `IDLE`, each runs an alarms block and a state machine, and each machine prints its
 transitions, `trace: true`, so the whole sequence reads on standard output.
 
 | Node | Physical node | What it does |
@@ -43,32 +43,32 @@ transitions, `trace: true`, so the whole sequence reads on standard output.
 
 The launch, as the machines run it:
 
-1. The operator sends `fc1` `cmd.launch=true`, and `fc1` goes from `Idle` to `Checks`, asking for `arm` and `test`.
-2. `pyro1` asks `pyro_co1` to arm and goes `Armed` once the arm line is up and the igniter has continuity; each
-   motor sweeps its fins, +10°, −10°, 0, and goes `Ready` unless a fin fails to follow; `fc_gnc1` aligns and goes `Ready`.
-3. With all four ready and no link alarm, `fc1` goes to `Ignition` and asks for `fire` and `control`: `pyro1` fires,
-   the motors go `Active` and steer the fins by `fc_gnc1`'s commands. A link alarm, a fault, or 5 s without all four
-   ready aborts instead; so does `cmd.launch=false`, which also takes `fc1` from `Abort` back to `Idle`.
-4. `fc1` goes through `Boost`, `Coast`, `Descent`, where it opens the parachute and lets go of the fins, and `Landed`.
+1. The operator sends `fc1` `cmd.launch=true`, and `fc1` goes from `IDLE` to `CHECKS`, asking for `arm` and `test`.
+2. `pyro1` asks `pyro_co1` to arm and goes `ARMED` once the arm line is up and the igniter has continuity; each
+   motor sweeps its fins, +10°, −10°, 0, and goes `READY` unless a fin fails to follow; `fc_gnc1` aligns and goes `READY`.
+3. With all four ready and no link alarm, `fc1` goes to `IGNITION` and asks for `fire` and `control`: `pyro1` fires,
+   the motors go `ACTIVE` and steer the fins by `fc_gnc1`'s commands. A link alarm, a fault, or 5 s without all four
+   ready aborts instead; so does `cmd.launch=false`, which also takes `fc1` from `ABORT` back to `IDLE`.
+4. `fc1` goes through `BOOST`, `COAST`, `DESCENT`, where it opens the parachute and lets go of the fins, and `LANDED`.
 
 ```
 $ tools/scripts/rocket.sh --launch
-fc1 | flight: Idle -> Checks on LAUNCH
-motor1 | drive: Idle -> Test on TEST
-pyro1 | seq: Idle -> Arming on ARM
-pyro_co1 | interlock: Idle -> Armed on ARM
-pyro1 | seq: Arming -> Armed on ARMED
-fc_gnc1 | fc_gnc1 gnc: Align -> Ready on ALIGNED
-motor1 | motor1 drive: Test -> Ready on PASS
-fc1 | fc1 flight: Checks -> Ignition on GO
-pyro1 | pyro1 seq: Armed -> Firing on FIRE
-motor1 | motor1 drive: Ready -> Active on CONTROL
+fc1 | flight: IDLE -> CHECKS on LAUNCH
+motor1 | drive: IDLE -> TEST on TEST
+pyro1 | seq: IDLE -> ARMING on ARM
+pyro_co1 | interlock: IDLE -> ARMED on ARM
+pyro1 | seq: ARMING -> ARMED on ARMED
+fc_gnc1 | fc_gnc1 gnc: ALIGN -> READY on ALIGNED
+motor1 | motor1 drive: TEST -> READY on PASS
+fc1 | fc1 flight: CHECKS -> IGNITION on GO
+pyro1 | pyro1 seq: ARMED -> FIRING on FIRE
+motor1 | motor1 drive: READY -> ACTIVE on CONTROL
 pyro1 | igniter fired
 fc1 | motor lit
-fc1 | fc1 flight: Ignition -> Boost on LIFTOFF
-fc1 | fc1 flight: Boost -> Coast on BURNOUT
-fc1 | fc1 flight: Coast -> Descent on APOGEE
-fc1 | fc1 flight: Descent -> Landed on LANDED
+fc1 | fc1 flight: IGNITION -> BOOST on LIFTOFF
+fc1 | fc1 flight: BOOST -> COAST on BURNOUT
+fc1 | fc1 flight: COAST -> DESCENT on APOGEE
+fc1 | fc1 flight: DESCENT -> LANDED on LANDED
 ```
 
 Each node's board is simulated in [src/platform/linux/boards/nighthawk/](src/platform/linux/boards/nighthawk): the
@@ -78,9 +78,9 @@ group on the interface Linux's routing table gives it, at one hop; `ip route get
 on this computer, route the groups to the loopback: `sudo ip route add 224.0.0.0/4 dev lo`.
 
 An operator can fail a check: overriding a motor's `fin.a.error` past 3° for 0.3 s trips its `fin_a_tracking` alarm
-and faults the motor, and a launch then aborts in `Checks`, before anything is armed. Taking the override off drops the
+and faults the motor, and a launch then aborts in `CHECKS`, before anything is armed. Taking the override off drops the
 alarm; a reset after that, `alarm.fin_a_tracking_reset` from false to true, clears its latch and the motor goes back
-to `Idle`. A reset sent while the alarm is still up is spent.
+to `IDLE`. A reset sent while the alarm is still up is spent.
 
 ```
 python3 tools/command.py motor1 fin.a.error_operator=5 fin.a.error_override=true

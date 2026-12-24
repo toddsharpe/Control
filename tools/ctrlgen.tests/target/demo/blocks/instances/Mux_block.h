@@ -3,13 +3,11 @@
 
 #include "demo/blocks/Mux_block.h"
 #include "demo/imports/units_type.h"
-#include "demo/nodes/fc/sm/flight_sm.h"
 
 namespace demo::Block
 {
 	template struct ::demo::Block::Mux<int64_t>;
 	template struct ::demo::Block::Mux<uint32_t>;
 	template struct ::demo::Block::Mux<bool>;
-	template struct ::demo::Block::Mux<::demo::fc::flight_state>;
 	template struct ::demo::Block::Mux<float>;
 }

@@ -13,16 +13,14 @@ namespace Control
 	/**
 	 * Sends a telemetry on a socket: each period, at the message's phase and while its gates are open, the header and the sender's fields in one frame.
 	 *
-	 * @tparam M The telemetry as ctrlgen renders it: its constants, the fields its sender reads as Sent, Pack, which writes them into a frame's payload, and the service it goes on as SERVICE.
+	 * @tparam M The telemetry as ctrlgen renders it: its constants, the fields its sender reads as Inputs, Pack, which writes them into a frame's payload, and the service it goes on as SERVICE.
 	 */
 	template <typename M>
 	struct Telemetry
 	{
-		using Inputs = typename M::Sent;
+		using Inputs = typename M::Inputs;
 
-		struct Outputs
-		{
-		};
+		using Outputs = typename M::Outputs;
 
 		struct Params
 		{

@@ -264,7 +264,7 @@ int main()
 	std::vector<taken_t> frames;
 
 	Check(pyro1::Node::Init(), "Init succeeds");
-	Check(state.board.in.bus == 0.0f && state.seq.current_state == pyro::seq_state::Safe, "every field starts at zero");
+	Check(state.board.in.bus == 0.0f && state.seq.current_state == pyro::seq_state::SAFE, "every field starts at zero");
 
 	now = 5 * pyro1::PERIOD;
 	cycle();
@@ -302,33 +302,33 @@ int main()
 	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);
 	cycle();
-	Check(state.seq.current_state == pyro::seq_state::Safe && state.commands.rx_valid == 0, "a command for another node is ignored");
+	Check(state.seq.current_state == pyro::seq_state::SAFE && state.commands.rx_valid == 0, "a command for another node is ignored");
 	Check(state.commands.rx_invalid == 1, "an unknown command counts as invalid");
 
 	Order("cmd.arm", true);
 	cycle();
 	Check(state.cmd.arm && state.commands.rx_valid == 1, "cmd.arm is taken");
-	Check(state.seq.current_state == pyro::seq_state::Armed && state.seq.igniter.arm && armed, "a command acts the cycle it arrives: the machine arms and the board sees it through the mux");
+	Check(state.seq.current_state == pyro::seq_state::ARMED && state.seq.igniter.arm && armed, "a command acts the cycle it arrives: the machine arms and the board sees it through the mux");
 	Check(state.seq.state_entry_time == state.cycle.time, "the machine stamps its state's entry with the cycle's time");
 
 	volts = 2.0f;
 	alignas(Control::devices_header_t) uint8_t ignition[Message::fc_to_pyro::SIZE];
 	Control::WriteHeader(ignition, { FC1, Message::fc_to_pyro::HASH, Message::fc_to_pyro::SCHEMA, Message::fc_to_pyro::FRAGMENTS, Message::fc_to_pyro::SIZE }, now, 0);
-	Control::Put(&ignition[64], fc::flight_state::Ignition);
+	Control::Put(&ignition[64], fc::flight_state::IGNITION);
 	fc1.Write(ignition, sizeof(ignition));
 	const uint8_t noise[60] = { 9 };
 	fc1.Write(noise, sizeof(noise));
 	cycle();
-	Check(state.fc1.flight.current_state == fc::flight_state::Ignition && state.fc1.fc_to_pyro.rx_count == 1 && state.fc1.fc_to_pyro.rx_connected, "fc1's share is taken");
+	Check(state.fc1.flight.current_state == fc::flight_state::IGNITION && state.fc1.fc_to_pyro.rx_count == 1 && state.fc1.fc_to_pyro.rx_connected, "fc1's share is taken");
 	Check(state.fc1.fc_to_pyro.rx_rejected == 1 && state.commands.rx_rejected == 0, "a frame nothing sends is rejected by the share whose service it came on");
-	Check(state.seq.current_state == pyro::seq_state::Firing && fired, "ignition fires the igniter");
+	Check(state.seq.current_state == pyro::seq_state::FIRING && fired, "ignition fires the igniter");
 	Check(state.igniter.fired && state.igniter.fired_ctrl, "the latch records the firing");
 
 	cycle();
 	Check(!state.fc1.fc_to_pyro.rx_connected, "a share that stops arriving is disconnected");
 	for (int i = 0; i < 25; i++)
 		cycle();
-	Check(state.seq.current_state == pyro::seq_state::Spent && !fired, "the pulse ends after 25 ticks and the machine is Spent");
+	Check(state.seq.current_state == pyro::seq_state::SPENT && !fired, "the pulse ends after 25 ticks and the machine is SPENT");
 
 	Order("igniter.fired_operator", false);
 	Order("igniter.fired_override", true);
@@ -344,14 +344,14 @@ int main()
 	size_t last = 0;
 	for (size_t length = share.Read(frame, sizeof(frame)); length > 0; length = share.Read(frame, sizeof(frame)))
 		last = length;
-	pyro::seq_state got_state = pyro::seq_state::Safe;
+	pyro::seq_state got_state = pyro::seq_state::SAFE;
 	bool got_continuity = false;
 	bool got_fired = true;
 	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, Message::pyro_to_fc::HASH, Message::pyro_to_fc::SCHEMA, Message::pyro_to_fc::FRAGMENTS, Message::pyro_to_fc::SIZE });
 	Control::Get(&frame[64], got_state);
 	Control::Get(&frame[68], got_continuity);
 	Control::Get(&frame[69], got_fired);
-	Check(matches && got_state == pyro::seq_state::Spent && got_continuity && !got_fired, "what pyro1 sends reads back, bools included");
+	Check(matches && got_state == pyro::seq_state::SPENT && got_continuity && !got_fired, "what pyro1 sends reads back, bools included");
 
 	const int64_t P = pyro1::PERIOD;
 	std::vector<sampled_t> logged;
@@ -369,7 +369,7 @@ int main()
 		cycle();
 	}
 	Check(Drain(log, logged) == 1 && Logged(logged[0], 41, 5, 6), "a frame goes as its period ends, with the sample of that cycle its last");
-	Check(Holds(logged[0], 0, { pyro::seq_state::Spent, pyro::seq_state::Spent, pyro::seq_state::Spent, pyro::seq_state::Spent, pyro::seq_state::Spent }) && Holds<int64_t>(logged[0], 4, { 41 * P, 42 * P, 43 * P, 44 * P, 45 * P }), "its payload is an array a device, oldest sample first, each starting the device's offset in one sample times the samples in the frame");
+	Check(Holds(logged[0], 0, { pyro::seq_state::SPENT, pyro::seq_state::SPENT, pyro::seq_state::SPENT, pyro::seq_state::SPENT, pyro::seq_state::SPENT }) && Holds<int64_t>(logged[0], 4, { 41 * P, 42 * P, 43 * P, 44 * P, 45 * P }), "its payload is an array a device, oldest sample first, each starting the device's offset in one sample times the samples in the frame");
 	Check(Holds(logged[0], 28, { 2.0f, 2.25f, 2.5f, 2.75f, 3.0f }) && Holds(logged[0], 32, { 2.0f, 2.25f, 2.5f, 2.75f, 3.0f }), "a float's values are what its field held each cycle");
 	Check(Holds(logged[0], 40, { false, false, false, true, true }) && Holds(logged[0], 41, { true, true, true, true, true }) && Holds(logged[0], 42, { false, false, false, true, true }) && Holds(logged[0], 45, { true, true, true, true, true }), "and each bool's are a byte a sample, after every other device's");
 
@@ -449,7 +449,7 @@ int main()
 	{
 		enum class color_e : uint32_t { Red, Green, Blue, last_color_e };
 		using commands = pyro::pyro_commands;
-		static constexpr commands::Params PARAM = { MOTOR1, 8 };
+		static constexpr commands::Params PARAM = { 8, MOTOR1 };
 		bool arm = false;
 		color_e shade = color_e::Red;
 		uint8_t small = 0;
@@ -460,7 +460,7 @@ int main()
 		uint32_t rejected = 0;
 		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
 		const commands::Inputs in = {};
-		const commands::Outputs out = { { arm }, table, valid, invalid, rejected };
+		const commands::Outputs out = { { arm }, invalid, rejected, valid, table };
 		Control::Platform::UdpTx sender;
 		sender.Init(commands::SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };

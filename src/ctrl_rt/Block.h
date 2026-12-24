@@ -11,7 +11,7 @@ namespace Control
 	 * @return true when every gate is true.
 	 */
 	template <typename M>
-	inline bool Gate(const typename M::Sent& in)
+	inline bool Gate(const typename M::Inputs& in)
 	{
 		if constexpr (requires { M::Gate(in); })
 			return M::Gate(in);

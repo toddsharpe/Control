@@ -168,16 +168,14 @@ namespace Control
 	/**
 	 * Sends a multi-sample telemetry on a socket: takes a sample each sample period while its gates are open, and sends what is held at the telemetry's phase, when a frame is full, and when a gate closes.
 	 *
-	 * @tparam M The telemetry as ctrlgen renders it: its constants, the service it goes on among them as SERVICE, the fields its sender reads as Sent, and Pack, which writes them into a frame's payload, here one sample.
+	 * @tparam M The telemetry as ctrlgen renders it: its constants, the service it goes on among them as SERVICE, the fields its sender reads as Inputs, and Pack, which writes them into a frame's payload, here one sample.
 	 */
 	template <typename M>
 	struct Sampled
 	{
-		using Inputs = typename M::Sent;
+		using Inputs = typename M::Inputs;
 
-		struct Outputs
-		{
-		};
+		using Outputs = typename M::Outputs;
 
 		struct Params
 		{

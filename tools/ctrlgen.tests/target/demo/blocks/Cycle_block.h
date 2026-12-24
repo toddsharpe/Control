@@ -11,22 +11,29 @@ namespace demo::Block
 		{
 		};
 
+		/*
+		 * cycle.duration  i64
+		 * cycle.latency   i64
+		 * cycle.skipped   u32
+		 * cycle.time      i64
+		 * LastCycleTime   i64
+		 */
 		struct Outputs
 		{
 			struct cycle_t
 			{
-				int64_t& time;
-				uint32_t& skipped;
-				int64_t& latency;
 				int64_t& duration;
+				int64_t& latency;
+				uint32_t& skipped;
+				int64_t& time;
 			} cycle;
 			int64_t& LastCycleTime;
 		};
 
 		struct Params
 		{
-			bool Spin;
 			int64_t Period;
+			bool Spin;
 		};
 
 		template <Params param>
