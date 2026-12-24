@@ -1543,6 +1543,10 @@ namespace ctrlgen.tests
 			StringAssert.Contains(telemetry, "\t\t/*\n" + Line("cycle_time", "i64", 10) + Line("x", "u8", 10));
 			StringAssert.Contains(telemetry, "\t\t */\n\t\tstruct Inputs\n");
 			StringAssert.Contains(telemetry, "\n\n\t\tstruct Outputs\n\t\t{\n\t\t};\n");
+
+			string node = Harness.Clean().Files["v/a1/a1.h"];
+			StringAssert.Matches(node, new System.Text.RegularExpressions.Regex(@"\n\t/\*\n(\t \* \S+ +\S+\n)+\t \*/\n\tstruct State\n"), "a node's state is listed above it");
+			StringAssert.Matches(node, new System.Text.RegularExpressions.Regex(@"\n\t \* cmd\.go +bool\n(\t \* .*\n)*\t \* x +u8\n"));
 		}
 
 		[TestMethod]

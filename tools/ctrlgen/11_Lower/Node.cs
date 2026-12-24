@@ -166,6 +166,7 @@ namespace ctrlgen.Phases
 				Gap,
 				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "nano_t"), N("PERIOD"), new Number(node.Period)),
 				Gap,
+				.. Listing(node.Fields.Select(i => (i.Name, i.Type.ToString()))),
 				new Struct("State", Members(fields.Sorted())),
 				Gap,
 				new Struct("Views", members),

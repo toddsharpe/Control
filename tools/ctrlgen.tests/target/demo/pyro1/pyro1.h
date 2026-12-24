@@ -27,6 +27,64 @@ namespace demo::pyro1
 
 	inline constexpr Control::nano_t PERIOD = 20000000;
 
+	/*
+	 * board.in.bus                  f32
+	 * board.in.bus_ctrl             f32
+	 * board.in.bus_operator         f32
+	 * board.in.bus_override         bool
+	 * board.in.continuity           f32
+	 * board.in.continuity_ctrl      f32
+	 * board.in.continuity_operator  f32
+	 * board.in.continuity_override  bool
+	 * cmd.arm                       bool
+	 * commands.rx_invalid           u32
+	 * commands.rx_rejected          u32
+	 * commands.rx_valid             u32
+	 * cycle.duration                i64
+	 * cycle.duration_ctrl           i64
+	 * cycle.duration_operator       i64
+	 * cycle.duration_override       bool
+	 * cycle.last_cycle_time         i64
+	 * cycle.latency                 i64
+	 * cycle.latency_ctrl            i64
+	 * cycle.latency_operator        i64
+	 * cycle.latency_override        bool
+	 * cycle.skipped                 u32
+	 * cycle.skipped_ctrl            u32
+	 * cycle.skipped_operator        u32
+	 * cycle.skipped_override        bool
+	 * cycle.time                    i64
+	 * cycle.time_ctrl               i64
+	 * cycle.time_operator           i64
+	 * cycle.time_override           bool
+	 * fc1.fc_to_pyro.rx_connected   bool
+	 * fc1.fc_to_pyro.rx_count       u32
+	 * fc1.fc_to_pyro.rx_rejected    u32
+	 * fc1.fc_to_pyro.rx_stamp       i64
+	 * fc1.fc_to_pyro.rx_time        i64
+	 * fc1.flight.current_state      fc.flight_state
+	 * igniter.continuity            bool
+	 * igniter.continuity_ctrl       bool
+	 * igniter.continuity_operator   bool
+	 * igniter.continuity_override   bool
+	 * igniter.fired                 bool
+	 * igniter.fired_ctrl            bool
+	 * igniter.fired_operator        bool
+	 * igniter.fired_override        bool
+	 * seq.current_state             pyro.seq_state
+	 * seq.igniter.arm               bool
+	 * seq.igniter.arm_ctrl          bool
+	 * seq.igniter.arm_operator      bool
+	 * seq.igniter.arm_override      bool
+	 * seq.igniter.fire              bool
+	 * seq.igniter.fire_ctrl         bool
+	 * seq.igniter.fire_operator     bool
+	 * seq.igniter.fire_override     bool
+	 * seq.last_time                 i64
+	 * seq.pending                   pyro.seq_command
+	 * seq.previous_state            pyro.seq_state
+	 * seq.state_entry_time          i64
+	 */
 	struct State
 	{
 		struct board_t
