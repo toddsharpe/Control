@@ -25,5 +25,5 @@ namespace ctrlgen.BuildModel
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<C.Message> Messages, List<E.AlarmSet> Alarms, List<E.Machine> Machines, List<Node> Nodes);
+	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<C.Message> Messages, List<E.AlarmSet> Alarms, List<E.Machine> Machines, List<E.CommandSet> CommandSets, List<Node> Nodes);
 }

@@ -61,7 +61,8 @@ namespace ctrlgen.Phases
 				if (_symbols.Files.Root.Kind == "sm")
 					Machine(_symbols.Files.Root);
 				List<Machine> machines = _machines.Values.Where(i => i != null).ToList();
-				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, machines, nodes);
+				List<CommandSet> commandSets = _symbols.Files.Of("commands").Select(Commands).Where(i => i != null).ToList();
+				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, machines, commandSets, nodes);
 			}
 
 			private void Service(P.Service s)
@@ -471,6 +472,14 @@ namespace ctrlgen.Phases
 				List<Field> commands = Fields(parsed.Commands, file.Path, null, [], $"command set {name}");
 				foreach (Field command in commands.Where(i => !i.Type.IsScalar))
 					errors.Add(command.At, $"command '{command.Name}' is a {command.Type}; a command is one primitive or enum, or a typedef of one, since its frame carries one value");
+				foreach (P.Field command in parsed.Commands)
+				{
+					P.Field over = parsed.Commands.FirstOrDefault(i => command.Name.Value.StartsWith(i.Name.Value + ".", StringComparison.Ordinal));
+					if (over != null)
+						errors.Add(command.Name.At, $"command '{command.Name.Value}' sits under '{over.Name.Value}', which is itself a command; a command sets one field, so name one of them apart");
+					else if (CommandSet.Kept.Contains(command.Name.Value.Split('.')[0]))
+						errors.Add(command.Name.At, $"command '{command.Name.Value}' takes the name of an output every command set keeps, {command.Name.Value.Split('.')[0]}; name it apart");
+				}
 				Service service = _services.FirstOrDefault(i => i.Name == parsed.Service.Value);
 				if (service == null)
 					errors.Add(parsed.Service.At, $"{name} goes on '{parsed.Service.Value}', which is not a service{Spelling.Suggest(parsed.Service.Value, _services.Select(i => i.Name))}");

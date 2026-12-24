@@ -211,15 +211,15 @@ namespace ctrlgen.Phases
 						errors.Add(reference.Name.At, $"'{name}' is not the name of {Called[reference.Kind]}; one ends in _{reference.Kind} and is its file's name, as fc_{reference.Kind} in {reference.Kind}/fc_{reference.Kind}.yaml");
 						continue;
 					}
-					if (loose)
+					if (loose && !reference.Import)
 					{
 						if (!reference.Optional)
-							errors.Add(reference.Name.At, $"{(reference.Import ? $"import '{name}_{reference.Kind}'" : $"{Called[reference.Kind]} '{name}'")} is looked for in the model's folder, the one that holds its <name>_manifest.yaml, and '{file}' sits under no manifest; a file alone under none names nothing it would look for");
+							errors.Add(reference.Name.At, $"{Called[reference.Kind]} '{name}' is looked for in the model's folder, the one that holds its <name>_manifest.yaml, and '{file}' sits under no manifest; a file under none finds only its imports, beside it");
 						continue;
 					}
 					string from = reference.From ?? path;
 					string owner = OwnerOf(from);
-					string[] paths = Candidates(reference.Kind, name, owner).ToArray();
+					string[] paths = loose ? [$"{name}_{reference.Kind}.yaml"] : Candidates(reference.Kind, name, owner).ToArray();
 					string target = reference.Kind == Block
 						? blocks.GetValueOrDefault(name)?.FirstOrDefault(i => !i.StartsWith("nodes/") || (owner != null && i.StartsWith($"nodes/{owner}/")))
 						: paths.FirstOrDefault(i => System.IO.File.Exists(Path.Combine(configs, i)));

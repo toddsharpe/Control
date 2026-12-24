@@ -155,7 +155,6 @@ namespace ctrlgen.tests
 			string model = Path.Combine(Tests, "target", "model");
 			(string File, string Why)[] refused =
 			[
-				(Path.Combine(model, "nodes", "fc", "commands", "fc_commands.yaml"), "a command set renders nothing of its own"),
 				(Path.Combine(model, "nodes", "fc", "fc_node.yaml"), "a node renders as part of its vehicle"),
 				(Path.Combine(model, "nodes", "fc", "task", "fc_ctrl_task.yaml"), "a task renders as part of its vehicle")
 			];

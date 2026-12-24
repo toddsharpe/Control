@@ -25,7 +25,7 @@ namespace ctrlgen.Phases
 			int steps = 0;
 			Comment Step(string what) => new($"Step {++steps}: {what}", true);
 
-			List<Item> run = [Step("stamp the state's entry time on its first cycle"), new Do(new Call(Id("Control", "Machine", "Enter"), [input, output])), Gap];
+			List<Item> run = [Step("stamp the first state's entry time on the machine's first cycle"), new Do(new Call(Id("Control", "Machine", "Enter"), [input, output])), Gap];
 			List<Case> raise = [];
 			foreach (E.State state in machine.States)
 			{
@@ -122,7 +122,7 @@ namespace ctrlgen.Phases
 						lines.AddRange(statements);
 						continue;
 					}
-					lines.Add(new If(due.Key.Value == 0 ? new Binary(Op.Equal, new Member(output, "tick"), new Number(0, NumberKind.Unsigned)) : new Call(Id("Control", "Machine", "Due"), [input, output, new Number(due.Key.Value)]), statements));
+					lines.Add(new If(new Call(Id("Control", "Machine", "Due"), [input, output, new Number(due.Key.Value)]), statements));
 				}
 				lines.Add(new Break());
 				apply.Add(new Case(State(state.Name), lines));
@@ -133,8 +133,8 @@ namespace ctrlgen.Phases
 				run.Add(Branch(apply));
 				run.Add(Gap);
 			}
-			run.Add(Step("count the cycle in the state and record its time"));
-			run.Add(new Do(new Call(Id("Control", "Machine", "Tick"), [input, output])));
+			run.Add(Step("record the cycle's time, which tells the next cycle's due entries from those that ran"));
+			run.Add(new Do(new Call(Id("Control", "Machine", "Record"), [input, output])));
 
 			List<Item> body = Views(machine.Read(), machine.Written());
 			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs"), In("Outputs")], [new Return(new Bool(true))]));

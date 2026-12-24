@@ -28,7 +28,7 @@ namespace ctrlgen.Phases
 			public Vehicle Run()
 			{
 				List<Node> nodes = vehicle.Nodes.Select(i => Node(i, null)).ToList();
-				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, vehicle.Messages, vehicle.Alarms, vehicle.Machines, nodes);
+				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, vehicle.Messages, vehicle.Alarms, vehicle.Machines, vehicle.CommandSets, nodes);
 			}
 
 			private static string Said(C.Block block) => block switch

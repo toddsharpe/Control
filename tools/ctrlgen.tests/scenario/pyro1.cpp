@@ -447,9 +447,10 @@ int main()
 	}
 
 	{
-		enum class color_e : uint32_t { Red, Green, Blue };
-		static constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 255, 49, 9), 47409 };
-		static constexpr Control::Commands::Params PARAM = { MOTOR1, SERVICE, 8 };
+		enum class color_e : uint32_t { Red, Green, Blue, last_color_e };
+		using commands = pyro::pyro_commands;
+		static constexpr commands::Params PARAM = { MOTOR1, 8 };
+		bool arm = false;
 		color_e shade = color_e::Red;
 		uint8_t small = 0;
 		double wide = 0.0;
@@ -458,20 +459,23 @@ int main()
 		uint32_t invalid = 0;
 		uint32_t rejected = 0;
 		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
-		const Control::Commands::Inputs in = {};
-		const Control::Commands::Outputs out = { table, valid, invalid, rejected };
+		const commands::Inputs in = {};
+		const commands::Outputs out = { { arm }, table, valid, invalid, rejected };
 		Control::Platform::UdpTx sender;
-		sender.Init(SERVICE);
+		sender.Init(commands::SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
 
-		Check(Control::Commands::Init<PARAM>(in, out), "the runtime's Commands block starts alone, on a table written by hand");
+		Check(commands::Init<PARAM>(in, out), "a command set's block starts alone, its node's own commands in a table written by hand");
+		send("cmd.arm", true);
 		send("shade", color_e::Blue);
 		send("small", uint8_t{ 200 });
 		send("wide", 2.5);
 		send("flag", true);
-		Control::Commands::Run<PARAM>(in, out);
-		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && flag && valid == 4 && invalid == 0, "a table's command sets its field as its type: an enum, an integer, a double and a bool");
+		commands::Run<PARAM>(in, out);
+		Check(arm && valid == 5 && invalid == 0, "a command the set lists sets its output");
+		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && flag, "and one of the node's own sets its field as its type: an enum, an integer, a double and a bool");
 
+		send("cmd.arm", uint8_t{ 0 });
 		send("shade", uint32_t{ 3 });
 		send("small", uint16_t{ 7 });
 		send("wide", 1.5f);
@@ -482,20 +486,30 @@ int main()
 		Control::PackCommand(stale, MOTOR1, Hash("flag"), false, now);
 		stale.magic[3] = '0';
 		sender.Write(reinterpret_cast<const uint8_t*>(&stale), sizeof(stale));
-		Control::Commands::Run<PARAM>(in, out);
-		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && valid == 4 && invalid == 4, "an ordinal past its enum's members, a value of another type and a NaN are each refused and leave the field");
+		commands::Run<PARAM>(in, out);
+		Check(arm && valid == 5 && invalid == 5, "a listed command of another type is refused and leaves its output");
+		Check(shade == color_e::Blue && small == 200 && wide == 2.5, "an ordinal past its enum's members, a value of another type and a NaN are each refused and leave the field");
 		Check(flag && rejected == 2, "another node's command is ignored and a frame that is no command, by its length or by its magic, is rejected");
 
 		send("shade", uint32_t{ 1 });
-		Control::Commands::Run<PARAM>(in, out);
-		Check(shade == color_e::Green && valid == 5, "an enum's command travels as its ordinal");
+		commands::Run<PARAM>(in, out);
+		Check(shade == color_e::Green && valid == 6, "an enum's command travels as its ordinal");
 
 		for (int i = 0; i < 9; i++)
 			send("small", static_cast<uint8_t>(i));
-		Control::Commands::Run<PARAM>(in, out);
-		Check(small == 7 && valid == 13, "a cycle takes as many frames as the block's Frames param allows, here eight of nine");
-		Control::Commands::Run<PARAM>(in, out);
-		Check(small == 8 && valid == 14, "and the ninth the cycle after");
+		commands::Run<PARAM>(in, out);
+		Check(small == 7 && valid == 14, "a cycle takes as many frames as the block's Frames param allows, here eight of nine");
+		commands::Run<PARAM>(in, out);
+		Check(small == 8 && valid == 15, "and the ninth the cycle after");
+
+		Control::command_frame_t ordinal;
+		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint32_t{ 2 }, now);
+		const bool inside = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
+		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint32_t{ 3 }, now);
+		const bool past = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
+		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint16_t{ 1 }, now);
+		const bool narrow = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
+		Check(inside && !past && !narrow && shade == color_e::Blue, "a listed enum command takes an ordinal below its enum's last_ member, of the enum's own type code, and leaves the output otherwise");
 	}
 
 	printf("%d failed\n", failures);

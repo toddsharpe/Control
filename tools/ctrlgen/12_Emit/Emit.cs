@@ -128,6 +128,13 @@ namespace ctrlgen.Phases
 				case Break:
 					Line(text, depth, "break;");
 					break;
+				case Continue:
+					Line(text, depth, "continue;");
+					break;
+				case For loop:
+					Line(text, depth, $"for ({Declared(loop.Start)}; {Spell(loop.Condition)}; {Spell(loop.Step)})");
+					Block(text, depth, loop.Body, "");
+					break;
 				case If test:
 				{
 					If at = test;
@@ -206,8 +213,12 @@ namespace ctrlgen.Phases
 			}
 		}
 
+		private static string Declared(Variable variable) => $"{Specs(variable.Spec)}{Declare(variable.Type, Spell(variable.Name))} = {Spell(variable.Value)}";
+
 		private static void Write(StringBuilder text, Variable variable, int depth)
 		{
+			if (variable.Template != null)
+				Line(text, depth, $"template <{string.Join(", ", variable.Template.Select(Declare))}>");
 			string declared = Specs(variable.Spec) + Declare(variable.Type, Spell(variable.Name));
 			switch (variable.Value)
 			{
@@ -315,6 +326,7 @@ namespace ctrlgen.Phases
 			Index index => $"{Spell(index.Of)}[{index.At}]",
 			AddressOf address => "&" + Spell(address.Of),
 			Not not => "!" + Spell(not.Of),
+			Increment increment => Spell(increment.Of) + "++",
 			Binary binary => $"{Spell(binary.Left)} {Symbol(binary.Op)} {Spell(binary.Right)}",
 			Paren paren => $"({Spell(paren.Of)})",
 			Call call => $"{Spell(call.Callee)}({string.Join(", ", call.Args.Select(i => call.Macro ? Guarded(Spell(i)) : Spell(i)))})",

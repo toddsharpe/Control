@@ -13,7 +13,7 @@ namespace ctrlgen.Phases
 {
 	public static class Lower
 	{
-		public static readonly string[] Alone = ["svc", "const", "type", "enum", "telem", "share", FindDeps.Block, "alarms", "sm"];
+		public static readonly string[] Alone = ["svc", "const", "type", "enum", "telem", "share", FindDeps.Block, "alarms", "sm", "commands"];
 
 		public static Code Run(B.Vehicle vehicle, D.Files files, string ns) => new Lowerer(vehicle, files, ns).Run();
 
@@ -23,8 +23,7 @@ namespace ctrlgen.Phases
 			_ when service != null && file.Kind != "share" => $"--service names the service a share file rides when it renders alone, and this is not a share",
 			_ when file.Kind == FindDeps.Manifest || Alone.Contains(file.Kind) => null,
 			"devices" => "a device list renders nothing of its own; the telemetry or share that includes it renders its devices",
-			"node" or "task" => $"a {file.Kind} renders as part of its vehicle; give ctrlgen the manifest",
-			_ => "a command set renders nothing of its own; one block of the runtime takes every node's commands, and each node that lists the set puts its commands in its own table"
+			_ => $"a {file.Kind} renders as part of its vehicle; give ctrlgen the manifest"
 		};
 
 		public const string IsValid = "is_valid";
@@ -32,6 +31,10 @@ namespace ctrlgen.Phases
 		public const string ToStr = "to_str";
 
 		public const string Noop = "NOOP";
+
+		public const string Service = "SERVICE";
+
+		public const string Hash = "Hash";
 
 		public static string Last(string name) => $"last_{name}";
 
@@ -79,6 +82,8 @@ namespace ctrlgen.Phases
 				Alarms(set);
 			foreach (E.Machine machine in vehicle.Machines)
 				Machine(machine);
+			foreach (E.CommandSet set in vehicle.CommandSets)
+				CommandSet(set);
 			foreach (B.Node node in vehicle.Nodes)
 			{
 				Node(node, null);

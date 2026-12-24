@@ -64,7 +64,7 @@ namespace ctrlgen.CreateBlocks
 	 */
 	public record Port(string Local, string Field, E.DataType Type, List<Port> Companions, P.Source At);
 	public record Command(string Field, E.DataType Type, ulong Hash, P.Source At);
-	public record CommandsBlock(string Name, E.Service Service, List<Command> Commands, List<Port> Outputs)
+	public record CommandsBlock(string Name, E.Service Service, List<Command> Commands, List<Port> Outputs, E.CommandSet Set)
 	{
 		public static readonly string[] Counts = ["rx_valid", "rx_invalid", "rx_rejected"];
 
@@ -90,5 +90,5 @@ namespace ctrlgen.CreateBlocks
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<Message> Messages, List<E.AlarmSet> Alarms, List<E.Machine> Machines, List<Node> Nodes);
+	public record Vehicle(string Name, List<E.Service> Services, List<E.Constant> Constants, List<G.EnumType> Enums, List<E.Typedef> Typedefs, List<E.BlockDefinition> Definitions, List<Message> Messages, List<E.AlarmSet> Alarms, List<E.Machine> Machines, List<E.CommandSet> CommandSets, List<Node> Nodes);
 }

@@ -11,6 +11,7 @@
 #include "demo/nodes/pyro/blocks/BoardRead_block.h"
 #include "demo/nodes/pyro/blocks/BoardWrite_block.h"
 #include "demo/nodes/pyro/blocks/Latch_block.h"
+#include "demo/nodes/pyro/commands/pyro_commands.h"
 #include "demo/nodes/pyro/sm/seq_sm.h"
 #include "demo/nodes/pyro/telem/pyro_log_telem.h"
 #include "demo/nodes/pyro/telem/pyro_telemetry_telem.h"
@@ -78,7 +79,6 @@ namespace demo::pyro1
 			::demo::pyro::seq_state current_state;
 			::demo::pyro::seq_state previous_state;
 			::demo::pyro::seq_command pending;
-			uint32_t tick;
 			int64_t state_entry_time;
 			int64_t last_time;
 			struct igniter_t
@@ -132,9 +132,9 @@ namespace demo::pyro1
 		::demo::Block::Mux<int64_t>::Outputs cycle_latency_mux_out;
 		::demo::Block::Mux<int64_t>::Inputs cycle_duration_mux_in;
 		::demo::Block::Mux<int64_t>::Outputs cycle_duration_mux_out;
-		::Control::command_t Commands_table[21];
-		::Control::Commands::Inputs Commands_in;
-		::Control::Commands::Outputs Commands_out;
+		::Control::command_t Commands_table[20];
+		::demo::pyro::pyro_commands::Inputs Commands_in;
+		::demo::pyro::pyro_commands::Outputs Commands_out;
 		::demo::Share::fc_to_pyro::Rx::Inputs Rx_fc1_fc_to_pyro_in;
 		::demo::Share::fc_to_pyro::Rx::Outputs Rx_fc1_fc_to_pyro_out;
 		::demo::pyro::seq::Inputs seq_in;

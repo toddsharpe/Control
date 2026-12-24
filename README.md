@@ -122,7 +122,7 @@ The generated code includes the runtime's headers under the runtime's folder, [s
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own
-folder as long as it names nothing to look for there, as those in [src/nighthawk/singles/](src/nighthawk/singles) do.
+folder, finding the files it imports beside it and naming nothing else to look for, as those in [src/nighthawk/singles/](src/nighthawk/singles) do.
 Without `-o` the header is printed; with it, it is written where the vehicle's build puts it, and nothing else is touched. A share rendered alone is told
 the service it rides with `--service`, since that is named for the two physical nodes.
 

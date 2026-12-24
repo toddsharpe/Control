@@ -35,6 +35,7 @@ namespace ctrlgen.Lower
 	public record Index(Expr Of, int At) : Expr;
 	public record AddressOf(Expr Of) : Expr;
 	public record Not(Expr Of) : Expr;
+	public record Increment(Expr Of) : Expr;
 	public record Binary(Op Op, Expr Left, Expr Right) : Expr;
 	public record Paren(Expr Of) : Expr;
 	public record Call(Expr Callee, List<Expr> Args, bool Macro = false) : Expr;
@@ -61,14 +62,16 @@ namespace ctrlgen.Lower
 	public record Assign(Expr To, Expr From) : Item;
 	public record Return(Expr Value) : Item;
 	public record Break : Item;
+	public record Continue : Item;
 	public record If(Expr Condition, List<Item> Then, List<Item> Else = null) : Item;
 	public record Case(Expr Label, List<Item> Body);
 	public record Switch(Expr On, List<Case> Cases) : Item;
+	public record For(Variable Start, Expr Condition, Expr Step, List<Item> Body) : Item;
 
 	public record Param(Type Type, string Name = null);
 	public record Namespace(Name Name, List<Item> Body) : Item;
 	public record Enum(string Name, Type Underlying, List<string> Members) : Item;
-	public record Variable(Spec Spec, Type Type, Name Name, Expr Value = null, bool Direct = false) : Item;
+	public record Variable(Spec Spec, Type Type, Name Name, Expr Value = null, bool Direct = false, List<Param> Template = null) : Item;
 	public record Alias(string Name, Type Of) : Item;
 	public record Struct(string Name, List<Item> Members, List<string> Types = null, string Instance = null) : Item;
 	public record Function(Spec Spec, Type Returns, Name Name, List<Param> Params, List<Item> Body = null, List<Param> Template = null) : Item;

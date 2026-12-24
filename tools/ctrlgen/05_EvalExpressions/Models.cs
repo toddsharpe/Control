@@ -158,7 +158,12 @@ namespace ctrlgen.EvalExpressions
 	/*
 	 * Commands.
 	 */
-	public record CommandSet(string Name, string Service, List<Field> Commands, string File, P.Source At);
+	public record CommandSet(string Name, string Service, List<Field> Commands, string File, P.Source At)
+	{
+		public const string Table = "table";
+
+		public static readonly string[] Kept = [Table, .. CreateBlocks.CommandsBlock.Counts];
+	}
 
 	/*
 	 * State Machine.
@@ -175,7 +180,7 @@ namespace ctrlgen.EvalExpressions
 	public record Phase(string Name, List<string> Blocks, P.Source At);
 	public record Machine(string Name, bool Trace, List<Field> Inputs, List<Field> Outputs, List<Trigger> Triggers, List<State> States, List<Phase> Phases, EnumType StateEnum, EnumType CommandEnum, EnumType PhaseEnum, string File, P.Source At)
 	{
-		public static readonly string[] Kept = ["current_state", "previous_state", "pending", "tick", "state_entry_time", "last_time"];
+		public static readonly string[] Kept = ["current_state", "previous_state", "pending", "state_entry_time", "last_time"];
 
 		public static readonly string[] Phased = ["current_phase", "enabled"];
 
@@ -186,7 +191,6 @@ namespace ctrlgen.EvalExpressions
 			yield return ("current_state", DataType.Of(StateEnum));
 			yield return ("previous_state", DataType.Of(StateEnum));
 			yield return ("pending", DataType.Of(CommandEnum));
-			yield return ("tick", DataType.U32);
 			yield return ("state_entry_time", DataType.I64);
 			yield return ("last_time", DataType.I64);
 			if (PhaseEnum != null)
@@ -296,5 +300,5 @@ namespace ctrlgen.EvalExpressions
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<Service> Services, List<Constant> Constants, List<EnumType> Enums, List<Typedef> Typedefs, List<BlockDefinition> Definitions, List<Message> Messages, List<AlarmSet> Alarms, List<Machine> Machines, List<Node> Nodes);
+	public record Vehicle(string Name, List<Service> Services, List<Constant> Constants, List<EnumType> Enums, List<Typedef> Typedefs, List<BlockDefinition> Definitions, List<Message> Messages, List<AlarmSet> Alarms, List<Machine> Machines, List<CommandSet> CommandSets, List<Node> Nodes);
 }

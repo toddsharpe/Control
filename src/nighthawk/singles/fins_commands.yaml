@@ -1,0 +1,9 @@
+name: fins_commands
+imports:
+  - bench_svc
+  - fin_mode_enum
+service: cmd_fins
+commands:
+  - { name: cmd.sweep, type: bool }
+  - { name: cmd.trim, type: f32 }
+  - { name: cmd.mode, type: fin_mode }

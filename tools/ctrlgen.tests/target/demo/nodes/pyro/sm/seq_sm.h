@@ -101,7 +101,6 @@ namespace demo::pyro
 			::demo::pyro::seq_state& current_state;
 			::demo::pyro::seq_state& previous_state;
 			::demo::pyro::seq_command& pending;
-			uint32_t& tick;
 			int64_t& state_entry_time;
 			int64_t& last_time;
 			struct igniter_t
@@ -119,7 +118,7 @@ namespace demo::pyro
 		static void Run(const Inputs& in, const Outputs& out)
 		{
 			/*
-			 * Step 1: stamp the state's entry time on its first cycle
+			 * Step 1: stamp the first state's entry time on the machine's first cycle
 			 */
 			Control::Machine::Enter(in, out);
 
@@ -187,15 +186,15 @@ namespace demo::pyro
 			switch (out.current_state)
 			{
 				case ::demo::pyro::seq_state::Safe:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.igniter.arm = false;
 					break;
 				case ::demo::pyro::seq_state::Armed:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.igniter.arm = true;
 					break;
 				case ::demo::pyro::seq_state::Firing:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.igniter.fire = true;
 					if (Control::Machine::Due(in, out, 500000000))
 					{
@@ -204,7 +203,7 @@ namespace demo::pyro
 					}
 					break;
 				case ::demo::pyro::seq_state::Spent:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.igniter.arm = false;
 					break;
 				default:
@@ -212,9 +211,9 @@ namespace demo::pyro
 			}
 
 			/*
-			 * Step 5: count the cycle in the state and record its time
+			 * Step 5: record the cycle's time, which tells the next cycle's due entries from those that ran
 			 */
-			Control::Machine::Tick(in, out);
+			Control::Machine::Record(in, out);
 		}
 	};
 }

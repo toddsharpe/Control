@@ -195,7 +195,6 @@ namespace demo::fc
 			::demo::fc::flight_state& current_state;
 			::demo::fc::flight_state& previous_state;
 			::demo::fc::flight_command& pending;
-			uint32_t& tick;
 			int64_t& state_entry_time;
 			int64_t& last_time;
 			::demo::fc::flight_phase& current_phase;
@@ -231,7 +230,7 @@ namespace demo::fc
 		static void Run(const Inputs& in, const Outputs& out)
 		{
 			/*
-			 * Step 1: stamp the state's entry time on its first cycle
+			 * Step 1: stamp the first state's entry time on the machine's first cycle
 			 */
 			Control::Machine::Enter(in, out);
 
@@ -426,11 +425,11 @@ namespace demo::fc
 			switch (out.current_state)
 			{
 				case ::demo::fc::flight_state::Init:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.pending = ::demo::fc::flight_command::GO;
 					break;
 				case ::demo::fc::flight_state::Pad:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 					{
 						out.ready_for_launch = false;
 						out.armed = false;
@@ -438,7 +437,7 @@ namespace demo::fc
 					}
 					break;
 				case ::demo::fc::flight_state::Ready:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 					{
 						out.ready_for_launch = true;
 						out.armed = false;
@@ -446,7 +445,7 @@ namespace demo::fc
 					}
 					break;
 				case ::demo::fc::flight_state::Armed:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 					{
 						out.ready_for_launch = false;
 						out.armed = true;
@@ -454,17 +453,17 @@ namespace demo::fc
 					}
 					break;
 				case ::demo::fc::flight_state::Ignition:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.log.record = true;
 					if (Control::Machine::Due(in, out, 3000000000))
 						out.pending = ::demo::fc::flight_command::NOLIGHT;
 					break;
 				case ::demo::fc::flight_state::Boost:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.armed = false;
 					break;
 				case ::demo::fc::flight_state::Landed:
-					if (out.tick == 0u)
+					if (Control::Machine::Due(in, out, 0))
 						out.recovery.beacon = true;
 					break;
 				default:
@@ -472,9 +471,9 @@ namespace demo::fc
 			}
 
 			/*
-			 * Step 6: count the cycle in the state and record its time
+			 * Step 6: record the cycle's time, which tells the next cycle's due entries from those that ran
 			 */
-			Control::Machine::Tick(in, out);
+			Control::Machine::Record(in, out);
 		}
 	};
 }

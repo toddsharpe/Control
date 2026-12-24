@@ -174,65 +174,22 @@ namespace Control
 		uint8_t code;
 	};
 
-	struct Commands
+	template <typename T>
+		requires std::is_enum_v<T>
+	inline bool TakeCommand(const command_frame_t& frame, T& value, const T end)
 	{
-		struct Inputs
+		std::underlying_type_t<T> ordinal;
+		if (!TakeCommand(frame, ordinal) || ordinal >= static_cast<std::underlying_type_t<T>>(end))
+			return false;
+
+		value = static_cast<T>(ordinal);
+		return true;
+	}
+
+	inline bool TakeCommand(const command_frame_t& frame, const std::span<const command_t> table)
+	{
+		const auto store = [&frame]<typename T>(const command_t& command, T value)
 		{
-		};
-
-		struct Outputs
-		{
-			std::span<const command_t> Table;
-			uint32_t& rx_valid;
-			uint32_t& rx_invalid;
-			uint32_t& rx_rejected;
-		};
-
-		struct Params
-		{
-			node_id_t Node;
-			Net::endpoint_t Service;
-			size_t Frames;
-		};
-
-		template <Params param>
-		static bool Init(const Inputs&, const Outputs&)
-		{
-			RET_IF_NOT(udp<param>.Init(param.Service, param.Frames, COMMAND_SIZE), false);
-			return true;
-		}
-
-		template <Params param>
-		static void Run(const Inputs&, const Outputs& out)
-		{
-			alignas(command_frame_t) uint8_t frame[MAX_FRAME];
-			for (size_t i = 0; i < param.Frames; i++)
-			{
-				const size_t length = udp<param>.Read(frame, sizeof(frame));
-				if (length == 0)
-					break;
-				if (!IsCommand(frame, length))
-				{
-					out.rx_rejected++;
-					continue;
-				}
-
-				const command_frame_t& command = *reinterpret_cast<const command_frame_t*>(frame);
-				if (command.node != param.Node)
-					continue;
-
-				if (Take(command, out.Table))
-					out.rx_valid++;
-				else
-					out.rx_invalid++;
-			}
-		}
-
-	private:
-		template <typename T>
-		static bool Store(const command_frame_t& frame, const command_t& command)
-		{
-			T value;
 			if (!TakeCommand(frame, value))
 				return false;
 			if constexpr (std::is_integral_v<T>)
@@ -243,47 +200,61 @@ namespace Control
 
 			memcpy(command.field, &value, sizeof(value));
 			return true;
-		}
+		};
 
-		static bool Take(const command_frame_t& frame, const std::span<const command_t> table)
+		for (const command_t& command : table)
 		{
-			for (const command_t& command : table)
+			if (command.hash != frame.hash)
+				continue;
+
+			switch (command.code)
 			{
-				if (command.hash != frame.hash)
-					continue;
-
-				switch (command.code)
-				{
-					case TypeCode<bool>():
-						return Store<bool>(frame, command);
-					case TypeCode<uint8_t>():
-						return Store<uint8_t>(frame, command);
-					case TypeCode<uint16_t>():
-						return Store<uint16_t>(frame, command);
-					case TypeCode<uint32_t>():
-						return Store<uint32_t>(frame, command);
-					case TypeCode<uint64_t>():
-						return Store<uint64_t>(frame, command);
-					case TypeCode<int8_t>():
-						return Store<int8_t>(frame, command);
-					case TypeCode<int16_t>():
-						return Store<int16_t>(frame, command);
-					case TypeCode<int32_t>():
-						return Store<int32_t>(frame, command);
-					case TypeCode<int64_t>():
-						return Store<int64_t>(frame, command);
-					case TypeCode<float>():
-						return Store<float>(frame, command);
-					case TypeCode<double>():
-						return Store<double>(frame, command);
-					default:
-						return false;
-				}
+				case TypeCode<bool>():
+					return store(command, bool{});
+				case TypeCode<uint8_t>():
+					return store(command, uint8_t{});
+				case TypeCode<uint16_t>():
+					return store(command, uint16_t{});
+				case TypeCode<uint32_t>():
+					return store(command, uint32_t{});
+				case TypeCode<uint64_t>():
+					return store(command, uint64_t{});
+				case TypeCode<int8_t>():
+					return store(command, int8_t{});
+				case TypeCode<int16_t>():
+					return store(command, int16_t{});
+				case TypeCode<int32_t>():
+					return store(command, int32_t{});
+				case TypeCode<int64_t>():
+					return store(command, int64_t{});
+				case TypeCode<float>():
+					return store(command, float{});
+				case TypeCode<double>():
+					return store(command, double{});
+				default:
+					return false;
 			}
-			return false;
 		}
+		return false;
+	}
 
-		template <Params param>
-		static inline Platform::UdpRx udp;
+	enum class command_read_e : uint8_t
+	{
+		None,
+		Rejected,
+		Command
 	};
+
+	inline command_read_e ReadCommand(Platform::UdpRx& udp, command_frame_t& command)
+	{
+		alignas(command_frame_t) uint8_t frame[MAX_FRAME];
+		const size_t length = udp.Read(frame, sizeof(frame));
+		if (length == 0)
+			return command_read_e::None;
+		if (!IsCommand(frame, length))
+			return command_read_e::Rejected;
+
+		memcpy(&command, frame, COMMAND_SIZE);
+		return command_read_e::Command;
+	}
 }

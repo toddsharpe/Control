@@ -25,7 +25,7 @@ namespace ctrlgen.Phases
 					Alone(vehicle.Messages.FirstOrDefault(i => i.File == rides.Value.File), rides.Value.Service);
 				foreach (E.Message message in vehicle.Messages)
 					Message(message, null);
-				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, _messages.Values.SelectMany(i => i).ToList(), vehicle.Alarms, vehicle.Machines, nodes);
+				return new Vehicle(vehicle.Name, vehicle.Services, vehicle.Constants, vehicle.Enums, vehicle.Typedefs, vehicle.Definitions, _messages.Values.SelectMany(i => i).ToList(), vehicle.Alarms, vehicle.Machines, vehicle.CommandSets, nodes);
 			}
 
 			private static Port Out(string local, string field, E.DataType type, P.Source at) => new(local, field, type, [], at);
@@ -166,7 +166,7 @@ namespace ctrlgen.Phases
 							List<Port> outputs = commands.Select(i => Out(i.Field, i.Field, i.Type, i.At)).ToList();
 							outputs.AddRange(CommandsBlock.Counts.Select(i => Out(i, $"commands.{i}", E.DataType.U32, commandSet.At)));
 							if (service != null)
-								blocks.Add(new CommandsBlock("Commands", service, commands, outputs));
+								blocks.Add(new CommandsBlock("Commands", service, commands, outputs, commandSet));
 							break;
 						}
 						case E.AlarmsBlock listed:

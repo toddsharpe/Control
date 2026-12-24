@@ -170,7 +170,7 @@ namespace ctrlgen.Phases
 				string name = machine.Name.Value;
 				string space = file.Owner == null ? "the model's namespace" : $"{file.Owner}'s namespace";
 				EnumType clash = enums.FirstOrDefault(i => i.Owner == file.Owner && i.Name == name);
-				File alarms = files.Of("alarms").FirstOrDefault(i => i.Owner == file.Owner && (i.Model as P.AlarmSet)?.Name.Value == name);
+				File alarms = files.Of("alarms").Concat(files.Of("commands")).FirstOrDefault(i => i.Owner == file.Owner && System.IO.Path.GetFileNameWithoutExtension(i.Path) == name);
 				if (spaces.Contains(name))
 					errors.Add(machine.Name.At, $"machine {name} takes the name of a namespace ctrlgen makes in {space}, where the machine's code goes; name it apart");
 				else if (clash != null)
@@ -178,7 +178,7 @@ namespace ctrlgen.Phases
 				else if (file.Owner == null && typedefs.TryGetValue(name, out Typedef hides))
 					errors.Add(machine.Name.At, $"machine {name} takes the name of the typedef at {hides.Name.At.File}:{hides.Name.At.Line}, and its code goes beside it in {space}; name one of them apart");
 				else if (alarms != null)
-					errors.Add(machine.Name.At, $"machine {name} takes the name of the alarms in {alarms.Path}, and its code goes beside theirs in {space}; name one of them apart");
+					errors.Add(machine.Name.At, $"machine {name} takes the name of the {(alarms.Kind == "alarms" ? "alarms" : "command set")} in {alarms.Path}, and its code goes beside it in {space}; name one of them apart");
 			}
 
 			foreach (Constant constant in constants)

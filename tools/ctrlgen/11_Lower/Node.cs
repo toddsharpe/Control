@@ -47,11 +47,14 @@ namespace ctrlgen.Phases
 						includes.Add(Header(files.ByPath[mux.Definition.File]));
 						break;
 					case C.CommandsBlock commands:
-						type = CommandsBlock;
-						arguments = [new Init(Of(Then(type, "Params")), [Id(Then(global, "NODE_ID")), Id(Ns("Service", commands.Service.Name)), new Number(Burst(commands))])];
+					{
+						D.File listed = files.ByPath[commands.Set.File];
+						type = Global([.. Space(listed), commands.Set.Name]);
+						arguments = [new Init(Of(Then(type, "Params")), [Id(Then(global, "NODE_ID")), new Number(Burst(commands))])];
 						includes.Add(CtrlRt.Header("Command.h"));
-						includes.Add(Header(files.ByPath[commands.Service.At.File]));
+						includes.Add(Header(listed));
 						break;
+					}
 					case C.ReceiveBlock receive:
 						type = Then(Calc(receive.Message), "Rx");
 						arguments = [new Init(Of(Then(type, "Params")), [NodeId(host != null || node.Tasks.Any(i => i.Name == receive.Peer) ? physical : receive.Peer), Id(Ns("Service", receive.Service.Name))])];
@@ -125,12 +128,15 @@ namespace ctrlgen.Phases
 				IEnumerable<B.Binding> outputs = block.Outputs;
 				if (block.Source is C.CommandsBlock taken)
 				{
-					if (taken.Commands.Count > 0)
+					int own = taken.Commands.Count - taken.Set.Commands.Count;
+					foreach (B.Binding output in block.Outputs.Take(taken.Set.Commands.Count))
+						written.Add(output.Local, Path(state, output.Field));
+					if (own > 0)
 					{
-						members.Add(new Variable(Spec.None, new Array(Of(Global("Control", "command_t")), [taken.Commands.Count]), N($"{name}_table")));
+						members.Add(new Variable(Spec.None, new Array(Of(Global("Control", "command_t")), [own]), N($"{name}_table")));
 						binds.Add(new Designated($"{name}_table", new Init(null, CommandTable(taken), Layout.Lines)));
 					}
-					written.Add("Table", taken.Commands.Count > 0 ? new Member(views, $"{name}_table") : new Init(null, []));
+					written.Add(E.CommandSet.Table, own > 0 ? new Member(views, $"{name}_table") : new Init(null, []));
 					outputs = block.Outputs.Skip(taken.Commands.Count);
 				}
 				foreach (B.Binding output in outputs)
