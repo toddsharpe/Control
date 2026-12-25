@@ -54,7 +54,7 @@ namespace ctrlgen.Phases
 						D.File listed = files.ByPath[commands.Set.File];
 						type = Ns(commands.Set.Name);
 						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands)), Id(Lower.NodeId)])];
-						includes.Add(CtrlRt.Header("Command.h"));
+						includes.Add(CtrlRt.Header("Commanding.h"));
 						includes.Add(Header(listed));
 						break;
 					}

@@ -60,7 +60,7 @@ namespace ctrlgen.Phases
 			if (needed.Count > 0)
 				body.InsertRange(0, [.. needed.Select(i => i.Name).Distinct().OrderBy(i => i, Alphabetical).Select(i => Defined(set.File, i, [.. needed.Where(j => j.Name == i).Select(j => j.Type)])), Gap]);
 
-			List<string> includes = [CtrlRt.Header("Alarm.h"), .. TypeIncludes(set.Alarms.SelectMany(i => i.Conditions).Select(i => i.Type))];
+			List<string> includes = [CtrlRt.Header("Alarms.h"), .. TypeIncludes(set.Alarms.SelectMany(i => i.Conditions).Select(i => i.Type))];
 			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstdint"], [Space(set.Name, body)]));
 		}
 

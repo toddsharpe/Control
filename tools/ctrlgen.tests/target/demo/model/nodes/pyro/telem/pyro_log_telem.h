@@ -2,8 +2,8 @@
 #pragma once
 
 #include "ctrl_rt/Frame.h"
-#include "ctrl_rt/Multi.h"
 #include "ctrl_rt/Net.h"
+#include "ctrl_rt/Telemetry.h"
 #include "ctrl_rt/Time.h"
 #include "demo/model/nodes/pyro/sm/seq_sm.h"
 #include "demo/model/svc/services_svc.h"
@@ -50,7 +50,7 @@ namespace demo::pyro_log
 		static constexpr uint32_t SAMPLE_PERIOD = 20000000;
 		static constexpr size_t SAMPLES = 5;
 		static constexpr uint16_t WIDTHS[] = { 4, 8, 8, 8, 4, 4, 4, 1, 1, 1, 1, 1, 1 };
-		static constexpr Control::endpoint_t SERVICE = telem_log;
+		static constexpr Net::endpoint_t SERVICE = telem_log;
 
 		/*
 		 * board.in.continuity           f32

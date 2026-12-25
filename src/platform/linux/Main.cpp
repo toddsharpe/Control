@@ -4,14 +4,14 @@
 
 int main()
 {
-	Control::Init();
+	Platform::Init();
 
 	if (!CONTROL_NODE::Node::Init())
 		return 1;
 	if (!std::apply([](auto... task) { return (task.Init() && ...); }, CONTROL_NODE::tasks_t()))
 		return 1;
 
-	while (!Control::Stopping())
+	while (!Platform::Stopping())
 	{
 		CONTROL_NODE::Node::Dispatch();
 		std::apply([](auto... task) { (task.Dispatch(), ...); }, CONTROL_NODE::tasks_t());

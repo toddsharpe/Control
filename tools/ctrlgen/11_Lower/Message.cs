@@ -48,7 +48,7 @@ namespace ctrlgen.Phases
 				lines.Add(new Variable(constant, new Array(new Primitive(E.Primitive.U16), []), N("WIDTHS"), new Init(null, [.. frame.Devices.Select(i => (Expr)new Number(i.Type.Size))])));
 			}
 			if (frame.Telemetry)
-				lines.Add(new Variable(constant, Of("Control", "endpoint_t"), N("SERVICE"), Id(Ns(frame.Service.Name))));
+				lines.Add(new Variable(constant, Of("Net", "endpoint_t"), N("SERVICE"), Id(Ns(frame.Service.Name))));
 			else if (!frame.Local && takes)
 				lines.Add(new Variable(constant, Of("size_t"), N("RX_SIZE"), new Number(Largest(frame))));
 			return lines;
@@ -93,7 +93,7 @@ namespace ctrlgen.Phases
 			D.File file = files.ByPath[first.File];
 			bool sends = first.Telemetry || side != Side.Rx;
 			bool takes = !first.Telemetry && side != Side.Tx;
-			List<string> includes = [.. TypeIncludes(messages.SelectMany(i => i.Devices).Select(i => i.Type)), CtrlRt.Header("Frame.h"), CtrlRt.Header(first.Telemetry ? first.Multi ? "Multi.h" : "Telemetry.h" : "Share.h"), CtrlRt.Header("Time.h")];
+			List<string> includes = [.. TypeIncludes(messages.SelectMany(i => i.Devices).Select(i => i.Type)), CtrlRt.Header("Frame.h"), CtrlRt.Header(first.Telemetry ? "Telemetry.h" : "Share.h"), CtrlRt.Header("Time.h")];
 			if (first.Telemetry)
 				includes.AddRange([CtrlRt.Header("Net.h"), Header(files.ByPath[first.Service.At.File])]);
 			List<Item> structs = [];

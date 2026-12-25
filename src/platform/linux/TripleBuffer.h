@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <type_traits>
 
-namespace Control
+namespace Platform
 {
 	struct TripleState
 	{

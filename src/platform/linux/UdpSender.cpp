@@ -9,7 +9,7 @@
 
 namespace
 {
-	bool is_multicast(const Control::endpoint_t& endpoint)
+	bool is_multicast(const Net::endpoint_t& endpoint)
 	{
 		return (endpoint.addr.addr >> 28) == 0xE;
 	}
@@ -23,18 +23,18 @@ namespace
 	}
 }
 
-Control::UdpSender::UdpSender() :
+Platform::UdpSender::UdpSender() :
 	fd(-1)
 {
 }
 
-Control::UdpSender::~UdpSender()
+Platform::UdpSender::~UdpSender()
 {
 	if (fd >= 0)
 		close(fd);
 }
 
-bool Control::UdpSender::Init(const Control::endpoint_t& endpoint)
+bool Platform::UdpSender::Init(const Net::endpoint_t& endpoint)
 {
 	if (fd >= 0)
 		close(fd);
@@ -66,7 +66,7 @@ bool Control::UdpSender::Init(const Control::endpoint_t& endpoint)
 	return true;
 }
 
-bool Control::UdpSender::Write(const uint8_t* const frame, const size_t length)
+bool Platform::UdpSender::Write(const uint8_t* const frame, const size_t length)
 {
 	return fd >= 0 && send(fd, frame, length, 0) == static_cast<ssize_t>(length);
 }

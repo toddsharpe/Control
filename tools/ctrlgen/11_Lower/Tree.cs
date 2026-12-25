@@ -91,7 +91,7 @@ namespace ctrlgen.Phases
 		private Type TypeOf(E.DataType type)
 		{
 			if (type.IsService)
-				return Of("Control", "endpoint_t");
+				return Of("Net", "endpoint_t");
 			if (type.Variable != null)
 				return Of(type.Variable);
 			if (type.Alias != null)

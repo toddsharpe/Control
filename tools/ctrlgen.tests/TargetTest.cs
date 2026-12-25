@@ -197,7 +197,7 @@ namespace ctrlgen.tests
 			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "svc", "services_svc.yaml"), "demo", null, null, null);
 			Assert.AreEqual("demo/model/svc/services_svc.h", result.Alone);
 			string text = result.Files[result.Alone];
-			StringAssert.Contains(text, "namespace demo\n{\n\tinline constexpr Control::endpoint_t telem_general = { Control::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
+			StringAssert.Contains(text, "namespace demo\n{\n\tinline constexpr Net::endpoint_t telem_general = { Net::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
 			StringAssert.Contains(text, "\tinline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";\n");
 			Assert.AreEqual(20, text.Split('\n').Count(i => i.StartsWith("\tinline constexpr ")));
 		}

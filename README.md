@@ -146,8 +146,13 @@ of its `Program.h`, is in a namespace of its own, `nighthawk::fc1`, with its tas
 builds each node's `main` with `-DCONTROL_NODE=nighthawk::fc1`, the namespace it runs. The generated code names what the
 model makes bare, `Detect::Inputs`, and writes `::nighthawk::mode` whole only where a member around it would hide the name.
 An enum is its name with `_t`, `fin_mode_t`, a machine's `flight_state_t` and `flight_command_t`, and `node_id_t`; a
-schema keeps the model's name, `fc.flight_state`, so no frame's hash changes with it. The runtime's own headers,
-[src/ctrl_rt/](src/ctrl_rt) and the platform's, are all in `Control`.
+schema keeps the model's name, `fc.flight_state`, so no frame's hash changes with it.
+
+The runtime is a header per feature in [src/ctrl_rt/](src/ctrl_rt), each in `Control`: `Frame.h`, the header every
+frame starts with and packing; `Share.h`; `Telemetry.h`, with the sampled frame's format; `Commanding.h`, with the
+command frame's; `Alarms.h`, `StateMachine.h`, `List.h`, `Block.h` and `Time.h`. `Net.h` keeps an address and an endpoint
+in `Net`, `Platform.h` what a platform gives the code above it in `Platform`, its clock, waits, stop, sockets and triple
+buffer, and `Error.h` the `RET_IF_NOT` macro.
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own
@@ -174,7 +179,7 @@ no longer does is removed.
 |---|---|
 | [src/nighthawk/rocket/](src/nighthawk/rocket) | the rocket: its manifest, services, `imports/`, shared `share/` and `blocks/`, and a folder per node under `nodes/` with its node file, blocks, commands, alarms, machine, telemetry and board interface |
 | [src/nighthawk/singles/](src/nighthawk/singles) | model files no node lists, under no manifest, each rendered alone to inspect what ctrlgen makes of it |
-| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime: wire packing, frames, telemetry, shares, command frames, state machines, alarms, addresses, time, the error macro, and the platform's interface |
+| [src/ctrl_rt/](src/ctrl_rt) | the portable runtime, a header per feature: frames, telemetry, shares, commanding, state machines, alarms, addresses, time, the error macro, and the platform's interface |
 | [src/platform/linux/](src/platform/linux) | the Linux platform: its clock and stop, the UDP receiver and sender, its shared-memory triple buffer and `main`; the Makefile that builds a vehicle's nodes into `build/exe/<namespace>`; and the rocket's simulated boards in `boards/nighthawk/` |
 | [tools/ctrlgen/](tools/ctrlgen) | the generator, in C#, a numbered folder per pass |
 | [tools/ctrlgen.tests/](tools/ctrlgen.tests) | the generator's tests, a model fixture and the generated code pinned against it |

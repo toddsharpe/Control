@@ -27,7 +27,7 @@ namespace ctrlgen.Phases
 		}
 
 		private static Init Endpoint(E.Service service) =>
-			new(null, [new Call(Id("Control", "ipv4_addr_t"), [.. service.Address.Select(i => (Expr)new Number(i))]), new Number(service.Port)]);
+			new(null, [new Call(Id("Net", "ipv4_addr_t"), [.. service.Address.Select(i => (Expr)new Number(i))]), new Number(service.Port)]);
 
 		private List<Expr> CommandTable(C.CommandsBlock commands) =>
 			[.. commands.Commands.Skip(commands.Set.Commands.Count).Select(i => (Expr)new Init(null, [new Number(i.Hash, NumberKind.HexUnsigned), Path(Id("state"), i.Field), .. i.Type.Enum == null ? [] : (Expr[])[new Number(i.Type.Enum.Members.Count, NumberKind.Unsigned)]]))];
@@ -60,7 +60,7 @@ namespace ctrlgen.Phases
 			Type frame = Of("Control", "command_frame_t");
 			List<Param> template = [new Param(Of("Params"), "param")];
 
-			List<Item> body = [new Variable(Spec.Static | Spec.Constexpr, Of("Control", "endpoint_t"), N(Lower.Service), Id(Ns(service.Name))), Gap];
+			List<Item> body = [new Variable(Spec.Static | Spec.Constexpr, Of("Net", "endpoint_t"), N(Lower.Service), Id(Ns(service.Name))), Gap];
 			if (set.Commands.Count > 0)
 				body.AddRange([new Struct(Lower.Hash, Nest([.. set.Commands.Select(i => (i.Name.Split('.'), C.Schema.CommandHash(i.Name)))], 0)), Gap]);
 
@@ -73,7 +73,7 @@ namespace ctrlgen.Phases
 			IEnumerable<(string, string)> listed = [.. set.Commands.Select(i => (i.Name, i.Type.ToString())), (E.CommandSet.Table, "command_t[]"), .. C.CommandsBlock.Counts.Select(i => (i, E.DataType.U32.ToString()))];
 			body.AddRange([new Struct("Inputs", []), Gap, .. Listing(listed), new Struct("Outputs", Members(written.Sorted())), Gap]);
 			body.AddRange([new Struct("Params", [new Variable(Spec.None, Of("size_t"), N("Frames")), new Variable(Spec.None, Of("Control", "node_id_t"), N("Node"))]), Gap]);
-			body.AddRange([new Variable(Spec.Static | Spec.Inline, Of("Control", "UdpRx"), N(Udp), Template: template), Gap]);
+			body.AddRange([new Variable(Spec.Static | Spec.Inline, Of("Platform", "UdpRx"), N(Udp), Template: template), Gap]);
 
 			Expr open = new Call(new Member(udp, "Init"), [Id(Lower.Service), new Member(param, "Frames"), Id("Control", "COMMAND_SIZE")]);
 			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs"), In("Outputs")], [Check(open), new Return(new Bool(true))], template));
@@ -105,7 +105,7 @@ namespace ctrlgen.Phases
 			body.Add(new Function(Spec.Static, Of("void"), N("Run"), [In("Inputs"), In("Outputs", "out")],
 				[new For(counter, new Binary(Op.Less, Id("i"), new Member(param, "Frames")), new Increment(Id("i")), loop)], template));
 
-			List<string> includes = [CtrlRt.Header("Command.h"), CtrlRt.Header("Frame.h"), CtrlRt.Header("Net.h"), CtrlRt.Header("Platform.h"), Error.Header, Header(files.ByPath[service.At.File]), .. TypeIncludes(set.Commands.Select(i => i.Type))];
+			List<string> includes = [CtrlRt.Header("Commanding.h"), CtrlRt.Header("Frame.h"), CtrlRt.Header("Net.h"), CtrlRt.Header("Platform.h"), Error.Header, Header(files.ByPath[service.At.File]), .. TypeIncludes(set.Commands.Select(i => i.Type))];
 			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstddef", "cstdint", "span"], [Space(set.Name, body)]));
 		}
 	}

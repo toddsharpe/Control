@@ -142,7 +142,7 @@ namespace ctrlgen.Phases
 			body.Add(new Function(Spec.Static, Of("void"), N("Run"), [In("Inputs", "in"), In("Outputs", "out")], run));
 			List<E.DataType> types = [.. machine.Inputs.Concat(machine.Outputs).Select(i => i.Type)];
 			List<string> machines = Sorted(TypeIncludes(types.Where(i => i.Alias == null && i.Enum != null && i.Enum.File != machine.File && files.ByPath[i.Enum.File].Kind == "sm")));
-			List<string> includes = Sorted([CtrlRt.Header("Machine.h"), .. TypeIncludes(types).Where(i => i != Header(file) && !machines.Contains(i))]);
+			List<string> includes = Sorted([CtrlRt.Header("StateMachine.h"), .. TypeIncludes(types).Where(i => i != Header(file) && !machines.Contains(i))]);
 			List<string> system = machine.Trace ? ["cstdint", "cstdio", "string_view"] : ["cstdint", "string_view"];
 			List<Item> enums = Enums(vehicle.Enums.Where(i => i.File == machine.File));
 			List<Item> items = [new Namespace(N(ns), enums), Gap, .. machines.SelectMany(i => (Item[])[new Include(i), Gap]), Space(name, body)];

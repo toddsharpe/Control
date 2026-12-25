@@ -139,7 +139,7 @@ namespace ctrlgen.Phases
 			List<E.Service> services = vehicle.Services.Where(i => i.At.File == file.Path).ToList();
 			List<Item> body = services.Select(i => (Item)(i.Local
 				? new Variable(Spec.Inline | Spec.Constexpr, new Array(Of("char"), []), N(i.Name), new Text($"{ns}.{i.Name}"))
-				: new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "endpoint_t"), N(i.Name), Endpoint(i)))).ToList();
+				: new Variable(Spec.Inline | Spec.Constexpr, Of("Net", "endpoint_t"), N(i.Name), Endpoint(i)))).ToList();
 			_units.Add(new Unit(Header(file), true, services.Any(i => !i.Local) ? [CtrlRt.Header("Net.h")] : [], [], [new Namespace(N(ns), body)]));
 		}
 

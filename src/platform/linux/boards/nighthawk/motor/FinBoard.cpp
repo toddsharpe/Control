@@ -22,13 +22,13 @@ namespace
 
 bool nighthawk::fin_init()
 {
-	last = Control::GetTime();
+	last = Platform::GetTime();
 	return true;
 }
 
 bool nighthawk::fin_read(fin_inputs_t& in)
 {
-	const Control::nano_t now = Control::GetTime();
+	const Control::nano_t now = Platform::GetTime();
 	const float dt = std::clamp(static_cast<float>(now - last) / Control::SECOND, 0.0f, LONGEST);
 	last = now;
 

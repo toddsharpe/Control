@@ -5,22 +5,22 @@
 
 namespace demo
 {
-	inline constexpr Control::endpoint_t telem_general = { Control::ipv4_addr_t(239, 255, 47, 2), 47201 };
-	inline constexpr Control::endpoint_t telem_log = { Control::ipv4_addr_t(239, 255, 47, 5), 47204 };
-	inline constexpr Control::endpoint_t fc1_to_motor1 = { Control::ipv4_addr_t(239, 255, 48, 1), 47300 };
-	inline constexpr Control::endpoint_t fc1_to_motor2 = { Control::ipv4_addr_t(239, 255, 48, 2), 47301 };
-	inline constexpr Control::endpoint_t motor1_to_fc1 = { Control::ipv4_addr_t(239, 255, 48, 3), 47302 };
-	inline constexpr Control::endpoint_t motor2_to_fc1 = { Control::ipv4_addr_t(239, 255, 48, 4), 47303 };
-	inline constexpr Control::endpoint_t fc1_to_pyro1 = { Control::ipv4_addr_t(239, 255, 48, 5), 47304 };
-	inline constexpr Control::endpoint_t pyro1_to_fc1 = { Control::ipv4_addr_t(239, 255, 48, 6), 47305 };
-	inline constexpr Control::endpoint_t fc1_to_pad1 = { Control::ipv4_addr_t(239, 255, 48, 8), 47307 };
-	inline constexpr Control::endpoint_t fc1_to_pad1_radio = { Control::ipv4_addr_t(239, 255, 47, 4), 47203 };
-	inline constexpr Control::endpoint_t pad1_to_fc1 = { Control::ipv4_addr_t(239, 255, 48, 7), 47306 };
-	inline constexpr Control::endpoint_t cmd_pad = { Control::ipv4_addr_t(239, 255, 49, 1), 47400 };
-	inline constexpr Control::endpoint_t cmd_pyro = { Control::ipv4_addr_t(239, 255, 49, 2), 47401 };
-	inline constexpr Control::endpoint_t cmd_fc = { Control::ipv4_addr_t(239, 255, 49, 3), 47402 };
-	inline constexpr Control::endpoint_t cmd_fc_gnc = { Control::ipv4_addr_t(239, 255, 49, 4), 47403 };
-	inline constexpr Control::endpoint_t cmd_motor = { Control::ipv4_addr_t(239, 255, 49, 5), 47404 };
+	inline constexpr Net::endpoint_t telem_general = { Net::ipv4_addr_t(239, 255, 47, 2), 47201 };
+	inline constexpr Net::endpoint_t telem_log = { Net::ipv4_addr_t(239, 255, 47, 5), 47204 };
+	inline constexpr Net::endpoint_t fc1_to_motor1 = { Net::ipv4_addr_t(239, 255, 48, 1), 47300 };
+	inline constexpr Net::endpoint_t fc1_to_motor2 = { Net::ipv4_addr_t(239, 255, 48, 2), 47301 };
+	inline constexpr Net::endpoint_t motor1_to_fc1 = { Net::ipv4_addr_t(239, 255, 48, 3), 47302 };
+	inline constexpr Net::endpoint_t motor2_to_fc1 = { Net::ipv4_addr_t(239, 255, 48, 4), 47303 };
+	inline constexpr Net::endpoint_t fc1_to_pyro1 = { Net::ipv4_addr_t(239, 255, 48, 5), 47304 };
+	inline constexpr Net::endpoint_t pyro1_to_fc1 = { Net::ipv4_addr_t(239, 255, 48, 6), 47305 };
+	inline constexpr Net::endpoint_t fc1_to_pad1 = { Net::ipv4_addr_t(239, 255, 48, 8), 47307 };
+	inline constexpr Net::endpoint_t fc1_to_pad1_radio = { Net::ipv4_addr_t(239, 255, 47, 4), 47203 };
+	inline constexpr Net::endpoint_t pad1_to_fc1 = { Net::ipv4_addr_t(239, 255, 48, 7), 47306 };
+	inline constexpr Net::endpoint_t cmd_pad = { Net::ipv4_addr_t(239, 255, 49, 1), 47400 };
+	inline constexpr Net::endpoint_t cmd_pyro = { Net::ipv4_addr_t(239, 255, 49, 2), 47401 };
+	inline constexpr Net::endpoint_t cmd_fc = { Net::ipv4_addr_t(239, 255, 49, 3), 47402 };
+	inline constexpr Net::endpoint_t cmd_fc_gnc = { Net::ipv4_addr_t(239, 255, 49, 4), 47403 };
+	inline constexpr Net::endpoint_t cmd_motor = { Net::ipv4_addr_t(239, 255, 49, 5), 47404 };
 	inline constexpr char fc1_to_fc_gnc1[] = "demo.fc1_to_fc_gnc1";
 	inline constexpr char fc_gnc1_to_fc1[] = "demo.fc_gnc1_to_fc1";
 	inline constexpr char fc1_to_fc_ctrl[] = "demo.fc1_to_fc_ctrl";

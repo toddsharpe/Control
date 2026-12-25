@@ -8,8 +8,8 @@
 #include "demo/model/pyro1/pyro1.h"
 #include "demo/model/share/fc_to_pyro_share.h"
 #include "demo/model/share/pyro_to_fc_share.h"
-#include "ctrl_rt/Command.h"
-#include "ctrl_rt/Multi.h"
+#include "ctrl_rt/Commanding.h"
+#include "ctrl_rt/Telemetry.h"
 #include "ctrl_rt/Frame.h"
 #include "ctrl_rt/Platform.h"
 #include <algorithm>
@@ -24,7 +24,7 @@
 
 namespace
 {
-	std::map<uint64_t, std::vector<Control::UdpRx*>> readers;
+	std::map<uint64_t, std::vector<Platform::UdpRx*>> readers;
 	bool refuse = false;
 	int64_t now = 0;
 	float volts = 0.0f;
@@ -32,7 +32,7 @@ namespace
 	bool fired = false;
 	int failures = 0;
 
-	uint64_t Key(const Control::endpoint_t& endpoint)
+	uint64_t Key(const Net::endpoint_t& endpoint)
 	{
 		return (static_cast<uint64_t>(endpoint.addr.addr) << 16) | endpoint.port;
 	}
@@ -45,7 +45,7 @@ namespace
 	}
 }
 
-bool Control::UdpRx::Init(const Control::endpoint_t& endpoint, const size_t, const size_t)
+bool Platform::UdpRx::Init(const Net::endpoint_t& endpoint, const size_t, const size_t)
 {
 	if (refuse)
 		return false;
@@ -53,7 +53,7 @@ bool Control::UdpRx::Init(const Control::endpoint_t& endpoint, const size_t, con
 	return true;
 }
 
-size_t Control::UdpRx::Read(uint8_t* const buffer, const size_t length)
+size_t Platform::UdpRx::Read(uint8_t* const buffer, const size_t length)
 {
 	if (queue.empty())
 		return 0;
@@ -64,13 +64,13 @@ size_t Control::UdpRx::Read(uint8_t* const buffer, const size_t length)
 	return size;
 }
 
-bool Control::UdpTx::Init(const Control::endpoint_t& endpoint)
+bool Platform::UdpTx::Init(const Net::endpoint_t& endpoint)
 {
 	key = Key(endpoint);
 	return !refuse;
 }
 
-bool Control::UdpTx::Write(const uint8_t* const frame, const size_t length)
+bool Platform::UdpTx::Write(const uint8_t* const frame, const size_t length)
 {
 	for (UdpRx* const reader : readers[key])
 		reader->queue.emplace_back(frame, frame + length);
@@ -162,7 +162,7 @@ namespace
 		std::vector<uint8_t> bytes;
 	};
 
-	Control::UdpTx operator_udp;
+	Platform::UdpTx operator_udp;
 
 	constexpr uint64_t Hash(const std::string_view name)
 	{
@@ -175,7 +175,7 @@ namespace
 	}
 
 	template <typename T>
-	void Send(Control::UdpTx& udp, const char* const name, const T value, const Control::node_id_t node)
+	void Send(Platform::UdpTx& udp, const char* const name, const T value, const Control::node_id_t node)
 	{
 		Control::command_frame_t frame;
 		Control::PackCommand(frame, node, Hash(name), value, now);
@@ -188,7 +188,7 @@ namespace
 		Send(operator_udp, name, value, node);
 	}
 
-	size_t Drain(Control::UdpRx& udp, std::vector<taken_t>& frames)
+	size_t Drain(Platform::UdpRx& udp, std::vector<taken_t>& frames)
 	{
 		alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
 		frames.clear();
@@ -197,7 +197,7 @@ namespace
 		return frames.size();
 	}
 
-	size_t Drain(Control::UdpRx& udp, std::vector<sampled_t>& frames)
+	size_t Drain(Platform::UdpRx& udp, std::vector<sampled_t>& frames)
 	{
 		alignas(Control::multi_header_t) uint8_t frame[Control::MAX_FRAME];
 		frames.clear();
@@ -249,15 +249,15 @@ int main()
 	refuse = false;
 	readers.clear();
 
-	Control::UdpRx telemetry;
-	Control::UdpRx share;
-	Control::UdpRx log;
-	Control::UdpTx fc1;
-	telemetry.Init({ Control::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
-	share.Init({ Control::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
-	log.Init({ Control::ipv4_addr_t(239, 255, 47, 5), 47204 }, 4, Control::MAX_FRAME);
-	fc1.Init({ Control::ipv4_addr_t(239, 255, 48, 5), 47304 });
-	operator_udp.Init({ Control::ipv4_addr_t(239, 255, 49, 2), 47401 });
+	Platform::UdpRx telemetry;
+	Platform::UdpRx share;
+	Platform::UdpRx log;
+	Platform::UdpTx fc1;
+	telemetry.Init({ Net::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
+	share.Init({ Net::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
+	log.Init({ Net::ipv4_addr_t(239, 255, 47, 5), 47204 }, 4, Control::MAX_FRAME);
+	fc1.Init({ Net::ipv4_addr_t(239, 255, 48, 5), 47304 });
+	operator_udp.Init({ Net::ipv4_addr_t(239, 255, 49, 2), 47401 });
 
 	pyro1::State& state = pyro1::Node::state;
 	auto cycle = [&]() { pyro1::Node::Dispatch(); now += pyro1::PERIOD; };
@@ -395,7 +395,7 @@ int main()
 	Check(Drain(log, logged) == 1 && Logged(logged[0], 56, 5, 10), "the samples start again the cycle it turns true, under the sequence number after the last frame sent");
 
 	{
-		static constexpr Control::endpoint_t SERVICE = { Control::ipv4_addr_t(239, 255, 47, 9), 47209 };
+		static constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 255, 47, 9), 47209 };
 		static constexpr uint16_t WIDTHS[] = { 2, 1 };
 		uint8_t schema[2 * Control::FRAGMENT_SIZE];
 		for (size_t i = 0; i < sizeof(schema); i++)
@@ -403,8 +403,8 @@ int main()
 		const Control::multi_spec_t spec = { MOTOR1, { 7 }, schema, 2, 10, WIDTHS };
 		const uint8_t taken[5][3] = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 }, { 10, 11, 12 }, { 13, 14, 15 } };
 		Control::Samples<3, 2> held;
-		Control::UdpRx taker;
-		Control::UdpTx sender;
+		Platform::UdpRx taker;
+		Platform::UdpTx sender;
 		taker.Init(SERVICE, 4, Control::MAX_FRAME);
 		sender.Init(SERVICE);
 
@@ -461,7 +461,7 @@ int main()
 		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
 		const commands::Inputs in = {};
 		const commands::Outputs out = { { arm }, invalid, rejected, valid, table };
-		Control::UdpTx sender;
+		Platform::UdpTx sender;
 		sender.Init(commands::SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
 

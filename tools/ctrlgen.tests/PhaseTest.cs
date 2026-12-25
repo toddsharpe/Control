@@ -147,7 +147,7 @@ namespace ctrlgen.tests
 			string text = result.Files["v/model/telem/a_tm_telem.h"];
 			StringAssert.Contains(text, "#include \"v/model/svc/s_svc.h\"");
 			StringAssert.Contains(text, "#include \"ctrl_rt/Telemetry.h\"\n");
-			StringAssert.Contains(text, "\t\tstatic constexpr Control::endpoint_t SERVICE = tm;\n");
+			StringAssert.Contains(text, "\t\tstatic constexpr Net::endpoint_t SERVICE = tm;\n");
 			StringAssert.Contains(text, "\n\tusing Tx = Control::Telemetry<Frame>;\n}\n");
 			StringAssert.Contains(Harness.Clean().Files["v/model/a1/a1.cpp"], "a_tm::Tx::Init<a_tm::Tx::Params{ NODE_ID }>(views.Tx_a_tm_in, views.Tx_a_tm_out)");
 		}
@@ -226,7 +226,7 @@ namespace ctrlgen.tests
 					#ifdef MEMORY
 					inline constexpr char SERVICE[] = "v.a1_to_c1";
 					#else
-					constexpr Control::endpoint_t SERVICE = { Control::ipv4_addr_t(239, 1, 1, 3), 5003 };
+					constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 1, 1, 3), 5003 };
 					#endif
 					namespace Link = v::a_to_b;
 
@@ -576,14 +576,14 @@ namespace ctrlgen.tests
 			Assert.AreEqual((0L, 0), (whole.SamplePeriod, whole.Samples));
 
 			string text = result.Files["v/model/telem/a_tm_telem.h"];
-			StringAssert.Contains(text, "#include \"ctrl_rt/Multi.h\"\n");
-			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PERIOD = 40000000;\n\t\tstatic constexpr Control::nano_t PHASE = 10000000;\n\t\tstatic constexpr uint32_t SAMPLE_PERIOD = 10000000;\n\t\tstatic constexpr size_t SAMPLES = 4;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n\t\tstatic constexpr Control::endpoint_t SERVICE = tm;\n");
+			StringAssert.Contains(text, "#include \"ctrl_rt/Telemetry.h\"\n");
+			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PERIOD = 40000000;\n\t\tstatic constexpr Control::nano_t PHASE = 10000000;\n\t\tstatic constexpr uint32_t SAMPLE_PERIOD = 10000000;\n\t\tstatic constexpr size_t SAMPLES = 4;\n\t\tstatic constexpr uint16_t WIDTHS[] = { 1, 1, 1, 1 };\n\t\tstatic constexpr Net::endpoint_t SERVICE = tm;\n");
 			StringAssert.Contains(text, "\t\tstatic void Pack(uint8_t* const payload, const Inputs& in)\n\t\t{\n\t\t\tControl::Put(&payload[0], in.x);\n\t\t\tControl::Put(&payload[1], in.x_ctrl);\n\t\t\tControl::Put(&payload[2], in.x_operator);\n\t\t\tControl::Put(&payload[3], in.x_override);\n\t\t}\n");
 			StringAssert.Contains(text, "\n\tusing Tx = Control::Sampled<Frame>;\n}\n");
 			Assert.IsFalse(text.Contains("Gate(") || text.Contains("PARTS") || text.Contains("Control::Telemetry<"));
 
 			string plain = Harness.Clean().Files["v/model/telem/a_tm_telem.h"];
-			Assert.IsFalse(plain.Contains("SAMPLE") || plain.Contains("WIDTHS") || plain.Contains("Multi.h"));
+			Assert.IsFalse(plain.Contains("SAMPLE") || plain.Contains("WIDTHS"));
 			StringAssert.Contains(plain, "\n\tusing Tx = Control::Telemetry<Frame>;\n}\n");
 			Assert.AreEqual(text, Harness.Alone(Telemetry, Sampled("period: 40_000_000\nsample_period: 10_000_000\nphase: 10_000_000\n")).Files["v/model/telem/a_tm_telem.h"]);
 		}
@@ -723,18 +723,18 @@ namespace ctrlgen.tests
 						inline constexpr char SERVICE[] = "v.a1_to_c1";
 						const char* const LINK = "memory";
 					#else
-						constexpr Control::endpoint_t SERVICE = { Control::ipv4_addr_t(239, 1, 1, 3), 5003 };
+						constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 1, 1, 3), 5003 };
 						const char* const LINK = "socket";
 					#endif
 					}
 
-					bool Control::UdpRx::Init(const Control::endpoint_t&, size_t, size_t)
+					bool Platform::UdpRx::Init(const Net::endpoint_t&, size_t, size_t)
 					{
 						wire.clear();
 						return true;
 					}
 
-					size_t Control::UdpRx::Read(uint8_t* buffer, size_t length)
+					size_t Platform::UdpRx::Read(uint8_t* buffer, size_t length)
 					{
 						if (wire.empty())
 							return 0;
@@ -745,9 +745,9 @@ namespace ctrlgen.tests
 						return size;
 					}
 
-					bool Control::UdpTx::Init(const Control::endpoint_t&) { return true; }
+					bool Platform::UdpTx::Init(const Net::endpoint_t&) { return true; }
 
-					bool Control::UdpTx::Write(const uint8_t* frame, size_t length)
+					bool Platform::UdpTx::Write(const uint8_t* frame, size_t length)
 					{
 						wire.emplace_back(frame, frame + length);
 						return true;
@@ -928,8 +928,8 @@ namespace ctrlgen.tests
 					#include "v/model/a1/a1.h"
 					#include <cstdio>
 
-					bool Control::UdpRx::Init(const Control::endpoint_t&, size_t, size_t) { return true; }
-					size_t Control::UdpRx::Read(uint8_t*, size_t) { return 0; }
+					bool Platform::UdpRx::Init(const Net::endpoint_t&, size_t, size_t) { return true; }
+					size_t Platform::UdpRx::Read(uint8_t*, size_t) { return 0; }
 
 					template <typename T>
 					bool v::Mux::Init(const Inputs<T>&, const Outputs<T>&) { return true; }
@@ -1164,9 +1164,9 @@ namespace ctrlgen.tests
 		{
 			Result result = Harness.Clean((Definition, Served), Serving("tm"));
 			StringAssert.Contains(result.Files["v/model/blocks/W_block.h"], "#include \"ctrl_rt/Net.h\"");
-			StringAssert.Contains(result.Files["v/model/blocks/W_block.h"], "Control::endpoint_t Service;");
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "W::Params{ { Control::ipv4_addr_t(239, 1, 1, 1), 5001 } }");
-			StringAssert.Contains(result.Files["v/model/blocks/instances/W_block.h"], "W::Params{ { Control::ipv4_addr_t(239, 1, 1, 1), 5001 } }");
+			StringAssert.Contains(result.Files["v/model/blocks/W_block.h"], "Net::endpoint_t Service;");
+			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "W::Params{ { Net::ipv4_addr_t(239, 1, 1, 1), 5001 } }");
+			StringAssert.Contains(result.Files["v/model/blocks/instances/W_block.h"], "W::Params{ { Net::ipv4_addr_t(239, 1, 1, 1), 5001 } }");
 		}
 
 		[TestMethod]
@@ -1174,7 +1174,7 @@ namespace ctrlgen.tests
 		{
 			string defaulted = "name: W\nimports:\n  - s_svc\nparams:\n  - { name: Service, type: service, default: cmd_a }\noutputs:\n  - { name: x, type: u8 }\n";
 			Result result = Harness.Clean((Definition, defaulted));
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "W::Params{ { Control::ipv4_addr_t(239, 1, 1, 2), 5002 } }");
+			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "W::Params{ { Net::ipv4_addr_t(239, 1, 1, 2), 5002 } }");
 		}
 
 		[TestMethod]
@@ -1712,7 +1712,7 @@ namespace ctrlgen.tests
 				Assert.AreEqual(0, commanding.Problems.Count, string.Join("\n", commanding.Problems));
 				Assert.AreEqual("v/bench/a_commands.h", commanding.Alone);
 				StringAssert.Contains(commanding.Files[commanding.Alone], "#include \"v/bench/s_svc.h\"\n");
-				StringAssert.Contains(commanding.Files[commanding.Alone], "\tinline constexpr Control::endpoint_t SERVICE = cmd_a;\n");
+				StringAssert.Contains(commanding.Files[commanding.Alone], "\tinline constexpr Net::endpoint_t SERVICE = cmd_a;\n");
 
 				string share = Path.Combine(folder, "a_to_b_share.yaml");
 				File.WriteAllText(services, "services:\n  - { name: a1_to_b1, local: true }\n");
@@ -2401,8 +2401,8 @@ namespace ctrlgen.tests
 			Assert.AreEqual(1, alone.Files.Count);
 			Assert.AreEqual(vehicle.Files[header], alone.Files[header]);
 			string text = alone.Files[header];
-			StringAssert.Contains(text, "#include \"ctrl_rt/Command.h\"\n#include \"ctrl_rt/Error.h\"\n#include \"ctrl_rt/Frame.h\"\n#include \"ctrl_rt/Net.h\"\n#include \"ctrl_rt/Platform.h\"\n#include \"v/model/svc/s_svc.h\"\n#include <cstddef>\n#include <cstdint>\n#include <span>\n");
-			StringAssert.Contains(text, $"namespace v::a_commands\n{{\n\tinline constexpr Control::endpoint_t SERVICE = cmd_a;\n\n\tstruct Hash\n\t{{\n\t\tstruct cmd\n\t\t{{\n\t\t\tstatic constexpr uint64_t go = 0x{CreateBlocks.Schema.CommandHash("cmd.go"):x16}u;\n\t\t}};\n\t}};\n");
+			StringAssert.Contains(text, "#include \"ctrl_rt/Commanding.h\"\n#include \"ctrl_rt/Error.h\"\n#include \"ctrl_rt/Frame.h\"\n#include \"ctrl_rt/Net.h\"\n#include \"ctrl_rt/Platform.h\"\n#include \"v/model/svc/s_svc.h\"\n#include <cstddef>\n#include <cstdint>\n#include <span>\n");
+			StringAssert.Contains(text, $"namespace v::a_commands\n{{\n\tinline constexpr Net::endpoint_t SERVICE = cmd_a;\n\n\tstruct Hash\n\t{{\n\t\tstruct cmd\n\t\t{{\n\t\t\tstatic constexpr uint64_t go = 0x{CreateBlocks.Schema.CommandHash("cmd.go"):x16}u;\n\t\t}};\n\t}};\n");
 			StringAssert.Contains(text, "\tstruct Outputs\n\t{\n\t\tstruct cmd_t\n\t\t{\n\t\t\tbool& go;\n\t\t} cmd;\n\t\tuint32_t& rx_invalid;\n\t\tuint32_t& rx_rejected;\n\t\tuint32_t& rx_valid;\n\t\tstd::span<const Control::command_t> table;\n\t};\n\n\tstruct Params\n\t{\n\t\tsize_t Frames;\n\t\tControl::node_id_t Node;\n\t};\n");
 			StringAssert.Contains(text, "\t\tRET_IF_NOT(udp<param>.Init(SERVICE, param.Frames, Control::COMMAND_SIZE), false);\n");
 			StringAssert.Contains(text, "\t\tfor (size_t i = 0; i < param.Frames; i++)\n\t\t{\n");
@@ -2410,10 +2410,10 @@ namespace ctrlgen.tests
 			StringAssert.Contains(text, "\t\t\tif (command.node != param.Node)\n\t\t\t\tcontinue;\n");
 			StringAssert.Contains(text, "\t\t\tif (Take(command, out))\n\t\t\t\tout.rx_valid++;\n\t\t\telse\n\t\t\t\tout.rx_invalid++;\n");
 			StringAssert.Contains(text, "\t\tswitch (command.hash)\n\t\t{\n\t\t\tcase Hash::cmd::go:\n\t\t\t\treturn Control::TakeCommand(command, out.cmd.go);\n\t\t\tdefault:\n\t\t\t\treturn Control::TakeCommand(command, out.table);\n\t\t}\n");
-			StringAssert.Contains(text, "\ttemplate <Params param>\n\tinline Control::UdpRx udp;\n\n\ttemplate <Params param>\n\tinline bool Init(const Inputs&, const Outputs&)\n");
+			StringAssert.Contains(text, "\ttemplate <Params param>\n\tinline Platform::UdpRx udp;\n\n\ttemplate <Params param>\n\tinline bool Init(const Inputs&, const Outputs&)\n");
 			StringAssert.EndsWith(text, "\t\t\t\tout.rx_invalid++;\n\t\t}\n\t}\n}\n");
 			string bare = vehicle.Files["v/model/commands/b_commands.h"];
-			StringAssert.Contains(bare, "\tinline constexpr Control::endpoint_t SERVICE = cmd_b;\n\n\tstruct Inputs\n");
+			StringAssert.Contains(bare, "\tinline constexpr Net::endpoint_t SERVICE = cmd_b;\n\n\tstruct Inputs\n");
 			StringAssert.Contains(bare, "\tstruct Outputs\n\t{\n\t\tuint32_t& rx_invalid;\n\t\tuint32_t& rx_rejected;\n\t\tuint32_t& rx_valid;\n\t\tstd::span<const Control::command_t> table;\n\t};\n");
 			StringAssert.Contains(bare, "\tinline bool Take(const Control::command_frame_t& command, const Outputs& out)\n\t{\n\t\treturn Control::TakeCommand(command, out.table);\n\t}\n");
 

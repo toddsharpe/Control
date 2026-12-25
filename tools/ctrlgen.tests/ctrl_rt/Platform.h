@@ -8,12 +8,12 @@
 #include <string>
 #include <vector>
 
-namespace Control
+namespace Platform
 {
 	class UdpRx
 	{
 	public:
-		bool Init(const endpoint_t& endpoint, size_t frames, size_t size);
+		bool Init(const Net::endpoint_t& endpoint, size_t frames, size_t size);
 		size_t Read(uint8_t* buffer, size_t length);
 
 		std::deque<std::vector<uint8_t>> queue;
@@ -22,7 +22,7 @@ namespace Control
 	class UdpTx
 	{
 	public:
-		bool Init(const endpoint_t& endpoint);
+		bool Init(const Net::endpoint_t& endpoint);
 		bool Write(const uint8_t* frame, size_t length);
 
 	private:

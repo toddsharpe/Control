@@ -24,7 +24,7 @@ namespace ctrlgen
 
 		private static readonly HashSet<string> Calls = ["assert", "offsetof", "RET_IF_NOT"];
 
-		private static readonly HashSet<string> Runtime = ["Control", "std"];
+		private static readonly HashSet<string> Runtime = ["Control", "Net", "Platform", "std"];
 
 		private static readonly HashSet<string> Sized = ["int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t"];
 

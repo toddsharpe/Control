@@ -46,7 +46,7 @@ namespace demo::pyro_telemetry_0
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Control::endpoint_t SERVICE = telem_general;
+		static constexpr Net::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * board.in.bus                  f32
@@ -132,7 +132,7 @@ namespace demo::pyro_telemetry_1
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Control::endpoint_t SERVICE = telem_general;
+		static constexpr Net::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * commands.rx_invalid         u32
@@ -206,7 +206,7 @@ namespace demo::pyro_telemetry_2
 		static constexpr size_t SIZE = 92;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Control::endpoint_t SERVICE = telem_general;
+		static constexpr Net::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * cycle.latency           i64
@@ -286,7 +286,7 @@ namespace demo::pyro_telemetry_3
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Control::endpoint_t SERVICE = telem_general;
+		static constexpr Net::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * board.in.bus_override         bool
@@ -403,7 +403,7 @@ namespace demo::pyro_telemetry_4
 		static constexpr size_t SIZE = 69;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Control::endpoint_t SERVICE = telem_general;
+		static constexpr Net::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * cycle.latency_override       bool
