@@ -98,7 +98,8 @@ It is one native executable, which needs no .NET to run. The Linux Makefile publ
 `build/publish/<runtime>/ctrlgen` with [tools/scripts/publish.sh](tools/scripts/publish.sh) whenever its sources
 change, before it runs it, so `./build_rocket.sh` and `./build_singles.sh` leave a current one;
 `tools/scripts/publish.sh` publishes it alone. [bootstrap.sh](bootstrap.sh) fetches the latest release instead, checked
-against the release's `SHA256SUMS`, to `build/release/<runtime>/ctrlgen`, and while that is there the builds run it and
+against the release's `SHA256SUMS`, to `build/release/<runtime>/ctrlgen`, keeping those sums beside it so a later run
+fetches again only when the release's have changed, and while that is there the builds run it and
 build nothing from source, so a change to ctrlgen's sources takes effect once `build/release` is removed. Releases are
 built for `linux-x64`.
 

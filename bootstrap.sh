@@ -15,23 +15,26 @@ case "$tag" in
 		;;
 esac
 
-if [ "$("$dest/ctrlgen" --version 2>/dev/null | cut -d+ -f1)" = "${tag#v}" ]; then
-	echo "ctrlgen $tag already in build/release/$rid"
-	exit 0
-fi
-
 asset="ctrlgen-$tag-$rid.tar.xz"
 mkdir -p "$dest"
 work="$(mktemp -d "$dest/.fetch.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-echo "Fetching ctrlgen $tag"
-if ! curl -fsSL -o "$work/$asset" "$repo/releases/download/$tag/$asset"; then
+curl -fsSL -o "$work/SHA256SUMS" "$repo/releases/download/$tag/SHA256SUMS"
+sum="$(grep "  $asset\$" "$work/SHA256SUMS" || true)"
+if [ -z "$sum" ]; then
 	echo "ctrlgen $tag has no $rid build; build it from source with the .NET 11 SDK instead" >&2
 	exit 1
 fi
-curl -fsSL -o "$work/SHA256SUMS" "$repo/releases/download/$tag/SHA256SUMS"
-(cd "$work" && grep "  $asset\$" SHA256SUMS | sha256sum -c --quiet -)
+if [ -x "$dest/ctrlgen" ] && [ -f "$dest/SHA256SUMS" ] && grep -qxF "$sum" "$dest/SHA256SUMS"; then
+	echo "ctrlgen $tag already in build/release/$rid"
+	exit 0
+fi
+
+echo "Fetching ctrlgen $tag"
+curl -fsSL -o "$work/$asset" "$repo/releases/download/$tag/$asset"
+(cd "$work" && echo "$sum" | sha256sum -c --quiet -)
 tar -xJmf "$work/$asset" -C "$work" ctrlgen
 mv -f "$work/ctrlgen" "$dest/ctrlgen"
+mv -f "$work/SHA256SUMS" "$dest/SHA256SUMS"
 echo "ctrlgen $("$dest/ctrlgen" --version) in build/release/$rid; the builds use it until it is removed"
