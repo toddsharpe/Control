@@ -40,15 +40,15 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void EachPhysicalNodeGetsAProgramHeaderNamingItsNodeAndItsTasksAndATaskGetsNone()
+		public void EachPhysicalNodeGetsAProgramHeaderNamingItsTasksInItsOwnNamespaceAndATaskGetsNone()
 		{
 			Result result = Generate();
 			foreach (string node in new[] { "fc1", "fc_gnc1", "motor1", "motor2", "pad1", "pyro1" })
 			{
-				StringAssert.Contains(result.Files[$"demo/model/{node}/Program.h"], $"using node_t = ::demo::{node}::Node;");
+				StringAssert.Contains(result.Files[$"demo/model/{node}/Program.h"], $"namespace demo::{node}\n{{\n\tusing tasks_t = std::tuple<");
 			}
 			StringAssert.Contains(result.Files["demo/model/fc1/Program.h"], "#include \"demo/model/fc1/fc_ctrl/fc_ctrl.h\"");
-			StringAssert.Contains(result.Files["demo/model/fc1/Program.h"], "using tasks_t = std::tuple<::demo::fc1::fc_ctrl::Node>;");
+			StringAssert.Contains(result.Files["demo/model/fc1/Program.h"], "using tasks_t = std::tuple<fc_ctrl::Node>;");
 			StringAssert.Contains(result.Files["demo/model/pyro1/Program.h"], "using tasks_t = std::tuple<>;");
 			Assert.IsFalse(result.Files.Keys.Any(i => i.StartsWith("demo/model/fc1/fc_ctrl") && i.EndsWith("Program.h")));
 		}
@@ -58,12 +58,12 @@ namespace ctrlgen.tests
 		{
 			Result result = Generate();
 			string share = result.Files["demo/model/share/fc_to_fc_gnc_share.h"];
-			StringAssert.Contains(share, "using fc_to_fc_gnc = Control::Share<::demo::Message::fc_to_fc_gnc, Control::Memory>;");
+			StringAssert.Contains(share, "\n\tusing Tx = Control::Share<Frame, Control::Memory>::Tx;\n\tusing Rx = Control::Share<Frame, Control::Memory>::Rx;\n}\n");
 			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t};\n");
 			StringAssert.Contains(result.Files["demo/model/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
-			StringAssert.Contains(result.Files["demo/model/fc1/fc1.cpp"], "::demo::Share::fc_to_fc_gnc::Tx::Params{ ::demo::fc1::NODE_ID, ::demo::Service::fc1_to_fc_gnc1 }");
-			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.cpp"], "::demo::Share::fc_to_fc_gnc::Rx::Params{ static_cast<Control::node_id_t>(::demo::node_id::fc1), ::demo::Service::fc1_to_fc_gnc1 }");
+			StringAssert.Contains(result.Files["demo/model/fc1/fc1.cpp"], "fc_to_fc_gnc::Tx::Params{ NODE_ID, fc1_to_fc_gnc1 }");
+			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.cpp"], "fc_to_fc_gnc::Rx::Params{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_fc_gnc1 }");
 			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.cpp"], "state.fc1.fc_to_fc_gnc.rx_rejected");
 		}
 
@@ -79,7 +79,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files[share], "Control::Get(&payload[4], out.igniter.continuity);\n\t\t\tControl::Get(&payload[5], out.igniter.fired);");
 			StringAssert.StartsWith(result.Vehicle.Messages.Single(i => i.Name == "pyro_telemetry_4").Schema, "bool:");
 			Assert.IsTrue(result.Vehicle.Messages.Where(i => i.Name.StartsWith("pyro_telemetry_")).SelectMany(i => i.Devices).SkipWhile(i => !i.Type.IsBool).All(i => i.Type.IsBool), "every bool comes after every other device, in the last telemetries of the split");
-			StringAssert.Contains(result.Files[telemetry], "\tstruct pyro_telemetry_4\n\t{\n");
+			StringAssert.Contains(result.Files[telemetry], "namespace demo::pyro_telemetry_4\n{\n");
 		}
 
 		[TestMethod]
@@ -197,7 +197,7 @@ namespace ctrlgen.tests
 			Result result = Pipeline.Run(Path.Combine(Tests, "target", "model", "svc", "services_svc.yaml"), "demo", null, null, null);
 			Assert.AreEqual("demo/model/svc/services_svc.h", result.Alone);
 			string text = result.Files[result.Alone];
-			StringAssert.Contains(text, "namespace demo::Service\n{\n\tinline constexpr Net::endpoint_t telem_general = { Net::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
+			StringAssert.Contains(text, "namespace demo\n{\n\tinline constexpr Control::endpoint_t telem_general = { Control::ipv4_addr_t(239, 255, 47, 2), 47201 };\n");
 			StringAssert.Contains(text, "\tinline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";\n");
 			Assert.AreEqual(20, text.Split('\n').Count(i => i.StartsWith("\tinline constexpr ")));
 		}
@@ -210,9 +210,9 @@ namespace ctrlgen.tests
 			foreach (string motor in new[] { "motor1", "motor2" })
 			{
 				string source = result.Files[$"demo/model/{motor}/{motor}.cpp"];
-				StringAssert.Contains(source, $"::demo::motor::Telemetry::motor_telemetry_0::Run<::demo::motor::Telemetry::motor_telemetry_0::Params{{ ::demo::{motor}::NODE_ID }}>(views.Tx_motor_telemetry_0_in, views.Tx_motor_telemetry_0_out);");
-				StringAssert.Contains(source, $"::demo::Share::fc_to_motor::Rx::Run<::demo::Share::fc_to_motor::Rx::Params{{ static_cast<Control::node_id_t>(::demo::node_id::fc1), ::demo::Service::fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
-				StringAssert.Contains(source, $"::demo::Share::motor_to_fc::Tx::Run<::demo::Share::motor_to_fc::Tx::Params{{ ::demo::{motor}::NODE_ID, ::demo::Service::{motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
+				StringAssert.Contains(source, $"motor_telemetry_0::Tx::Run<motor_telemetry_0::Tx::Params{{ NODE_ID }}>(views.Tx_motor_telemetry_0_in, views.Tx_motor_telemetry_0_out);");
+				StringAssert.Contains(source, $"fc_to_motor::Rx::Run<fc_to_motor::Rx::Params{{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
+				StringAssert.Contains(source, $"motor_to_fc::Tx::Run<motor_to_fc::Tx::Params{{ NODE_ID, {motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
 			}
 		}
 
@@ -221,7 +221,7 @@ namespace ctrlgen.tests
 		{
 			Result result = Generate();
 			StringAssert.Matches(result.Files["demo/model/fc_gnc1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"\nnav\.altitude_operator +f32\n"));
-			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.h"], "::demo::meters altitude_operator;");
+			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.h"], "meters altitude_operator;");
 		}
 
 		[TestMethod]

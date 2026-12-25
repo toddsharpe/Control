@@ -11,14 +11,14 @@ namespace
 
 	constexpr int LOOKS = 3;
 
-	bool Whole(const Control::Linux::TripleState& state)
+	bool Whole(const Control::TripleState& state)
 	{
-		const uint8_t middle = state.middle.load() & Control::Linux::TripleState::SLOT;
+		const uint8_t middle = state.middle.load() & Control::TripleState::SLOT;
 		return state.back < 3 && state.front < 3 && (1u << middle | 1u << state.back | 1u << state.front) == 0x7;
 	}
 }
 
-Control::Linux::TripleState* Control::Linux::MapTriple(const char* const name, const size_t size)
+Control::TripleState* Control::MapTriple(const char* const name, const size_t size)
 {
 	char path[128];
 	const int length = snprintf(path, sizeof(path), "/control.%s", name);

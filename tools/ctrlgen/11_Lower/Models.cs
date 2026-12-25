@@ -83,5 +83,5 @@ namespace ctrlgen.Lower
 	 * Files.
 	 */
 	public record Unit(string Path, bool Header, List<string> Includes, List<string> System, List<Item> Body);
-	public record Code(List<Unit> Units);
+	public record Code(List<Unit> Units, string Namespace);
 }

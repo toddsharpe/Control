@@ -4,8 +4,7 @@
 #include "demo/model/pyro1/pyro1.h"
 #include <tuple>
 
-namespace Program
+namespace demo::pyro1
 {
-	using node_t = ::demo::pyro1::Node;
 	using tasks_t = std::tuple<>;
 }

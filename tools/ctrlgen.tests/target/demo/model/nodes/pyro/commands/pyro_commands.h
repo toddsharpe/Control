@@ -11,102 +11,99 @@
 #include <cstdint>
 #include <span>
 
-namespace demo::pyro
+namespace demo::pyro_commands
 {
-	struct pyro_commands
+	inline constexpr Control::endpoint_t SERVICE = cmd_pyro;
+
+	struct Hash
 	{
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::cmd_pyro;
-
-		struct Hash
+		struct cmd
 		{
-			struct cmd
-			{
-				static constexpr uint64_t arm = 0xee161085a877ac81u;
-			};
+			static constexpr uint64_t arm = 0xee161085a877ac81u;
 		};
-
-		struct Inputs
-		{
-		};
-
-		/*
-		 * cmd.arm      bool
-		 * rx_invalid   u32
-		 * rx_rejected  u32
-		 * rx_valid     u32
-		 * table        command_t[]
-		 */
-		struct Outputs
-		{
-			struct cmd_t
-			{
-				bool& arm;
-			} cmd;
-			uint32_t& rx_invalid;
-			uint32_t& rx_rejected;
-			uint32_t& rx_valid;
-			std::span<const Control::command_t> table;
-		};
-
-		struct Params
-		{
-			size_t Frames;
-			Control::node_id_t Node;
-		};
-
-		template <Params param>
-		static bool Init(const Inputs&, const Outputs&)
-		{
-			RET_IF_NOT(udp<param>.Init(SERVICE, param.Frames, Control::COMMAND_SIZE), false);
-			return true;
-		}
-
-		template <Params param>
-		static void Run(const Inputs&, const Outputs& out)
-		{
-			for (size_t i = 0; i < param.Frames; i++)
-			{
-				/*
-				 * Step 1: read the next frame that arrived, stopping when none did, and count one that is no command
-				 */
-				Control::command_frame_t command;
-				const Control::command_read_e read = Control::ReadCommand(udp<param>, command);
-				if (read == Control::command_read_e::None)
-					break;
-				if (read == Control::command_read_e::Rejected)
-				{
-					out.rx_rejected++;
-					continue;
-				}
-
-				/*
-				 * Step 2: leave a command for another node
-				 */
-				if (command.node != param.Node)
-					continue;
-
-				/*
-				 * Step 3: set the field the command's hash names, an output of the set or one in the node's own table, when its type code matches, and count the command taken or refused
-				 */
-				if (Take(command, out))
-					out.rx_valid++;
-				else
-					out.rx_invalid++;
-			}
-		}
-
-		static bool Take(const Control::command_frame_t& command, const Outputs& out)
-		{
-			switch (command.hash)
-			{
-				case Hash::cmd::arm:
-					return Control::TakeCommand(command, out.cmd.arm);
-				default:
-					return Control::TakeCommand(command, out.table);
-			}
-		}
-
-		template <Params param>
-		static inline Control::Platform::UdpRx udp;
 	};
+
+	struct Inputs
+	{
+	};
+
+	/*
+	 * cmd.arm      bool
+	 * rx_invalid   u32
+	 * rx_rejected  u32
+	 * rx_valid     u32
+	 * table        command_t[]
+	 */
+	struct Outputs
+	{
+		struct cmd_t
+		{
+			bool& arm;
+		} cmd;
+		uint32_t& rx_invalid;
+		uint32_t& rx_rejected;
+		uint32_t& rx_valid;
+		std::span<const Control::command_t> table;
+	};
+
+	struct Params
+	{
+		size_t Frames;
+		Control::node_id_t Node;
+	};
+
+	template <Params param>
+	inline Control::UdpRx udp;
+
+	template <Params param>
+	inline bool Init(const Inputs&, const Outputs&)
+	{
+		RET_IF_NOT(udp<param>.Init(SERVICE, param.Frames, Control::COMMAND_SIZE), false);
+		return true;
+	}
+
+	inline bool Take(const Control::command_frame_t& command, const Outputs& out)
+	{
+		switch (command.hash)
+		{
+			case Hash::cmd::arm:
+				return Control::TakeCommand(command, out.cmd.arm);
+			default:
+				return Control::TakeCommand(command, out.table);
+		}
+	}
+
+	template <Params param>
+	inline void Run(const Inputs&, const Outputs& out)
+	{
+		for (size_t i = 0; i < param.Frames; i++)
+		{
+			/*
+			 * Step 1: read the next frame that arrived, stopping when none did, and count one that is no command
+			 */
+			Control::command_frame_t command;
+			const Control::command_read_e read = Control::ReadCommand(udp<param>, command);
+			if (read == Control::command_read_e::None)
+				break;
+			if (read == Control::command_read_e::Rejected)
+			{
+				out.rx_rejected++;
+				continue;
+			}
+
+			/*
+			 * Step 2: leave a command for another node
+			 */
+			if (command.node != param.Node)
+				continue;
+
+			/*
+			 * Step 3: set the field the command's hash names, an output of the set or one in the node's own table, when its type code matches, and count the command taken or refused
+			 */
+			if (Take(command, out))
+				out.rx_valid++;
+			else
+				out.rx_invalid++;
+		}
+	}
 }

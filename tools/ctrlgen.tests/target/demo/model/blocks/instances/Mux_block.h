@@ -2,12 +2,15 @@
 #pragma once
 
 #include "demo/model/blocks/Mux_block.h"
-#include "demo/model/imports/units_type.h"
 
-namespace demo::Block
+namespace demo
 {
-	template struct ::demo::Block::Mux<int64_t>;
-	template struct ::demo::Block::Mux<uint32_t>;
-	template struct ::demo::Block::Mux<bool>;
-	template struct ::demo::Block::Mux<float>;
+	template bool Mux::Init<int64_t>(const Mux::Inputs<int64_t>&, const Mux::Outputs<int64_t>&);
+	template void Mux::Run<int64_t>(const Mux::Inputs<int64_t>&, const Mux::Outputs<int64_t>&);
+	template bool Mux::Init<uint32_t>(const Mux::Inputs<uint32_t>&, const Mux::Outputs<uint32_t>&);
+	template void Mux::Run<uint32_t>(const Mux::Inputs<uint32_t>&, const Mux::Outputs<uint32_t>&);
+	template bool Mux::Init<bool>(const Mux::Inputs<bool>&, const Mux::Outputs<bool>&);
+	template void Mux::Run<bool>(const Mux::Inputs<bool>&, const Mux::Outputs<bool>&);
+	template bool Mux::Init<float>(const Mux::Inputs<float>&, const Mux::Outputs<float>&);
+	template void Mux::Run<float>(const Mux::Inputs<float>&, const Mux::Outputs<float>&);
 }

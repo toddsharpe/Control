@@ -11,7 +11,7 @@ namespace
 {
 	constexpr size_t CHARGED = 1024;
 
-	bool is_multicast(const Net::endpoint_t& endpoint)
+	bool is_multicast(const Control::endpoint_t& endpoint)
 	{
 		return (endpoint.addr.addr >> 28) == 0xE;
 	}
@@ -25,18 +25,18 @@ namespace
 	}
 }
 
-Control::Linux::UdpReceiver::UdpReceiver() :
+Control::UdpReceiver::UdpReceiver() :
 	fd(-1)
 {
 }
 
-Control::Linux::UdpReceiver::~UdpReceiver()
+Control::UdpReceiver::~UdpReceiver()
 {
 	if (fd >= 0)
 		close(fd);
 }
 
-bool Control::Linux::UdpReceiver::Init(const Net::endpoint_t& endpoint, const size_t frames, const size_t size)
+bool Control::UdpReceiver::Init(const Control::endpoint_t& endpoint, const size_t frames, const size_t size)
 {
 	if (fd >= 0)
 		close(fd);
@@ -82,7 +82,7 @@ bool Control::Linux::UdpReceiver::Init(const Net::endpoint_t& endpoint, const si
 	return true;
 }
 
-size_t Control::Linux::UdpReceiver::Read(uint8_t* const buffer, const size_t length)
+size_t Control::UdpReceiver::Read(uint8_t* const buffer, const size_t length)
 {
 	if (fd < 0)
 		return 0;

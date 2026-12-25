@@ -13,7 +13,7 @@ namespace
 	}
 }
 
-void Control::Platform::Init()
+void Control::Init()
 {
 	setvbuf(stdout, nullptr, _IOLBF, 0);
 
@@ -23,14 +23,14 @@ void Control::Platform::Init()
 	sigaction(SIGTERM, &action, nullptr);
 }
 
-Control::nano_t Control::Platform::GetTime()
+Control::nano_t Control::GetTime()
 {
 	timespec spec;
 	clock_gettime(CLOCK_MONOTONIC, &spec);
 	return static_cast<nano_t>(spec.tv_sec) * SECOND + spec.tv_nsec;
 }
 
-void Control::Platform::SleepUntil(const nano_t desired)
+void Control::SleepUntil(const nano_t desired)
 {
 	timespec wake;
 	wake.tv_sec = desired / SECOND;
@@ -38,7 +38,7 @@ void Control::Platform::SleepUntil(const nano_t desired)
 	clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &wake, nullptr);
 }
 
-void Control::Platform::SpinUntil(const nano_t desired)
+void Control::SpinUntil(const nano_t desired)
 {
 	while (GetTime() < desired && !Stopping())
 	{
@@ -50,7 +50,7 @@ void Control::Platform::SpinUntil(const nano_t desired)
 	}
 }
 
-bool Control::Platform::Stopping()
+bool Control::Stopping()
 {
 	return stopping != 0;
 }

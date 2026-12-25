@@ -3,41 +3,38 @@
 
 #include <cstdint>
 
-namespace demo::Block
+namespace demo::Latch
 {
-	struct Latch
+	/*
+	 * Continuity        f32
+	 * seq.igniter.fire  bool
+	 */
+	struct Inputs
 	{
-		/*
-		 * Continuity        f32
-		 * seq.igniter.fire  bool
-		 */
-		struct Inputs
-		{
-			const float& Continuity;
-			struct seq_t
-			{
-				struct igniter_t
-				{
-					const bool& fire;
-				} igniter;
-			} seq;
-		};
-
-		/*
-		 * igniter.continuity  bool
-		 * igniter.fired       bool
-		 */
-		struct Outputs
+		const float& Continuity;
+		struct seq_t
 		{
 			struct igniter_t
 			{
-				bool& continuity;
-				bool& fired;
+				const bool& fire;
 			} igniter;
-		};
-
-		static bool Init(const Inputs& in, const Outputs& out);
-
-		static void Run(const Inputs& in, const Outputs& out);
+		} seq;
 	};
+
+	/*
+	 * igniter.continuity  bool
+	 * igniter.fired       bool
+	 */
+	struct Outputs
+	{
+		struct igniter_t
+		{
+			bool& continuity;
+			bool& fired;
+		} igniter;
+	};
+
+	bool Init(const Inputs& in, const Outputs& out);
+
+	void Run(const Inputs& in, const Outputs& out);
 }

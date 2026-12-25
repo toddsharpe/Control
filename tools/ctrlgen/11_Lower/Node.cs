@@ -34,55 +34,54 @@ namespace ctrlgen.Phases
 				Name type = Then(global, name);
 				List<Arg> arguments = null;
 				List<Arg> starts = null;
+				List<Arg> given = null;
 				switch (block.Source)
 				{
 					case C.DefinedBlock defined:
-						type = Then(Ns("Block"), new Part(defined.Instance.Resolved.Name, defined.Instance.Arguments.Count > 0 ? [.. defined.Instance.Arguments.Select(TypeOf)] : null));
+						type = Ns(defined.Instance.Resolved.Name);
+						given = Given(defined.Instance.Arguments);
 						includes.Add(Header(files.ByPath[defined.Instance.Resolved.File]));
 						if (defined.Instance.Resolved.Params.Count > 0)
 							arguments = [Params(defined.Instance)];
 						break;
 					case C.MuxBlock mux:
-						type = Then(Ns("Block"), new Part(mux.Definition.Name, [TypeOf(mux.Type)]));
+						type = Ns(mux.Definition.Name);
+						given = [TypeOf(mux.Type)];
 						includes.Add(Header(files.ByPath[mux.Definition.File]));
 						break;
 					case C.CommandsBlock commands:
 					{
 						D.File listed = files.ByPath[commands.Set.File];
-						type = Global([.. Space(listed), commands.Set.Name]);
-						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands)), Id(Then(global, "NODE_ID"))])];
+						type = Ns(commands.Set.Name);
+						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands)), Id(Lower.NodeId)])];
 						includes.Add(CtrlRt.Header("Command.h"));
 						includes.Add(Header(listed));
 						break;
 					}
 					case C.ReceiveBlock receive:
 						type = Then(Calc(receive.Message), "Rx");
-						arguments = [new Init(Of(Then(type, "Params")), [NodeId(host != null || node.Tasks.Any(i => i.Name == receive.Peer) ? physical : receive.Peer), Id(Ns("Service", receive.Service.Name))])];
+						arguments = [new Init(Of(Then(type, "Params")), [NodeId(host != null || node.Tasks.Any(i => i.Name == receive.Peer) ? physical : receive.Peer), Id(Ns(receive.Service.Name))])];
 						includes.Add(Header(files.ByPath[receive.Message.File]));
 						includes.Add(Header(files.ByPath[receive.Service.At.File]));
 						break;
 					case C.SendBlock send:
-						type = Calc(send.Message);
-						arguments = [new Init(Of(Then(type, "Params")), [Id(Then(global, "NODE_ID"))])];
+						type = Then(Calc(send.Message), "Tx");
+						arguments = [new Init(Of(Then(type, "Params")), send.Peer == null ? [Id(Lower.NodeId)] : [Id(Lower.NodeId), Id(Ns(send.Service.Name))])];
 						if (send.Peer != null)
-						{
-							type = Then(type, "Tx");
-							arguments = [new Init(Of(Then(type, "Params")), [Id(Then(global, "NODE_ID")), Id(Ns("Service", send.Service.Name))])];
 							includes.Add(Header(files.ByPath[send.Service.At.File]));
-						}
 						includes.Add(Header(files.ByPath[send.Message.File]));
 						break;
 					case C.MachineBlock machine:
 					{
 						D.File listed = files.ByPath[machine.Machine.File];
-						type = Global([.. Space(listed), machine.Machine.Name]);
+						type = Ns(machine.Machine.Name);
 						includes.Add(Header(listed));
 						break;
 					}
 					case C.AlarmsBlock alarms:
 					{
 						D.File listed = files.ByPath[alarms.Alarms.Set.File];
-						type = Global([.. Space(listed), alarms.Alarms.Set.Name]);
+						type = Ns(alarms.Alarms.Set.Name);
 						includes.Add(Header(listed));
 						break;
 					}
@@ -140,15 +139,15 @@ namespace ctrlgen.Phases
 				foreach (B.Binding output in outputs)
 					written.Add(output.Local, Path(state, output.Field));
 
-				members.Add(new Variable(Spec.None, Of(Then(type, "Inputs")), N($"{name}_in")));
-				members.Add(new Variable(Spec.None, Of(Then(type, "Outputs")), N($"{name}_out")));
+				members.Add(new Variable(Spec.None, Of(Then(type, new Part("Inputs", given))), N($"{name}_in")));
+				members.Add(new Variable(Spec.None, Of(Then(type, new Part("Outputs", given))), N($"{name}_out")));
 				binds.Add(new Designated($"{name}_in", new Init(null, Items(read.Sorted()))));
 				binds.Add(new Designated($"{name}_out", new Init(null, Items(written.Sorted()))));
 				starts ??= arguments;
 				List<Expr> ends = [new Member(views, $"{name}_in"), new Member(views, $"{name}_out")];
-				Expr init = new Call(Id(Then(type, new Part("Init", starts))), ends);
-				inits.Add(Check(starts != null ? new Paren(init) : init));
-				Item run = new Do(new Call(Id(Then(type, new Part("Run", arguments))), ends));
+				Expr init = new Call(Id(Then(type, new Part("Init", Joined(given, starts)))), ends);
+				inits.Add(Check(Joined(given, starts) != null ? new Paren(init) : init));
+				Item run = new Do(new Call(Id(Then(type, new Part("Run", Joined(given, arguments)))), ends));
 				if (block.Source is C.DefinedBlock && block.Gates.Count > 0)
 					runs.Add(new If(All(Op.And, block.Gates.Select(i => Path(state, i))), [run]));
 				else
@@ -162,7 +161,7 @@ namespace ctrlgen.Phases
 
 			List<Item> header =
 			[
-				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "node_id_t"), N("NODE_ID"), NodeId(physical)),
+				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "node_id_t"), N(Lower.NodeId), NodeId(physical)),
 				Gap,
 				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "nano_t"), N("PERIOD"), new Number(node.Period)),
 				Gap,
@@ -186,18 +185,18 @@ namespace ctrlgen.Phases
 
 			List<Item> source =
 			[
-				new Variable(Spec.Constinit, Of(Then(local, "State")), Then(local, "Node", "state"), new Init(null, []), true),
+				new Variable(Spec.Constinit, Of("State"), N("Node", "state"), new Init(null, []), true),
 				Gap,
-				new Variable(Spec.Constinit, new Const(Of(Then(local, "Views"))), Then(local, "Node", "views"), new Init(null, binds, Layout.Lines)),
+				new Variable(Spec.Constinit, new Const(Of("Views")), N("Node", "views"), new Init(null, binds, Layout.Lines)),
 				Gap,
-				new Function(Spec.None, new Primitive(E.Primitive.Bool), Then(local, "Node", "Init"), [], [.. inits, new Return(new Bool(true))]),
+				new Function(Spec.None, new Primitive(E.Primitive.Bool), N("Node", "Init"), [], [.. inits, new Return(new Bool(true))]),
 				Gap,
-				new Function(Spec.None, Of("void"), Then(local, "Node", "Dispatch"), [], runs)
+				new Function(Spec.None, Of("void"), N("Node", "Dispatch"), [], runs)
 			];
-			_units.Add(new Unit($"{file}.cpp", false, [$"{file}.h", Error.Header], [], source));
+			_units.Add(new Unit($"{file}.cpp", false, [$"{file}.h", Error.Header], [], [new Namespace(local, source)]));
 			if (host == null)
 				_units.Add(new Unit($"{folder}/Program.h", true, [$"{file}.h", .. node.Tasks.Select(i => $"{folder}/{i.Name}/{i.Name}.h")], ["tuple"],
-					[new Namespace(N("Program"), [new Alias("node_t", Of(Then(global, "Node"))), new Alias("tasks_t", Of(new Name([new Part("std"), new Part("tuple", [.. node.Tasks.Select(i => (Arg)Of(Then(global, i.Name, "Node")))])])))])]));
+					[new Namespace(local, [new Alias("tasks_t", Of(new Name([new Part("std"), new Part("tuple", [.. node.Tasks.Select(i => (Arg)Of(i.Name, "Node"))])])))])]));
 		}
 	}
 }

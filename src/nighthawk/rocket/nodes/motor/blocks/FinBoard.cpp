@@ -2,14 +2,14 @@
 #include "nodes/motor/FinBoard.h"
 #include <algorithm>
 
-template <nighthawk::Block::FinBoard::Params>
-bool nighthawk::Block::FinBoard::Init(const Inputs&, const Outputs&)
+template <nighthawk::FinBoard::Params>
+bool nighthawk::FinBoard::Init(const Inputs&, const Outputs&)
 {
-	return nighthawk::FinBoard::Init();
+	return nighthawk::fin_init();
 }
 
-template <nighthawk::Block::FinBoard::Params param>
-void nighthawk::Block::FinBoard::Run(const Inputs& in, const Outputs& out)
+template <nighthawk::FinBoard::Params param>
+void nighthawk::FinBoard::Run(const Inputs& in, const Outputs& out)
 {
 	// The two fins face each other: one axis turns them opposite ways, roll turns both the same way.
 	const bool powered = in.Test || in.Hold || in.Track;
@@ -34,10 +34,10 @@ void nighthawk::Block::FinBoard::Run(const Inputs& in, const Outputs& out)
 	b = std::clamp(b, -param.Limit, param.Limit);
 	out.fin.a.target = a;
 	out.fin.b.target = b;
-	nighthawk::FinBoard::Write({ powered, { a, b } });
+	nighthawk::fin_write({ powered, { a, b } });
 
-	nighthawk::FinBoard::Inputs read = { { out.fin.a.position, out.fin.b.position }, { out.fin.a.current, out.fin.b.current } };
-	nighthawk::FinBoard::Read(read);
+	nighthawk::fin_inputs_t read = { { out.fin.a.position, out.fin.b.position }, { out.fin.a.current, out.fin.b.current } };
+	nighthawk::fin_read(read);
 	out.fin.a.position = read.position[0];
 	out.fin.b.position = read.position[1];
 	out.fin.a.current = read.current[0];

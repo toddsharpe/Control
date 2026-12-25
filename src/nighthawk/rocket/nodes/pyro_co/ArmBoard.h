@@ -1,8 +1,8 @@
 #pragma once
 
-namespace nighthawk::ArmBoard
+namespace nighthawk
 {
-	bool Init();
+	bool arm_init();
 
-	bool Write(const bool arm);
+	bool arm_write(const bool arm);
 }

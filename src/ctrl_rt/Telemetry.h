@@ -25,7 +25,7 @@ namespace Control
 		struct Params
 		{
 			node_id_t Sender;
-			Net::endpoint_t Service = M::SERVICE;
+			endpoint_t Service = M::SERVICE;
 		};
 
 		template <Params param>
@@ -54,6 +54,6 @@ namespace Control
 		static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
 
 		template <Params param>
-		static inline Platform::UdpTx udp;
+		static inline UdpTx udp;
 	};
 }

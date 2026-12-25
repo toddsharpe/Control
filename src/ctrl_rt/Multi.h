@@ -121,7 +121,7 @@ namespace Control
 		 * @param spec The telemetry's spec, whose widths add up to Size.
 		 * @param udp What the frames go on.
 		 */
-		void Take(const uint8_t* const sample, const nano_t now, const multi_spec_t& spec, Platform::UdpTx& udp)
+		void Take(const uint8_t* const sample, const nano_t now, const multi_spec_t& spec, UdpTx& udp)
 		{
 			if (held > 0 && now != first + static_cast<nano_t>(held) * spec.period)
 				Send(spec, udp);
@@ -139,7 +139,7 @@ namespace Control
 		 * @param spec The telemetry's spec, whose widths add up to Size.
 		 * @param udp What the frame goes on.
 		 */
-		void Send(const multi_spec_t& spec, Platform::UdpTx& udp)
+		void Send(const multi_spec_t& spec, UdpTx& udp)
 		{
 			if (held == 0)
 				return;
@@ -211,7 +211,7 @@ namespace Control
 
 	private:
 		template <Params param>
-		static inline Platform::UdpTx udp;
+		static inline UdpTx udp;
 
 		template <Params param>
 		static inline Samples<M::SIZE - HEADER_SIZE, M::SAMPLES> samples;

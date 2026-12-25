@@ -8,7 +8,7 @@
 /**
  * What each platform gives the code above it: a clock, waits and a stop; platform/<platform> defines these.
  */
-namespace Control::Platform
+namespace Control
 {
 	/**
 	 * Readies the platform before a node runs.
@@ -43,10 +43,7 @@ namespace Control::Platform
 	 */
 	bool Stopping();
 
-	using UdpRx = Control::Linux::UdpReceiver;
+	using UdpRx = UdpReceiver;
 
-	using UdpTx = Control::Linux::UdpSender;
-
-	template <typename T>
-	using TripleBuffer = Control::Linux::TripleBuffer<T>;
+	using UdpTx = UdpSender;
 }

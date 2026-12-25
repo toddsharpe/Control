@@ -2,17 +2,17 @@
 #include "nodes/pyro/PyroBoard.h"
 #include <cstdio>
 
-bool nighthawk::Block::PyroBoard::Init(const Inputs&, const Outputs&)
+bool nighthawk::PyroBoard::Init(const Inputs&, const Outputs&)
 {
-	return nighthawk::PyroBoard::Init();
+	return nighthawk::pyro_init();
 }
 
-void nighthawk::Block::PyroBoard::Run(const Inputs& in, const Outputs& out)
+void nighthawk::PyroBoard::Run(const Inputs& in, const Outputs& out)
 {
-	nighthawk::PyroBoard::Write({ in.Arm, in.Fire });
+	nighthawk::pyro_write({ in.Arm, in.Fire });
 
-	nighthawk::PyroBoard::Inputs read = { out.igniter.continuity };
-	nighthawk::PyroBoard::Read(read);
+	nighthawk::pyro_inputs_t read = { out.igniter.continuity };
+	nighthawk::pyro_read(read);
 
 	if (in.Arm && in.Fire && out.igniter.continuity && !read.continuity && !out.igniter.fired)
 	{

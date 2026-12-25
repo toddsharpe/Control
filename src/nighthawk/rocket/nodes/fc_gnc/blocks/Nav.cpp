@@ -10,14 +10,14 @@ namespace
 	constexpr float BETA = 0.05f;
 }
 
-template <nighthawk::Block::Nav::Params>
-bool nighthawk::Block::Nav::Init(const Inputs&, const Outputs&)
+template <nighthawk::Nav::Params>
+bool nighthawk::Nav::Init(const Inputs&, const Outputs&)
 {
 	return true;
 }
 
-template <nighthawk::Block::Nav::Params param>
-void nighthawk::Block::Nav::Run(const Inputs& in, const Outputs& out)
+template <nighthawk::Nav::Params param>
+void nighthawk::Nav::Run(const Inputs& in, const Outputs& out)
 {
 	constexpr float dt = static_cast<float>(param.Period) / Control::SECOND;
 

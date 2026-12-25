@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace Control::Linux
+namespace Control
 {
 	class UdpReceiver
 	{
@@ -17,7 +17,7 @@ namespace Control::Linux
 
 		UdpReceiver& operator=(const UdpReceiver&) = delete;
 
-		bool Init(const Net::endpoint_t& endpoint, const size_t frames, const size_t size);
+		bool Init(const endpoint_t& endpoint, const size_t frames, const size_t size);
 
 		size_t Read(uint8_t* const buffer, const size_t length);
 

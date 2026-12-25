@@ -8,9 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace demo::Message
+namespace demo::fc_to_pyro
 {
-	struct fc_to_pyro
+	struct Frame
 	{
 		/*
 		 * e:[INIT|PAD|READY|ARMED|IGNITION|BOOST|COAST|DESCENT|LANDED|ABORT]:fc.flight_state
@@ -40,7 +40,7 @@ namespace demo::Message
 			const int64_t& cycle_time;
 			struct flight_t
 			{
-				const ::demo::fc::flight_state& current_state;
+				const flight_state_t& current_state;
 			} flight;
 		};
 
@@ -56,7 +56,7 @@ namespace demo::Message
 		{
 			struct flight_t
 			{
-				::demo::fc::flight_state& current_state;
+				flight_state_t& current_state;
 			} flight;
 			bool& rx_connected;
 			uint32_t& rx_count;
@@ -75,9 +75,7 @@ namespace demo::Message
 			Control::Get(&payload[0], out.flight.current_state);
 		}
 	};
-}
 
-namespace demo::Share
-{
-	using fc_to_pyro = Control::Share<::demo::Message::fc_to_pyro, Control::Socket>;
+	using Tx = Control::Share<Frame, Control::Socket>::Tx;
+	using Rx = Control::Share<Frame, Control::Socket>::Rx;
 }

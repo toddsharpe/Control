@@ -27,7 +27,7 @@ namespace ctrlgen.Phases
 					text.Append($"#include <{include}>\n");
 				if (unit.Includes.Count + unit.System.Count > 0)
 					text.Append('\n');
-				Write(text, unit.Body, 0);
+				new Printer(code.Namespace, text).Write(unit.Body, 0);
 				files[unit.Path] = text.ToString();
 			}
 			return files;
@@ -74,31 +74,38 @@ namespace ctrlgen.Phases
 			using StreamReader reader = new(file);
 			return reader.ReadLine() == Banner;
 		}
+	}
 
-		private static void Write(StringBuilder text, List<Item> items, int depth)
+	internal sealed class Printer(string ns, StringBuilder text)
+	{
+		private readonly List<HashSet<string>> _scopes = [];
+
+		private int _inside;
+
+		public void Write(List<Item> items, int depth)
 		{
 			foreach (Item item in items)
-				Write(text, item, depth);
+				Write(item, depth);
 		}
 
-		private static void Line(StringBuilder text, int depth, string line) => text.Append('\t', depth).Append(line).Append('\n');
+		private void Line(int depth, string line) => text.Append('\t', depth).Append(line).Append('\n');
 
-		private static void Block(StringBuilder text, int depth, List<Item> body, string tail)
+		private void Block(int depth, List<Item> body, string tail)
 		{
-			Line(text, depth, "{");
-			Write(text, body, depth + 1);
-			Line(text, depth, "}" + tail);
+			Line(depth, "{");
+			Write(body, depth + 1);
+			Line(depth, "}" + tail);
 		}
 
-		private static void Arm(StringBuilder text, int depth, List<Item> body, bool followed)
+		private void Arm(int depth, List<Item> body, bool followed)
 		{
 			if (body.Count == 1 && body[0] is not Switch && !(followed && body[0] is If))
-				Write(text, body, depth + 1);
+				Write(body, depth + 1);
 			else
-				Block(text, depth, body, "");
+				Block(depth, body, "");
 		}
 
-		private static void Write(StringBuilder text, Item item, int depth)
+		private void Write(Item item, int depth)
 		{
 			switch (item)
 			{
@@ -106,35 +113,35 @@ namespace ctrlgen.Phases
 					text.Append('\n');
 					break;
 				case Comment { Block: true } comment:
-					Line(text, depth, "/*");
+					Line(depth, "/*");
 					foreach (string line in comment.Text.Split('\n'))
-						Line(text, depth, " * " + line);
-					Line(text, depth, " */");
+						Line(depth, " * " + line);
+					Line(depth, " */");
 					break;
 				case Include include:
-					Line(text, depth, $"#include \"{include.Path}\"");
+					Line(depth, $"#include \"{include.Path}\"");
 					break;
 				case Comment comment:
-					Line(text, depth, "// " + comment.Text);
+					Line(depth, "// " + comment.Text);
 					break;
 				case Do statement:
-					Line(text, depth, Spell(statement.Expr) + ";");
+					Line(depth, Spell(statement.Expr) + ";");
 					break;
 				case Assign assign:
-					Line(text, depth, $"{Spell(assign.To)} = {Spell(assign.From)};");
+					Line(depth, $"{Spell(assign.To)} = {Spell(assign.From)};");
 					break;
 				case Return value:
-					Line(text, depth, $"return {Spell(value.Value)};");
+					Line(depth, $"return {Spell(value.Value)};");
 					break;
 				case Break:
-					Line(text, depth, "break;");
+					Line(depth, "break;");
 					break;
 				case Continue:
-					Line(text, depth, "continue;");
+					Line(depth, "continue;");
 					break;
 				case For loop:
-					Line(text, depth, $"for ({Declared(loop.Start)}; {Spell(loop.Condition)}; {Spell(loop.Step)})");
-					Block(text, depth, loop.Body, "");
+					Line(depth, $"for ({Declared(loop.Start)}; {Spell(loop.Condition)}; {Spell(loop.Step)})");
+					Block(depth, loop.Body, "");
 					break;
 				case If test:
 				{
@@ -142,8 +149,8 @@ namespace ctrlgen.Phases
 					string lead = "if";
 					while (true)
 					{
-						Line(text, depth, $"{lead} ({Spell(at.Condition)})");
-						Arm(text, depth, at.Then, at.Else != null);
+						Line(depth, $"{lead} ({Spell(at.Condition)})");
+						Arm(depth, at.Then, at.Else != null);
 						if (at.Else is [If chained])
 						{
 							at = chained;
@@ -152,113 +159,129 @@ namespace ctrlgen.Phases
 						}
 						if (at.Else != null)
 						{
-							Line(text, depth, "else");
-							Arm(text, depth, at.Else, false);
+							Line(depth, "else");
+							Arm(depth, at.Else, false);
 						}
 						break;
 					}
 					break;
 				}
 				case Switch branch:
-					Line(text, depth, $"switch ({Spell(branch.On)})");
-					Line(text, depth, "{");
+					Line(depth, $"switch ({Spell(branch.On)})");
+					Line(depth, "{");
 					foreach (Case arm in branch.Cases)
 					{
-						Line(text, depth + 1, arm.Label == null ? "default:" : $"case {Spell(arm.Label)}:");
-						Write(text, arm.Body, depth + 2);
+						Line(depth + 1, arm.Label == null ? "default:" : $"case {Spell(arm.Label)}:");
+						Write(arm.Body, depth + 2);
 					}
-					Line(text, depth, "}");
+					Line(depth, "}");
 					break;
 				case Namespace space:
-					Line(text, depth, $"namespace {Spell(space.Name)}");
-					Block(text, depth, space.Body, "");
+				{
+					Line(depth, $"namespace {Spell(space.Name)}");
+					bool ours = !space.Name.Global && space.Name.Parts[0].Text == ns;
+					bool nested = ours && space.Name.Parts.Count > 1;
+					if (ours)
+						_inside++;
+					if (nested)
+						_scopes.Add(Declared(space.Body));
+					Block(depth, space.Body, "");
+					if (nested)
+						_scopes.RemoveAt(_scopes.Count - 1);
+					if (ours)
+						_inside--;
 					break;
+				}
 				case Enum members:
-					Line(text, depth, $"enum class {members.Name} : {Spell(members.Underlying)}");
-					Line(text, depth, "{");
+					Line(depth, $"enum class {members.Name} : {Spell(members.Underlying)}");
+					Line(depth, "{");
 					for (int i = 0; i < members.Members.Count; i++)
-						Line(text, depth + 1, members.Members[i] + (i + 1 < members.Members.Count ? "," : ""));
-					Line(text, depth, "};");
+						Line(depth + 1, members.Members[i] + (i + 1 < members.Members.Count ? "," : ""));
+					Line(depth, "};");
 					break;
 				case Variable variable:
-					Write(text, variable, depth);
+					Write(variable, depth);
 					break;
 				case Alias alias:
-					Line(text, depth, $"using {alias.Name} = {Spell(alias.Of)};");
+					Line(depth, $"using {alias.Name} = {Spell(alias.Of)};");
 					break;
 				case Struct type:
 					if (type.Types != null)
-						Line(text, depth, $"template <{string.Join(", ", type.Types.Select(i => $"typename {i}"))}>");
-					Line(text, depth, $"struct {type.Name}");
-					Block(text, depth, type.Members, type.Instance == null ? ";" : $" {type.Instance};");
+						Line(depth, $"template <{string.Join(", ", type.Types.Select(i => $"typename {i}"))}>");
+					Line(depth, $"struct {type.Name}");
+					_scopes.Add([type.Name, .. type.Types ?? [], .. Declared(type.Members)]);
+					Block(depth, type.Members, type.Instance == null ? ";" : $" {type.Instance};");
+					_scopes.RemoveAt(_scopes.Count - 1);
 					break;
 				case Function function:
 					if (function.Template != null)
-						Line(text, depth, $"template <{string.Join(", ", function.Template.Select(Declare))}>");
+						Line(depth, $"template <{string.Join(", ", function.Template.Select(Declare))}>");
+					_scopes.Add([.. function.Params.Concat(function.Template ?? []).Select(i => i.Name).Where(i => i != null), .. Locals(function.Body ?? [])]);
 					if (function.Body == null)
+						Line(depth, Signature(function) + ";");
+					else
 					{
-						Line(text, depth, Signature(function) + ";");
-						break;
+						Line(depth, Signature(function));
+						Block(depth, function.Body, "");
 					}
-					Line(text, depth, Signature(function));
-					Block(text, depth, function.Body, "");
+					_scopes.RemoveAt(_scopes.Count - 1);
 					break;
 				case StructInstance instance:
-					Line(text, depth, $"template struct {Spell(instance.Name)};");
+					Line(depth, $"template struct {Spell(instance.Name)};");
 					break;
 				case FunctionInstance instance:
-					Line(text, depth, $"template {Signature(instance.Function)};");
+					Line(depth, $"template {Signature(instance.Function)};");
 					break;
 				default:
 					throw new System.InvalidOperationException($"no C++ for {item.GetType().Name}");
 			}
 		}
 
-		private static string Declared(Variable variable) => $"{Specs(variable.Spec)}{Declare(variable.Type, Spell(variable.Name))} = {Spell(variable.Value)}";
+		private string Declared(Variable variable) => $"{Specs(variable.Spec)}{Declare(variable.Type, Spell(variable.Name))} = {Spell(variable.Value)}";
 
-		private static void Write(StringBuilder text, Variable variable, int depth)
+		private void Write(Variable variable, int depth)
 		{
 			if (variable.Template != null)
-				Line(text, depth, $"template <{string.Join(", ", variable.Template.Select(Declare))}>");
+				Line(depth, $"template <{string.Join(", ", variable.Template.Select(Declare))}>");
 			string declared = Specs(variable.Spec) + Declare(variable.Type, Spell(variable.Name));
 			switch (variable.Value)
 			{
 				case null:
-					Line(text, depth, declared + ";");
+					Line(depth, declared + ";");
 					break;
 				case Init { Layout: Layout.Lines } lines when !variable.Direct:
-					Line(text, depth, declared + " =");
-					Listed(text, depth, lines.Items, ";");
+					Line(depth, declared + " =");
+					Listed(depth, lines.Items, ";");
 					break;
 				case Init { Layout: Layout.Rows } rows when !variable.Direct:
-					Line(text, depth, declared + " = {");
+					Line(depth, declared + " = {");
 					foreach (Expr[] row in rows.Items.Chunk(rows.PerRow))
-						Line(text, depth + 1, string.Join(", ", row.Select(Spell)) + ",");
-					Line(text, depth, "};");
+						Line(depth + 1, string.Join(", ", row.Select(Spell)) + ",");
+					Line(depth, "};");
 					break;
 				default:
-					Line(text, depth, variable.Direct ? declared + Spell(variable.Value) + ";" : $"{declared} = {Spell(variable.Value)};");
+					Line(depth, variable.Direct ? declared + Spell(variable.Value) + ";" : $"{declared} = {Spell(variable.Value)};");
 					break;
 			}
 		}
 
-		private static void Listed(StringBuilder text, int depth, List<Expr> items, string tail)
+		private void Listed(int depth, List<Expr> items, string tail)
 		{
-			Line(text, depth, "{");
+			Line(depth, "{");
 			for (int i = 0; i < items.Count; i++)
 			{
 				string comma = i + 1 < items.Count ? "," : "";
 				if (items[i] is Designated { Value.Layout: Layout.Lines } designated)
 				{
-					Line(text, depth + 1, "." + designated.Field);
-					Listed(text, depth + 1, designated.Value.Items, comma);
+					Line(depth + 1, "." + designated.Field);
+					Listed(depth + 1, designated.Value.Items, comma);
 				}
 				else
 				{
-					Line(text, depth + 1, Spell(items[i]) + comma);
+					Line(depth + 1, Spell(items[i]) + comma);
 				}
 			}
-			Line(text, depth, "}" + tail);
+			Line(depth, "}" + tail);
 		}
 
 		private static string Specs(Spec spec)
@@ -275,12 +298,12 @@ namespace ctrlgen.Phases
 			return text.ToString();
 		}
 
-		private static string Signature(Function function) =>
+		private string Signature(Function function) =>
 			$"{Specs(function.Spec)}{Spell(function.Returns)} {Spell(function.Name)}({string.Join(", ", function.Params.Select(Declare))})";
 
-		private static string Declare(Param param) => param.Type == null ? $"typename {param.Name}" : param.Name == null ? Spell(param.Type) : Declare(param.Type, param.Name);
+		private string Declare(Param param) => param.Type == null ? $"typename {param.Name}" : param.Name == null ? Spell(param.Type) : Declare(param.Type, param.Name);
 
-		private static string Declare(Type type, string name) => type switch
+		private string Declare(Type type, string name) => type switch
 		{
 			Ref { Of: Array array } => $"{Spell(array.Of)} (&{name}){Extents(array.Extents)}",
 			Ref reference => $"{Spell(reference.Of)}& {name}",
@@ -291,7 +314,7 @@ namespace ctrlgen.Phases
 
 		private static string Extents(List<int> extents) => extents.Count == 0 ? "[]" : string.Concat(extents.Select(i => $"[{i}]"));
 
-		private static string Spell(Type type) => type switch
+		private string Spell(Type type) => type switch
 		{
 			Primitive primitive => primitive.Kind switch
 			{
@@ -315,12 +338,70 @@ namespace ctrlgen.Phases
 			_ => throw new System.InvalidOperationException($"no C++ for {type.GetType().Name}")
 		};
 
-		private static string Spell(Name name) =>
-			(name.Global ? "::" : "") + string.Join("::", name.Parts.Select(i => i.Args == null ? i.Text : $"{i.Text}<{string.Join(", ", i.Args.Select(Spell))}>"));
+		private string Spell(Name name)
+		{
+			IEnumerable<Part> parts = name.Parts;
+			bool global = name.Global;
+			if (global && _inside > 0 && name.Parts.Count > 1 && name.Parts[0] is { Args: null } first && first.Text == ns && !_scopes.Any(i => i.Contains(name.Parts[1].Text)))
+			{
+				parts = name.Parts.Skip(1);
+				global = false;
+			}
+			return (global ? "::" : "") + string.Join("::", parts.Select(i => i.Args == null ? i.Text : $"{i.Text}<{string.Join(", ", i.Args.Select(Spell))}>"));
+		}
 
-		private static string Spell(Arg arg) => arg is Type type ? Spell(type) : Spell((Expr)arg);
+		private static HashSet<string> Declared(List<Item> items)
+		{
+			HashSet<string> names = [];
+			foreach (Item item in items)
+			{
+				switch (item)
+				{
+					case Variable { Name.Parts.Count: 1 } variable:
+						names.Add(variable.Name.Parts[0].Text);
+						break;
+					case Function { Name.Parts.Count: 1 } function:
+						names.Add(function.Name.Parts[0].Text);
+						break;
+					case Struct type:
+						names.Add(type.Name);
+						if (type.Instance != null)
+							names.Add(type.Instance);
+						break;
+					case Alias alias:
+						names.Add(alias.Name);
+						break;
+					case Enum members:
+						names.Add(members.Name);
+						break;
+					case Namespace space:
+						names.Add(space.Name.Parts[0].Text);
+						break;
+				}
+			}
+			return names;
+		}
 
-		private static string Spell(Expr expr) => expr switch
+		private static IEnumerable<string> Locals(List<Item> body)
+		{
+			foreach (Item item in body)
+			{
+				IEnumerable<string> found = item switch
+				{
+					Variable { Name.Parts.Count: 1 } variable => [variable.Name.Parts[0].Text],
+					For loop => [loop.Start.Name.Parts[^1].Text, .. Locals(loop.Body)],
+					If test => [.. Locals(test.Then), .. Locals(test.Else ?? [])],
+					Switch branch => branch.Cases.SelectMany(i => Locals(i.Body)),
+					_ => []
+				};
+				foreach (string name in found)
+					yield return name;
+			}
+		}
+
+		private string Spell(Arg arg) => arg is Type type ? Spell(type) : Spell((Expr)arg);
+
+		private string Spell(Expr expr) => expr switch
 		{
 			Ident ident => Spell(ident.Name),
 			Member member => $"{Spell(member.Of)}.{member.Field}",
@@ -342,7 +423,7 @@ namespace ctrlgen.Phases
 			_ => throw new System.InvalidOperationException($"no C++ for {expr.GetType().Name}")
 		};
 
-		private static string Braced(List<Expr> items) => items.Count == 0 ? "{}" : "{ " + string.Join(", ", items.Select(Spell)) + " }";
+		private string Braced(List<Expr> items) => items.Count == 0 ? "{}" : "{ " + string.Join(", ", items.Select(Spell)) + " }";
 
 		private static string Guarded(string argument)
 		{

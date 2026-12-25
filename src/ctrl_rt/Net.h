@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace Net
+namespace Control
 {
 	/**
 	 * An IPv4 address, packed in host order, so bytes[0] is the last octet written.

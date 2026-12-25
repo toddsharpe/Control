@@ -1,31 +1,31 @@
 #include "nighthawk/rocket/blocks/Cycle_block.h"
 #include "ctrl_rt/Platform.h"
 
-template <nighthawk::Block::Cycle::Params param>
-bool nighthawk::Block::Cycle::Init(const Inputs&, const Outputs& out)
+template <nighthawk::Cycle::Params param>
+bool nighthawk::Cycle::Init(const Inputs&, const Outputs& out)
 {
 	//Is this right?
-	out.LastCycleTime = Control::Platform::GetTime() / param.Period * param.Period;
+	out.LastCycleTime = Control::GetTime() / param.Period * param.Period;
 	return true;
 }
 
-template <nighthawk::Block::Cycle::Params param>
-void nighthawk::Block::Cycle::Run(const Inputs&, const Outputs& out)
+template <nighthawk::Cycle::Params param>
+void nighthawk::Cycle::Run(const Inputs&, const Outputs& out)
 {
-	const Control::nano_t end = Control::Platform::GetTime();
+	const Control::nano_t end = Control::GetTime();
 	const Control::nano_t next = out.LastCycleTime + param.Period;
 
 	//Wait until next cycle
-	while (Control::Platform::GetTime() < next)
+	while (Control::GetTime() < next)
 	{
 		if constexpr (param.Spin)
-			Control::Platform::SpinUntil(next);
+			Control::SpinUntil(next);
 		else
-			Control::Platform::SleepUntil(next);
+			Control::SleepUntil(next);
 	}
 
 	//Get wakeup time
-	const Control::nano_t wakeup = Control::Platform::GetTime();
+	const Control::nano_t wakeup = Control::GetTime();
 	const Control::nano_t cycleTime = wakeup / param.Period * param.Period;
 	out.cycle.time = cycleTime;
 

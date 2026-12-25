@@ -24,7 +24,7 @@
 
 namespace
 {
-	std::map<uint64_t, std::vector<Control::Platform::UdpRx*>> readers;
+	std::map<uint64_t, std::vector<Control::UdpRx*>> readers;
 	bool refuse = false;
 	int64_t now = 0;
 	float volts = 0.0f;
@@ -32,7 +32,7 @@ namespace
 	bool fired = false;
 	int failures = 0;
 
-	uint64_t Key(const Net::endpoint_t& endpoint)
+	uint64_t Key(const Control::endpoint_t& endpoint)
 	{
 		return (static_cast<uint64_t>(endpoint.addr.addr) << 16) | endpoint.port;
 	}
@@ -45,7 +45,7 @@ namespace
 	}
 }
 
-bool Control::Platform::UdpRx::Init(const Net::endpoint_t& endpoint, const size_t, const size_t)
+bool Control::UdpRx::Init(const Control::endpoint_t& endpoint, const size_t, const size_t)
 {
 	if (refuse)
 		return false;
@@ -53,7 +53,7 @@ bool Control::Platform::UdpRx::Init(const Net::endpoint_t& endpoint, const size_
 	return true;
 }
 
-size_t Control::Platform::UdpRx::Read(uint8_t* const buffer, const size_t length)
+size_t Control::UdpRx::Read(uint8_t* const buffer, const size_t length)
 {
 	if (queue.empty())
 		return 0;
@@ -64,27 +64,27 @@ size_t Control::Platform::UdpRx::Read(uint8_t* const buffer, const size_t length
 	return size;
 }
 
-bool Control::Platform::UdpTx::Init(const Net::endpoint_t& endpoint)
+bool Control::UdpTx::Init(const Control::endpoint_t& endpoint)
 {
 	key = Key(endpoint);
 	return !refuse;
 }
 
-bool Control::Platform::UdpTx::Write(const uint8_t* const frame, const size_t length)
+bool Control::UdpTx::Write(const uint8_t* const frame, const size_t length)
 {
 	for (UdpRx* const reader : readers[key])
 		reader->queue.emplace_back(frame, frame + length);
 	return true;
 }
 
-template <demo::Block::Cycle::Params>
-bool demo::Block::Cycle::Init(const Inputs&, const Outputs&)
+template <demo::Cycle::Params>
+bool demo::Cycle::Init(const Inputs&, const Outputs&)
 {
 	return true;
 }
 
-template <demo::Block::Cycle::Params>
-void demo::Block::Cycle::Run(const Inputs&, const Outputs& out)
+template <demo::Cycle::Params>
+void demo::Cycle::Run(const Inputs&, const Outputs& out)
 {
 	out.cycle.time = now;
 }
@@ -92,24 +92,24 @@ void demo::Block::Cycle::Run(const Inputs&, const Outputs& out)
 #include "demo/model/blocks/instances/Cycle_block.h"
 
 template <typename T>
-bool demo::Block::Mux<T>::Init(const Inputs& in, const Outputs& out)
+bool demo::Mux::Init(const Inputs<T>& in, const Outputs<T>& out)
 {
 	out.Value = in.Select ? in.Value2 : in.Value1;
 	return true;
 }
 
 template <typename T>
-void demo::Block::Mux<T>::Run(const Inputs& in, const Outputs& out)
+void demo::Mux::Run(const Inputs<T>& in, const Outputs<T>& out)
 {
 	out.Value = in.Select ? in.Value2 : in.Value1;
 }
 
 #include "demo/model/blocks/instances/Mux_block.h"
 
-bool demo::Block::BoardRead::Init(const Inputs&, const Outputs&) { return true; }
-void demo::Block::BoardRead::Run(const Inputs&, const Outputs& out) { out.board.in.bus = 7.4f; out.board.in.continuity = volts; }
-bool demo::Block::Latch::Init(const Inputs&, const Outputs&) { return true; }
-void demo::Block::Latch::Run(const Inputs& in, const Outputs& out)
+bool demo::BoardRead::Init(const Inputs&, const Outputs&) { return true; }
+void demo::BoardRead::Run(const Inputs&, const Outputs& out) { out.board.in.bus = 7.4f; out.board.in.continuity = volts; }
+bool demo::Latch::Init(const Inputs&, const Outputs&) { return true; }
+void demo::Latch::Run(const Inputs& in, const Outputs& out)
 {
 	out.igniter.continuity = in.Continuity > 1.0f;
 	if (in.seq.igniter.fire && out.igniter.continuity && !out.igniter.fired)
@@ -118,15 +118,15 @@ void demo::Block::Latch::Run(const Inputs& in, const Outputs& out)
 		printf("igniter fired\n");
 	}
 }
-bool demo::Block::BoardWrite::Init(const Inputs&, const Outputs&) { return true; }
-void demo::Block::BoardWrite::Run(const Inputs& in, const Outputs&) { armed = in.Arm; fired = in.Fire; }
+bool demo::BoardWrite::Init(const Inputs&, const Outputs&) { return true; }
+void demo::BoardWrite::Run(const Inputs& in, const Outputs&) { armed = in.Arm; fired = in.Fire; }
 
 namespace
 {
 	using namespace demo;
 
-	constexpr Control::node_id_t FC1 = static_cast<Control::node_id_t>(node_id::fc1);
-	constexpr Control::node_id_t MOTOR1 = static_cast<Control::node_id_t>(node_id::motor1);
+	constexpr Control::node_id_t FC1 = static_cast<Control::node_id_t>(node_id_t::fc1);
+	constexpr Control::node_id_t MOTOR1 = static_cast<Control::node_id_t>(node_id_t::motor1);
 
 	/**
 	 * The hash a command frame carries for each command the scenario sends: the first eight bytes of the MD5 of its name, as a little-endian u64.
@@ -162,7 +162,7 @@ namespace
 		std::vector<uint8_t> bytes;
 	};
 
-	Control::Platform::UdpTx operator_udp;
+	Control::UdpTx operator_udp;
 
 	constexpr uint64_t Hash(const std::string_view name)
 	{
@@ -175,7 +175,7 @@ namespace
 	}
 
 	template <typename T>
-	void Send(Control::Platform::UdpTx& udp, const char* const name, const T value, const Control::node_id_t node)
+	void Send(Control::UdpTx& udp, const char* const name, const T value, const Control::node_id_t node)
 	{
 		Control::command_frame_t frame;
 		Control::PackCommand(frame, node, Hash(name), value, now);
@@ -188,7 +188,7 @@ namespace
 		Send(operator_udp, name, value, node);
 	}
 
-	size_t Drain(Control::Platform::UdpRx& udp, std::vector<taken_t>& frames)
+	size_t Drain(Control::UdpRx& udp, std::vector<taken_t>& frames)
 	{
 		alignas(Control::devices_header_t) uint8_t frame[Control::MAX_FRAME];
 		frames.clear();
@@ -197,7 +197,7 @@ namespace
 		return frames.size();
 	}
 
-	size_t Drain(Control::Platform::UdpRx& udp, std::vector<sampled_t>& frames)
+	size_t Drain(Control::UdpRx& udp, std::vector<sampled_t>& frames)
 	{
 		alignas(Control::multi_header_t) uint8_t frame[Control::MAX_FRAME];
 		frames.clear();
@@ -231,7 +231,7 @@ namespace
 	 */
 	bool Logged(const sampled_t& frame, const int64_t first, const uint16_t samples, const uint16_t sequence)
 	{
-		using log_t = pyro::Message::pyro_log;
+		using log_t = pyro_log::Frame;
 		const Control::multi_header_t& header = frame.header;
 		return frame.valid && frame.size == Control::MULTI_HEADER_SIZE + samples * (log_t::SIZE - Control::HEADER_SIZE) &&
 			header.node == pyro1::NODE_ID && header.serial == Control::SERIAL &&
@@ -249,22 +249,22 @@ int main()
 	refuse = false;
 	readers.clear();
 
-	Control::Platform::UdpRx telemetry;
-	Control::Platform::UdpRx share;
-	Control::Platform::UdpRx log;
-	Control::Platform::UdpTx fc1;
-	telemetry.Init({ Net::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
-	share.Init({ Net::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
-	log.Init({ Net::ipv4_addr_t(239, 255, 47, 5), 47204 }, 4, Control::MAX_FRAME);
-	fc1.Init({ Net::ipv4_addr_t(239, 255, 48, 5), 47304 });
-	operator_udp.Init({ Net::ipv4_addr_t(239, 255, 49, 2), 47401 });
+	Control::UdpRx telemetry;
+	Control::UdpRx share;
+	Control::UdpRx log;
+	Control::UdpTx fc1;
+	telemetry.Init({ Control::ipv4_addr_t(239, 255, 47, 2), 47201 }, 4, Control::MAX_FRAME);
+	share.Init({ Control::ipv4_addr_t(239, 255, 48, 6), 47305 }, 4, Control::MAX_FRAME);
+	log.Init({ Control::ipv4_addr_t(239, 255, 47, 5), 47204 }, 4, Control::MAX_FRAME);
+	fc1.Init({ Control::ipv4_addr_t(239, 255, 48, 5), 47304 });
+	operator_udp.Init({ Control::ipv4_addr_t(239, 255, 49, 2), 47401 });
 
 	pyro1::State& state = pyro1::Node::state;
 	auto cycle = [&]() { pyro1::Node::Dispatch(); now += pyro1::PERIOD; };
 	std::vector<taken_t> frames;
 
 	Check(pyro1::Node::Init(), "Init succeeds");
-	Check(state.board.in.bus == 0.0f && state.seq.current_state == pyro::seq_state::SAFE, "every field starts at zero");
+	Check(state.board.in.bus == 0.0f && state.seq.current_state == seq_state_t::SAFE, "every field starts at zero");
 
 	now = 5 * pyro1::PERIOD;
 	cycle();
@@ -277,11 +277,11 @@ int main()
 		size_t size;
 	};
 	const split_t splits[] = {
-		{ pyro::Message::pyro_telemetry_0::HASH.data(), pyro::Message::pyro_telemetry_0::FRAGMENTS, pyro::Message::pyro_telemetry_0::SIZE },
-		{ pyro::Message::pyro_telemetry_1::HASH.data(), pyro::Message::pyro_telemetry_1::FRAGMENTS, pyro::Message::pyro_telemetry_1::SIZE },
-		{ pyro::Message::pyro_telemetry_2::HASH.data(), pyro::Message::pyro_telemetry_2::FRAGMENTS, pyro::Message::pyro_telemetry_2::SIZE },
-		{ pyro::Message::pyro_telemetry_3::HASH.data(), pyro::Message::pyro_telemetry_3::FRAGMENTS, pyro::Message::pyro_telemetry_3::SIZE },
-		{ pyro::Message::pyro_telemetry_4::HASH.data(), pyro::Message::pyro_telemetry_4::FRAGMENTS, pyro::Message::pyro_telemetry_4::SIZE },
+		{ pyro_telemetry_0::Frame::HASH.data(), pyro_telemetry_0::Frame::FRAGMENTS, pyro_telemetry_0::Frame::SIZE },
+		{ pyro_telemetry_1::Frame::HASH.data(), pyro_telemetry_1::Frame::FRAGMENTS, pyro_telemetry_1::Frame::SIZE },
+		{ pyro_telemetry_2::Frame::HASH.data(), pyro_telemetry_2::Frame::FRAGMENTS, pyro_telemetry_2::Frame::SIZE },
+		{ pyro_telemetry_3::Frame::HASH.data(), pyro_telemetry_3::Frame::FRAGMENTS, pyro_telemetry_3::Frame::SIZE },
+		{ pyro_telemetry_4::Frame::HASH.data(), pyro_telemetry_4::Frame::FRAGMENTS, pyro_telemetry_4::Frame::SIZE },
 	};
 	bool own = true;
 	for (size_t i = 0; i < frames.size(); i++)
@@ -302,33 +302,33 @@ int main()
 	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);
 	cycle();
-	Check(state.seq.current_state == pyro::seq_state::SAFE && state.commands.rx_valid == 0, "a command for another node is ignored");
+	Check(state.seq.current_state == seq_state_t::SAFE && state.commands.rx_valid == 0, "a command for another node is ignored");
 	Check(state.commands.rx_invalid == 1, "an unknown command counts as invalid");
 
 	Order("cmd.arm", true);
 	cycle();
 	Check(state.cmd.arm && state.commands.rx_valid == 1, "cmd.arm is taken");
-	Check(state.seq.current_state == pyro::seq_state::ARMED && state.seq.igniter.arm && armed, "a command acts the cycle it arrives: the machine arms and the board sees it through the mux");
+	Check(state.seq.current_state == seq_state_t::ARMED && state.seq.igniter.arm && armed, "a command acts the cycle it arrives: the machine arms and the board sees it through the mux");
 	Check(state.seq.state_entry_time == state.cycle.time, "the machine stamps its state's entry with the cycle's time");
 
 	volts = 2.0f;
-	alignas(Control::devices_header_t) uint8_t ignition[Message::fc_to_pyro::SIZE];
-	Control::WriteHeader(ignition, { FC1, Message::fc_to_pyro::HASH, Message::fc_to_pyro::SCHEMA, Message::fc_to_pyro::FRAGMENTS, Message::fc_to_pyro::SIZE }, now, 0);
-	Control::Put(&ignition[64], fc::flight_state::IGNITION);
+	alignas(Control::devices_header_t) uint8_t ignition[fc_to_pyro::Frame::SIZE];
+	Control::WriteHeader(ignition, { FC1, fc_to_pyro::Frame::HASH, fc_to_pyro::Frame::SCHEMA, fc_to_pyro::Frame::FRAGMENTS, fc_to_pyro::Frame::SIZE }, now, 0);
+	Control::Put(&ignition[64], flight_state_t::IGNITION);
 	fc1.Write(ignition, sizeof(ignition));
 	const uint8_t noise[60] = { 9 };
 	fc1.Write(noise, sizeof(noise));
 	cycle();
-	Check(state.fc1.flight.current_state == fc::flight_state::IGNITION && state.fc1.fc_to_pyro.rx_count == 1 && state.fc1.fc_to_pyro.rx_connected, "fc1's share is taken");
+	Check(state.fc1.flight.current_state == flight_state_t::IGNITION && state.fc1.fc_to_pyro.rx_count == 1 && state.fc1.fc_to_pyro.rx_connected, "fc1's share is taken");
 	Check(state.fc1.fc_to_pyro.rx_rejected == 1 && state.commands.rx_rejected == 0, "a frame nothing sends is rejected by the share whose service it came on");
-	Check(state.seq.current_state == pyro::seq_state::FIRING && fired, "ignition fires the igniter");
+	Check(state.seq.current_state == seq_state_t::FIRING && fired, "ignition fires the igniter");
 	Check(state.igniter.fired && state.igniter.fired_ctrl, "the latch records the firing");
 
 	cycle();
 	Check(!state.fc1.fc_to_pyro.rx_connected, "a share that stops arriving is disconnected");
 	for (int i = 0; i < 25; i++)
 		cycle();
-	Check(state.seq.current_state == pyro::seq_state::SPENT && !fired, "the pulse ends after 25 ticks and the machine is SPENT");
+	Check(state.seq.current_state == seq_state_t::SPENT && !fired, "the pulse ends after 25 ticks and the machine is SPENT");
 
 	Order("igniter.fired_operator", false);
 	Order("igniter.fired_override", true);
@@ -344,14 +344,14 @@ int main()
 	size_t last = 0;
 	for (size_t length = share.Read(frame, sizeof(frame)); length > 0; length = share.Read(frame, sizeof(frame)))
 		last = length;
-	pyro::seq_state got_state = pyro::seq_state::SAFE;
+	seq_state_t got_state = seq_state_t::SAFE;
 	bool got_continuity = false;
 	bool got_fired = true;
-	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, Message::pyro_to_fc::HASH, Message::pyro_to_fc::SCHEMA, Message::pyro_to_fc::FRAGMENTS, Message::pyro_to_fc::SIZE });
+	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, pyro_to_fc::Frame::HASH, pyro_to_fc::Frame::SCHEMA, pyro_to_fc::Frame::FRAGMENTS, pyro_to_fc::Frame::SIZE });
 	Control::Get(&frame[64], got_state);
 	Control::Get(&frame[68], got_continuity);
 	Control::Get(&frame[69], got_fired);
-	Check(matches && got_state == pyro::seq_state::SPENT && got_continuity && !got_fired, "what pyro1 sends reads back, bools included");
+	Check(matches && got_state == seq_state_t::SPENT && got_continuity && !got_fired, "what pyro1 sends reads back, bools included");
 
 	const int64_t P = pyro1::PERIOD;
 	std::vector<sampled_t> logged;
@@ -369,7 +369,7 @@ int main()
 		cycle();
 	}
 	Check(Drain(log, logged) == 1 && Logged(logged[0], 41, 5, 6), "a frame goes as its period ends, with the sample of that cycle its last");
-	Check(Holds(logged[0], 0, { pyro::seq_state::SPENT, pyro::seq_state::SPENT, pyro::seq_state::SPENT, pyro::seq_state::SPENT, pyro::seq_state::SPENT }) && Holds<int64_t>(logged[0], 4, { 41 * P, 42 * P, 43 * P, 44 * P, 45 * P }), "its payload is an array a device, oldest sample first, each starting the device's offset in one sample times the samples in the frame");
+	Check(Holds(logged[0], 0, { seq_state_t::SPENT, seq_state_t::SPENT, seq_state_t::SPENT, seq_state_t::SPENT, seq_state_t::SPENT }) && Holds<int64_t>(logged[0], 4, { 41 * P, 42 * P, 43 * P, 44 * P, 45 * P }), "its payload is an array a device, oldest sample first, each starting the device's offset in one sample times the samples in the frame");
 	Check(Holds(logged[0], 28, { 2.0f, 2.25f, 2.5f, 2.75f, 3.0f }) && Holds(logged[0], 32, { 2.0f, 2.25f, 2.5f, 2.75f, 3.0f }), "a float's values are what its field held each cycle");
 	Check(Holds(logged[0], 40, { false, false, false, true, true }) && Holds(logged[0], 41, { true, true, true, true, true }) && Holds(logged[0], 42, { false, false, false, true, true }) && Holds(logged[0], 45, { true, true, true, true, true }), "and each bool's are a byte a sample, after every other device's");
 
@@ -395,7 +395,7 @@ int main()
 	Check(Drain(log, logged) == 1 && Logged(logged[0], 56, 5, 10), "the samples start again the cycle it turns true, under the sequence number after the last frame sent");
 
 	{
-		static constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 255, 47, 9), 47209 };
+		static constexpr Control::endpoint_t SERVICE = { Control::ipv4_addr_t(239, 255, 47, 9), 47209 };
 		static constexpr uint16_t WIDTHS[] = { 2, 1 };
 		uint8_t schema[2 * Control::FRAGMENT_SIZE];
 		for (size_t i = 0; i < sizeof(schema); i++)
@@ -403,8 +403,8 @@ int main()
 		const Control::multi_spec_t spec = { MOTOR1, { 7 }, schema, 2, 10, WIDTHS };
 		const uint8_t taken[5][3] = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 }, { 10, 11, 12 }, { 13, 14, 15 } };
 		Control::Samples<3, 2> held;
-		Control::Platform::UdpRx taker;
-		Control::Platform::UdpTx sender;
+		Control::UdpRx taker;
+		Control::UdpTx sender;
 		taker.Init(SERVICE, 4, Control::MAX_FRAME);
 		sender.Init(SERVICE);
 
@@ -448,7 +448,7 @@ int main()
 
 	{
 		enum class color_e : uint32_t { Red, Green, Blue, last_color_e };
-		using commands = pyro::pyro_commands;
+		namespace commands = pyro_commands;
 		static constexpr commands::Params PARAM = { 8, MOTOR1 };
 		bool arm = false;
 		color_e shade = color_e::Red;
@@ -461,7 +461,7 @@ int main()
 		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
 		const commands::Inputs in = {};
 		const commands::Outputs out = { { arm }, invalid, rejected, valid, table };
-		Control::Platform::UdpTx sender;
+		Control::UdpTx sender;
 		sender.Init(commands::SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
 

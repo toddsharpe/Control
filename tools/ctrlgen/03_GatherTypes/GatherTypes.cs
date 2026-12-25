@@ -58,9 +58,7 @@ namespace ctrlgen.Phases
 			{
 				foreach (P.Typedef typedef in ((P.TypesFile)file.Model)?.Types ?? [])
 				{
-					if (typedef.Name.Value is Lower.IsValid or Lower.ToStr)
-						errors.Add(typedef.Name.At, $"typedef '{typedef.Name.Value}' takes the name of a function ctrlgen gives every enum; name it apart");
-					else if (typedefs.TryGetValue(typedef.Name.Value, out Typedef first))
+					if (typedefs.TryGetValue(typedef.Name.Value, out Typedef first))
 						errors.Add(typedef.Name.At, $"typedef '{typedef.Name.Value}' is declared twice, first at {first.Name.At.File}:{first.Name.At.Line}");
 					else
 						typedefs[typedef.Name.Value] = new Typedef(typedef.Name, typedef.Type, file.Path);
@@ -70,16 +68,10 @@ namespace ctrlgen.Phases
 			List<EnumType> enums = [];
 			void Add(string owner, string name, List<string> members, string file, P.Source at)
 			{
-				EnumType first = enums.FirstOrDefault(i => i.Owner == owner && i.Name == name);
-				if (first != null)
-				{
-					errors.Add(at, $"enum '{(owner == null ? name : $"{owner}.{name}")}' is declared twice, first at {first.At.File}:{first.At.Line}");
-					return;
-				}
 				if (members.Count == 0)
 					errors.Add(at, $"enum '{name}' has no members");
-				if (name is Lower.IsValid or Lower.ToStr)
-					errors.Add(at, $"enum '{name}' takes the name of a function ctrlgen gives every enum; name it apart");
+				if (Spelling.Written(Lower.Typed(name)))
+					errors.Add(at, $"enum '{name}' renders as {Lower.Typed(name)}, a type the generated code is written with; name it apart");
 				if (members.Contains(Lower.Last(name)))
 					errors.Add(at, $"enum '{name}' lists '{Lower.Last(name)}', the name ctrlgen gives the value past its last member; name it apart");
 				string twice = members.GroupBy(i => i).FirstOrDefault(i => i.Count() > 1)?.Key;
@@ -105,11 +97,7 @@ namespace ctrlgen.Phases
 				if (owner == null)
 					continue;
 				foreach (P.Enumeration e in own)
-				{
-					if (enums.Any(i => i.Owner == null && i.Name == e.Name.Value))
-						errors.Add(e.Name.At, $"{owner}'s enum '{e.Name.Value}' takes the name of one of the model's own, which it would hide");
 					Add(owner, e.Name.Value, e.Members.Select(i => i.Value).ToList(), file.Path, e.At);
-				}
 				HashSet<string> machines = [];
 				foreach (P.Block block in dispatch)
 				{
@@ -118,20 +106,12 @@ namespace ctrlgen.Phases
 				}
 			}
 
-			string[] spaces = ["Block", "Constant", "Message", "Service", "Share", "Telemetry"];
 			foreach (File file in files.Of("sm"))
 			{
 				if (file.Model is not P.Machine machine)
 					continue;
 				string owner = file.Owner;
 				string name = machine.Name.Value;
-				List<string> made = machine.Phases.Count > 0 ? [$"{name}_state", $"{name}_command", $"{name}_phase"] : [$"{name}_state", $"{name}_command"];
-				EnumType taken = enums.FirstOrDefault(i => owner != null && i.Owner == owner && made.Contains(i.Name) && files.ByPath[i.File].Kind is "node" or "task");
-				if (taken != null)
-				{
-					errors.Add(taken.At, $"{owner}'s enum '{taken.Name}' takes the name of an enum that machine {name} makes for itself; name one of them apart");
-					continue;
-				}
 				if (machine.States.Count == 0)
 				{
 					errors.Add(machine.At, $"machine {name} has no states; a machine is always in one, so give it one at least");
@@ -163,24 +143,6 @@ namespace ctrlgen.Phases
 				}
 			}
 
-			foreach (File file in files.Of("sm"))
-			{
-				if (file.Model is not P.Machine machine)
-					continue;
-				string name = machine.Name.Value;
-				string space = file.Owner == null ? "the model's namespace" : $"{file.Owner}'s namespace";
-				EnumType clash = enums.FirstOrDefault(i => i.Owner == file.Owner && i.Name == name);
-				File alarms = files.Of("alarms").Concat(files.Of("commands")).FirstOrDefault(i => i.Owner == file.Owner && System.IO.Path.GetFileNameWithoutExtension(i.Path) == name);
-				if (spaces.Contains(name))
-					errors.Add(machine.Name.At, $"machine {name} takes the name of a namespace ctrlgen makes in {space}, where the machine's code goes; name it apart");
-				else if (clash != null)
-					errors.Add(machine.Name.At, $"machine {name} takes the name of enum '{clash.SchemaName}', and its code goes beside that enum in {space}; name one of them apart");
-				else if (file.Owner == null && typedefs.TryGetValue(name, out Typedef hides))
-					errors.Add(machine.Name.At, $"machine {name} takes the name of the typedef at {hides.Name.At.File}:{hides.Name.At.Line}, and its code goes beside it in {space}; name one of them apart");
-				else if (alarms != null)
-					errors.Add(machine.Name.At, $"machine {name} takes the name of the {(alarms.Kind == "alarms" ? "alarms" : "command set")} in {alarms.Path}, and its code goes beside it in {space}; name one of them apart");
-			}
-
 			foreach (Constant constant in constants)
 			{
 				EnumType clash = enums.FirstOrDefault(i => i.Members.Contains(constant.Name.Value));
@@ -191,7 +153,78 @@ namespace ctrlgen.Phases
 					errors.Add(constant.Name.At, $"constant '{constant.Name.Value}' takes the name of one this file imports, at {imported.Name.At.File}:{imported.Name.At.Line}, so a value naming it could mean either; name it apart");
 			}
 
-			return new Symbols(files, constants, enums, typedefs, imports, runners);
+			Dictionary<string, string> names = Names(files, enums, typedefs, errors);
+			return new Symbols(files, constants, enums, typedefs, imports, runners, names);
+		}
+
+		private static Dictionary<string, string> Names(Files files, List<EnumType> enums, Dictionary<string, Typedef> typedefs, Errors errors)
+		{
+			Dictionary<string, string> hidden = [];
+			if (files.Manifest != null)
+			{
+				foreach (string name in Lower.Declared.Concat(Lower.Members))
+					hidden[name] = $"'{name}', a name every node's generated code declares for itself, which a node's code would find instead";
+				foreach (File file in files.Of("task"))
+				{
+					if (file.Model is P.NodeTask task)
+						hidden.TryAdd(task.Name.Value, $"task '{task.Name.Value}' at {task.Name.At.File}:{task.Name.At.Line}, which the code of the node it runs beside would find instead");
+				}
+			}
+
+			Dictionary<string, string> names = [];
+			void Declare(string name, string what, P.Source at, bool named = true)
+			{
+				if (named && hidden.TryGetValue(name, out string taken))
+					errors.Add(at, $"{what} takes the name of {taken}; name it apart");
+				else if (names.TryGetValue(name, out string first))
+					errors.Add(at, $"{what} takes the name of {first}, and the generated code declares both in the one namespace; name one of them apart");
+				else
+					names[name] = at == null ? what : $"{what} at {at.File}:{at.Line}";
+			}
+
+			foreach (string function in (string[])[Lower.IsValid, Lower.ToStr])
+				names[function] = $"{function}, a function ctrlgen gives every enum";
+			if (files.Manifest?.Model is P.Vehicle vehicle)
+			{
+				HashSet<string> physical = [];
+				foreach (P.Entry entry in vehicle.Nodes)
+				{
+					if (physical.Add(entry.Name.Value))
+						Declare(entry.Name.Value, $"physical node '{entry.Name.Value}'", entry.Name.At);
+				}
+			}
+			foreach (EnumType e in enums)
+			{
+				File file = files.ByPath[e.File];
+				Declare(Lower.Typed(e.Name), file.Kind == "sm" ? $"enum '{e.Name}', which machine {file.Name} makes for itself," : e.Owner == null ? $"enum '{e.Name}'" : $"{e.Owner}'s enum '{e.Name}'", e.At);
+			}
+			foreach (Typedef typedef in typedefs.Values)
+				Declare(typedef.Name.Value, $"typedef '{typedef.Name.Value}'", typedef.Name.At);
+			foreach (File file in files.Of("const").OrderBy(i => i.Path, System.StringComparer.Ordinal))
+				Declare(file.Name, $"constants file '{file.Name}'", new P.Source(file.Path, 1), false);
+			foreach (File file in files.ByPath.Values.OrderBy(i => i.Path, System.StringComparer.Ordinal))
+			{
+				(P.Text name, string kind) = file.Model switch
+				{
+					P.BlockDefinition block => (block.Name, "block"),
+					P.Share share => (share.Name, "share"),
+					P.Telemetry telemetry => (telemetry.Name, "telemetry"),
+					P.AlarmSet alarms => (alarms.Name, "alarms"),
+					P.CommandSet commands => (commands.Name, "command set"),
+					P.Machine machine => (machine.Name, "machine"),
+					_ => (null, null)
+				};
+				if (name != null)
+					Declare(name.Value, $"{kind} '{name.Value}'", name.At);
+				if (file.Model is P.ServicesFile services)
+				{
+					foreach (P.Service service in services.Services)
+						Declare(service.Name.Value, $"service '{service.Name.Value}'", service.Name.At);
+				}
+			}
+			foreach ((string name, string what) in hidden)
+				names.TryAdd(name, what);
+			return names;
 		}
 
 		private static List<P.Block> Dispatch(File file) => file.Model switch

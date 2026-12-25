@@ -8,9 +8,9 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace demo::Message
+namespace demo::pyro_to_fc
 {
-	struct pyro_to_fc
+	struct Frame
 	{
 		/*
 		 * e:[SAFE|ARMED|FIRING|SPENT]:pyro.seq_state
@@ -49,7 +49,7 @@ namespace demo::Message
 			} igniter;
 			struct seq_t
 			{
-				const ::demo::pyro::seq_state& current_state;
+				const seq_state_t& current_state;
 			} seq;
 		};
 
@@ -77,7 +77,7 @@ namespace demo::Message
 			int64_t& rx_time;
 			struct seq_t
 			{
-				::demo::pyro::seq_state& current_state;
+				seq_state_t& current_state;
 			} seq;
 		};
 
@@ -95,9 +95,7 @@ namespace demo::Message
 			Control::Get(&payload[5], out.igniter.fired);
 		}
 	};
-}
 
-namespace demo::Share
-{
-	using pyro_to_fc = Control::Share<::demo::Message::pyro_to_fc, Control::Socket>;
+	using Tx = Control::Share<Frame, Control::Socket>::Tx;
+	using Rx = Control::Share<Frame, Control::Socket>::Rx;
 }

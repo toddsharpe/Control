@@ -3,12 +3,12 @@
 
 #include "demo/model/blocks/Cycle_block.h"
 
-namespace demo::Block
+namespace demo
 {
-	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 10000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 10000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 20000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 20000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template bool ::demo::Block::Cycle::Init<::demo::Block::Cycle::Params{ 100000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
-	template void ::demo::Block::Cycle::Run<::demo::Block::Cycle::Params{ 100000000LL, false }>(const ::demo::Block::Cycle::Inputs&, const ::demo::Block::Cycle::Outputs&);
+	template bool Cycle::Init<Cycle::Params{ 10000000LL, false }>(const Cycle::Inputs&, const Cycle::Outputs&);
+	template void Cycle::Run<Cycle::Params{ 10000000LL, false }>(const Cycle::Inputs&, const Cycle::Outputs&);
+	template bool Cycle::Init<Cycle::Params{ 20000000LL, false }>(const Cycle::Inputs&, const Cycle::Outputs&);
+	template void Cycle::Run<Cycle::Params{ 20000000LL, false }>(const Cycle::Inputs&, const Cycle::Outputs&);
+	template bool Cycle::Init<Cycle::Params{ 100000000LL, false }>(const Cycle::Inputs&, const Cycle::Outputs&);
+	template void Cycle::Run<Cycle::Params{ 100000000LL, false }>(const Cycle::Inputs&, const Cycle::Outputs&);
 }

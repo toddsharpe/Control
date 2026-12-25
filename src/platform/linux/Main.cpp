@@ -4,17 +4,17 @@
 
 int main()
 {
-	Control::Platform::Init();
+	Control::Init();
 
-	if (!Program::node_t::Init())
+	if (!CONTROL_NODE::Node::Init())
 		return 1;
-	if (!std::apply([](auto... task) { return (task.Init() && ...); }, Program::tasks_t()))
+	if (!std::apply([](auto... task) { return (task.Init() && ...); }, CONTROL_NODE::tasks_t()))
 		return 1;
 
-	while (!Control::Platform::Stopping())
+	while (!Control::Stopping())
 	{
-		Program::node_t::Dispatch();
-		std::apply([](auto... task) { (task.Dispatch(), ...); }, Program::tasks_t());
+		CONTROL_NODE::Node::Dispatch();
+		std::apply([](auto... task) { (task.Dispatch(), ...); }, CONTROL_NODE::tasks_t());
 	}
 	return 0;
 }

@@ -1,12 +1,12 @@
 #include "nighthawk/rocket/nodes/pyro_co/blocks/ArmBoard_block.h"
 #include "nodes/pyro_co/ArmBoard.h"
 
-bool nighthawk::Block::ArmBoard::Init(const Inputs&, const Outputs&)
+bool nighthawk::ArmBoard::Init(const Inputs&, const Outputs&)
 {
-	return nighthawk::ArmBoard::Init();
+	return nighthawk::arm_init();
 }
 
-void nighthawk::Block::ArmBoard::Run(const Inputs& in, const Outputs&)
+void nighthawk::ArmBoard::Run(const Inputs& in, const Outputs&)
 {
-	nighthawk::ArmBoard::Write(in.Arm);
+	nighthawk::arm_write(in.Arm);
 }

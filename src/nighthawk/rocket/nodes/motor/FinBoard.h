@@ -1,22 +1,22 @@
 #pragma once
 
-namespace nighthawk::FinBoard
+namespace nighthawk
 {
-	struct Inputs
+	struct fin_inputs_t
 	{
 		float position[2];
 		float current[2];
 	};
 
-	struct Outputs
+	struct fin_outputs_t
 	{
 		bool powered;
 		float target[2];
 	};
 
-	bool Init();
+	bool fin_init();
 
-	bool Read(Inputs& in);
+	bool fin_read(fin_inputs_t& in);
 
-	bool Write(const Outputs& out);
+	bool fin_write(const fin_outputs_t& out);
 }

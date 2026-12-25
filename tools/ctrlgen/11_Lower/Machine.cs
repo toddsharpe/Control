@@ -145,9 +145,7 @@ namespace ctrlgen.Phases
 			List<string> includes = Sorted([CtrlRt.Header("Machine.h"), .. TypeIncludes(types).Where(i => i != Header(file) && !machines.Contains(i))]);
 			List<string> system = machine.Trace ? ["cstdint", "cstdio", "string_view"] : ["cstdint", "string_view"];
 			List<Item> enums = Enums(vehicle.Enums.Where(i => i.File == machine.File));
-			List<Item> items = machines.Count == 0
-				? [new Namespace(N(Space(file)), [.. enums, Gap, new Struct(name, body)])]
-				: [new Namespace(N(Space(file)), enums), Gap, .. machines.Select(i => (Item)new Include(i)), Gap, new Namespace(N(Space(file)), [new Struct(name, body)])];
+			List<Item> items = [new Namespace(N(ns), enums), Gap, .. machines.SelectMany(i => (Item[])[new Include(i), Gap]), Space(name, body)];
 			_units.Add(new Unit(Header(file), true, includes, system, items));
 		}
 	}

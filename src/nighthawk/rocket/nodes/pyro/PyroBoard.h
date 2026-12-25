@@ -1,21 +1,21 @@
 #pragma once
 
-namespace nighthawk::PyroBoard
+namespace nighthawk
 {
-	struct Inputs
+	struct pyro_inputs_t
 	{
 		bool continuity;
 	};
 
-	struct Outputs
+	struct pyro_outputs_t
 	{
 		bool arm;
 		bool fire;
 	};
 
-	bool Init();
+	bool pyro_init();
 
-	bool Read(Inputs& in);
+	bool pyro_read(pyro_inputs_t& in);
 
-	bool Write(const Outputs& out);
+	bool pyro_write(const pyro_outputs_t& out);
 }

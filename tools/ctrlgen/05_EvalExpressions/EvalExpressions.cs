@@ -62,7 +62,7 @@ namespace ctrlgen.Phases
 					Machine(_symbols.Files.Root);
 				List<Machine> machines = _machines.Values.Where(i => i != null).ToList();
 				List<CommandSet> commandSets = _symbols.Files.Of("commands").Select(Commands).Where(i => i != null).ToList();
-				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, machines, commandSets, nodes);
+				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, machines, commandSets, nodes, _symbols.Names);
 			}
 
 			private void Service(P.Service s)

@@ -36,15 +36,15 @@ namespace
 	};
 }
 
-template <nighthawk::Block::FlightSim::Params>
-bool nighthawk::Block::FlightSim::Init(const Inputs&, const Outputs& out)
+template <nighthawk::FlightSim::Params>
+bool nighthawk::FlightSim::Init(const Inputs&, const Outputs& out)
 {
 	out.imu.accel = G;
 	return true;
 }
 
-template <nighthawk::Block::FlightSim::Params param>
-void nighthawk::Block::FlightSim::Run(const Inputs& in, const Outputs& out)
+template <nighthawk::FlightSim::Params param>
+void nighthawk::FlightSim::Run(const Inputs& in, const Outputs& out)
 {
 	constexpr float dt = static_cast<float>(param.Period) / Control::SECOND;
 

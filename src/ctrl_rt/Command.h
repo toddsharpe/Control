@@ -245,7 +245,7 @@ namespace Control
 		Command
 	};
 
-	inline command_read_e ReadCommand(Platform::UdpRx& udp, command_frame_t& command)
+	inline command_read_e ReadCommand(UdpRx& udp, command_frame_t& command)
 	{
 		alignas(command_frame_t) uint8_t frame[MAX_FRAME];
 		const size_t length = udp.Read(frame, sizeof(frame));

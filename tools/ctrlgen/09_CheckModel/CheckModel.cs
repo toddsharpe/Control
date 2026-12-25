@@ -19,11 +19,7 @@ namespace ctrlgen.Phases
 			{
 				if (receives.Any(i => i.Node == send.Peer && i.Block.Peer == node && i.Block.Message == send.Message))
 					continue;
-				C.ReceiveBlock named = receives.Where(i => i.Node == send.Peer && i.Block.Peer == node && i.Block.Message.Name == send.Message.Name).Select(i => i.Block).FirstOrDefault();
-				if (named != null)
-					errors.Add(send.At, $"{node} sends the {send.Message.Name} of {send.Message.File} and {send.Peer} takes the one of {named.Message.File}; two files make two shares, so keep one where both nodes find it");
-				else
-					errors.Add(send.At, $"{node} sends {send.Message.Name} to {send.Peer}, which does not take it; add share_rx: {{ node: {node}, share: {send.Message.Name} }} to {send.Peer}'s shares");
+				errors.Add(send.At, $"{node} sends {send.Message.Name} to {send.Peer}, which does not take it; add share_rx: {{ node: {node}, share: {send.Message.Name} }} to {send.Peer}'s shares");
 			}
 			foreach ((string node, C.ReceiveBlock receive) in receives)
 			{

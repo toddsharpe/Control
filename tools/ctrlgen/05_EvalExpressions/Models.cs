@@ -299,5 +299,5 @@ namespace ctrlgen.EvalExpressions
 	/*
 	 * Vehicle.
 	 */
-	public record Vehicle(string Name, List<Service> Services, List<Constant> Constants, List<EnumType> Enums, List<Typedef> Typedefs, List<BlockDefinition> Definitions, List<Message> Messages, List<AlarmSet> Alarms, List<Machine> Machines, List<CommandSet> CommandSets, List<Node> Nodes);
+	public record Vehicle(string Name, List<Service> Services, List<Constant> Constants, List<EnumType> Enums, List<Typedef> Typedefs, List<BlockDefinition> Definitions, List<Message> Messages, List<AlarmSet> Alarms, List<Machine> Machines, List<CommandSet> CommandSets, List<Node> Nodes, Dictionary<string, string> Names);
 }

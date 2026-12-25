@@ -3,33 +3,33 @@
 
 #include <cstdint>
 
-namespace demo::Block
+namespace demo::Mux
 {
+	/*
+	 * Select  bool
+	 * Value1  T
+	 * Value2  T
+	 */
 	template <typename T>
-	struct Mux
+	struct Inputs
 	{
-		/*
-		 * Select  bool
-		 * Value1  T
-		 * Value2  T
-		 */
-		struct Inputs
-		{
-			const bool& Select;
-			const T& Value1;
-			const T& Value2;
-		};
-
-		/*
-		 * Value  T
-		 */
-		struct Outputs
-		{
-			T& Value;
-		};
-
-		static bool Init(const Inputs& in, const Outputs& out);
-
-		static void Run(const Inputs& in, const Outputs& out);
+		const bool& Select;
+		const T& Value1;
+		const T& Value2;
 	};
+
+	/*
+	 * Value  T
+	 */
+	template <typename T>
+	struct Outputs
+	{
+		T& Value;
+	};
+
+	template <typename T>
+	bool Init(const Inputs<T>& in, const Outputs<T>& out);
+
+	template <typename T>
+	void Run(const Inputs<T>& in, const Outputs<T>& out);
 }

@@ -11,9 +11,9 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace demo::pyro::Message
+namespace demo::pyro_telemetry_0
 {
-	struct pyro_telemetry_0
+	struct Frame
 	{
 		/*
 		 * e:[SAFE|ARMED|FIRING|SPENT]:pyro.seq_state
@@ -46,7 +46,7 @@ namespace demo::pyro::Message
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
+		static constexpr Control::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * board.in.bus                  f32
@@ -78,12 +78,12 @@ namespace demo::pyro::Message
 			{
 				struct flight_t
 				{
-					const ::demo::fc::flight_state& current_state;
+					const flight_state_t& current_state;
 				} flight;
 			} fc1;
 			struct seq_t
 			{
-				const ::demo::pyro::seq_state& current_state;
+				const seq_state_t& current_state;
 			} seq;
 		};
 
@@ -104,7 +104,12 @@ namespace demo::pyro::Message
 		}
 	};
 
-	struct pyro_telemetry_1
+	using Tx = Control::Telemetry<Frame>;
+}
+
+namespace demo::pyro_telemetry_1
+{
+	struct Frame
 	{
 		/*
 		 * u32:commands.rx_valid
@@ -127,7 +132,7 @@ namespace demo::pyro::Message
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
+		static constexpr Control::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * commands.rx_invalid         u32
@@ -176,7 +181,12 @@ namespace demo::pyro::Message
 		}
 	};
 
-	struct pyro_telemetry_2
+	using Tx = Control::Telemetry<Frame>;
+}
+
+namespace demo::pyro_telemetry_2
+{
+	struct Frame
 	{
 		/*
 		 * i64:cycle.time_operator
@@ -196,7 +206,7 @@ namespace demo::pyro::Message
 		static constexpr size_t SIZE = 92;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
+		static constexpr Control::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * cycle.latency           i64
@@ -233,7 +243,12 @@ namespace demo::pyro::Message
 		}
 	};
 
-	struct pyro_telemetry_3
+	using Tx = Control::Telemetry<Frame>;
+}
+
+namespace demo::pyro_telemetry_3
+{
+	struct Frame
 	{
 		/*
 		 * i64:cycle.latency_ctrl
@@ -271,7 +286,7 @@ namespace demo::pyro::Message
 		static constexpr size_t SIZE = 96;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
+		static constexpr Control::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * board.in.bus_override         bool
@@ -362,7 +377,12 @@ namespace demo::pyro::Message
 		}
 	};
 
-	struct pyro_telemetry_4
+	using Tx = Control::Telemetry<Frame>;
+}
+
+namespace demo::pyro_telemetry_4
+{
+	struct Frame
 	{
 		/*
 		 * bool:igniter.continuity_override
@@ -383,7 +403,7 @@ namespace demo::pyro::Message
 		static constexpr size_t SIZE = 69;
 		static constexpr Control::nano_t PERIOD = 100000000;
 		static constexpr Control::nano_t PHASE = 0;
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_general;
+		static constexpr Control::endpoint_t SERVICE = telem_general;
 
 		/*
 		 * cycle.latency_override       bool
@@ -422,13 +442,6 @@ namespace demo::pyro::Message
 			Control::Put(&payload[4], in.cycle.latency_override);
 		}
 	};
-}
 
-namespace demo::pyro::Telemetry
-{
-	using pyro_telemetry_0 = Control::Telemetry<::demo::pyro::Message::pyro_telemetry_0>;
-	using pyro_telemetry_1 = Control::Telemetry<::demo::pyro::Message::pyro_telemetry_1>;
-	using pyro_telemetry_2 = Control::Telemetry<::demo::pyro::Message::pyro_telemetry_2>;
-	using pyro_telemetry_3 = Control::Telemetry<::demo::pyro::Message::pyro_telemetry_3>;
-	using pyro_telemetry_4 = Control::Telemetry<::demo::pyro::Message::pyro_telemetry_4>;
+	using Tx = Control::Telemetry<Frame>;
 }

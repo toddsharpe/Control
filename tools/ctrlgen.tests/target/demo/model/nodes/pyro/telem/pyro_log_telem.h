@@ -10,9 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace demo::pyro::Message
+namespace demo::pyro_log
 {
-	struct pyro_log
+	struct Frame
 	{
 		/*
 		 * e:[SAFE|ARMED|FIRING|SPENT]:pyro.seq_state
@@ -50,7 +50,7 @@ namespace demo::pyro::Message
 		static constexpr uint32_t SAMPLE_PERIOD = 20000000;
 		static constexpr size_t SAMPLES = 5;
 		static constexpr uint16_t WIDTHS[] = { 4, 8, 8, 8, 4, 4, 4, 1, 1, 1, 1, 1, 1 };
-		static constexpr Net::endpoint_t SERVICE = ::demo::Service::telem_log;
+		static constexpr Control::endpoint_t SERVICE = telem_log;
 
 		/*
 		 * board.in.continuity           f32
@@ -99,7 +99,7 @@ namespace demo::pyro::Message
 			} igniter;
 			struct seq_t
 			{
-				const ::demo::pyro::seq_state& current_state;
+				const seq_state_t& current_state;
 			} seq;
 		};
 
@@ -129,9 +129,6 @@ namespace demo::pyro::Message
 			Control::Put(&payload[45], in.igniter.fired_override);
 		}
 	};
-}
 
-namespace demo::pyro::Telemetry
-{
-	using pyro_log = Control::Sampled<::demo::pyro::Message::pyro_log>;
+	using Tx = Control::Sampled<Frame>;
 }

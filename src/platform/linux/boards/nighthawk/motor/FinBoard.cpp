@@ -13,22 +13,22 @@ namespace
 
 	constexpr float LONGEST = 0.05f;
 
-	nighthawk::FinBoard::Outputs driven = {};
+	nighthawk::fin_outputs_t driven = {};
 
 	float position[2] = {};
 
 	Control::nano_t last = 0;
 }
 
-bool nighthawk::FinBoard::Init()
+bool nighthawk::fin_init()
 {
-	last = Control::Platform::GetTime();
+	last = Control::GetTime();
 	return true;
 }
 
-bool nighthawk::FinBoard::Read(Inputs& in)
+bool nighthawk::fin_read(fin_inputs_t& in)
 {
-	const Control::nano_t now = Control::Platform::GetTime();
+	const Control::nano_t now = Control::GetTime();
 	const float dt = std::clamp(static_cast<float>(now - last) / Control::SECOND, 0.0f, LONGEST);
 	last = now;
 
@@ -43,7 +43,7 @@ bool nighthawk::FinBoard::Read(Inputs& in)
 	return true;
 }
 
-bool nighthawk::FinBoard::Write(const Outputs& out)
+bool nighthawk::fin_write(const fin_outputs_t& out)
 {
 	driven = out;
 	return true;

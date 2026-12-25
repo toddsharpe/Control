@@ -3,26 +3,23 @@
 
 #include <cstdint>
 
-namespace demo::Block
+namespace demo::BoardWrite
 {
-	struct BoardWrite
+	/*
+	 * Arm   bool
+	 * Fire  bool
+	 */
+	struct Inputs
 	{
-		/*
-		 * Arm   bool
-		 * Fire  bool
-		 */
-		struct Inputs
-		{
-			const bool& Arm;
-			const bool& Fire;
-		};
-
-		struct Outputs
-		{
-		};
-
-		static bool Init(const Inputs& in, const Outputs& out);
-
-		static void Run(const Inputs& in, const Outputs& out);
+		const bool& Arm;
+		const bool& Fire;
 	};
+
+	struct Outputs
+	{
+	};
+
+	bool Init(const Inputs& in, const Outputs& out);
+
+	void Run(const Inputs& in, const Outputs& out);
 }

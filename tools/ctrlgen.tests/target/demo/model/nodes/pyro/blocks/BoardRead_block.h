@@ -3,32 +3,29 @@
 
 #include <cstdint>
 
-namespace demo::Block
+namespace demo::BoardRead
 {
-	struct BoardRead
+	struct Inputs
 	{
-		struct Inputs
-		{
-		};
-
-		/*
-		 * board.in.bus         f32
-		 * board.in.continuity  f32
-		 */
-		struct Outputs
-		{
-			struct board_t
-			{
-				struct in_t
-				{
-					float& bus;
-					float& continuity;
-				} in;
-			} board;
-		};
-
-		static bool Init(const Inputs& in, const Outputs& out);
-
-		static void Run(const Inputs& in, const Outputs& out);
 	};
+
+	/*
+	 * board.in.bus         f32
+	 * board.in.continuity  f32
+	 */
+	struct Outputs
+	{
+		struct board_t
+		{
+			struct in_t
+			{
+				float& bus;
+				float& continuity;
+			} in;
+		} board;
+	};
+
+	bool Init(const Inputs& in, const Outputs& out);
+
+	void Run(const Inputs& in, const Outputs& out);
 }

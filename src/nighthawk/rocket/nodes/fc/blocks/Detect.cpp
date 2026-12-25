@@ -6,12 +6,12 @@ namespace
 	constexpr float G = 9.81f;
 }
 
-bool nighthawk::Block::Detect::Init(const Inputs&, const Outputs&)
+bool nighthawk::Detect::Init(const Inputs&, const Outputs&)
 {
 	return true;
 }
 
-void nighthawk::Block::Detect::Run(const Inputs& in, const Outputs& out)
+void nighthawk::Detect::Run(const Inputs& in, const Outputs& out)
 {
 	out.detect.liftoff = in.Accel > 1.5f * G;
 	out.detect.burnout = in.Accel < 0.5f * G;

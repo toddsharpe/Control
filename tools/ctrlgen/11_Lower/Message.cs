@@ -9,12 +9,23 @@ namespace ctrlgen.Phases
 {
 	internal sealed partial class Lowerer
 	{
-		private Name Calc(C.Message message) => Global([.. Space(files.ByPath[message.File]), message.Telemetry ? "Telemetry" : "Share", message.Name]);
+		private Name Calc(C.Message message) => Ns(message.Name);
 
-		private static string Runtime(C.Message message) => message.Telemetry ? message.Multi ? "Sampled" : "Telemetry" : "Share";
+		private static Name Runtime(C.Message message) => message.Telemetry
+			? new Name([new Part("Control"), new Part(message.Multi ? "Sampled" : "Telemetry", [Of(Lower.Frame)])])
+			: new Name([new Part("Control"), new Part("Share", [Of(Lower.Frame), Of("Control", message.Local ? "Memory" : "Socket")])]);
 
-		private List<Arg> Runs(C.Message message, List<string> space) =>
-			message.Telemetry ? [Of(Global([.. space, "Message", message.Name]))] : [Of(Global([.. space, "Message", message.Name])), Of("Control", message.Local ? "Memory" : "Socket")];
+		private static List<Item> Ends(C.Message message, bool sends, bool takes)
+		{
+			if (message.Telemetry)
+				return [new Alias("Tx", Of(Runtime(message)))];
+			List<Item> ends = [];
+			if (sends)
+				ends.Add(new Alias("Tx", Of(Then(Runtime(message), "Tx"))));
+			if (takes)
+				ends.Add(new Alias("Rx", Of(Then(Runtime(message), "Rx"))));
+			return ends;
+		}
 
 		private List<Item> Constants(C.Message frame, bool takes)
 		{
@@ -37,7 +48,7 @@ namespace ctrlgen.Phases
 				lines.Add(new Variable(constant, new Array(new Primitive(E.Primitive.U16), []), N("WIDTHS"), new Init(null, [.. frame.Devices.Select(i => (Expr)new Number(i.Type.Size))])));
 			}
 			if (frame.Telemetry)
-				lines.Add(new Variable(constant, Of("Net", "endpoint_t"), N("SERVICE"), Id(Ns("Service", frame.Service.Name))));
+				lines.Add(new Variable(constant, Of("Control", "endpoint_t"), N("SERVICE"), Id(Ns(frame.Service.Name))));
 			else if (!frame.Local && takes)
 				lines.Add(new Variable(constant, Of("size_t"), N("RX_SIZE"), new Number(Largest(frame))));
 			return lines;
@@ -80,8 +91,6 @@ namespace ctrlgen.Phases
 			if (first.Service == null)
 				return;
 			D.File file = files.ByPath[first.File];
-			List<string> space = Space(file);
-			string kind = first.Telemetry ? "Telemetry" : "Share";
 			bool sends = first.Telemetry || side != Side.Rx;
 			bool takes = !first.Telemetry && side != Side.Tx;
 			List<string> includes = [.. TypeIncludes(messages.SelectMany(i => i.Devices).Select(i => i.Type)), CtrlRt.Header("Frame.h"), CtrlRt.Header(first.Telemetry ? first.Multi ? "Multi.h" : "Telemetry.h" : "Share.h"), CtrlRt.Header("Time.h")];
@@ -92,15 +101,9 @@ namespace ctrlgen.Phases
 			{
 				if (structs.Count > 0)
 					structs.Add(Gap);
-				structs.Add(new Struct(message.Name, [.. Constants(message, takes), .. Codec(message, sends, takes)]));
+				structs.Add(Space(message.Name, [new Struct(Lower.Frame, [.. Constants(message, takes), .. Codec(message, sends, takes)]), Gap, .. Ends(message, sends, takes)]));
 			}
-			List<Item> aliases = [.. messages.Select(i => (Item)new Alias(i.Name, Of(new Name([new Part("Control"), new Part(Runtime(i), Runs(i, space))]))))];
-			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, Root, side), true, Sorted(includes), ["cstddef", "cstdint"],
-			[
-				new Namespace(N([.. space, "Message"]), structs),
-				Gap,
-				new Namespace(N([.. space, kind]), aliases)
-			]));
+			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, Root, side), true, Sorted(includes), ["cstddef", "cstdint"], structs));
 		}
 	}
 }

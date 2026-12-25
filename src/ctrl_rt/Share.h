@@ -14,7 +14,7 @@ namespace Control
 	template <typename M>
 	struct Socket
 	{
-		using Service = Net::endpoint_t;
+		using Service = endpoint_t;
 
 		struct Tx
 		{
@@ -34,7 +34,7 @@ namespace Control
 			}
 
 		private:
-			Platform::UdpTx udp;
+			UdpTx udp;
 			frame_t<M::SIZE> frame;
 		};
 
@@ -52,7 +52,7 @@ namespace Control
 			}
 
 		private:
-			Platform::UdpRx udp;
+			UdpRx udp;
 			frame_t<M::RX_SIZE> frame;
 		};
 	};
@@ -80,7 +80,7 @@ namespace Control
 			}
 
 		private:
-			Platform::TripleBuffer<frame_t<M::SIZE>> buffer;
+			TripleBuffer<frame_t<M::SIZE>> buffer;
 		};
 
 		struct Rx
@@ -101,7 +101,7 @@ namespace Control
 			}
 
 		private:
-			Platform::TripleBuffer<frame_t<M::SIZE>> buffer;
+			TripleBuffer<frame_t<M::SIZE>> buffer;
 		};
 	};
 

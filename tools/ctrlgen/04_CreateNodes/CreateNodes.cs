@@ -14,7 +14,7 @@ namespace ctrlgen.Phases
 		public const string Period = "Period";
 		public const string Spin = "Spin";
 
-		private static readonly HashSet<string> Declared = ["Node", "NODE_ID", "PERIOD", "Program", "State", "Views"];
+		private static readonly HashSet<string> Declared = [.. Lower.Declared];
 
 		public static Vehicle Run(Symbols symbols, Errors errors)
 		{
@@ -121,8 +121,6 @@ namespace ctrlgen.Phases
 				{
 					if (Declared.Contains(task.Name))
 						errors.Add(task.At, $"task '{task.Name}' takes a name {name}'s generated code declares for itself; name it apart");
-					else if (dispatch.Any(i => (i is MachineInstance m && m.Name == task.Name) || (i is AlarmsBlock a && a.Name == task.Name)))
-						errors.Add(task.At, $"task '{task.Name}' takes the name of a block of {name}, the node it runs beside; name one of them apart");
 				}
 				nodes.Add(new Node(name, node.Name.Value, null, definition, node.Period, files.Find(definition.Path, "block", TransformInputs.Mux), dispatch, tasks, entry.At));
 			}
@@ -235,20 +233,6 @@ namespace ctrlgen.Phases
 						break;
 					}
 				}
-			}
-			string own = node[(node.LastIndexOf('.') + 1)..];
-			foreach (Block block in blocks)
-			{
-				(string name, P.Source at) = block switch
-				{
-					MachineInstance m => (m.Name, m.Source.At),
-					AlarmsBlock a => (a.Name, a.At),
-					_ => (null, null)
-				};
-				if (name == own)
-					errors.Add(at, $"{node}'s block '{name}' takes the node's own name, and with it the name of the node's generated file; name one of them apart");
-				else if (name != null && Declared.Contains(name))
-					errors.Add(at, $"{node}'s block '{name}' takes a name the node's generated code declares for itself; name it apart");
 			}
 			foreach (P.Override replaced in overrides)
 			{

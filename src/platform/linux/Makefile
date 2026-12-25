@@ -81,7 +81,7 @@ FORCE:
 
 $(OBJ)/main/%.o: Main.cpp
 	@mkdir -p $(@D)
-	$(COMPILE) -I$(TREE)/$* -c $< -o $@
+	$(COMPILE) -I$(TREE)/$* -DCONTROL_NODE=$(NAMESPACE)::$* -c $< -o $@
 
 $(OBJ)/platform/%.o: %.cpp
 	@mkdir -p $(@D)

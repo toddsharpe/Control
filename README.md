@@ -135,6 +135,20 @@ that directory on its include path too. Two models of one namespace generate sid
 `build/gen/nighthawk/rocket` and the singles into `build/gen/nighthawk/singles`, and a vehicle generated again removes what
 it generated before and no longer does from its own folder alone.
 
+Everything the model's files make is declared in the namespace `-n` names, `nighthawk`, wherever the file sits, so no two
+of them may share a name, and ctrlgen refuses a second, naming both files. Each block, share, telemetry, machine, alarms
+and command set is a namespace of its own named for it under that one, `nighthawk::Detect`, holding its `Inputs`,
+`Outputs`, `Init` and `Run`, or a share's or telemetry's `Frame`, the packet's schema, fields and codec, with the
+runtime's ends for it, `Tx` and, for a share, `Rx`; a block that takes a type puts it on each of those, `Mux::Inputs<bool>`,
+`Mux::Run<bool>`. A constants file's constants are in a namespace named for the file, `nighthawk::rocket::FinLimit`, so each
+node's own may keep a name another's has. Each physical node's own code, its `State`, `Views` and `Node`, and the `tasks_t`
+of its `Program.h`, is in a namespace of its own, `nighthawk::fc1`, with its tasks under it in turn; the Linux Makefile
+builds each node's `main` with `-DCONTROL_NODE=nighthawk::fc1`, the namespace it runs. The generated code names what the
+model makes bare, `Detect::Inputs`, and writes `::nighthawk::mode` whole only where a member around it would hide the name.
+An enum is its name with `_t`, `fin_mode_t`, a machine's `flight_state_t` and `flight_command_t`, and `node_id_t`; a
+schema keeps the model's name, `fc.flight_state`, so no frame's hash changes with it. The runtime's own headers,
+[src/ctrl_rt/](src/ctrl_rt) and the platform's, are all in `Control`.
+
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own
 folder, finding the files it imports beside it and naming nothing else to look for, as those in [src/nighthawk/singles/](src/nighthawk/singles) do.

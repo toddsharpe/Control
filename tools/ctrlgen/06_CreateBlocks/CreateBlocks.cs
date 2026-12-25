@@ -91,6 +91,11 @@ namespace ctrlgen.Phases
 					return new Message(name, message.Telemetry, message.Period, message.Phase, message.SamplePeriod, samples, devices, text, MD5.HashData(Encoding.ASCII.GetBytes(text)), stream, Schema.FrameSize(fields), service, message.Gates, message.File, message.At);
 				}
 
+				if (frames.Count > 1)
+				{
+					foreach (string split in Enumerable.Range(0, frames.Count).Select(i => $"{message.Name}_{i}").Where(vehicle.Names.ContainsKey))
+						errors.Add(message.At, $"{message.Name} takes {frames.Count} frames, each named for it and its place, and its frame {split} takes the name of {vehicle.Names[split]}; name one of them apart");
+				}
 				return _messages[message.File] = frames.Count > 1 ? frames.Select((devices, i) => Made($"{message.Name}_{i}", devices)).ToList() : [Made(message.Name, frames[0])];
 			}
 

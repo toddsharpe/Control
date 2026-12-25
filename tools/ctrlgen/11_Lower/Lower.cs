@@ -37,7 +37,17 @@ namespace ctrlgen.Phases
 
 		public const string Hash = "Hash";
 
+		public const string Frame = "Frame";
+
+		public const string NodeId = "NODE_ID";
+
+		public static readonly string[] Declared = ["Node", "NODE_ID", "PERIOD", "State", "Views", "tasks_t"];
+
+		public static readonly string[] Members = ["state", "views", "Init", "Dispatch"];
+
 		public static string Last(string name) => $"last_{name}";
+
+		public static string Typed(string name) => $"{name}_t";
 
 		public static string Root(D.Files files, string ns) => $"{ns}/{files.Folder}";
 
@@ -78,7 +88,7 @@ namespace ctrlgen.Phases
 				}
 			}
 			foreach (IGrouping<(string File, string Owner), G.EnumType> owned in vehicle.Enums.Where(i => i.Owner != null && files.ByPath[i.File].Kind != "sm").GroupBy(i => (i.File, i.Owner)))
-				_units.Add(new Unit(Header(files.ByPath[owned.Key.File]), true, [], ["cstdint", "string_view"], [new Namespace(N(ns, owned.Key.Owner), Enums(owned))]));
+				_units.Add(new Unit(Header(files.ByPath[owned.Key.File]), true, [], ["cstdint", "string_view"], [new Namespace(N(ns), Enums(owned))]));
 			foreach (E.BlockDefinition definition in vehicle.Definitions)
 				Definition(definition);
 			foreach (IGrouping<string, C.Message> messages in vehicle.Messages.GroupBy(i => i.File))
@@ -95,14 +105,12 @@ namespace ctrlgen.Phases
 				foreach (B.Node task in node.Tasks)
 					Node(task, node);
 			}
-			return new Code(_units);
+			return new Code(_units, ns);
 		}
 
 		private string Root => Lower.Root(files, ns);
 
 		private string Header(D.File file) => Lower.Header(file, Root);
-
-		private List<string> Space(D.File file) => file.Owner == null ? [ns] : [ns, file.Owner];
 
 		private static List<Item> Enums(IEnumerable<G.EnumType> enums)
 		{
@@ -111,11 +119,11 @@ namespace ctrlgen.Phases
 			{
 				if (items.Count > 0)
 					items.Add(Gap);
-				Name name = N(type.Name);
+				Name name = N(Lower.Typed(type.Name));
 				Ident value = Id("value");
 				Type number = new Primitive(E.Primitive.U32);
 				List<Param> given = [new Param(new Const(Of(name)), "value")];
-				items.Add(new Enum(type.Name, number, [.. type.Members, Lower.Last(type.Name)]));
+				items.Add(new Enum(Lower.Typed(type.Name), number, [.. type.Members, Lower.Last(type.Name)]));
 				items.Add(Gap);
 				items.Add(new Function(Spec.Inline | Spec.Constexpr, new Primitive(E.Primitive.Bool), N(Lower.IsValid), given,
 					[new Return(new Binary(Op.Less, new Cast(number, value), new Cast(number, Id(Then(name, Lower.Last(type.Name))))))]));
@@ -131,8 +139,8 @@ namespace ctrlgen.Phases
 			List<E.Service> services = vehicle.Services.Where(i => i.At.File == file.Path).ToList();
 			List<Item> body = services.Select(i => (Item)(i.Local
 				? new Variable(Spec.Inline | Spec.Constexpr, new Array(Of("char"), []), N(i.Name), new Text($"{ns}.{i.Name}"))
-				: new Variable(Spec.Inline | Spec.Constexpr, Of("Net", "endpoint_t"), N(i.Name), Endpoint(i)))).ToList();
-			_units.Add(new Unit(Header(file), true, services.Any(i => !i.Local) ? [CtrlRt.Header("Net.h")] : [], [], [new Namespace(N(ns, "Service"), body)]));
+				: new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "endpoint_t"), N(i.Name), Endpoint(i)))).ToList();
+			_units.Add(new Unit(Header(file), true, services.Any(i => !i.Local) ? [CtrlRt.Header("Net.h")] : [], [], [new Namespace(N(ns), body)]));
 		}
 
 		private void Constants(D.File file)
@@ -151,7 +159,7 @@ namespace ctrlgen.Phases
 				if (type != null)
 					body.Add(new Variable(Spec.Inline | Spec.Constexpr, TypeOf(type), N(constant.Name), Literal(constant.Value, type)));
 			}
-			_units.Add(new Unit(Header(file), true, [], ["cstdint"], [new Namespace(N([.. Space(file), "Constant"]), body)]));
+			_units.Add(new Unit(Header(file), true, [], ["cstdint"], [new Namespace(N(ns, file.Name), body)]));
 		}
 
 		private void Typedefs(D.File file)
@@ -164,18 +172,20 @@ namespace ctrlgen.Phases
 		private void Enum(D.File file) =>
 			_units.Add(new Unit(Header(file), true, [], ["cstdint", "string_view"], [new Namespace(N(ns), Enums(vehicle.Enums.Where(i => i.Owner == null && i.File == file.Path)))]));
 
-		private static List<Item> Signatures(bool templated)
+		private static List<Item> Signatures(List<string> types, Param param)
 		{
-			List<Param> template = templated ? [new Param(Of("Params"), "param")] : null;
+			List<Arg> own = types?.Select(i => (Arg)Of(i)).ToList();
+			Param View(string part, string name) => new(new Ref(new Const(Of(new Name([new Part(part, own)])))), name);
+			List<Param> template = [.. (types ?? []).Select(i => new Param(null, i)), .. param == null ? [] : (Param[])[param]];
 			return
 			[
-				new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs", "in"), In("Outputs", "out")], null, template),
+				new Function(Spec.None, new Primitive(E.Primitive.Bool), N("Init"), [View("Inputs", "in"), View("Outputs", "out")], null, template.Count > 0 ? template : null),
 				Gap,
-				new Function(Spec.Static, Of("void"), N("Run"), [In("Inputs", "in"), In("Outputs", "out")], null, template)
+				new Function(Spec.None, Of("void"), N("Run"), [View("Inputs", "in"), View("Outputs", "out")], null, template.Count > 0 ? template : null)
 			];
 		}
 
-		private List<Item> Views(IEnumerable<(string Local, E.DataType Type)> inputs, IEnumerable<(string Local, E.DataType Type)> outputs)
+		private List<Item> Views(IEnumerable<(string Local, E.DataType Type)> inputs, IEnumerable<(string Local, E.DataType Type)> outputs, List<string> types = null)
 		{
 			Tree<Item> read = new();
 			foreach ((string local, E.DataType type) in inputs)
@@ -183,13 +193,15 @@ namespace ctrlgen.Phases
 			Tree<Item> written = new();
 			foreach ((string local, E.DataType type) in outputs)
 				written.Add(local, Reference(type, local.Split('.')[^1], false));
-			return [.. Listing(inputs.Select(i => (i.Local, i.Type.ToString()))), new Struct("Inputs", Members(read.Sorted())), Gap, .. Listing(outputs.Select(i => (i.Local, i.Type.ToString()))), new Struct("Outputs", Members(written.Sorted())), Gap];
+			return [.. Listing(inputs.Select(i => (i.Local, i.Type.ToString()))), new Struct("Inputs", Members(read.Sorted()), types), Gap, .. Listing(outputs.Select(i => (i.Local, i.Type.ToString()))), new Struct("Outputs", Members(written.Sorted()), types), Gap];
 		}
 
 		private static IEnumerable<(string Local, E.DataType Type)> Ports(IEnumerable<B.Binding> bindings) => bindings.Select(i => (i.Local, i.Type));
 
+		private List<Arg> Given(IEnumerable<E.DataType> types) => types.Select(i => (Arg)TypeOf(i)).ToList() is { Count: > 0 } given ? given : null;
+
 		private Init Params(E.BlockInstance instance) =>
-			new(Of(Ns("Block", instance.Resolved.Name, "Params")), [.. instance.Resolved.Params.Select((p, i) => (p, i)).OrderBy(i => i.p.Name, Alphabetical).Select(i => Literal(instance.Params[i.i], i.p.Type))]);
+			new(Of(Ns(instance.Resolved.Name, "Params")), [.. instance.Resolved.Params.Select((p, i) => (p, i)).OrderBy(i => i.p.Name, Alphabetical).Select(i => Literal(instance.Params[i.i], i.p.Type))]);
 
 		private static string Key(E.BlockInstance instance) =>
 			string.Join("|", instance.Params.Select(i => string.Join(",", i.Elements.Select(j => j is E.Service service ? service.Name : System.Convert.ToString(j, CultureInfo.InvariantCulture)))));
@@ -197,47 +209,43 @@ namespace ctrlgen.Phases
 		private void Definition(E.BlockDefinition definition)
 		{
 			string name = definition.Name;
-			List<Item> body = Views(definition.Inputs.Select(i => (i.Name, i.Type)), definition.Outputs.Concat(definition.State).Select(i => (i.Name, i.Type)));
+			List<string> types = definition.Types.Count > 0 ? definition.Types : null;
+			List<Item> body = Views(definition.Inputs.Select(i => (i.Name, i.Type)), definition.Outputs.Concat(definition.State).Select(i => (i.Name, i.Type)), types);
+			Param param = null;
 			if (definition.Params.Count > 0)
 			{
 				body.Add(new Struct("Params", definition.Params.OrderBy(i => i.Name, Alphabetical).Select(i => (Item)Field(i.Type, i.Name)).ToList()));
 				body.Add(Gap);
+				param = new Param(Of("Params"), "param");
 			}
-			body.AddRange(Signatures(definition.Params.Count > 0));
-			List<E.DataType> types = definition.Params.Select(i => i.Type).Concat(definition.Inputs.Select(i => i.Type)).Concat(definition.Outputs.Select(i => i.Type)).Concat(definition.State.Select(i => i.Type)).ToList();
-			List<string> includes = TypeIncludes(types).ToList();
+			body.AddRange(Signatures(types, param));
+			List<E.DataType> all = definition.Params.Select(i => i.Type).Concat(definition.Inputs.Select(i => i.Type)).Concat(definition.Outputs.Select(i => i.Type)).Concat(definition.State.Select(i => i.Type)).ToList();
+			List<string> includes = TypeIncludes(all).ToList();
 			if (definition.Inputs.Any(i => i.Type.IsList))
 				includes.Add(CtrlRt.Header("List.h"));
-			Struct declared = new(name, body, definition.Types.Count == 0 ? null : definition.Types);
 			D.File file = files.ByPath[definition.File];
-			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstdint"], [new Namespace(N(ns, "Block"), [declared])]));
+			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstdint"], [Space(name, body)]));
 
-			if (definition.Types.Count > 0)
+			if (types == null && param == null)
+				return;
+			List<(List<E.DataType> Types, Init Params, string Key)> uses = vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks).Select(i => i.Source switch
 			{
-				List<List<E.DataType>> given = vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks).Select(i => i.Source switch
-				{
-					C.MuxBlock m when m.Definition == definition => [m.Type],
-					C.DefinedBlock c when c.Instance.Definition == definition => c.Instance.Arguments,
-					_ => null
-				}).Where(i => i != null).ToList();
-				List<Item> each = given.Select(i => i.Select(j => j with { Alias = null }).ToList()).DistinctBy(i => string.Join(", ", i))
-					.Select(i => (Item)new StructInstance(Then(Ns("Block"), new Part(name, [.. i.Select(TypeOf)])))).ToList();
-				_units.Add(new Unit(Lower.Instances(file, Root), true, Sorted([Header(file), .. TypeIncludes(given.SelectMany(i => i))]), [], [new Namespace(N(ns, "Block"), each)]));
-				return;
-			}
-			if (definition.Params.Count == 0)
-				return;
-			Name scope = Ns("Block", name);
-			List<Init> sets = vehicle.Nodes.SelectMany(i => i.Tasks.Prepend(i)).SelectMany(i => i.Blocks)
-				.Select(i => i.Source is C.DefinedBlock c && c.Instance.Definition == definition ? c.Instance : null).Where(i => i != null).DistinctBy(Key).Select(Params).ToList();
-			List<Param> views = [new Param(new Ref(new Const(Of(Then(scope, "Inputs"))))), new Param(new Ref(new Const(Of(Then(scope, "Outputs")))))];
+				C.MuxBlock m when m.Definition == definition => ([m.Type with { Alias = null }], null, $"{m.Type with { Alias = null }}|"),
+				C.DefinedBlock c when c.Instance.Definition == definition => (c.Instance.Arguments.Select(j => j with { Alias = null }).ToList(), param == null ? null : Params(c.Instance),
+					string.Join(", ", c.Instance.Arguments.Select(j => (j with { Alias = null }).ToString())) + "|" + Key(c.Instance)),
+				_ => (null, null, null)
+			}).Where(i => i.Item3 != null).DistinctBy(i => i.Item3).ToList();
+			Name scope = Ns(name);
 			List<Item> instances = [];
-			foreach (Init set in sets)
+			foreach ((List<E.DataType> given, Init set, string _) in uses)
 			{
-				instances.Add(new FunctionInstance(new Function(Spec.None, new Primitive(E.Primitive.Bool), Then(scope, new Part("Init", [set])), views)));
-				instances.Add(new FunctionInstance(new Function(Spec.None, Of("void"), Then(scope, new Part("Run", [set])), views)));
+				List<Arg> arguments = Given(given);
+				List<Param> views = [new Param(new Ref(new Const(Of(Then(scope, new Part("Inputs", arguments)))))), new Param(new Ref(new Const(Of(Then(scope, new Part("Outputs", arguments))))))];
+				List<Arg> template = Joined(arguments, set == null ? null : [set]);
+				instances.Add(new FunctionInstance(new Function(Spec.None, new Primitive(E.Primitive.Bool), Then(scope, new Part("Init", template)), views)));
+				instances.Add(new FunctionInstance(new Function(Spec.None, Of("void"), Then(scope, new Part("Run", template)), views)));
 			}
-			_units.Add(new Unit(Lower.Instances(file, Root), true, [Header(file)], [], [new Namespace(N(ns, "Block"), instances)]));
+			_units.Add(new Unit(Lower.Instances(file, Root), true, Sorted([Header(file), .. TypeIncludes(uses.SelectMany(i => i.Types))]), [], [new Namespace(N(ns), instances)]));
 		}
 	}
 }

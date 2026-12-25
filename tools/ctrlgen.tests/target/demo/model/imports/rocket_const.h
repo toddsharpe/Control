@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-namespace demo::Constant
+namespace demo::rocket
 {
 	inline constexpr int64_t TelemetryPeriod = 100000000LL;
 	inline constexpr double PidKp = 1.0;

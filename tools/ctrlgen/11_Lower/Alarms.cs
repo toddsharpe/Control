@@ -61,7 +61,7 @@ namespace ctrlgen.Phases
 				body.InsertRange(0, [.. needed.Select(i => i.Name).Distinct().OrderBy(i => i, Alphabetical).Select(i => Defined(set.File, i, [.. needed.Where(j => j.Name == i).Select(j => j.Type)])), Gap]);
 
 			List<string> includes = [CtrlRt.Header("Alarm.h"), .. TypeIncludes(set.Alarms.SelectMany(i => i.Conditions).Select(i => i.Type))];
-			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstdint"], [new Namespace(N(Space(file)), [new Struct(set.Name, body)])]));
+			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstdint"], [Space(set.Name, body)]));
 		}
 
 		private Expr Written(E.Expr written, E.DataType type, List<(string Name, E.DataType Type)> needed)

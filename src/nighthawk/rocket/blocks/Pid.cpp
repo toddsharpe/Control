@@ -2,14 +2,14 @@
 #include "ctrl_rt/Time.h"
 #include <algorithm>
 
-template <nighthawk::Block::Pid::Params>
-bool nighthawk::Block::Pid::Init(const Inputs&, const Outputs&)
+template <nighthawk::Pid::Params>
+bool nighthawk::Pid::Init(const Inputs&, const Outputs&)
 {
 	return true;
 }
 
-template <nighthawk::Block::Pid::Params param>
-void nighthawk::Block::Pid::Run(const Inputs& in, const Outputs& out)
+template <nighthawk::Pid::Params param>
+void nighthawk::Pid::Run(const Inputs& in, const Outputs& out)
 {
 	if (!in.Active)
 	{

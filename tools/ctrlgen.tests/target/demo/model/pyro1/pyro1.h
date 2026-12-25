@@ -23,7 +23,7 @@
 
 namespace demo::pyro1
 {
-	inline constexpr Control::node_id_t NODE_ID = static_cast<Control::node_id_t>(::demo::node_id::pyro1);
+	inline constexpr Control::node_id_t NODE_ID = static_cast<Control::node_id_t>(node_id_t::pyro1);
 
 	inline constexpr Control::nano_t PERIOD = 20000000;
 
@@ -143,7 +143,7 @@ namespace demo::pyro1
 			} fc_to_pyro;
 			struct flight_t
 			{
-				::demo::fc::flight_state current_state;
+				flight_state_t current_state;
 			} flight;
 		} fc1;
 		struct igniter_t
@@ -159,7 +159,7 @@ namespace demo::pyro1
 		} igniter;
 		struct seq_t
 		{
-			::demo::pyro::seq_state current_state;
+			seq_state_t current_state;
 			struct igniter_t
 			{
 				bool arm;
@@ -172,63 +172,63 @@ namespace demo::pyro1
 				bool fire_override;
 			} igniter;
 			int64_t last_time;
-			::demo::pyro::seq_command pending;
-			::demo::pyro::seq_state previous_state;
+			seq_command_t pending;
+			seq_state_t previous_state;
 			int64_t state_entry_time;
 		} seq;
 	};
 
 	struct Views
 	{
-		::demo::Block::Cycle::Inputs Cycle_in;
-		::demo::Block::Cycle::Outputs Cycle_out;
-		::demo::Block::Mux<int64_t>::Inputs cycle_time_mux_in;
-		::demo::Block::Mux<int64_t>::Outputs cycle_time_mux_out;
-		::demo::Block::Mux<uint32_t>::Inputs cycle_skipped_mux_in;
-		::demo::Block::Mux<uint32_t>::Outputs cycle_skipped_mux_out;
-		::demo::Block::Mux<int64_t>::Inputs cycle_latency_mux_in;
-		::demo::Block::Mux<int64_t>::Outputs cycle_latency_mux_out;
-		::demo::Block::Mux<int64_t>::Inputs cycle_duration_mux_in;
-		::demo::Block::Mux<int64_t>::Outputs cycle_duration_mux_out;
+		Cycle::Inputs Cycle_in;
+		Cycle::Outputs Cycle_out;
+		Mux::Inputs<int64_t> cycle_time_mux_in;
+		Mux::Outputs<int64_t> cycle_time_mux_out;
+		Mux::Inputs<uint32_t> cycle_skipped_mux_in;
+		Mux::Outputs<uint32_t> cycle_skipped_mux_out;
+		Mux::Inputs<int64_t> cycle_latency_mux_in;
+		Mux::Outputs<int64_t> cycle_latency_mux_out;
+		Mux::Inputs<int64_t> cycle_duration_mux_in;
+		Mux::Outputs<int64_t> cycle_duration_mux_out;
 		::Control::command_t Commands_table[20];
-		::demo::pyro::pyro_commands::Inputs Commands_in;
-		::demo::pyro::pyro_commands::Outputs Commands_out;
-		::demo::Share::fc_to_pyro::Rx::Inputs Rx_fc1_fc_to_pyro_in;
-		::demo::Share::fc_to_pyro::Rx::Outputs Rx_fc1_fc_to_pyro_out;
-		::demo::pyro::seq::Inputs seq_in;
-		::demo::pyro::seq::Outputs seq_out;
-		::demo::Block::Mux<bool>::Inputs seq_igniter_arm_mux_in;
-		::demo::Block::Mux<bool>::Outputs seq_igniter_arm_mux_out;
-		::demo::Block::Mux<bool>::Inputs seq_igniter_fire_mux_in;
-		::demo::Block::Mux<bool>::Outputs seq_igniter_fire_mux_out;
-		::demo::Block::BoardRead::Inputs BoardRead_in;
-		::demo::Block::BoardRead::Outputs BoardRead_out;
-		::demo::Block::Mux<float>::Inputs board_in_bus_mux_in;
-		::demo::Block::Mux<float>::Outputs board_in_bus_mux_out;
-		::demo::Block::Mux<float>::Inputs board_in_continuity_mux_in;
-		::demo::Block::Mux<float>::Outputs board_in_continuity_mux_out;
-		::demo::Block::Latch::Inputs Latch_in;
-		::demo::Block::Latch::Outputs Latch_out;
-		::demo::Block::Mux<bool>::Inputs igniter_continuity_mux_in;
-		::demo::Block::Mux<bool>::Outputs igniter_continuity_mux_out;
-		::demo::Block::Mux<bool>::Inputs igniter_fired_mux_in;
-		::demo::Block::Mux<bool>::Outputs igniter_fired_mux_out;
-		::demo::Block::BoardWrite::Inputs BoardWrite_in;
-		::demo::Block::BoardWrite::Outputs BoardWrite_out;
-		::demo::Share::pyro_to_fc::Tx::Inputs Tx_fc1_pyro_to_fc_in;
-		::demo::Share::pyro_to_fc::Tx::Outputs Tx_fc1_pyro_to_fc_out;
-		::demo::pyro::Telemetry::pyro_telemetry_0::Inputs Tx_pyro_telemetry_0_in;
-		::demo::pyro::Telemetry::pyro_telemetry_0::Outputs Tx_pyro_telemetry_0_out;
-		::demo::pyro::Telemetry::pyro_telemetry_1::Inputs Tx_pyro_telemetry_1_in;
-		::demo::pyro::Telemetry::pyro_telemetry_1::Outputs Tx_pyro_telemetry_1_out;
-		::demo::pyro::Telemetry::pyro_telemetry_2::Inputs Tx_pyro_telemetry_2_in;
-		::demo::pyro::Telemetry::pyro_telemetry_2::Outputs Tx_pyro_telemetry_2_out;
-		::demo::pyro::Telemetry::pyro_telemetry_3::Inputs Tx_pyro_telemetry_3_in;
-		::demo::pyro::Telemetry::pyro_telemetry_3::Outputs Tx_pyro_telemetry_3_out;
-		::demo::pyro::Telemetry::pyro_telemetry_4::Inputs Tx_pyro_telemetry_4_in;
-		::demo::pyro::Telemetry::pyro_telemetry_4::Outputs Tx_pyro_telemetry_4_out;
-		::demo::pyro::Telemetry::pyro_log::Inputs Tx_pyro_log_in;
-		::demo::pyro::Telemetry::pyro_log::Outputs Tx_pyro_log_out;
+		pyro_commands::Inputs Commands_in;
+		pyro_commands::Outputs Commands_out;
+		fc_to_pyro::Rx::Inputs Rx_fc1_fc_to_pyro_in;
+		fc_to_pyro::Rx::Outputs Rx_fc1_fc_to_pyro_out;
+		seq::Inputs seq_in;
+		seq::Outputs seq_out;
+		Mux::Inputs<bool> seq_igniter_arm_mux_in;
+		Mux::Outputs<bool> seq_igniter_arm_mux_out;
+		Mux::Inputs<bool> seq_igniter_fire_mux_in;
+		Mux::Outputs<bool> seq_igniter_fire_mux_out;
+		BoardRead::Inputs BoardRead_in;
+		BoardRead::Outputs BoardRead_out;
+		Mux::Inputs<float> board_in_bus_mux_in;
+		Mux::Outputs<float> board_in_bus_mux_out;
+		Mux::Inputs<float> board_in_continuity_mux_in;
+		Mux::Outputs<float> board_in_continuity_mux_out;
+		Latch::Inputs Latch_in;
+		Latch::Outputs Latch_out;
+		Mux::Inputs<bool> igniter_continuity_mux_in;
+		Mux::Outputs<bool> igniter_continuity_mux_out;
+		Mux::Inputs<bool> igniter_fired_mux_in;
+		Mux::Outputs<bool> igniter_fired_mux_out;
+		BoardWrite::Inputs BoardWrite_in;
+		BoardWrite::Outputs BoardWrite_out;
+		pyro_to_fc::Tx::Inputs Tx_fc1_pyro_to_fc_in;
+		pyro_to_fc::Tx::Outputs Tx_fc1_pyro_to_fc_out;
+		pyro_telemetry_0::Tx::Inputs Tx_pyro_telemetry_0_in;
+		pyro_telemetry_0::Tx::Outputs Tx_pyro_telemetry_0_out;
+		pyro_telemetry_1::Tx::Inputs Tx_pyro_telemetry_1_in;
+		pyro_telemetry_1::Tx::Outputs Tx_pyro_telemetry_1_out;
+		pyro_telemetry_2::Tx::Inputs Tx_pyro_telemetry_2_in;
+		pyro_telemetry_2::Tx::Outputs Tx_pyro_telemetry_2_out;
+		pyro_telemetry_3::Tx::Inputs Tx_pyro_telemetry_3_in;
+		pyro_telemetry_3::Tx::Outputs Tx_pyro_telemetry_3_out;
+		pyro_telemetry_4::Tx::Inputs Tx_pyro_telemetry_4_in;
+		pyro_telemetry_4::Tx::Outputs Tx_pyro_telemetry_4_out;
+		pyro_log::Tx::Inputs Tx_pyro_log_in;
+		pyro_log::Tx::Outputs Tx_pyro_log_out;
 	};
 
 	struct Node

@@ -6,7 +6,7 @@
 
 namespace demo
 {
-	enum class node_id : uint32_t
+	enum class node_id_t : uint32_t
 	{
 		fc1,
 		fc_gnc1,
@@ -17,26 +17,26 @@ namespace demo
 		last_node_id
 	};
 
-	inline constexpr bool is_valid(const node_id value)
+	inline constexpr bool is_valid(const node_id_t value)
 	{
-		return static_cast<uint32_t>(value) < static_cast<uint32_t>(node_id::last_node_id);
+		return static_cast<uint32_t>(value) < static_cast<uint32_t>(node_id_t::last_node_id);
 	}
 
-	inline constexpr std::string_view to_str(const node_id value)
+	inline constexpr std::string_view to_str(const node_id_t value)
 	{
 		switch (value)
 		{
-			case node_id::fc1:
+			case node_id_t::fc1:
 				return "fc1";
-			case node_id::fc_gnc1:
+			case node_id_t::fc_gnc1:
 				return "fc_gnc1";
-			case node_id::pyro1:
+			case node_id_t::pyro1:
 				return "pyro1";
-			case node_id::motor1:
+			case node_id_t::motor1:
 				return "motor1";
-			case node_id::motor2:
+			case node_id_t::motor2:
 				return "motor2";
-			case node_id::pad1:
+			case node_id_t::pad1:
 				return "pad1";
 			default:
 				return "";

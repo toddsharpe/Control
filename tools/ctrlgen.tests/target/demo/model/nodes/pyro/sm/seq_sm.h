@@ -6,9 +6,9 @@
 #include <cstdio>
 #include <string_view>
 
-namespace demo::pyro
+namespace demo
 {
-	enum class seq_state : uint32_t
+	enum class seq_state_t : uint32_t
 	{
 		SAFE,
 		ARMED,
@@ -17,29 +17,29 @@ namespace demo::pyro
 		last_seq_state
 	};
 
-	inline constexpr bool is_valid(const seq_state value)
+	inline constexpr bool is_valid(const seq_state_t value)
 	{
-		return static_cast<uint32_t>(value) < static_cast<uint32_t>(seq_state::last_seq_state);
+		return static_cast<uint32_t>(value) < static_cast<uint32_t>(seq_state_t::last_seq_state);
 	}
 
-	inline constexpr std::string_view to_str(const seq_state value)
+	inline constexpr std::string_view to_str(const seq_state_t value)
 	{
 		switch (value)
 		{
-			case seq_state::SAFE:
+			case seq_state_t::SAFE:
 				return "SAFE";
-			case seq_state::ARMED:
+			case seq_state_t::ARMED:
 				return "ARMED";
-			case seq_state::FIRING:
+			case seq_state_t::FIRING:
 				return "FIRING";
-			case seq_state::SPENT:
+			case seq_state_t::SPENT:
 				return "SPENT";
 			default:
 				return "";
 		}
 	}
 
-	enum class seq_command : uint32_t
+	enum class seq_command_t : uint32_t
 	{
 		NOOP,
 		ARM,
@@ -49,24 +49,24 @@ namespace demo::pyro
 		last_seq_command
 	};
 
-	inline constexpr bool is_valid(const seq_command value)
+	inline constexpr bool is_valid(const seq_command_t value)
 	{
-		return static_cast<uint32_t>(value) < static_cast<uint32_t>(seq_command::last_seq_command);
+		return static_cast<uint32_t>(value) < static_cast<uint32_t>(seq_command_t::last_seq_command);
 	}
 
-	inline constexpr std::string_view to_str(const seq_command value)
+	inline constexpr std::string_view to_str(const seq_command_t value)
 	{
 		switch (value)
 		{
-			case seq_command::NOOP:
+			case seq_command_t::NOOP:
 				return "NOOP";
-			case seq_command::ARM:
+			case seq_command_t::ARM:
 				return "ARM";
-			case seq_command::DISARM:
+			case seq_command_t::DISARM:
 				return "DISARM";
-			case seq_command::FIRE:
+			case seq_command_t::FIRE:
 				return "FIRE";
-			case seq_command::DONE:
+			case seq_command_t::DONE:
 				return "DONE";
 			default:
 				return "";
@@ -76,158 +76,155 @@ namespace demo::pyro
 
 #include "demo/model/nodes/fc/sm/flight_sm.h"
 
-namespace demo::pyro
+namespace demo::seq
 {
-	struct seq
+	/*
+	 * cmd.arm                   bool
+	 * cycle_time                i64
+	 * fc1.flight.current_state  fc.flight_state
+	 */
+	struct Inputs
+	{
+		struct cmd_t
+		{
+			const bool& arm;
+		} cmd;
+		const int64_t& cycle_time;
+		struct fc1_t
+		{
+			struct flight_t
+			{
+				const flight_state_t& current_state;
+			} flight;
+		} fc1;
+	};
+
+	/*
+	 * current_state     pyro.seq_state
+	 * igniter.arm       bool
+	 * igniter.fire      bool
+	 * last_time         i64
+	 * pending           pyro.seq_command
+	 * previous_state    pyro.seq_state
+	 * state_entry_time  i64
+	 */
+	struct Outputs
+	{
+		seq_state_t& current_state;
+		struct igniter_t
+		{
+			bool& arm;
+			bool& fire;
+		} igniter;
+		int64_t& last_time;
+		seq_command_t& pending;
+		seq_state_t& previous_state;
+		int64_t& state_entry_time;
+	};
+
+	inline bool Init(const Inputs&, const Outputs&)
+	{
+		return true;
+	}
+
+	inline void Run(const Inputs& in, const Outputs& out)
 	{
 		/*
-		 * cmd.arm                   bool
-		 * cycle_time                i64
-		 * fc1.flight.current_state  fc.flight_state
+		 * Step 1: stamp the first state's entry time on the machine's first cycle
 		 */
-		struct Inputs
-		{
-			struct cmd_t
-			{
-				const bool& arm;
-			} cmd;
-			const int64_t& cycle_time;
-			struct fc1_t
-			{
-				struct flight_t
-				{
-					const ::demo::fc::flight_state& current_state;
-				} flight;
-			} fc1;
-		};
+		Control::Machine::Enter(in, out);
 
 		/*
-		 * current_state     pyro.seq_state
-		 * igniter.arm       bool
-		 * igniter.fire      bool
-		 * last_time         i64
-		 * pending           pyro.seq_command
-		 * previous_state    pyro.seq_state
-		 * state_entry_time  i64
+		 * Step 2: raise the command of the first trigger that holds, when none is pending
 		 */
-		struct Outputs
+		if (out.pending == seq_command_t::NOOP)
 		{
-			::demo::pyro::seq_state& current_state;
-			struct igniter_t
+			switch (out.current_state)
 			{
-				bool& arm;
-				bool& fire;
-			} igniter;
-			int64_t& last_time;
-			::demo::pyro::seq_command& pending;
-			::demo::pyro::seq_state& previous_state;
-			int64_t& state_entry_time;
-		};
-
-		static bool Init(const Inputs&, const Outputs&)
-		{
-			return true;
+				case seq_state_t::SAFE:
+					if (in.cmd.arm == true)
+						out.pending = seq_command_t::ARM;
+					break;
+				case seq_state_t::ARMED:
+					if (in.cmd.arm == false)
+						out.pending = seq_command_t::DISARM;
+					else if (in.fc1.flight.current_state == flight_state_t::IGNITION)
+						out.pending = seq_command_t::FIRE;
+					break;
+				default:
+					break;
+			}
 		}
 
-		static void Run(const Inputs& in, const Outputs& out)
+		/*
+		 * Step 3: move to the state the pending command leads to, then clear the command
+		 */
+		switch (out.current_state)
 		{
-			/*
-			 * Step 1: stamp the first state's entry time on the machine's first cycle
-			 */
-			Control::Machine::Enter(in, out);
-
-			/*
-			 * Step 2: raise the command of the first trigger that holds, when none is pending
-			 */
-			if (out.pending == ::demo::pyro::seq_command::NOOP)
-			{
-				switch (out.current_state)
+			case seq_state_t::SAFE:
+				if (out.pending == seq_command_t::ARM)
 				{
-					case ::demo::pyro::seq_state::SAFE:
-						if (in.cmd.arm == true)
-							out.pending = ::demo::pyro::seq_command::ARM;
-						break;
-					case ::demo::pyro::seq_state::ARMED:
-						if (in.cmd.arm == false)
-							out.pending = ::demo::pyro::seq_command::DISARM;
-						else if (in.fc1.flight.current_state == ::demo::fc::flight_state::IGNITION)
-							out.pending = ::demo::pyro::seq_command::FIRE;
-						break;
-					default:
-						break;
+					Control::Machine::Move(in, out, seq_state_t::ARMED);
+					printf("seq: SAFE -> ARMED on ARM\n");
 				}
-			}
-
-			/*
-			 * Step 3: move to the state the pending command leads to, then clear the command
-			 */
-			switch (out.current_state)
-			{
-				case ::demo::pyro::seq_state::SAFE:
-					if (out.pending == ::demo::pyro::seq_command::ARM)
-					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::ARMED);
-						printf("seq: SAFE -> ARMED on ARM\n");
-					}
-					break;
-				case ::demo::pyro::seq_state::ARMED:
-					if (out.pending == ::demo::pyro::seq_command::FIRE)
-					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::FIRING);
-						printf("seq: ARMED -> FIRING on FIRE\n");
-					}
-					if (out.pending == ::demo::pyro::seq_command::DISARM)
-					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::SAFE);
-						printf("seq: ARMED -> SAFE on DISARM\n");
-					}
-					break;
-				case ::demo::pyro::seq_state::FIRING:
-					if (out.pending == ::demo::pyro::seq_command::DONE)
-					{
-						Control::Machine::Move(in, out, ::demo::pyro::seq_state::SPENT);
-						printf("seq: FIRING -> SPENT on DONE\n");
-					}
-					break;
-				default:
-					break;
-			}
-			out.pending = ::demo::pyro::seq_command::NOOP;
-
-			/*
-			 * Step 4: run the current state's sequence entries that are due
-			 */
-			switch (out.current_state)
-			{
-				case ::demo::pyro::seq_state::SAFE:
-					if (Control::Machine::Due(in, out, 0))
-						out.igniter.arm = false;
-					break;
-				case ::demo::pyro::seq_state::ARMED:
-					if (Control::Machine::Due(in, out, 0))
-						out.igniter.arm = true;
-					break;
-				case ::demo::pyro::seq_state::FIRING:
-					if (Control::Machine::Due(in, out, 0))
-						out.igniter.fire = true;
-					if (Control::Machine::Due(in, out, 500000000))
-					{
-						out.igniter.fire = false;
-						out.pending = ::demo::pyro::seq_command::DONE;
-					}
-					break;
-				case ::demo::pyro::seq_state::SPENT:
-					if (Control::Machine::Due(in, out, 0))
-						out.igniter.arm = false;
-					break;
-				default:
-					break;
-			}
-
-			/*
-			 * Step 5: record the cycle's time, which tells the next cycle's due entries from those that ran
-			 */
-			Control::Machine::Record(in, out);
+				break;
+			case seq_state_t::ARMED:
+				if (out.pending == seq_command_t::FIRE)
+				{
+					Control::Machine::Move(in, out, seq_state_t::FIRING);
+					printf("seq: ARMED -> FIRING on FIRE\n");
+				}
+				if (out.pending == seq_command_t::DISARM)
+				{
+					Control::Machine::Move(in, out, seq_state_t::SAFE);
+					printf("seq: ARMED -> SAFE on DISARM\n");
+				}
+				break;
+			case seq_state_t::FIRING:
+				if (out.pending == seq_command_t::DONE)
+				{
+					Control::Machine::Move(in, out, seq_state_t::SPENT);
+					printf("seq: FIRING -> SPENT on DONE\n");
+				}
+				break;
+			default:
+				break;
 		}
-	};
+		out.pending = seq_command_t::NOOP;
+
+		/*
+		 * Step 4: run the current state's sequence entries that are due
+		 */
+		switch (out.current_state)
+		{
+			case seq_state_t::SAFE:
+				if (Control::Machine::Due(in, out, 0))
+					out.igniter.arm = false;
+				break;
+			case seq_state_t::ARMED:
+				if (Control::Machine::Due(in, out, 0))
+					out.igniter.arm = true;
+				break;
+			case seq_state_t::FIRING:
+				if (Control::Machine::Due(in, out, 0))
+					out.igniter.fire = true;
+				if (Control::Machine::Due(in, out, 500000000))
+				{
+					out.igniter.fire = false;
+					out.pending = seq_command_t::DONE;
+				}
+				break;
+			case seq_state_t::SPENT:
+				if (Control::Machine::Due(in, out, 0))
+					out.igniter.arm = false;
+				break;
+			default:
+				break;
+		}
+
+		/*
+		 * Step 5: record the cycle's time, which tells the next cycle's due entries from those that ran
+		 */
+		Control::Machine::Record(in, out);
+	}
 }

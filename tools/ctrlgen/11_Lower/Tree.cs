@@ -77,12 +77,21 @@ namespace ctrlgen.Phases
 
 		private Name Ns(params IEnumerable<string> rest) => Global([ns, .. rest]);
 
-		private Name Scoped(G.EnumType type) => type.Owner == null ? Ns(type.Name) : Ns(type.Owner, type.Name);
+		private Namespace Space(string name, List<Item> body) => new(N(ns, name), [.. body.Select(i => i switch
+		{
+			Function function => function with { Spec = function.Body == null ? function.Spec & ~Spec.Static : (function.Spec & ~Spec.Static) | Spec.Inline },
+			Variable variable when variable.Spec.HasFlag(Spec.Static) => variable with { Spec = (variable.Spec & ~Spec.Static) | Spec.Inline },
+			_ => i
+		})]);
+
+		private static List<Arg> Joined(List<Arg> first, List<Arg> second) => (first ?? []).Concat(second ?? []).ToList() is { Count: > 0 } all ? all : null;
+
+		private Name Scoped(G.EnumType type) => Ns(Lower.Typed(type.Name));
 
 		private Type TypeOf(E.DataType type)
 		{
 			if (type.IsService)
-				return Of("Net", "endpoint_t");
+				return Of("Control", "endpoint_t");
 			if (type.Variable != null)
 				return Of(type.Variable);
 			if (type.Alias != null)
@@ -161,6 +170,6 @@ namespace ctrlgen.Phases
 
 		private static List<string> Sorted(IEnumerable<string> includes) => includes.Distinct().OrderBy(i => i, System.StringComparer.Ordinal).ToList();
 
-		private Expr NodeId(string node) => new Cast(Of("Control", "node_id_t"), Id(Ns(Frame.NodeIds, node)));
+		private Expr NodeId(string node) => new Cast(Of("Control", "node_id_t"), Id(Ns(Lower.Typed(Frame.NodeIds), node)));
 	}
 }
