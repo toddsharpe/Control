@@ -131,9 +131,11 @@ namespace ctrlgen.Phases
 					return (Where((i, _) => Health(i)), Where((i, _) => !Health(i)));
 				case C.CommandsBlock:
 				{
-					int counts = all.Count - C.CommandsBlock.Counts.Length;
-					return (Where((_, i) => i >= counts), Where((_, i) => i < counts));
+					int kept = all.Count - C.CommandsBlock.Kept.Length;
+					return (Where((_, i) => i >= kept), Where((_, i) => i < kept));
 				}
+				case C.SendBlock:
+					return (all, []);
 				default:
 					return ([], all);
 			}

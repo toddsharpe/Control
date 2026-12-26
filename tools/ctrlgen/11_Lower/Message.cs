@@ -75,7 +75,7 @@ namespace ctrlgen.Phases
 			if (takes)
 				items.AddRange([Gap, .. Listing(message.Taken().Select(i => (i.Local, i.Type.ToString()))), new Struct("Outputs", Fields(message.Taken(), false))]);
 			else if (message.Telemetry)
-				items.AddRange([Gap, new Struct("Outputs", [])]);
+				items.AddRange([Gap, .. Listing([(C.NodeId.Local, C.NodeId.Type.ToString())]), new Struct("Outputs", Fields([(C.NodeId.Local, C.NodeId.Type)], false))]);
 			if (sends && message.Gates.Count > 0)
 				items.AddRange([Gap, new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Gate"), [In("Inputs", "in")], [new Return(All(Op.And, message.Gates.Select(i => Path(Id("in"), i.Value))))])]);
 			if (sends)

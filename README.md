@@ -160,10 +160,11 @@ buffer, and `Error.h` the `RET_IF_NOT` macro. The runtime holds no platform's co
 type that misses one is refused by name. Linux's is [src/platform/linux/PlatformTypes.h](src/platform/linux/PlatformTypes.h),
 which its Makefile puts on the include path, and the tests' is
 [tools/ctrlgen.tests/PlatformTypes.h](tools/ctrlgen.tests/PlatformTypes.h). A platform also defines
-`Platform::GetNodeId()`, the id of the node it runs: every telemetry and share frame it sends carries it, read as each frame
-is written, and its command sets take only the commands addressed to it, so one image, a bootloader on every board, works
-under the id of the board it finds itself on. The generated code holds no node's id, so a share's receiver takes its share's
-frames from whichever node sends them on its service.
+`Platform::GetNodeId()`, the id of the node it runs: each telemetry, share sender and command set takes it at `Init` into
+a `node_id` of its own in the node's state, `pyro_log.node_id`, `fc1.pyro_to_fc.node_id` or `commands.node_id`, so every
+frame it sends carries it and its command sets take only the commands addressed to it, and one image, a bootloader on every
+board, works under the id of the board it finds itself on. The generated code holds no node's id, so a share's receiver
+takes its share's frames from whichever node sends them on its service.
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own

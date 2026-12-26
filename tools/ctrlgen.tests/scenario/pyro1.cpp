@@ -273,6 +273,7 @@ int main()
 
 	Check(pyro1::Node::Init(), "Init succeeds");
 	Check(state.board.in.bus == 0.0f && state.seq.current_state == seq_state_t::SAFE, "every field starts at zero");
+	Check(state.pyro_telemetry_0.node_id == PYRO1 && state.pyro_telemetry_4.node_id == PYRO1 && state.pyro_log.node_id == PYRO1 && state.fc1.pyro_to_fc.node_id == PYRO1 && state.commands.node_id == PYRO1, "but each sender and the command set take the platform's node id into a node_id of their own at Init");
 
 	now = 5 * pyro1::PERIOD;
 	cycle();
@@ -304,12 +305,16 @@ int main()
 		cycle();
 	Check(Drain(telemetry, frames) == 0, "telemetry waits out the four cycles between");
 	id = MOTOR1;
+	state.pyro_telemetry_0.node_id = MOTOR1;
+	state.fc1.pyro_to_fc.node_id = MOTOR1;
 	cycle();
 	Check(Drain(telemetry, frames) == 5 && frames[0].header.sequence == 2 && frames[4].header.sequence == 2, "all five go again a period later, under the next sequence number");
-	Check(std::all_of(frames.begin(), frames.end(), [](const taken_t& i) { return i.header.node == MOTOR1; }), "telemetry carries the node id the platform gives at run time");
+	Check(frames[0].header.node == MOTOR1 && std::all_of(frames.begin() + 1, frames.end(), [](const taken_t& i) { return i.header.node == PYRO1; }), "each telemetry goes under the id in its own node_id, which the platform's id changing after Init leaves alone");
 	id = PYRO1;
+	state.pyro_telemetry_0.node_id = PYRO1;
+	state.fc1.pyro_to_fc.node_id = PYRO1;
 	Check(Drain(share, frames) == 6 && frames[0].size == 70, "the share goes every cycle, 70 bytes");
-	Check(frames.back().header.node == MOTOR1 && frames.front().header.node == PYRO1, "and so does the share, its frame of that cycle under the id given then");
+	Check(frames.back().header.node == MOTOR1 && frames.front().header.node == PYRO1, "and so does the share, its frame of that cycle under the id in its node_id then");
 
 	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);
@@ -468,24 +473,26 @@ int main()
 		uint8_t small = 0;
 		double wide = 0.0;
 		bool flag = false;
+		Control::node_id_t node_id = 0;
 		uint32_t valid = 0;
 		uint32_t invalid = 0;
 		uint32_t rejected = 0;
 		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
 		const commands::Inputs in = {};
-		const commands::Outputs out = { { arm }, invalid, rejected, valid, table };
+		const commands::Outputs out = { { arm }, node_id, invalid, rejected, valid, table };
 		Platform::UdpTx sender;
 		sender.Init(commands::SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
 
-		Check(commands::Init<PARAM>(in, out), "a command set's block starts alone, its node's own commands in a table written by hand");
+		Check(commands::Init<PARAM>(in, out) && node_id == MOTOR1, "a command set's block starts alone, its node's own commands in a table written by hand, and takes the platform's node id into its node_id");
+		id = PYRO1;
 		send("cmd.arm", true);
 		send("shade", color_e::Blue);
 		send("small", uint8_t{ 200 });
 		send("wide", 2.5);
 		send("flag", true);
 		commands::Run<PARAM>(in, out);
-		Check(arm && valid == 5 && invalid == 0, "a command the set lists, addressed to the node id the platform gives, sets its output");
+		Check(arm && valid == 5 && invalid == 0, "a command the set lists, addressed to the node id in its node_id, sets its output, whatever the platform gives after Init");
 		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && flag, "and one of the node's own sets its field as its type: an enum, an integer, a double and a bool");
 
 		send("cmd.arm", uint8_t{ 0 });
@@ -523,7 +530,6 @@ int main()
 		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint16_t{ 1 }, now);
 		const bool narrow = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
 		Check(inside && !past && !narrow && shade == color_e::Blue, "a listed enum command takes an ordinal below its enum's last_ member, of the enum's own type code, and leaves the output otherwise");
-		id = PYRO1;
 	}
 
 	printf("%d failed\n", failures);

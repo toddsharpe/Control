@@ -42,7 +42,7 @@ namespace demo::pyro1
 			{ 0x9f6c0081fe0c9f16u, state.igniter.fired_operator }
 		},
 		.Commands_in{},
-		.Commands_out{ { state.cmd.arm }, state.commands.rx_invalid, state.commands.rx_rejected, state.commands.rx_valid, views.Commands_table },
+		.Commands_out{ { state.cmd.arm }, state.commands.node_id, state.commands.rx_invalid, state.commands.rx_rejected, state.commands.rx_valid, views.Commands_table },
 		.Rx_fc1_fc_to_pyro_in{ state.cycle.time },
 		.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, state.fc1.fc_to_pyro.rx_connected, state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_rejected, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_time },
 		.seq_in{ { state.cmd.arm }, state.cycle.time, { { state.fc1.flight.current_state } } },
@@ -66,19 +66,19 @@ namespace demo::pyro1
 		.BoardWrite_in{ state.seq.igniter.arm, state.seq.igniter.fire },
 		.BoardWrite_out{},
 		.Tx_fc1_pyro_to_fc_in{ state.cycle.time, { state.igniter.continuity, state.igniter.fired }, { state.seq.current_state } },
-		.Tx_fc1_pyro_to_fc_out{},
+		.Tx_fc1_pyro_to_fc_out{ state.fc1.pyro_to_fc.node_id },
 		.Tx_pyro_telemetry_0_in{ { { state.board.in.bus, state.board.in.bus_ctrl, state.board.in.bus_operator, state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator } }, state.cycle.time, { { state.fc1.flight.current_state } }, { state.seq.current_state } },
-		.Tx_pyro_telemetry_0_out{},
+		.Tx_pyro_telemetry_0_out{ state.pyro_telemetry_0.node_id },
 		.Tx_pyro_telemetry_1_in{ { state.commands.rx_invalid, state.commands.rx_valid }, { state.cycle.time, state.cycle.time_ctrl }, state.cycle.time, { { state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_rejected } } },
-		.Tx_pyro_telemetry_1_out{},
+		.Tx_pyro_telemetry_1_out{ state.pyro_telemetry_1.node_id },
 		.Tx_pyro_telemetry_2_in{ { state.cycle.latency, state.cycle.skipped, state.cycle.skipped_ctrl, state.cycle.skipped_operator, state.cycle.time_operator }, state.cycle.time },
-		.Tx_pyro_telemetry_2_out{},
+		.Tx_pyro_telemetry_2_out{ state.pyro_telemetry_2.node_id },
 		.Tx_pyro_telemetry_3_in{ { { state.board.in.bus_override, state.board.in.continuity_override } }, { state.cycle.latency_ctrl, state.cycle.latency_operator }, state.cycle.time, { state.igniter.continuity, state.igniter.continuity_ctrl, state.igniter.continuity_operator, state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator }, { { state.seq.igniter.arm, state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator, state.seq.igniter.arm_override, state.seq.igniter.fire, state.seq.igniter.fire_ctrl, state.seq.igniter.fire_operator, state.seq.igniter.fire_override } } },
-		.Tx_pyro_telemetry_3_out{},
+		.Tx_pyro_telemetry_3_out{ state.pyro_telemetry_3.node_id },
 		.Tx_pyro_telemetry_4_in{ { state.cycle.latency_override, state.cycle.skipped_override, state.cycle.time_override }, state.cycle.time, { state.igniter.continuity_override, state.igniter.fired_override } },
-		.Tx_pyro_telemetry_4_out{},
+		.Tx_pyro_telemetry_4_out{ state.pyro_telemetry_4.node_id },
 		.Tx_pyro_log_in{ { { state.board.in.continuity, state.board.in.continuity_ctrl, state.board.in.continuity_operator, state.board.in.continuity_override } }, { state.cycle.time, state.cycle.time_ctrl, state.cycle.time_operator, state.cycle.time_override }, state.cycle.time, { state.igniter.continuity, state.igniter.fired, state.igniter.fired_ctrl, state.igniter.fired_operator, state.igniter.fired_override }, { state.seq.current_state } },
-		.Tx_pyro_log_out{}
+		.Tx_pyro_log_out{ state.pyro_log.node_id }
 	};
 
 	bool Node::Init()

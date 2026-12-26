@@ -34,6 +34,7 @@ namespace demo::pyro1
 	 * board.in.continuity_operator  f32
 	 * board.in.continuity_override  bool
 	 * cmd.arm                       bool
+	 * commands.node_id              u16
 	 * commands.rx_invalid           u32
 	 * commands.rx_rejected          u32
 	 * commands.rx_valid             u32
@@ -60,6 +61,7 @@ namespace demo::pyro1
 	 * fc1.fc_to_pyro.rx_stamp       i64
 	 * fc1.fc_to_pyro.rx_time        i64
 	 * fc1.flight.current_state      fc.flight_state
+	 * fc1.pyro_to_fc.node_id        u16
 	 * igniter.continuity            bool
 	 * igniter.continuity_ctrl       bool
 	 * igniter.continuity_operator   bool
@@ -68,6 +70,12 @@ namespace demo::pyro1
 	 * igniter.fired_ctrl            bool
 	 * igniter.fired_operator        bool
 	 * igniter.fired_override        bool
+	 * pyro_log.node_id              u16
+	 * pyro_telemetry_0.node_id      u16
+	 * pyro_telemetry_1.node_id      u16
+	 * pyro_telemetry_2.node_id      u16
+	 * pyro_telemetry_3.node_id      u16
+	 * pyro_telemetry_4.node_id      u16
 	 * seq.current_state             pyro.seq_state
 	 * seq.igniter.arm               bool
 	 * seq.igniter.arm_ctrl          bool
@@ -104,6 +112,7 @@ namespace demo::pyro1
 		} cmd;
 		struct commands_t
 		{
+			uint16_t node_id;
 			uint32_t rx_invalid;
 			uint32_t rx_rejected;
 			uint32_t rx_valid;
@@ -142,6 +151,10 @@ namespace demo::pyro1
 			{
 				flight_state_t current_state;
 			} flight;
+			struct pyro_to_fc_t
+			{
+				uint16_t node_id;
+			} pyro_to_fc;
 		} fc1;
 		struct igniter_t
 		{
@@ -154,6 +167,30 @@ namespace demo::pyro1
 			bool fired_operator;
 			bool fired_override;
 		} igniter;
+		struct pyro_log_t
+		{
+			uint16_t node_id;
+		} pyro_log;
+		struct pyro_telemetry_0_t
+		{
+			uint16_t node_id;
+		} pyro_telemetry_0;
+		struct pyro_telemetry_1_t
+		{
+			uint16_t node_id;
+		} pyro_telemetry_1;
+		struct pyro_telemetry_2_t
+		{
+			uint16_t node_id;
+		} pyro_telemetry_2;
+		struct pyro_telemetry_3_t
+		{
+			uint16_t node_id;
+		} pyro_telemetry_3;
+		struct pyro_telemetry_4_t
+		{
+			uint16_t node_id;
+		} pyro_telemetry_4;
 		struct seq_t
 		{
 			seq_state_t current_state;

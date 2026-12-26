@@ -29,6 +29,7 @@ namespace demo::pyro_commands
 
 	/*
 	 * cmd.arm      bool
+	 * node_id      u16
 	 * rx_invalid   u32
 	 * rx_rejected  u32
 	 * rx_valid     u32
@@ -40,6 +41,7 @@ namespace demo::pyro_commands
 		{
 			bool& arm;
 		} cmd;
+		uint16_t& node_id;
 		uint32_t& rx_invalid;
 		uint32_t& rx_rejected;
 		uint32_t& rx_valid;
@@ -55,8 +57,9 @@ namespace demo::pyro_commands
 	inline Platform::UdpRx udp;
 
 	template <Params param>
-	inline bool Init(const Inputs&, const Outputs&)
+	inline bool Init(const Inputs&, const Outputs& out)
 	{
+		out.node_id = Platform::GetNodeId();
 		RET_IF_NOT(udp<param>.Init(SERVICE, param.Frames, Control::COMMAND_SIZE), false);
 		return true;
 	}
@@ -93,7 +96,7 @@ namespace demo::pyro_commands
 			/*
 			 * Step 2: leave a command for another node
 			 */
-			if (command.node != Platform::GetNodeId())
+			if (command.node != out.node_id)
 				continue;
 
 			/*

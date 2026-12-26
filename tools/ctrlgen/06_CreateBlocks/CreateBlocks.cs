@@ -152,7 +152,7 @@ namespace ctrlgen.Phases
 							E.Service service = Service(route, node, host);
 							Message message = service == null ? null : Carried(route.Share, service, route.At);
 							if (message != null && Timing(route.Share, node, full, route.At))
-								blocks.Add(new SendBlock($"Tx_{route.Peer}_{route.Share.Name}", route.Peer, message, service, route.At));
+								blocks.Add(new SendBlock($"Tx_{route.Peer}_{route.Share.Name}", route.Peer, message, service, [Out(NodeId.Local, $"{route.Peer}.{route.Share.Name}.{NodeId.Local}", NodeId.Type, route.At)], route.At));
 							break;
 						}
 						case E.TelemetryBlock sent:
@@ -161,7 +161,7 @@ namespace ctrlgen.Phases
 							if (!Timing(telemetry, node, full, sent.At))
 								break;
 							foreach (Message message in Message(telemetry, null))
-								blocks.Add(new SendBlock($"Tx_{message.Name}", null, message, message.Service, telemetry.At));
+								blocks.Add(new SendBlock($"Tx_{message.Name}", null, message, message.Service, [Out(NodeId.Local, $"{message.Name}.{NodeId.Local}", NodeId.Type, telemetry.At)], telemetry.At));
 							break;
 						}
 						case E.CommandSet commandSet:
@@ -169,7 +169,7 @@ namespace ctrlgen.Phases
 							E.Service service = vehicle.Services.FirstOrDefault(i => i.Name == commandSet.Service);
 							List<Command> commands = commandSet.Commands.Select(i => new Command(i.Name, i.Type, Schema.CommandHash(i.Name), i.At)).ToList();
 							List<Port> outputs = commands.Select(i => Out(i.Field, i.Field, i.Type, i.At)).ToList();
-							outputs.AddRange(CommandsBlock.Counts.Select(i => Out(i, $"commands.{i}", E.DataType.U32, commandSet.At)));
+							outputs.AddRange(CommandsBlock.Kept.Select(i => Out(i.Local, $"commands.{i.Local}", i.Type, commandSet.At)));
 							if (service != null)
 								blocks.Add(new CommandsBlock("Commands", service, commands, outputs, commandSet));
 							break;

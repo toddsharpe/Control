@@ -162,7 +162,7 @@ namespace ctrlgen.EvalExpressions
 	{
 		public const string Table = "table";
 
-		public static readonly string[] Kept = [Table, .. CreateBlocks.CommandsBlock.Counts];
+		public static readonly string[] Kept = [Table, .. CreateBlocks.CommandsBlock.Kept.Select(i => i.Local)];
 	}
 
 	/*

@@ -142,7 +142,7 @@ namespace ctrlgen.Phases
 				int at = CommandsBlock.At(blocks);
 				CommandsBlock commands = blocks[at] is CommandsBlock c ? c : null;
 				List<Port> ports = commands.Outputs.ToList();
-				ports.InsertRange(ports.Count - CommandsBlock.Counts.Length, owned.Select(i => new Port(i.Field, i.Field, i.Type, [], i.At)));
+				ports.InsertRange(ports.Count - CommandsBlock.Kept.Length, owned.Select(i => new Port(i.Field, i.Field, i.Type, [], i.At)));
 				blocks[at] = commands with { Commands = [.. commands.Commands, .. owned, .. added], Outputs = ports };
 			}
 			return node with { Blocks = blocks };

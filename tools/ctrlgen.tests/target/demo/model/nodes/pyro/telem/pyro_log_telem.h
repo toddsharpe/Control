@@ -103,8 +103,12 @@ namespace demo::pyro_log
 			} seq;
 		};
 
+		/*
+		 * node_id  u16
+		 */
 		struct Outputs
 		{
+			uint16_t& node_id;
 		};
 
 		static bool Gate(const Inputs& in)

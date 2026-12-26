@@ -116,6 +116,7 @@ namespace Control
 
 			struct Outputs
 			{
+				node_id_t& node_id;
 			};
 
 			struct Params
@@ -124,21 +125,22 @@ namespace Control
 			};
 
 			template <Params param>
-			static bool Init(const Inputs&, const Outputs&)
+			static bool Init(const Inputs&, const Outputs& out)
 			{
+				out.node_id = Platform::GetNodeId();
 				RET_IF_NOT(link<param>.Open(param.Service), false);
 				return true;
 			}
 
 			template <Params param>
-			static void Run(const Inputs& in, const Outputs&)
+			static void Run(const Inputs& in, const Outputs& out)
 			{
 				if (in.cycle_time % M::PERIOD != M::PHASE)
 					return;
 				if (!Gate<M>(in))
 					return;
 
-				const frame_spec_t spec = { Platform::GetNodeId(), M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
+				const frame_spec_t spec = { out.node_id, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
 				frame_t<M::SIZE>& frame = link<param>.Begin();
 				WriteHeader(frame.bytes, spec, in.cycle_time, in.cycle_time / M::PERIOD);
 				M::Pack(&frame.bytes[HEADER_SIZE], in);

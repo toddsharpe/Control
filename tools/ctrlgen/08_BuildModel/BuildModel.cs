@@ -109,6 +109,7 @@ namespace ctrlgen.Phases
 						C.MachineBlock s => s.Outputs,
 						C.DefinedBlock s => s.Outputs,
 						C.AlarmsBlock s => s.Outputs,
+						C.SendBlock s => s.Outputs,
 						_ => []
 					};
 					foreach (C.Port output in outputs)
@@ -215,7 +216,7 @@ namespace ctrlgen.Phases
 					case C.CommandsBlock commands:
 					{
 						List<Binding> outputs = commands.Commands.Select(i => new Binding(i.Field, i.Type, i.Field, [], null, null)).ToList();
-						outputs.AddRange(commands.Outputs.Skip(commands.Outputs.Count - C.CommandsBlock.Counts.Length).Select(i => Bound(i.Local, table.ByName[i.Field].Field)));
+						outputs.AddRange(commands.Outputs.Skip(commands.Outputs.Count - C.CommandsBlock.Kept.Length).Select(i => Bound(i.Local, table.ByName[i.Field].Field)));
 						return new Block(commands.Name, block, [], outputs, []);
 					}
 					case C.ReceiveBlock receive:
@@ -345,7 +346,7 @@ namespace ctrlgen.Phases
 				if (!Timed(table, full, send.At, $"the block sending {name}"))
 					return null;
 				List<Binding> inputs = send.Message.Sent().Where(i => table.ByName.ContainsKey(Source(i.Local))).Select(i => Bound(i.Local, table.ByName[Source(i.Local)].Field)).ToList();
-				return new Block(send.Name, send, inputs, [], gates);
+				return new Block(send.Name, send, inputs, send.Outputs.Select(i => Bound(i.Local, table.ByName[i.Field].Field)).ToList(), gates);
 			}
 
 			private Block Machine(C.MachineBlock block, Table table, string full, HashSet<string> read)

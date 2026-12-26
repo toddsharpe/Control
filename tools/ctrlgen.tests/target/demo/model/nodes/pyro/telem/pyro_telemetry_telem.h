@@ -87,8 +87,12 @@ namespace demo::pyro_telemetry_0
 			} seq;
 		};
 
+		/*
+		 * node_id  u16
+		 */
 		struct Outputs
 		{
+			uint16_t& node_id;
 		};
 
 		static void Pack(uint8_t* const payload, const Inputs& in)
@@ -166,8 +170,12 @@ namespace demo::pyro_telemetry_1
 			} fc1;
 		};
 
+		/*
+		 * node_id  u16
+		 */
 		struct Outputs
 		{
+			uint16_t& node_id;
 		};
 
 		static void Pack(uint8_t* const payload, const Inputs& in)
@@ -229,8 +237,12 @@ namespace demo::pyro_telemetry_2
 			const int64_t& cycle_time;
 		};
 
+		/*
+		 * node_id  u16
+		 */
 		struct Outputs
 		{
+			uint16_t& node_id;
 		};
 
 		static void Pack(uint8_t* const payload, const Inputs& in)
@@ -350,8 +362,12 @@ namespace demo::pyro_telemetry_3
 			} seq;
 		};
 
+		/*
+		 * node_id  u16
+		 */
 		struct Outputs
 		{
+			uint16_t& node_id;
 		};
 
 		static void Pack(uint8_t* const payload, const Inputs& in)
@@ -429,8 +445,12 @@ namespace demo::pyro_telemetry_4
 			} igniter;
 		};
 
+		/*
+		 * node_id  u16
+		 */
 		struct Outputs
 		{
+			uint16_t& node_id;
 		};
 
 		static void Pack(uint8_t* const payload, const Inputs& in)

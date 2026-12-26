@@ -60,6 +60,16 @@ namespace ctrlgen.CreateBlocks
 	}
 
 	/*
+	 * Senders.
+	 */
+	public static class NodeId
+	{
+		public const string Local = "node_id";
+
+		public static E.DataType Type => E.DataType.Of(E.Primitive.U16);
+	}
+
+	/*
 	 * Blocks.
 	 */
 	public record Port(string Local, string Field, E.DataType Type, List<Port> Companions, P.Source At);
@@ -67,6 +77,8 @@ namespace ctrlgen.CreateBlocks
 	public record CommandsBlock(string Name, E.Service Service, List<Command> Commands, List<Port> Outputs, E.CommandSet Set)
 	{
 		public static readonly string[] Counts = ["rx_valid", "rx_invalid", "rx_rejected"];
+
+		public static readonly (string Local, E.DataType Type)[] Kept = [.. Counts.Select(i => (i, E.DataType.U32)), (NodeId.Local, NodeId.Type)];
 
 		public static int At(List<Block> blocks) => Enumerable.Range(0, blocks.Count).Single(i => blocks[i] is CommandsBlock);
 	}
@@ -77,7 +89,7 @@ namespace ctrlgen.CreateBlocks
 	}
 	public record DefinedBlock(string Name, E.BlockInstance Instance, List<Port> Outputs, List<string> Gates);
 	public record MuxBlock(string Name, string Field, E.DataType Type, E.BlockDefinition Definition);
-	public record SendBlock(string Name, string Peer, Message Message, E.Service Service, P.Source At);
+	public record SendBlock(string Name, string Peer, Message Message, E.Service Service, List<Port> Outputs, P.Source At);
 	public record AlarmsBlock(string Name, E.AlarmsBlock Alarms, List<Port> Outputs, bool Commanded);
 	public union Block(CommandsBlock, ReceiveBlock, MachineBlock, DefinedBlock, MuxBlock, SendBlock, AlarmsBlock);
 

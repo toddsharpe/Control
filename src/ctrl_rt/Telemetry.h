@@ -14,7 +14,7 @@
 namespace Control
 {
 	/**
-	 * Sends a telemetry on a socket: each period, at the message's phase and while its gates are open, the header, under the node id the platform gives at run time, and the sender's fields in one frame.
+	 * Sends a telemetry on a socket: each period, at the message's phase and while its gates are open, the header, under the node id it took from the platform at Init into its node_id, and the sender's fields in one frame.
 	 *
 	 * @tparam M The telemetry as ctrlgen renders it: its constants, the fields its sender reads as Inputs, Pack, which writes them into a frame's payload, and the service it goes on as SERVICE.
 	 */
@@ -25,20 +25,21 @@ namespace Control
 
 		using Outputs = typename M::Outputs;
 
-		static bool Init(const Inputs&, const Outputs&)
+		static bool Init(const Inputs&, const Outputs& out)
 		{
+			out.node_id = Platform::GetNodeId();
 			RET_IF_NOT(udp.Init(M::SERVICE), false);
 			return true;
 		}
 
-		static void Run(const Inputs& in, const Outputs&)
+		static void Run(const Inputs& in, const Outputs& out)
 		{
 			if (in.cycle_time % M::PERIOD != M::PHASE)
 				return;
 			if (!Gate<M>(in))
 				return;
 
-			const frame_spec_t spec = { Platform::GetNodeId(), M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
+			const frame_spec_t spec = { out.node_id, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
 			frame_t<M::SIZE> frame;
 			WriteHeader(frame.bytes, spec, in.cycle_time, in.cycle_time / M::PERIOD);
 			M::Pack(&frame.bytes[HEADER_SIZE], in);
@@ -214,18 +215,19 @@ namespace Control
 
 		using Outputs = typename M::Outputs;
 
-		static bool Init(const Inputs&, const Outputs&)
+		static bool Init(const Inputs&, const Outputs& out)
 		{
+			out.node_id = Platform::GetNodeId();
 			RET_IF_NOT(udp.Init(M::SERVICE), false);
 			return true;
 		}
 
-		static void Run(const Inputs& in, const Outputs&)
+		static void Run(const Inputs& in, const Outputs& out)
 		{
 			if (in.cycle_time % M::SAMPLE_PERIOD != M::PHASE % M::SAMPLE_PERIOD)
 				return;
 
-			const multi_spec_t spec = { Platform::GetNodeId(), M::HASH, M::SCHEMA, M::FRAGMENTS, M::SAMPLE_PERIOD, M::WIDTHS };
+			const multi_spec_t spec = { out.node_id, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SAMPLE_PERIOD, M::WIDTHS };
 			if (!Gate<M>(in))
 			{
 				samples.Send(spec, udp);
