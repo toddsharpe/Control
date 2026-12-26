@@ -31,6 +31,7 @@ namespace
 	bool armed = false;
 	bool fired = false;
 	int failures = 0;
+	Control::node_id_t id = demo::pyro1::NODE_ID;
 
 	uint64_t Key(const Net::endpoint_t& endpoint)
 	{
@@ -43,6 +44,11 @@ namespace
 		if (!ok)
 			failures++;
 	}
+}
+
+Control::node_id_t Platform::GetNodeId()
+{
+	return id;
 }
 
 bool Platform::UdpRx::Init(const Net::endpoint_t& endpoint, const size_t, const size_t)
@@ -295,9 +301,13 @@ int main()
 	for (int i = 0; i < 4; i++)
 		cycle();
 	Check(Drain(telemetry, frames) == 0, "telemetry waits out the four cycles between");
+	id = MOTOR1;
 	cycle();
 	Check(Drain(telemetry, frames) == 5 && frames[0].header.sequence == 2 && frames[4].header.sequence == 2, "all five go again a period later, under the next sequence number");
+	Check(std::all_of(frames.begin(), frames.end(), [](const taken_t& i) { return i.header.node == MOTOR1; }), "telemetry carries the node id the platform gives at run time, not the NODE_ID the node was generated with");
+	id = pyro1::NODE_ID;
 	Check(Drain(share, frames) == 6 && frames[0].size == 70, "the share goes every cycle, 70 bytes");
+	Check(frames.back().header.node == pyro1::NODE_ID, "while a share sent in the same cycle keeps its node's NODE_ID");
 
 	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);

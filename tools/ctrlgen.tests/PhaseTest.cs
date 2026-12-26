@@ -136,11 +136,11 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files["v/model/nodes/a/telem/a_tm_telem.h"], "namespace v::a_tm\n{\n\tstruct Frame\n");
 			StringAssert.Contains(result.Files["v/model/nodes/a/telem/a_tm_telem.h"], "\n\tusing Tx = Control::Telemetry<Frame>;\n}\n");
 			StringAssert.Contains(result.Files["v/model/a1/a1.h"], "#include \"v/model/nodes/a/telem/a_tm_telem.h\"");
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_tm::Tx::Run<a_tm::Tx::Params{ NODE_ID }>(views.Tx_a_tm_in, views.Tx_a_tm_out);");
+			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_tm::Tx::Run(views.Tx_a_tm_in, views.Tx_a_tm_out);");
 		}
 
 		[TestMethod]
-		public void ATelemetryAloneSendsOnTheServiceItNamesAndTakesOnlyItsSendersName()
+		public void ATelemetryAloneSendsOnTheServiceItNamesAndTakesNoParamsSinceThePlatformGivesItsNodesId()
 		{
 			Result result = Harness.Alone(Telemetry);
 			Assert.AreEqual(0, result.Problems.Count, string.Join("\n", result.Problems));
@@ -149,7 +149,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(text, "#include \"ctrl_rt/Telemetry.h\"\n");
 			StringAssert.Contains(text, "\t\tstatic constexpr Net::endpoint_t SERVICE = tm;\n");
 			StringAssert.Contains(text, "\n\tusing Tx = Control::Telemetry<Frame>;\n}\n");
-			StringAssert.Contains(Harness.Clean().Files["v/model/a1/a1.cpp"], "a_tm::Tx::Init<a_tm::Tx::Params{ NODE_ID }>(views.Tx_a_tm_in, views.Tx_a_tm_out)");
+			StringAssert.Contains(Harness.Clean().Files["v/model/a1/a1.cpp"], "a_tm::Tx::Init(views.Tx_a_tm_in, views.Tx_a_tm_out)");
 		}
 
 		[TestMethod]

@@ -285,7 +285,7 @@ namespace ctrlgen.tests
 			foreach (string motor in new[] { "motor1", "motor2" })
 			{
 				string source = result.Files[$"demo/model/{motor}/{motor}.cpp"];
-				StringAssert.Contains(source, $"motor_telemetry_0::Tx::Run<motor_telemetry_0::Tx::Params{{ NODE_ID }}>(views.Tx_motor_telemetry_0_in, views.Tx_motor_telemetry_0_out);");
+				StringAssert.Contains(source, "motor_telemetry_0::Tx::Run(views.Tx_motor_telemetry_0_in, views.Tx_motor_telemetry_0_out);");
 				StringAssert.Contains(source, $"fc_to_motor::Rx::Run<fc_to_motor::Rx::Params{{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
 				StringAssert.Contains(source, $"motor_to_fc::Tx::Run<motor_to_fc::Tx::Params{{ NODE_ID, {motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
 			}

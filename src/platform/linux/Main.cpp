@@ -2,6 +2,11 @@
 #include "ctrl_rt/Platform.h"
 #include <tuple>
 
+Control::node_id_t Platform::GetNodeId()
+{
+	return CONTROL_NODE::NODE_ID;
+}
+
 int main()
 {
 	Platform::Init();

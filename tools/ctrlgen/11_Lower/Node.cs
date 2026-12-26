@@ -66,9 +66,11 @@ namespace ctrlgen.Phases
 						break;
 					case C.SendBlock send:
 						type = Then(Calc(send.Message), "Tx");
-						arguments = [new Init(Of(Then(type, "Params")), send.Peer == null ? [Id(Lower.NodeId)] : [Id(Lower.NodeId), Id(Ns(send.Service.Name))])];
 						if (send.Peer != null)
+						{
+							arguments = [new Init(Of(Then(type, "Params")), [Id(Lower.NodeId), Id(Ns(send.Service.Name))])];
 							includes.Add(Header(files.ByPath[send.Service.At.File]));
+						}
 						includes.Add(Header(files.ByPath[send.Message.File]));
 						break;
 					case C.MachineBlock machine:

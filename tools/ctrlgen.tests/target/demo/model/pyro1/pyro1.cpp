@@ -101,12 +101,12 @@ namespace demo::pyro1
 		RET_IF_NOT((Mux::Init<bool>(views.igniter_fired_mux_in, views.igniter_fired_mux_out)), false);
 		RET_IF_NOT(BoardWrite::Init(views.BoardWrite_in, views.BoardWrite_out), false);
 		RET_IF_NOT((pyro_to_fc::Tx::Init<pyro_to_fc::Tx::Params{ NODE_ID, pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out)), false);
-		RET_IF_NOT((pyro_telemetry_0::Tx::Init<pyro_telemetry_0::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_0_in, views.Tx_pyro_telemetry_0_out)), false);
-		RET_IF_NOT((pyro_telemetry_1::Tx::Init<pyro_telemetry_1::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_1_in, views.Tx_pyro_telemetry_1_out)), false);
-		RET_IF_NOT((pyro_telemetry_2::Tx::Init<pyro_telemetry_2::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_2_in, views.Tx_pyro_telemetry_2_out)), false);
-		RET_IF_NOT((pyro_telemetry_3::Tx::Init<pyro_telemetry_3::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_3_in, views.Tx_pyro_telemetry_3_out)), false);
-		RET_IF_NOT((pyro_telemetry_4::Tx::Init<pyro_telemetry_4::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_4_in, views.Tx_pyro_telemetry_4_out)), false);
-		RET_IF_NOT((pyro_log::Tx::Init<pyro_log::Tx::Params{ NODE_ID }>(views.Tx_pyro_log_in, views.Tx_pyro_log_out)), false);
+		RET_IF_NOT(pyro_telemetry_0::Tx::Init(views.Tx_pyro_telemetry_0_in, views.Tx_pyro_telemetry_0_out), false);
+		RET_IF_NOT(pyro_telemetry_1::Tx::Init(views.Tx_pyro_telemetry_1_in, views.Tx_pyro_telemetry_1_out), false);
+		RET_IF_NOT(pyro_telemetry_2::Tx::Init(views.Tx_pyro_telemetry_2_in, views.Tx_pyro_telemetry_2_out), false);
+		RET_IF_NOT(pyro_telemetry_3::Tx::Init(views.Tx_pyro_telemetry_3_in, views.Tx_pyro_telemetry_3_out), false);
+		RET_IF_NOT(pyro_telemetry_4::Tx::Init(views.Tx_pyro_telemetry_4_in, views.Tx_pyro_telemetry_4_out), false);
+		RET_IF_NOT(pyro_log::Tx::Init(views.Tx_pyro_log_in, views.Tx_pyro_log_out), false);
 		return true;
 	}
 
@@ -130,11 +130,11 @@ namespace demo::pyro1
 		Mux::Run<bool>(views.igniter_fired_mux_in, views.igniter_fired_mux_out);
 		BoardWrite::Run(views.BoardWrite_in, views.BoardWrite_out);
 		pyro_to_fc::Tx::Run<pyro_to_fc::Tx::Params{ NODE_ID, pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out);
-		pyro_telemetry_0::Tx::Run<pyro_telemetry_0::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_0_in, views.Tx_pyro_telemetry_0_out);
-		pyro_telemetry_1::Tx::Run<pyro_telemetry_1::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_1_in, views.Tx_pyro_telemetry_1_out);
-		pyro_telemetry_2::Tx::Run<pyro_telemetry_2::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_2_in, views.Tx_pyro_telemetry_2_out);
-		pyro_telemetry_3::Tx::Run<pyro_telemetry_3::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_3_in, views.Tx_pyro_telemetry_3_out);
-		pyro_telemetry_4::Tx::Run<pyro_telemetry_4::Tx::Params{ NODE_ID }>(views.Tx_pyro_telemetry_4_in, views.Tx_pyro_telemetry_4_out);
-		pyro_log::Tx::Run<pyro_log::Tx::Params{ NODE_ID }>(views.Tx_pyro_log_in, views.Tx_pyro_log_out);
+		pyro_telemetry_0::Tx::Run(views.Tx_pyro_telemetry_0_in, views.Tx_pyro_telemetry_0_out);
+		pyro_telemetry_1::Tx::Run(views.Tx_pyro_telemetry_1_in, views.Tx_pyro_telemetry_1_out);
+		pyro_telemetry_2::Tx::Run(views.Tx_pyro_telemetry_2_in, views.Tx_pyro_telemetry_2_out);
+		pyro_telemetry_3::Tx::Run(views.Tx_pyro_telemetry_3_in, views.Tx_pyro_telemetry_3_out);
+		pyro_telemetry_4::Tx::Run(views.Tx_pyro_telemetry_4_in, views.Tx_pyro_telemetry_4_out);
+		pyro_log::Tx::Run(views.Tx_pyro_log_in, views.Tx_pyro_log_out);
 	}
 }

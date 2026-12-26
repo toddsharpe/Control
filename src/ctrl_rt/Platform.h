@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ctrl_rt/Frame.h"
 #include "ctrl_rt/Net.h"
 #include "ctrl_rt/Time.h"
 #include "PlatformTypes.h"
@@ -8,7 +9,7 @@
 #include <cstdint>
 
 /**
- * What each platform gives the code above it: a clock, waits and a stop, and the UdpRx, UdpTx and TripleBuffer its PlatformTypes.h defines to meet the concepts here; platform/<platform> defines these.
+ * What each platform gives the code above it: the id of the node it runs, which every telemetry frame carries, a clock, waits and a stop, and the UdpRx, UdpTx and TripleBuffer its PlatformTypes.h defines to meet the concepts here; platform/<platform> defines these.
  */
 namespace Platform
 {
@@ -40,6 +41,8 @@ namespace Platform
 	 * Readies the platform before a node runs.
 	 */
 	void Init();
+
+	Control::node_id_t GetNodeId();
 
 	/**
 	 * Reads the platform's clock, which every node on one host shares.

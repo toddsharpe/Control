@@ -144,7 +144,8 @@ runtime's ends for it, `Tx` and, for a share, `Rx`; a block that takes a type pu
 `Mux::Run<bool>`. A constants file's constants are in a namespace named for the file, `nighthawk::rocket::FinLimit`, so each
 node's own may keep a name another's has. Each physical node's own code, its `State`, `Views` and `Node`, and the `tasks_t`
 of its `Program.h`, is in a namespace of its own, `nighthawk::fc1`, with its tasks under it in turn; the Linux Makefile
-builds each node's `main` with `-DCONTROL_NODE=nighthawk::fc1`, the namespace it runs. The generated code names what the
+builds each node's `main` with `-DCONTROL_NODE=nighthawk::fc1`, the namespace it runs, and that `main` answers
+`Platform::GetNodeId()` with the namespace's `NODE_ID`. The generated code names what the
 model makes bare, `Detect::Inputs`, and writes `::nighthawk::mode` whole only where a member around it would hide the name.
 An enum is its name with `_t`, `fin_mode_t`, a machine's `flight_state_t` and `flight_command_t`, and `node_id_t`; a
 schema keeps the model's name, `fc.flight_state`, so no frame's hash changes with it.
@@ -158,7 +159,10 @@ buffer, and `Error.h` the `RET_IF_NOT` macro. The runtime holds no platform's co
 `Platform::TripleBuffer<T>`, and checks them against its concepts `udp_receiver`, `udp_sender` and `triple_buffer`, so a
 type that misses one is refused by name. Linux's is [src/platform/linux/PlatformTypes.h](src/platform/linux/PlatformTypes.h),
 which its Makefile puts on the include path, and the tests' is
-[tools/ctrlgen.tests/PlatformTypes.h](tools/ctrlgen.tests/PlatformTypes.h).
+[tools/ctrlgen.tests/PlatformTypes.h](tools/ctrlgen.tests/PlatformTypes.h). A platform also defines
+`Platform::GetNodeId()`, the id of the node it runs, which every telemetry frame carries, read as each frame is written, so
+one image, a bootloader on every board, sends telemetry under the id of the board it finds itself on; a share's frames and a
+command set's address keep the `NODE_ID` the node was generated with.
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own
