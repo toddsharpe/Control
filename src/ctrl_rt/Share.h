@@ -120,7 +120,6 @@ namespace Control
 
 			struct Params
 			{
-				node_id_t Sender;
 				typename Link<M>::Service Service;
 			};
 
@@ -139,16 +138,14 @@ namespace Control
 				if (!Gate<M>(in))
 					return;
 
+				const frame_spec_t spec = { Platform::GetNodeId(), M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
 				frame_t<M::SIZE>& frame = link<param>.Begin();
-				WriteHeader(frame.bytes, SPEC<param>, in.cycle_time, in.cycle_time / M::PERIOD);
+				WriteHeader(frame.bytes, spec, in.cycle_time, in.cycle_time / M::PERIOD);
 				M::Pack(&frame.bytes[HEADER_SIZE], in);
 				link<param>.Send();
 			}
 
 		private:
-			template <Params param>
-			static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
-
 			template <Params param>
 			static inline typename Link<M>::Tx link;
 		};
@@ -166,7 +163,6 @@ namespace Control
 
 			struct Params
 			{
-				node_id_t Sender;
 				typename Link<M>::Service Service;
 			};
 
@@ -187,7 +183,7 @@ namespace Control
 					const uint8_t* const frame = link<param>.Next(length);
 					if (frame == nullptr)
 						break;
-					if (!Matches(frame, length, SPEC<param>))
+					if (!Matches(frame, length, M::HASH, M::SIZE))
 					{
 						out.rx_rejected++;
 						continue;
@@ -209,9 +205,6 @@ namespace Control
 			}
 
 		private:
-			template <Params param>
-			static constexpr frame_spec_t SPEC = { param.Sender, M::HASH, M::SCHEMA, M::FRAGMENTS, M::SIZE };
-
 			template <Params param>
 			static inline typename Link<M>::Rx link;
 		};

@@ -6,7 +6,6 @@
 #include "ctrl_rt/Time.h"
 #include "demo/model/blocks/Cycle_block.h"
 #include "demo/model/blocks/Mux_block.h"
-#include "demo/model/imports/node_id_enum.h"
 #include "demo/model/nodes/fc/sm/flight_sm.h"
 #include "demo/model/nodes/pyro/blocks/BoardRead_block.h"
 #include "demo/model/nodes/pyro/blocks/BoardWrite_block.h"
@@ -23,8 +22,6 @@
 
 namespace demo::pyro1
 {
-	inline constexpr Control::node_id_t NODE_ID = static_cast<Control::node_id_t>(node_id_t::pyro1);
-
 	inline constexpr Control::nano_t PERIOD = 20000000;
 
 	/*

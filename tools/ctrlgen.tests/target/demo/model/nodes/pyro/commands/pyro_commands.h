@@ -49,7 +49,6 @@ namespace demo::pyro_commands
 	struct Params
 	{
 		size_t Frames;
-		Control::node_id_t Node;
 	};
 
 	template <Params param>
@@ -94,7 +93,7 @@ namespace demo::pyro_commands
 			/*
 			 * Step 2: leave a command for another node
 			 */
-			if (command.node != param.Node)
+			if (command.node != Platform::GetNodeId())
 				continue;
 
 			/*

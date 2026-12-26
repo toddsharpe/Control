@@ -39,9 +39,8 @@ namespace ctrlgen.Phases
 
 		public const string Frame = "Frame";
 
-		public const string NodeId = "NODE_ID";
 
-		public static readonly string[] Declared = ["Node", "NODE_ID", "PERIOD", "State", "Views", "tasks_t"];
+		public static readonly string[] Declared = ["Node", "PERIOD", "State", "Views", "tasks_t"];
 
 		public static readonly string[] Members = ["state", "views", "Init", "Dispatch"];
 

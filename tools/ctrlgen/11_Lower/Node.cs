@@ -17,12 +17,11 @@ namespace ctrlgen.Phases
 			List<string> space = host == null ? [ns, node.Name] : [ns, host.Name, node.Name];
 			string folder = host == null ? $"{Root}/{node.Name}" : $"{Root}/{host.Name}/{node.Name}";
 			string file = $"{folder}/{node.Name}";
-			string physical = host?.Name ?? node.Name;
 			Name local = N(space);
 			Name global = Global(space);
 			Ident state = Id("state");
 			Ident views = Id("views");
-			List<string> includes = [CtrlRt.Header("Frame.h"), CtrlRt.Header("Time.h"), Header(files.ByPath[vehicle.Enums.First(i => i.Owner == null && i.Name == Frame.NodeIds).File])];
+			List<string> includes = [CtrlRt.Header("Frame.h"), CtrlRt.Header("Time.h")];
 			List<Item> members = [];
 			List<Expr> binds = [];
 			List<Item> inits = [];
@@ -53,14 +52,14 @@ namespace ctrlgen.Phases
 					{
 						D.File listed = files.ByPath[commands.Set.File];
 						type = Ns(commands.Set.Name);
-						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands)), Id(Lower.NodeId)])];
+						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands))])];
 						includes.Add(CtrlRt.Header("Commanding.h"));
 						includes.Add(Header(listed));
 						break;
 					}
 					case C.ReceiveBlock receive:
 						type = Then(Calc(receive.Message), "Rx");
-						arguments = [new Init(Of(Then(type, "Params")), [NodeId(host != null || node.Tasks.Any(i => i.Name == receive.Peer) ? physical : receive.Peer), Id(Ns(receive.Service.Name))])];
+						arguments = [new Init(Of(Then(type, "Params")), [Id(Ns(receive.Service.Name))])];
 						includes.Add(Header(files.ByPath[receive.Message.File]));
 						includes.Add(Header(files.ByPath[receive.Service.At.File]));
 						break;
@@ -68,7 +67,7 @@ namespace ctrlgen.Phases
 						type = Then(Calc(send.Message), "Tx");
 						if (send.Peer != null)
 						{
-							arguments = [new Init(Of(Then(type, "Params")), [Id(Lower.NodeId), Id(Ns(send.Service.Name))])];
+							arguments = [new Init(Of(Then(type, "Params")), [Id(Ns(send.Service.Name))])];
 							includes.Add(Header(files.ByPath[send.Service.At.File]));
 						}
 						includes.Add(Header(files.ByPath[send.Message.File]));
@@ -163,8 +162,6 @@ namespace ctrlgen.Phases
 
 			List<Item> header =
 			[
-				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "node_id_t"), N(Lower.NodeId), NodeId(physical)),
-				Gap,
 				new Variable(Spec.Inline | Spec.Constexpr, Of("Control", "nano_t"), N("PERIOD"), new Number(node.Period)),
 				Gap,
 				.. Listing(node.Fields.Select(i => (i.Name, i.Type.ToString()))),

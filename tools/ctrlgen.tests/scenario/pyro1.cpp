@@ -3,6 +3,7 @@
 #include "demo/model/blocks/Cycle_block.h"
 #include "demo/model/nodes/pyro/blocks/Latch_block.h"
 #include "demo/model/blocks/Mux_block.h"
+#include "demo/model/imports/node_id_enum.h"
 #include "demo/model/nodes/pyro/telem/pyro_log_telem.h"
 #include "demo/model/nodes/pyro/telem/pyro_telemetry_telem.h"
 #include "demo/model/pyro1/pyro1.h"
@@ -31,7 +32,8 @@ namespace
 	bool armed = false;
 	bool fired = false;
 	int failures = 0;
-	Control::node_id_t id = demo::pyro1::NODE_ID;
+	constexpr Control::node_id_t PYRO1 = static_cast<Control::node_id_t>(demo::node_id_t::pyro1);
+	Control::node_id_t id = PYRO1;
 
 	uint64_t Key(const Net::endpoint_t& endpoint)
 	{
@@ -189,7 +191,7 @@ namespace
 	}
 
 	template <typename T>
-	void Order(const char* const name, const T value, const Control::node_id_t node = pyro1::NODE_ID)
+	void Order(const char* const name, const T value, const Control::node_id_t node = PYRO1)
 	{
 		Send(operator_udp, name, value, node);
 	}
@@ -240,7 +242,7 @@ namespace
 		using log_t = pyro_log::Frame;
 		const Control::multi_header_t& header = frame.header;
 		return frame.valid && frame.size == Control::MULTI_HEADER_SIZE + samples * (log_t::SIZE - Control::HEADER_SIZE) &&
-			header.node == pyro1::NODE_ID && header.serial == Control::SERIAL &&
+			header.node == PYRO1 && header.serial == Control::SERIAL &&
 			header.timestamp == first * pyro1::PERIOD && header.sample_count == samples && header.sample_period == pyro1::PERIOD && header.sequence == sequence &&
 			header.fragment_idx == sequence % log_t::FRAGMENTS && header.fragment_count == log_t::FRAGMENTS &&
 			memcmp(header.hash, log_t::HASH.data(), Control::HASH_SIZE) == 0 &&
@@ -293,7 +295,7 @@ int main()
 	for (size_t i = 0; i < frames.size(); i++)
 	{
 		const Control::devices_header_t& header = frames[i].header;
-		own = own && memcmp(header.magic, "NMP1", 4) == 0 && header.type == Control::frame_type_e::Devices && header.node == pyro1::NODE_ID && header.timestamp == 5 * pyro1::PERIOD && header.serial == Control::SERIAL;
+		own = own && memcmp(header.magic, "NMP1", 4) == 0 && header.type == Control::frame_type_e::Devices && header.node == PYRO1 && header.timestamp == 5 * pyro1::PERIOD && header.serial == Control::SERIAL;
 		own = own && header.sequence == 1 && header.atomic_idx == 0 && header.atomic_count == 1 && memcmp(header.hash, splits[i].hash, Control::HASH_SIZE) == 0;
 		own = own && header.fragment_idx == 1 % splits[i].fragments && frames[i].size == splits[i].size;
 	}
@@ -304,10 +306,10 @@ int main()
 	id = MOTOR1;
 	cycle();
 	Check(Drain(telemetry, frames) == 5 && frames[0].header.sequence == 2 && frames[4].header.sequence == 2, "all five go again a period later, under the next sequence number");
-	Check(std::all_of(frames.begin(), frames.end(), [](const taken_t& i) { return i.header.node == MOTOR1; }), "telemetry carries the node id the platform gives at run time, not the NODE_ID the node was generated with");
-	id = pyro1::NODE_ID;
+	Check(std::all_of(frames.begin(), frames.end(), [](const taken_t& i) { return i.header.node == MOTOR1; }), "telemetry carries the node id the platform gives at run time");
+	id = PYRO1;
 	Check(Drain(share, frames) == 6 && frames[0].size == 70, "the share goes every cycle, 70 bytes");
-	Check(frames.back().header.node == pyro1::NODE_ID, "while a share sent in the same cycle keeps its node's NODE_ID");
+	Check(frames.back().header.node == MOTOR1 && frames.front().header.node == PYRO1, "and so does the share, its frame of that cycle under the id given then");
 
 	Order("cmd.arm", true, MOTOR1);
 	Order("cmd.unknown", true);
@@ -357,7 +359,7 @@ int main()
 	seq_state_t got_state = seq_state_t::SAFE;
 	bool got_continuity = false;
 	bool got_fired = true;
-	const bool matches = Control::Matches(frame, last, { pyro1::NODE_ID, pyro_to_fc::Frame::HASH, pyro_to_fc::Frame::SCHEMA, pyro_to_fc::Frame::FRAGMENTS, pyro_to_fc::Frame::SIZE });
+	const bool matches = Control::Matches(frame, last, pyro_to_fc::Frame::HASH, pyro_to_fc::Frame::SIZE) && reinterpret_cast<const Control::devices_header_t*>(frame)->node == PYRO1;
 	Control::Get(&frame[64], got_state);
 	Control::Get(&frame[68], got_continuity);
 	Control::Get(&frame[69], got_fired);
@@ -459,7 +461,8 @@ int main()
 	{
 		enum class color_e : uint32_t { Red, Green, Blue, last_color_e };
 		namespace commands = pyro_commands;
-		static constexpr commands::Params PARAM = { 8, MOTOR1 };
+		static constexpr commands::Params PARAM = { 8 };
+		id = MOTOR1;
 		bool arm = false;
 		color_e shade = color_e::Red;
 		uint8_t small = 0;
@@ -482,7 +485,7 @@ int main()
 		send("wide", 2.5);
 		send("flag", true);
 		commands::Run<PARAM>(in, out);
-		Check(arm && valid == 5 && invalid == 0, "a command the set lists sets its output");
+		Check(arm && valid == 5 && invalid == 0, "a command the set lists, addressed to the node id the platform gives, sets its output");
 		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && flag, "and one of the node's own sets its field as its type: an enum, an integer, a double and a bool");
 
 		send("cmd.arm", uint8_t{ 0 });
@@ -490,7 +493,7 @@ int main()
 		send("small", uint16_t{ 7 });
 		send("wide", 1.5f);
 		send("wide", std::numeric_limits<double>::quiet_NaN());
-		send("flag", false, pyro1::NODE_ID);
+		send("flag", false, PYRO1);
 		sender.Write(noise, sizeof(noise));
 		Control::command_frame_t stale;
 		Control::PackCommand(stale, MOTOR1, Hash("flag"), false, now);
@@ -520,6 +523,7 @@ int main()
 		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint16_t{ 1 }, now);
 		const bool narrow = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
 		Check(inside && !past && !narrow && shade == color_e::Blue, "a listed enum command takes an ordinal below its enum's last_ member, of the enum's own type code, and leaves the output otherwise");
+		id = PYRO1;
 	}
 
 	printf("%d failed\n", failures);

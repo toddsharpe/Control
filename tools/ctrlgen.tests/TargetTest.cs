@@ -54,7 +54,7 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void EachEndOfASharedServiceOpensItByNameAndTheReceiverKnowsItsSenderAsOverASocket()
+		public void EachEndOfASharedServiceOpensItByName()
 		{
 			Result result = Generate();
 			string share = result.Files["demo/model/share/fc_to_fc_gnc_share.h"];
@@ -62,8 +62,8 @@ namespace ctrlgen.tests
 			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t};\n");
 			StringAssert.Contains(result.Files["demo/model/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
-			StringAssert.Contains(result.Files["demo/model/fc1/fc1.cpp"], "fc_to_fc_gnc::Tx::Params{ NODE_ID, fc1_to_fc_gnc1 }");
-			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.cpp"], "fc_to_fc_gnc::Rx::Params{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_fc_gnc1 }");
+			StringAssert.Contains(result.Files["demo/model/fc1/fc1.cpp"], "fc_to_fc_gnc::Tx::Params{ fc1_to_fc_gnc1 }");
+			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.cpp"], "fc_to_fc_gnc::Rx::Params{ fc1_to_fc_gnc1 }");
 			StringAssert.Contains(result.Files["demo/model/fc_gnc1/fc_gnc1.cpp"], "state.fc1.fc_to_fc_gnc.rx_rejected");
 		}
 
@@ -286,8 +286,8 @@ namespace ctrlgen.tests
 			{
 				string source = result.Files[$"demo/model/{motor}/{motor}.cpp"];
 				StringAssert.Contains(source, "motor_telemetry_0::Tx::Run(views.Tx_motor_telemetry_0_in, views.Tx_motor_telemetry_0_out);");
-				StringAssert.Contains(source, $"fc_to_motor::Rx::Run<fc_to_motor::Rx::Params{{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
-				StringAssert.Contains(source, $"motor_to_fc::Tx::Run<motor_to_fc::Tx::Params{{ NODE_ID, {motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
+				StringAssert.Contains(source, $"fc_to_motor::Rx::Run<fc_to_motor::Rx::Params{{ fc1_to_{motor} }}>(views.Rx_fc1_fc_to_motor_in, views.Rx_fc1_fc_to_motor_out);");
+				StringAssert.Contains(source, $"motor_to_fc::Tx::Run<motor_to_fc::Tx::Params{{ {motor}_to_fc1 }}>(views.Tx_fc1_motor_to_fc_in, views.Tx_fc1_motor_to_fc_out);");
 			}
 		}
 

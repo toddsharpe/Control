@@ -88,8 +88,8 @@ namespace demo::pyro1
 		RET_IF_NOT((Mux::Init<uint32_t>(views.cycle_skipped_mux_in, views.cycle_skipped_mux_out)), false);
 		RET_IF_NOT((Mux::Init<int64_t>(views.cycle_latency_mux_in, views.cycle_latency_mux_out)), false);
 		RET_IF_NOT((Mux::Init<int64_t>(views.cycle_duration_mux_in, views.cycle_duration_mux_out)), false);
-		RET_IF_NOT((pyro_commands::Init<pyro_commands::Params{ 21, NODE_ID }>(views.Commands_in, views.Commands_out)), false);
-		RET_IF_NOT((fc_to_pyro::Rx::Init<fc_to_pyro::Rx::Params{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out)), false);
+		RET_IF_NOT((pyro_commands::Init<pyro_commands::Params{ 21 }>(views.Commands_in, views.Commands_out)), false);
+		RET_IF_NOT((fc_to_pyro::Rx::Init<fc_to_pyro::Rx::Params{ fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out)), false);
 		RET_IF_NOT(seq::Init(views.seq_in, views.seq_out), false);
 		RET_IF_NOT((Mux::Init<bool>(views.seq_igniter_arm_mux_in, views.seq_igniter_arm_mux_out)), false);
 		RET_IF_NOT((Mux::Init<bool>(views.seq_igniter_fire_mux_in, views.seq_igniter_fire_mux_out)), false);
@@ -100,7 +100,7 @@ namespace demo::pyro1
 		RET_IF_NOT((Mux::Init<bool>(views.igniter_continuity_mux_in, views.igniter_continuity_mux_out)), false);
 		RET_IF_NOT((Mux::Init<bool>(views.igniter_fired_mux_in, views.igniter_fired_mux_out)), false);
 		RET_IF_NOT(BoardWrite::Init(views.BoardWrite_in, views.BoardWrite_out), false);
-		RET_IF_NOT((pyro_to_fc::Tx::Init<pyro_to_fc::Tx::Params{ NODE_ID, pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out)), false);
+		RET_IF_NOT((pyro_to_fc::Tx::Init<pyro_to_fc::Tx::Params{ pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out)), false);
 		RET_IF_NOT(pyro_telemetry_0::Tx::Init(views.Tx_pyro_telemetry_0_in, views.Tx_pyro_telemetry_0_out), false);
 		RET_IF_NOT(pyro_telemetry_1::Tx::Init(views.Tx_pyro_telemetry_1_in, views.Tx_pyro_telemetry_1_out), false);
 		RET_IF_NOT(pyro_telemetry_2::Tx::Init(views.Tx_pyro_telemetry_2_in, views.Tx_pyro_telemetry_2_out), false);
@@ -117,8 +117,8 @@ namespace demo::pyro1
 		Mux::Run<uint32_t>(views.cycle_skipped_mux_in, views.cycle_skipped_mux_out);
 		Mux::Run<int64_t>(views.cycle_latency_mux_in, views.cycle_latency_mux_out);
 		Mux::Run<int64_t>(views.cycle_duration_mux_in, views.cycle_duration_mux_out);
-		pyro_commands::Run<pyro_commands::Params{ 21, NODE_ID }>(views.Commands_in, views.Commands_out);
-		fc_to_pyro::Rx::Run<fc_to_pyro::Rx::Params{ static_cast<Control::node_id_t>(node_id_t::fc1), fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out);
+		pyro_commands::Run<pyro_commands::Params{ 21 }>(views.Commands_in, views.Commands_out);
+		fc_to_pyro::Rx::Run<fc_to_pyro::Rx::Params{ fc1_to_pyro1 }>(views.Rx_fc1_fc_to_pyro_in, views.Rx_fc1_fc_to_pyro_out);
 		seq::Run(views.seq_in, views.seq_out);
 		Mux::Run<bool>(views.seq_igniter_arm_mux_in, views.seq_igniter_arm_mux_out);
 		Mux::Run<bool>(views.seq_igniter_fire_mux_in, views.seq_igniter_fire_mux_out);
@@ -129,7 +129,7 @@ namespace demo::pyro1
 		Mux::Run<bool>(views.igniter_continuity_mux_in, views.igniter_continuity_mux_out);
 		Mux::Run<bool>(views.igniter_fired_mux_in, views.igniter_fired_mux_out);
 		BoardWrite::Run(views.BoardWrite_in, views.BoardWrite_out);
-		pyro_to_fc::Tx::Run<pyro_to_fc::Tx::Params{ NODE_ID, pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out);
+		pyro_to_fc::Tx::Run<pyro_to_fc::Tx::Params{ pyro1_to_fc1 }>(views.Tx_fc1_pyro_to_fc_in, views.Tx_fc1_pyro_to_fc_out);
 		pyro_telemetry_0::Tx::Run(views.Tx_pyro_telemetry_0_in, views.Tx_pyro_telemetry_0_out);
 		pyro_telemetry_1::Tx::Run(views.Tx_pyro_telemetry_1_in, views.Tx_pyro_telemetry_1_out);
 		pyro_telemetry_2::Tx::Run(views.Tx_pyro_telemetry_2_in, views.Tx_pyro_telemetry_2_out);

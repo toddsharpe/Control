@@ -169,7 +169,5 @@ namespace ctrlgen.Phases
 		}
 
 		private static List<string> Sorted(IEnumerable<string> includes) => includes.Distinct().OrderBy(i => i, System.StringComparer.Ordinal).ToList();
-
-		private Expr NodeId(string node) => new Cast(Of("Control", "node_id_t"), Id(Ns(Lower.Typed(Frame.NodeIds), node)));
 	}
 }

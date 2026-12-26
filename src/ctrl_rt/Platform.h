@@ -9,7 +9,7 @@
 #include <cstdint>
 
 /**
- * What each platform gives the code above it: the id of the node it runs, which every telemetry frame carries, a clock, waits and a stop, and the UdpRx, UdpTx and TripleBuffer its PlatformTypes.h defines to meet the concepts here; platform/<platform> defines these.
+ * What each platform gives the code above it: the id of the node it runs, which every frame it sends carries and every command it takes is addressed to, a clock, waits and a stop, and the UdpRx, UdpTx and TripleBuffer its PlatformTypes.h defines to meet the concepts here; platform/<platform> defines these.
  */
 namespace Platform
 {

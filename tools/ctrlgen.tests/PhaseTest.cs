@@ -234,7 +234,7 @@ namespace ctrlgen.tests
 				File.WriteAllText(Path.Combine(folder, "tx.cpp"), "#include \"v/model/share/a_to_b_share_tx.h\"\n" + preamble + """
 					bool Send(const Link::Tx::Inputs& in)
 					{
-						constexpr Link::Tx::Params param = { 3, SERVICE };
+						constexpr Link::Tx::Params param = { SERVICE };
 						Link::Tx::Run<param>(in, {});
 						return Link::Tx::Init<param>(in, {});
 					}
@@ -242,7 +242,7 @@ namespace ctrlgen.tests
 				File.WriteAllText(Path.Combine(folder, "rx.cpp"), "#include \"v/model/share/a_to_b_share_rx.h\"\n" + preamble + """
 					bool Take(const Link::Rx::Inputs& in, const Link::Rx::Outputs& out)
 					{
-						constexpr Link::Rx::Params param = { 3, SERVICE };
+						constexpr Link::Rx::Params param = { SERVICE };
 						Link::Rx::Run<param>(in, out);
 						return Link::Rx::Init<param>(in, out);
 					}
@@ -464,14 +464,16 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void ANodesIdIsThePlaceOfItsNameInTheNodeIdEnumAndATaskCarriesItsHosts()
+		public void ANodesIdIsThePlaceOfItsNameInTheNodeIdEnumWhichTheGeneratedCodeNeverWritesSinceThePlatformGivesIt()
 		{
 			Result result = Harness.Clean([.. Task("t"), ("imports/node_id_enum.yaml", "name: node_id\nmembers:\n  - spare\n  - b1\n  - a1\n")]);
 			Assert.AreEqual(Phases.Emit.Banner + "\n0 spare\n1 b1\n2 a1\n", result.Files["v/model/node_ids.txt"]);
-			StringAssert.Contains(result.Files["v/model/a1/a1.h"], "#include \"v/model/imports/node_id_enum.h\"");
-			StringAssert.Contains(result.Files["v/model/a1/a1.h"], "inline constexpr Control::node_id_t NODE_ID = static_cast<Control::node_id_t>(node_id_t::a1);");
-			StringAssert.Contains(result.Files["v/model/a1/t/t.h"], "inline constexpr Control::node_id_t NODE_ID = static_cast<Control::node_id_t>(node_id_t::a1);");
-			StringAssert.Contains(result.Files["v/model/b1/b1.cpp"], "a_to_b::Rx::Params{ static_cast<Control::node_id_t>(node_id_t::a1), a1_to_b1 }");
+			foreach (string file in new[] { "v/model/a1/a1.h", "v/model/a1/a1.cpp", "v/model/a1/t/t.h", "v/model/a1/t/t.cpp", "v/model/b1/b1.h", "v/model/b1/b1.cpp" })
+				Assert.IsFalse(result.Files[file].Contains("NODE_ID") || result.Files[file].Contains("node_id"), $"{file} names a node's id");
+			StringAssert.Contains(result.Files["v/model/b1/b1.cpp"], "a_to_b::Rx::Params{ a1_to_b1 }");
+			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_to_b::Tx::Params{ a1_to_b1 }");
+			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_commands::Params{ 5 }");
+			StringAssert.Contains(result.Files["v/model/commands/a_commands.h"], "\t\t\tif (command.node != Platform::GetNodeId())\n\t\t\t\tcontinue;\n");
 		}
 
 		[TestMethod]
@@ -719,6 +721,7 @@ namespace ctrlgen.tests
 					namespace
 					{
 						std::deque<std::vector<uint8_t>> wire;
+						Control::node_id_t id = 3;
 					#ifdef MEMORY
 						inline constexpr char SERVICE[] = "v.a1_to_c1";
 						const char* const LINK = "memory";
@@ -726,6 +729,11 @@ namespace ctrlgen.tests
 						constexpr Net::endpoint_t SERVICE = { Net::ipv4_addr_t(239, 1, 1, 3), 5003 };
 						const char* const LINK = "socket";
 					#endif
+					}
+
+					Control::node_id_t Platform::GetNodeId()
+					{
+						return id;
 					}
 
 					bool Platform::UdpRx::Init(const Net::endpoint_t&, size_t, size_t)
@@ -756,9 +764,8 @@ namespace ctrlgen.tests
 					int main()
 					{
 						namespace Link = v::a_to_b;
-						constexpr Link::Tx::Params TX = { 3, SERVICE };
-						constexpr Link::Tx::Params OTHER = { 9, SERVICE };
-						constexpr Link::Rx::Params RX = { 3, SERVICE };
+						constexpr Link::Tx::Params TX = { SERVICE };
+						constexpr Link::Rx::Params RX = { SERVICE };
 						int64_t now = 0;
 						uint8_t sent = 11;
 						uint8_t x = 0;
@@ -777,7 +784,7 @@ namespace ctrlgen.tests
 							failures += ok ? 0 : 1;
 						};
 
-						check(Link::Tx::Init<TX>(in, {}) && Link::Tx::Init<OTHER>(in, {}), "the senders open");
+						check(Link::Tx::Init<TX>(in, {}), "the sender opens");
 						now = 10000000;
 						Link::Tx::Run<TX>(in, {});
 						check(Link::Rx::Init<RX>(clock, out), "the receiver opens");
@@ -790,25 +797,29 @@ namespace ctrlgen.tests
 						check(x == 22 && count == 1 && time == 20000000 && stamp == 20000000 && connected && rejected == 0, "the share's next frame is taken");
 						now = 30000000;
 						sent = 33;
-						Link::Tx::Run<OTHER>(in, {});
+						id = 9;
+						Link::Tx::Run<TX>(in, {});
+					#ifndef MEMORY
+						check(wire.size() == 1 && wire.back()[6] == 9 && wire.back()[7] == 0, "a frame goes under the node id the platform gives as it is sent");
+					#endif
 						Link::Rx::Run<RX>(clock, out);
-						check(x == 22 && count == 1 && rejected == 1, "a frame from another sender is rejected and changes nothing");
+						check(x == 33 && count == 2 && rejected == 0, "the receiver takes its share's frame whichever node's id it carries");
+						id = 3;
 						now = 35000000;
 						sent = 44;
 						Link::Tx::Run<TX>(in, {});
 						Link::Rx::Run<RX>(clock, out);
-						check(x == 22 && count == 1, "a sender sends nothing in a cycle its phase does not pick");
+						check(x == 33 && count == 2, "a sender sends nothing in a cycle its phase does not pick");
 						now = 50000000;
 						Link::Rx::Run<RX>(clock, out);
 						check(!connected, "a share that stops arriving is disconnected");
 					#ifndef MEMORY
 						now = 60000000;
 						const uint32_t before = rejected;
-						Link::Tx::Run<OTHER>(in, {});
-						Link::Tx::Run<OTHER>(in, {});
-						Link::Tx::Run<OTHER>(in, {});
+						for (int i = 0; i < 3; i++)
+							wire.emplace_back(Link::Frame::SIZE, uint8_t{ 0 });
 						Link::Rx::Run<RX>(clock, out);
-						check(rejected - before == 2 && wire.size() == 1, "a receiver reads at most two frames a cycle and leaves the rest for the next");
+						check(x == 33 && count == 2 && rejected - before == 2 && wire.size() == 1, "a frame that is not its share's is rejected and changes nothing, and a receiver reads at most two frames a cycle and leaves the rest for the next");
 					#endif
 						printf("%d failed\n", failures);
 						return failures;
@@ -824,7 +835,7 @@ namespace ctrlgen.tests
 					StringAssert.Contains(output, "0 failed");
 					oks += output.Split('\n').Count(i => i.StartsWith("ok ") && i.Contains($"{link}: "));
 				}
-				Assert.AreEqual(15, oks);
+				Assert.AreEqual(16, oks);
 			}
 			finally
 			{
@@ -891,8 +902,8 @@ namespace ctrlgen.tests
 			string source = result.Files["v/model/a1/a1.cpp"];
 			StringAssert.Contains(source, "\t\t.Commands_table\n\t\t{\n\t\t\t{ 0x" + C.Schema.CommandHash("cycle.time_override").ToString("x16") + "u, state.cycle.time_override },\n");
 			StringAssert.Contains(source, "\t\t\t{ 0x" + C.Schema.CommandHash("x_operator").ToString("x16") + "u, state.x_operator }\n\t\t},\n\t\t.Commands_in{},\n\t\t.Commands_out{ { state.cmd.go }, state.commands.rx_invalid, state.commands.rx_rejected, state.commands.rx_valid, views.Commands_table },\n");
-			StringAssert.Contains(source, "\t\ta_commands::Run<a_commands::Params{ 5, NODE_ID }>(views.Commands_in, views.Commands_out);\n");
-			StringAssert.Contains(source, "RET_IF_NOT((a_commands::Init<a_commands::Params{ 5, NODE_ID }>(views.Commands_in, views.Commands_out)), false);");
+			StringAssert.Contains(source, "\t\ta_commands::Run<a_commands::Params{ 5 }>(views.Commands_in, views.Commands_out);\n");
+			StringAssert.Contains(source, "RET_IF_NOT((a_commands::Init<a_commands::Params{ 5 }>(views.Commands_in, views.Commands_out)), false);");
 			Assert.IsFalse(source.Contains(C.Schema.CommandHash("cmd.go").ToString("x16")), "a listed command is the set's block's to take, by its case, never the node's table's");
 			StringAssert.Contains(result.Files["v/model/b1/b1.cpp"], "\t.Commands_out{ state.commands.rx_invalid, state.commands.rx_rejected, state.commands.rx_valid, views.Commands_table },\n");
 			StringAssert.Matches(result.Files["v/model/a1/node_commands.txt"], new System.Text.RegularExpressions.Regex(@"^" + System.Text.RegularExpressions.Regex.Escape(Phases.Emit.Banner) + @"\ncmd_a 239\.1\.1\.2:5002\ncmd\.go +bool\ncycle\.time_override +bool\ncycle\.time_operator +i64\nx_override +bool\nx_operator +u8\n$"));
@@ -928,6 +939,7 @@ namespace ctrlgen.tests
 					#include "v/model/a1/a1.h"
 					#include <cstdio>
 
+					Control::node_id_t Platform::GetNodeId() { return 0; }
 					bool Platform::UdpRx::Init(const Net::endpoint_t&, size_t, size_t) { return true; }
 					size_t Platform::UdpRx::Read(uint8_t*, size_t) { return 0; }
 
@@ -2403,11 +2415,11 @@ namespace ctrlgen.tests
 			string text = alone.Files[header];
 			StringAssert.Contains(text, "#include \"ctrl_rt/Commanding.h\"\n#include \"ctrl_rt/Error.h\"\n#include \"ctrl_rt/Frame.h\"\n#include \"ctrl_rt/Net.h\"\n#include \"ctrl_rt/Platform.h\"\n#include \"v/model/svc/s_svc.h\"\n#include <cstddef>\n#include <cstdint>\n#include <span>\n");
 			StringAssert.Contains(text, $"namespace v::a_commands\n{{\n\tinline constexpr Net::endpoint_t SERVICE = cmd_a;\n\n\tstruct Hash\n\t{{\n\t\tstruct cmd\n\t\t{{\n\t\t\tstatic constexpr uint64_t go = 0x{CreateBlocks.Schema.CommandHash("cmd.go"):x16}u;\n\t\t}};\n\t}};\n");
-			StringAssert.Contains(text, "\tstruct Outputs\n\t{\n\t\tstruct cmd_t\n\t\t{\n\t\t\tbool& go;\n\t\t} cmd;\n\t\tuint32_t& rx_invalid;\n\t\tuint32_t& rx_rejected;\n\t\tuint32_t& rx_valid;\n\t\tstd::span<const Control::command_t> table;\n\t};\n\n\tstruct Params\n\t{\n\t\tsize_t Frames;\n\t\tControl::node_id_t Node;\n\t};\n");
+			StringAssert.Contains(text, "\tstruct Outputs\n\t{\n\t\tstruct cmd_t\n\t\t{\n\t\t\tbool& go;\n\t\t} cmd;\n\t\tuint32_t& rx_invalid;\n\t\tuint32_t& rx_rejected;\n\t\tuint32_t& rx_valid;\n\t\tstd::span<const Control::command_t> table;\n\t};\n\n\tstruct Params\n\t{\n\t\tsize_t Frames;\n\t};\n");
 			StringAssert.Contains(text, "\t\tRET_IF_NOT(udp<param>.Init(SERVICE, param.Frames, Control::COMMAND_SIZE), false);\n");
 			StringAssert.Contains(text, "\t\tfor (size_t i = 0; i < param.Frames; i++)\n\t\t{\n");
 			StringAssert.Contains(text, "\t\t\tconst Control::command_read_e read = Control::ReadCommand(udp<param>, command);\n\t\t\tif (read == Control::command_read_e::None)\n\t\t\t\tbreak;\n\t\t\tif (read == Control::command_read_e::Rejected)\n\t\t\t{\n\t\t\t\tout.rx_rejected++;\n\t\t\t\tcontinue;\n\t\t\t}\n");
-			StringAssert.Contains(text, "\t\t\tif (command.node != param.Node)\n\t\t\t\tcontinue;\n");
+			StringAssert.Contains(text, "\t\t\tif (command.node != Platform::GetNodeId())\n\t\t\t\tcontinue;\n");
 			StringAssert.Contains(text, "\t\t\tif (Take(command, out))\n\t\t\t\tout.rx_valid++;\n\t\t\telse\n\t\t\t\tout.rx_invalid++;\n");
 			StringAssert.Contains(text, "\t\tswitch (command.hash)\n\t\t{\n\t\t\tcase Hash::cmd::go:\n\t\t\t\treturn Control::TakeCommand(command, out.cmd.go);\n\t\t\tdefault:\n\t\t\t\treturn Control::TakeCommand(command, out.table);\n\t\t}\n");
 			StringAssert.Contains(text, "\ttemplate <Params param>\n\tinline Platform::UdpRx udp;\n\n\ttemplate <Params param>\n\tinline bool Init(const Inputs&, const Outputs&)\n");
@@ -2434,8 +2446,8 @@ namespace ctrlgen.tests
 		{
 			Result result = Harness.Clean(
 				("commands/b_commands.yaml", "name: b_commands\nimports:\n  - s_svc\nservice: cmd_a\ncommands:\n  - { name: cmd.stop, type: bool }\n  - { name: cmd.level, type: u8 }\n"));
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_commands::Params{ 9, NODE_ID }");
-			StringAssert.Contains(result.Files["v/model/b1/b1.cpp"], "b_commands::Params{ 9, NODE_ID }");
+			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_commands::Params{ 9 }");
+			StringAssert.Contains(result.Files["v/model/b1/b1.cpp"], "b_commands::Params{ 9 }");
 		}
 
 		[TestMethod]

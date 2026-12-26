@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Runs the nighthawk rocket's nodes on this computer, each its own program from build/exe/nighthawk, until Ctrl-C; each line a node prints starts with its name.
+# Runs the nighthawk rocket's nodes on this computer, each its own program from build/exe/nighthawk given its node id from build/gen/nighthawk/rocket/node_ids.txt, until Ctrl-C; each line a node prints starts with its name.
 #
 # Usage: tools/scripts/rocket.sh [--launch] [node...]
 #
@@ -36,9 +36,15 @@ if [ ${#chosen[@]} -gt 0 ]; then
 	nodes=("${chosen[@]}")
 fi
 
+declare -A ids
 for node in "${nodes[@]}"; do
 	if [ ! -x "$exe/$node" ]; then
 		echo "no $exe/$node; run ./build_rocket.sh" >&2
+		exit 1
+	fi
+	ids[$node]="$(awk -v node="$node" '$2 == node { print $1 }' "$root/build/gen/nighthawk/rocket/node_ids.txt" 2>/dev/null)"
+	if [ -z "${ids[$node]}" ]; then
+		echo "no id for $node in build/gen/nighthawk/rocket/node_ids.txt; run ./build_rocket.sh" >&2
 		exit 1
 	fi
 done
@@ -52,7 +58,7 @@ trap stop EXIT
 trap 'exit 130' INT TERM
 
 for node in "${nodes[@]}"; do
-	"$exe/$node" > >(sed -u "s/^/$node | /") 2>&1 &
+	"$exe/$node" "${ids[$node]}" > >(sed -u "s/^/$node | /") 2>&1 &
 	pids+=($!)
 done
 

@@ -72,7 +72,7 @@ namespace ctrlgen.Phases
 				written.Add(count, Reference(E.DataType.U32, count, false));
 			IEnumerable<(string, string)> listed = [.. set.Commands.Select(i => (i.Name, i.Type.ToString())), (E.CommandSet.Table, "command_t[]"), .. C.CommandsBlock.Counts.Select(i => (i, E.DataType.U32.ToString()))];
 			body.AddRange([new Struct("Inputs", []), Gap, .. Listing(listed), new Struct("Outputs", Members(written.Sorted())), Gap]);
-			body.AddRange([new Struct("Params", [new Variable(Spec.None, Of("size_t"), N("Frames")), new Variable(Spec.None, Of("Control", "node_id_t"), N("Node"))]), Gap]);
+			body.AddRange([new Struct("Params", [new Variable(Spec.None, Of("size_t"), N("Frames"))]), Gap]);
 			body.AddRange([new Variable(Spec.Static | Spec.Inline, Of("Platform", "UdpRx"), N(Udp), Template: template), Gap]);
 
 			Expr open = new Call(new Member(udp, "Init"), [Id(Lower.Service), new Member(param, "Frames"), Id("Control", "COMMAND_SIZE")]);
@@ -96,7 +96,7 @@ namespace ctrlgen.Phases
 				new If(new Binary(Op.Equal, got, Id(Then(read, "Rejected"))), [new Do(new Increment(new Member(output, C.Message.Rejected))), new Continue()]),
 				Gap,
 				new Comment("Step 2: leave a command for another node", true),
-				new If(new Binary(Op.NotEqual, new Member(command, "node"), new Member(param, "Node")), [new Continue()]),
+				new If(new Binary(Op.NotEqual, new Member(command, "node"), new Call(Id("Platform", "GetNodeId"), [])), [new Continue()]),
 				Gap,
 				new Comment("Step 3: set the field the command's hash names, an output of the set or one in the node's own table, when its type code matches, and count the command taken or refused", true),
 				new If(new Call(Id("Take"), [command, output]), [new Do(new Increment(new Member(output, C.CommandsBlock.Counts[0])))], [new Do(new Increment(new Member(output, C.CommandsBlock.Counts[1])))])

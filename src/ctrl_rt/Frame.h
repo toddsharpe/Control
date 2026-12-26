@@ -140,22 +140,22 @@ namespace Control
 	}
 
 	/**
-	 * Checks a frame is the whole of a message: its length, its magic, its type, its sender and its schema's hash.
+	 * Checks a frame is the whole of a message, from whichever node: its length, its magic, its type and its schema's hash.
 	 *
 	 * @param frame The frame, aligned as the header is.
 	 * @param length The frame's length in bytes.
-	 * @param spec The message's spec.
+	 * @param hash The message's schema hash.
+	 * @param size The message's frame length in bytes.
 	 *
 	 * @return true when the frame is the message's.
 	 */
-	inline bool Matches(const uint8_t* const frame, const size_t length, const frame_spec_t& spec)
+	inline bool Matches(const uint8_t* const frame, const size_t length, const hash_t& hash, const size_t size)
 	{
 		const devices_header_t& header = *reinterpret_cast<const devices_header_t*>(frame);
-		return length == spec.size &&
+		return length == size &&
 			memcmp(header.magic, MAGIC, sizeof(MAGIC)) == 0 &&
 			header.type == frame_type_e::Devices &&
-			header.node == spec.node &&
-			memcmp(header.hash, spec.hash.data(), HASH_SIZE) == 0;
+			memcmp(header.hash, hash.data(), HASH_SIZE) == 0;
 	}
 
 	inline nano_t Stamp(const uint8_t* const frame)
