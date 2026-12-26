@@ -44,7 +44,7 @@ namespace demo::pyro1
 		.Commands_in{},
 		.Commands_out{ { state.cmd.arm }, state.commands.node_id, state.commands.rx_invalid, state.commands.rx_rejected, state.commands.rx_valid, views.Commands_table },
 		.Rx_fc1_fc_to_pyro_in{ state.cycle.time },
-		.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, state.fc1.fc_to_pyro.rx_connected, state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_rejected, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_time },
+		.Rx_fc1_fc_to_pyro_out{ { state.fc1.flight.current_state }, state.fc1.fc_to_pyro.rx_connected, state.fc1.fc_to_pyro.rx_count, state.fc1.fc_to_pyro.rx_node_id, state.fc1.fc_to_pyro.rx_rejected, state.fc1.fc_to_pyro.rx_stamp, state.fc1.fc_to_pyro.rx_time },
 		.seq_in{ { state.cmd.arm }, state.cycle.time, { { state.fc1.flight.current_state } } },
 		.seq_out{ state.seq.current_state, { state.seq.igniter.arm_ctrl, state.seq.igniter.fire_ctrl }, state.seq.last_time, state.seq.pending, state.seq.previous_state, state.seq.state_entry_time },
 		.seq_igniter_arm_mux_in{ state.seq.igniter.arm_override, state.seq.igniter.arm_ctrl, state.seq.igniter.arm_operator },

@@ -21,6 +21,7 @@ namespace ctrlgen.CreateBlocks
 			("rx_count", E.DataType.U32),
 			("rx_time", E.DataType.I64),
 			("rx_stamp", E.DataType.I64),
+			("rx_node_id", NodeId.Type),
 			("rx_connected", E.DataType.Bool)
 		];
 

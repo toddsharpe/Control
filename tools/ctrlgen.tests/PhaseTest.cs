@@ -165,7 +165,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(text, "namespace v::a_to_b\n{\n\tstruct Frame\n\t{\n");
 			StringAssert.Contains(text, "\n\tusing Tx = Control::Share<Frame, Control::Socket>::Tx;\n\tusing Rx = Control::Share<Frame, Control::Socket>::Rx;\n}\n");
 			StringAssert.Contains(text, "\t\tstatic constexpr Control::nano_t PHASE = 0;\n\t\tstatic constexpr size_t RX_SIZE = 65;\n");
-			StringAssert.Contains(text, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t\tuint8_t& x;\n\t\t};\n");
+			StringAssert.Contains(text, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint16_t& rx_node_id;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t\tuint8_t& x;\n\t\t};\n");
 			Assert.IsFalse(text.Contains("Control::Memory") || text.Contains("Control::Shared") || text.Contains("RX_FRAMES") || text.Contains("struct Tx") || text.Contains("struct Rx"), text);
 
 			Result memory = Harness.Rides(file, "a1_to_c1", services);
@@ -785,11 +785,12 @@ namespace ctrlgen.tests
 						uint32_t rejected = 0;
 						int64_t time = 0;
 						int64_t stamp = 0;
+						Control::node_id_t sender = 0;
 						bool connected = false;
 						const Link::Tx::Inputs in{ now, sent };
 						const Link::Tx::Outputs stamp_out{ node_id };
 						const Link::Rx::Inputs clock{ now };
-						const Link::Rx::Outputs out{ connected, count, rejected, stamp, time, x };
+						const Link::Rx::Outputs out{ connected, count, sender, rejected, stamp, time, x };
 						int failures = 0;
 						const auto check = [&](const bool ok, const char* const what)
 						{
@@ -807,7 +808,7 @@ namespace ctrlgen.tests
 						sent = 22;
 						Link::Tx::Run<TX>(in, stamp_out);
 						Link::Rx::Run<RX>(clock, out);
-						check(x == 22 && count == 1 && time == 20000000 && stamp == 20000000 && connected && rejected == 0, "the share's next frame is taken");
+						check(x == 22 && count == 1 && time == 20000000 && stamp == 20000000 && sender == 3 && connected && rejected == 0, "the share's next frame is taken, and the id it carried kept");
 						now = 30000000;
 						sent = 33;
 						id = 9;
@@ -817,7 +818,7 @@ namespace ctrlgen.tests
 						check(wire.size() == 1 && wire.back()[6] == 7 && wire.back()[7] == 0, "a frame goes under the id in the sender's node_id, which the platform's id changing after Init leaves alone");
 					#endif
 						Link::Rx::Run<RX>(clock, out);
-						check(x == 33 && count == 2 && rejected == 0, "the receiver takes its share's frame whichever node's id it carries");
+						check(x == 33 && count == 2 && sender == 7 && rejected == 0, "the receiver takes its share's frame whichever node's id it carries, and keeps that id");
 						id = 3;
 						node_id = 3;
 						now = 35000000;
@@ -834,7 +835,7 @@ namespace ctrlgen.tests
 						for (int i = 0; i < 3; i++)
 							wire.emplace_back(Link::Frame::SIZE, uint8_t{ 0 });
 						Link::Rx::Run<RX>(clock, out);
-						check(x == 33 && count == 2 && rejected - before == 2 && wire.size() == 1, "a frame that is not its share's is rejected and changes nothing, and a receiver reads at most two frames a cycle and leaves the rest for the next");
+						check(x == 33 && count == 2 && sender == 7 && rejected - before == 2 && wire.size() == 1, "a frame that is not its share's is rejected and changes nothing, and a receiver reads at most two frames a cycle and leaves the rest for the next");
 					#endif
 						printf("%d failed\n", failures);
 						return failures;
@@ -2500,7 +2501,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void AShareReceiverKeepsWhatItCountsOfItsFramesUnderItsSenderAndItsShare()
 		{
-			StringAssert.Contains(Harness.Clean().Files["v/model/b1/b1.cpp"], "\t.Rx_a1_a_to_b_out{ state.a1.a_to_b.rx_connected, state.a1.a_to_b.rx_count, state.a1.a_to_b.rx_rejected, state.a1.a_to_b.rx_stamp, state.a1.a_to_b.rx_time, state.a1.x }");
+			StringAssert.Contains(Harness.Clean().Files["v/model/b1/b1.cpp"], "\t.Rx_a1_a_to_b_out{ state.a1.a_to_b.rx_connected, state.a1.a_to_b.rx_count, state.a1.a_to_b.rx_node_id, state.a1.a_to_b.rx_rejected, state.a1.a_to_b.rx_stamp, state.a1.a_to_b.rx_time, state.a1.x }");
 		}
 
 		[TestMethod]
@@ -2572,8 +2573,9 @@ namespace ctrlgen.tests
 		public void CreateBlocksRefusesAShareDeviceNamedAsWhatItsReceiverCounts()
 		{
 			string share = Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text;
-			Harness.Fails("CreateBlocks", "a_to_b_share.yaml:5: error: a_to_b's device 'rx_rejected' takes a name its receiver keeps for what it counts, rx_count, rx_time, rx_stamp, rx_connected and rx_rejected; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: rx_rejected, type: u8 }\n"));
-			Harness.Fails("CreateBlocks", "a_to_b's device 'rx_time.last' takes a name its receiver keeps for what it counts, rx_count, rx_time, rx_stamp, rx_connected and rx_rejected; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: rx_time.last, type: u8 }\n"));
+			Harness.Fails("CreateBlocks", "a_to_b_share.yaml:5: error: a_to_b's device 'rx_rejected' takes a name its receiver keeps for what it counts, rx_count, rx_time, rx_stamp, rx_node_id, rx_connected and rx_rejected; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: rx_rejected, type: u8 }\n"));
+			Harness.Fails("CreateBlocks", "a_to_b's device 'rx_node_id' takes a name its receiver keeps", ("share/a_to_b_share.yaml", share + "  - { name: rx_node_id, type: u8 }\n"));
+			Harness.Fails("CreateBlocks", "a_to_b's device 'rx_time.last' takes a name its receiver keeps for what it counts, rx_count, rx_time, rx_stamp, rx_node_id, rx_connected and rx_rejected; name it apart", ("share/a_to_b_share.yaml", share + "  - { name: rx_time.last, type: u8 }\n"));
 		}
 
 		[TestMethod]

@@ -164,7 +164,8 @@ which its Makefile puts on the include path, and the tests' is
 a `node_id` of its own in the node's state, `pyro_log.node_id`, `fc1.pyro_to_fc.node_id` or `commands.node_id`, so every
 frame it sends carries it and its command sets take only the commands addressed to it, and one image, a bootloader on every
 board, works under the id of the board it finds itself on. The generated code holds no node's id, so a share's receiver
-takes its share's frames from whichever node sends them on its service.
+takes its share's frames from whichever node sends them on its service, keeping the id the last one carried in its
+`rx_node_id`, as `fc1.fc_to_pyro.rx_node_id`, for telemetry to show.
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own

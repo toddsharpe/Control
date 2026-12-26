@@ -163,6 +163,11 @@ namespace Control
 		return reinterpret_cast<const devices_header_t*>(frame)->timestamp;
 	}
 
+	inline node_id_t Sender(const uint8_t* const frame)
+	{
+		return reinterpret_cast<const devices_header_t*>(frame)->node;
+	}
+
 	/**
 	 * Writes a value into a frame, little-endian, as the bytes it holds.
 	 *

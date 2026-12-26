@@ -58,6 +58,7 @@ namespace demo::pyro_to_fc
 		 * igniter.fired       bool
 		 * rx_connected        bool
 		 * rx_count            u32
+		 * rx_node_id          u16
 		 * rx_rejected         u32
 		 * rx_stamp            i64
 		 * rx_time             i64
@@ -72,6 +73,7 @@ namespace demo::pyro_to_fc
 			} igniter;
 			bool& rx_connected;
 			uint32_t& rx_count;
+			uint16_t& rx_node_id;
 			uint32_t& rx_rejected;
 			int64_t& rx_stamp;
 			int64_t& rx_time;

@@ -59,7 +59,7 @@ namespace ctrlgen.tests
 			Result result = Generate();
 			string share = result.Files["demo/model/share/fc_to_fc_gnc_share.h"];
 			StringAssert.Contains(share, "\n\tusing Tx = Control::Share<Frame, Control::Memory>::Tx;\n\tusing Rx = Control::Share<Frame, Control::Memory>::Rx;\n}\n");
-			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t};\n");
+			StringAssert.Contains(share, "\t\t\tbool& rx_connected;\n\t\t\tuint32_t& rx_count;\n\t\t\tuint16_t& rx_node_id;\n\t\t\tuint32_t& rx_rejected;\n\t\t\tint64_t& rx_stamp;\n\t\t\tint64_t& rx_time;\n\t\t};\n");
 			StringAssert.Contains(result.Files["demo/model/svc/services_svc.h"], "inline constexpr char fc1_to_fc_gnc1[] = \"demo.fc1_to_fc_gnc1\";");
 			Assert.IsFalse(share.Contains("Udp") || share.Contains("endpoint_t"));
 			StringAssert.Contains(result.Files["demo/model/fc1/fc1.cpp"], "fc_to_fc_gnc::Tx::Params{ fc1_to_fc_gnc1 }");

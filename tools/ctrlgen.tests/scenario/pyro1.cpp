@@ -337,6 +337,7 @@ int main()
 	fc1.Write(noise, sizeof(noise));
 	cycle();
 	Check(state.fc1.flight.current_state == flight_state_t::IGNITION && state.fc1.fc_to_pyro.rx_count == 1 && state.fc1.fc_to_pyro.rx_connected, "fc1's share is taken");
+	Check(state.fc1.fc_to_pyro.rx_node_id == FC1, "and the receiver keeps the id its frame carried, fc1's");
 	Check(state.fc1.fc_to_pyro.rx_rejected == 1 && state.commands.rx_rejected == 0, "a frame nothing sends is rejected by the share whose service it came on");
 	Check(state.seq.current_state == seq_state_t::FIRING && fired, "ignition fires the igniter");
 	Check(state.igniter.fired && state.igniter.fired_ctrl, "the latch records the firing");
