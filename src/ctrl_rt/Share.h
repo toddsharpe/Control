@@ -193,7 +193,6 @@ namespace Control
 
 					M::Unpack(&frame[HEADER_SIZE], out);
 					out.rx_stamp = Stamp(frame);
-					out.rx_node_id = Sender(frame);
 					taken = true;
 				}
 

@@ -57,7 +57,6 @@ namespace demo::pyro1
 	 * cycle.time_override           bool
 	 * fc1.fc_to_pyro.rx_connected   bool
 	 * fc1.fc_to_pyro.rx_count       u32
-	 * fc1.fc_to_pyro.rx_node_id     u16
 	 * fc1.fc_to_pyro.rx_rejected    u32
 	 * fc1.fc_to_pyro.rx_stamp       i64
 	 * fc1.fc_to_pyro.rx_time        i64
@@ -144,7 +143,6 @@ namespace demo::pyro1
 			{
 				bool rx_connected;
 				uint32_t rx_count;
-				uint16_t rx_node_id;
 				uint32_t rx_rejected;
 				int64_t rx_stamp;
 				int64_t rx_time;
