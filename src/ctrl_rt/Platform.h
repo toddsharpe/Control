@@ -1,15 +1,41 @@
 #pragma once
 
-#include "platform/linux/TripleBuffer.h"
-#include "platform/linux/UdpReceiver.h"
-#include "platform/linux/UdpSender.h"
+#include "ctrl_rt/Net.h"
 #include "ctrl_rt/Time.h"
+#include "PlatformTypes.h"
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
 
 /**
- * What each platform gives the code above it: a clock, waits and a stop; platform/<platform> defines these.
+ * What each platform gives the code above it: a clock, waits and a stop, and the UdpRx, UdpTx and TripleBuffer its PlatformTypes.h defines to meet the concepts here; platform/<platform> defines these.
  */
 namespace Platform
 {
+	template <typename T>
+	concept udp_receiver = std::default_initializable<T> && requires(T udp, const Net::endpoint_t& endpoint, uint8_t* const buffer, const size_t count)
+	{
+		{ udp.Init(endpoint, count, count) } -> std::convertible_to<bool>;
+		{ udp.Read(buffer, count) } -> std::convertible_to<size_t>;
+	};
+
+	template <typename T>
+	concept udp_sender = std::default_initializable<T> && requires(T udp, const Net::endpoint_t& endpoint, const uint8_t* const frame, const size_t length)
+	{
+		{ udp.Init(endpoint) } -> std::convertible_to<bool>;
+		udp.Write(frame, length);
+	};
+
+	template <typename B, typename T>
+	concept triple_buffer = std::default_initializable<B> && requires(B buffer, const B& published, const char* const name)
+	{
+		{ buffer.Init(name) } -> std::convertible_to<bool>;
+		{ buffer.Back() } -> std::same_as<T&>;
+		buffer.Publish();
+		{ buffer.Take() } -> std::convertible_to<bool>;
+		{ published.Front() } -> std::same_as<const T&>;
+	};
+
 	/**
 	 * Readies the platform before a node runs.
 	 */
@@ -43,7 +69,7 @@ namespace Platform
 	 */
 	bool Stopping();
 
-	using UdpRx = UdpReceiver;
+	static_assert(udp_receiver<UdpRx>, "the platform's PlatformTypes.h defines Platform::UdpRx, which meets udp_receiver");
 
-	using UdpTx = UdpSender;
+	static_assert(udp_sender<UdpTx>, "the platform's PlatformTypes.h defines Platform::UdpTx, which meets udp_sender");
 }

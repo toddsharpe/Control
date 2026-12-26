@@ -60,6 +60,8 @@ namespace Control
 	template <typename M>
 	struct Memory
 	{
+		static_assert(Platform::triple_buffer<Platform::TripleBuffer<frame_t<M::SIZE>>, frame_t<M::SIZE>>, "the platform's PlatformTypes.h defines Platform::TripleBuffer, which meets triple_buffer");
+
 		using Service = const char*;
 
 		struct Tx

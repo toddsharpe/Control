@@ -1,12 +1,12 @@
-# Builds ctrlgen natively for linux-x64, checks the build generates the tests' target model byte for byte as the tests pin it and generates every model, and publishes it as a release when a v* tag is pushed.
-# A pull request changing ctrlgen or how it is released, or a run by hand, builds and checks it without releasing.
+# Builds ctrlgen natively for linux-x64, checks the build generates the tests' target model byte for byte as the tests pin it and generates every model, and publishes it with the ctrl_rt headers its code includes as a release when a v* tag is pushed.
+# A pull request changing ctrlgen, the runtime or how it is released, or a run by hand, builds and checks it without releasing.
 name: Release
 
 on:
   push:
     tags: [ 'v*' ]
   pull_request:
-    paths: [ 'tools/ctrlgen/**', 'tools/ctrlgen.tests/target/**', 'tools/scripts/publish.sh', 'tools/golden.py', '.github/workflows/release.yml' ]
+    paths: [ 'tools/ctrlgen/**', 'tools/ctrlgen.tests/target/**', 'tools/ctrlgen.tests/PlatformTypes.h', 'src/ctrl_rt/**', 'tools/scripts/publish.sh', 'tools/golden.py', '.github/workflows/release.yml' ]
   workflow_dispatch:
 
 permissions:
@@ -50,8 +50,16 @@ jobs:
       - name: Package
         run: |
           mkdir -p dist
-          tar -cJf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz" -C build/publish/linux-x64 ctrlgen
-          ls -l dist
+          tar -cJf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz" -C build/publish/linux-x64 ctrlgen -C "$GITHUB_WORKSPACE/src" ctrl_rt
+          tar -tJvf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz"
+
+      - name: Check the runtime
+        run: |
+          mkdir -p build/package
+          tar -xJf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz" -C build/package
+          for header in build/package/ctrl_rt/*.h; do
+            echo "#include \"ctrl_rt/$(basename "$header")\"" | g++ -std=c++20 -Wall -Wextra -Werror -fsyntax-only -I build/package -I tools/ctrlgen.tests -x c++ -
+          done
 
       - uses: actions/upload-artifact@v4
         with:

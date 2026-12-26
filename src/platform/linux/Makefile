@@ -18,7 +18,7 @@ CTRLGEN := $(if $(wildcard $(RELEASE)),$(RELEASE),$(PUBLISHED))
 OBJ := $(OUT)/obj/linux/$(NAMESPACE)
 EXE := $(OUT)/exe/$(NAMESPACE)
 
-COMPILE = $(CXX) -I$(FOLDER) -I$(ROOT)/src -I$(GEN) -MMD -MP -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
+COMPILE = $(CXX) -I$(FOLDER) -I$(ROOT)/src -I. -I$(GEN) -MMD -MP -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
 
 MAKEFLAGS += --no-builtin-rules
 .PRECIOUS: $(OBJ)/main/%.o

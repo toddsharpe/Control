@@ -101,7 +101,8 @@ change, before it runs it, so `./build_rocket.sh` and `./build_singles.sh` leave
 against the release's `SHA256SUMS`, to `build/release/<runtime>/ctrlgen`, keeping those sums beside it so a later run
 fetches again only when the release's have changed, and while that is there the builds run it and
 build nothing from source, so a change to ctrlgen's sources takes effect once `build/release` is removed. Releases are
-built for `linux-x64`.
+built for `linux-x64`, and each carries the runtime's headers, `ctrl_rt/`, beside `ctrlgen`, for a build outside this
+repository to compile the code it generates with; `bootstrap.sh` takes only `ctrlgen`, since this repository has its own.
 
 ```
 build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o build/gen -n nighthawk
@@ -152,7 +153,12 @@ The runtime is a header per feature in [src/ctrl_rt/](src/ctrl_rt), each in `Con
 frame starts with and packing; `Share.h`; `Telemetry.h`, with the sampled frame's format; `Commanding.h`, with the
 command frame's; `Alarms.h`, `StateMachine.h`, `List.h`, `Block.h` and `Time.h`. `Net.h` keeps an address and an endpoint
 in `Net`, `Platform.h` what a platform gives the code above it in `Platform`, its clock, waits, stop, sockets and triple
-buffer, and `Error.h` the `RET_IF_NOT` macro.
+buffer, and `Error.h` the `RET_IF_NOT` macro. The runtime holds no platform's code: `Platform.h` includes
+`PlatformTypes.h`, which each platform supplies on its include path, defining `Platform::UdpRx`, `Platform::UdpTx` and
+`Platform::TripleBuffer<T>`, and checks them against its concepts `udp_receiver`, `udp_sender` and `triple_buffer`, so a
+type that misses one is refused by name. Linux's is [src/platform/linux/PlatformTypes.h](src/platform/linux/PlatformTypes.h),
+which its Makefile puts on the include path, and the tests' is
+[tools/ctrlgen.tests/PlatformTypes.h](tools/ctrlgen.tests/PlatformTypes.h).
 
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest; a file under none renders from its own

@@ -83,9 +83,84 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void TheStandInRuntimeIsItsPlatformAloneSoEveryOtherHeaderIsTheRuntimesOwn()
+		public void TheTestsStandInForThePlatformsTypesAloneSoEveryRuntimeHeaderIsTheRuntimesOwn()
 		{
-			CollectionAssert.AreEqual(new[] { "Platform.h" }, Directory.GetFiles(Path.Combine(Tests, "ctrl_rt")).Select(Path.GetFileName).ToArray());
+			Assert.IsFalse(Directory.Exists(Path.Combine(Tests, "ctrl_rt")));
+			Assert.IsTrue(File.Exists(Path.Combine(Tests, "PlatformTypes.h")));
+		}
+
+		[TestMethod]
+		public void ThePlatformsTypesMeetTheRuntimesConceptsAndOneThatMissesItsConceptIsRefusedByName()
+		{
+			if (!Harness.Has("g++"))
+				Assert.Inconclusive("no g++");
+			const string types = """
+				#pragma once
+
+				#include "ctrl_rt/Net.h"
+				#include <cstddef>
+				#include <cstdint>
+
+				namespace Platform
+				{
+					struct UdpRx
+					{
+						bool Init(const Net::endpoint_t&, size_t, size_t) { return true; }
+						size_t Read(uint8_t*, size_t) { return 0; }
+					};
+
+					struct UdpTx
+					{
+						bool Init(const Net::endpoint_t&) { return true; }
+						bool Write(const uint8_t*, size_t) { return true; }
+					};
+
+					template <typename T>
+					struct TripleBuffer
+					{
+						bool Init(const char*) { return true; }
+						T& Back() { return slot; }
+						void Publish() {}
+						bool Take() { return false; }
+						const T& Front() const { return slot; }
+						T slot{};
+					};
+				}
+
+				""";
+			const string check = """
+				#include "ctrl_rt/Share.h"
+
+				struct M
+				{
+					static constexpr size_t SIZE = 8;
+				};
+
+				Control::Memory<M>::Tx tx;
+
+				""";
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-platform-" + Guid.NewGuid().ToString("N"));
+			Directory.CreateDirectory(folder);
+			try
+			{
+				File.WriteAllText(Path.Combine(folder, "check.cpp"), check);
+				foreach ((string missing, string concept) in new[] { ("", null), ("size_t Read(uint8_t*, size_t) { return 0; }", "udp_receiver"), ("bool Init(const Net::endpoint_t&) { return true; }", "udp_sender"), ("void Publish() {}", "triple_buffer") })
+				{
+					File.WriteAllText(Path.Combine(folder, "PlatformTypes.h"), missing.Length == 0 ? types : types.Replace(missing, ""));
+					(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -fsyntax-only -I \"{folder}\" -I \"{Path.Combine(Harness.Root, "src")}\" check.cpp", folder);
+					if (concept == null)
+						Assert.AreEqual(0, exit, output);
+					else
+					{
+						Assert.AreNotEqual(0, exit, $"a PlatformTypes.h without {missing} compiles");
+						StringAssert.Contains(output, $"which meets {concept}");
+					}
+				}
+			}
+			finally
+			{
+				Directory.Delete(folder, true);
+			}
 		}
 
 		[TestMethod]
