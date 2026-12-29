@@ -23,10 +23,13 @@ namespace ctrlgen.Phases
 				writing.Add(path, Reference(type, path.Split('.')[^1], false));
 			IEnumerable<(string, string)> read = set.Inputs().Select(i => (i.Path, i.Channel != null && i.Channel.Indices.Count > 0 ? $"{i.Type}[]" : i.Type.ToString()));
 			List<Item> body = [.. Listing(read), new Struct("Inputs", Members(reading.Sorted())), Gap, .. Listing(set.Outputs().Select(i => (i.Field, i.Type.ToString()))), new Struct("Outputs", Members(writing.Sorted())), Gap];
-			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs"), In("Outputs")], [new Return(new Bool(true))]));
+			List<(string Name, E.DataType Type)> needed = [];
+			List<Item> start = [];
+			foreach ((E.Alarm alarm, int number, E.AlarmCondition held) in set.Limits())
+				start.Add(new Assign(Path(output, E.AlarmSet.Value(alarm.Name, number, held.Held)), Written((held.Held == 1 ? held.Value1 : held.Value2).Value.Written, held.Type, needed)));
+			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs"), In("Outputs", start.Count > 0 ? "out" : null)], [.. start, new Return(new Bool(true))]));
 			body.Add(Gap);
 
-			List<(string Name, E.DataType Type)> needed = [];
 			List<Item> run = [];
 			foreach (E.Alarm alarm in set.Alarms)
 			{
@@ -36,7 +39,8 @@ namespace ctrlgen.Phases
 				for (int i = 0; i < alarm.Conditions.Count; i++)
 				{
 					E.AlarmCondition condition = alarm.Conditions[i];
-					Expr Read(int value, E.Bind side) => condition.Held == value ? Written(side.Value.Written, condition.Type, needed) : Path(input, side.Path, side.Indices);
+					string limit = E.AlarmSet.Value(alarm.Name, i + 1, condition.Held);
+					Expr Read(int value, E.Bind side) => condition.Held == value ? E.AlarmSet.Limit(condition) ? Path(input, limit) : Written(side.Value.Written, condition.Type, needed) : Path(input, side.Path, side.Indices);
 					Expr test = new Binary(Compare(condition.Op), Read(1, condition.Value1), Read(2, condition.Value2));
 					if (condition.Persistence == 1)
 					{

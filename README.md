@@ -86,6 +86,10 @@ and faults the motor, and a launch then aborts in `CHECKS`, before anything is a
 alarm; a reset after that, `alarm.fin_a_tracking_reset` from false to true, clears its latch and the motor goes back
 to `IDLE`. A reset sent while the alarm is still up is spent.
 
+A number an alarm compares against is a field of its node, `alarm.<alarm>_<condition>_value<1 or 2>`, named for its
+condition, counted from 1, and the side its file wrote it on. It starts as the file wrote it, a telemetry may list it, and
+it is overridden as a block's output is: `alarm.fin_a_tracking_1_value2_operator` and `_override` move the 3° above.
+
 ```
 python3 tools/command.py motor1 fin.a.error_operator=5 fin.a.error_override=true
 python3 tools/command.py motor1 fin.a.error_override=false

@@ -900,8 +900,7 @@ namespace ctrlgen.tests
 			B.Node a = A(Harness.Clean(Alarms()));
 			C.CommandsBlock commands = a.Blocks.Select(i => i.Source is C.CommandsBlock c ? c : null).First(i => i != null);
 			string[] commanded = commands.Commands.Select(i => i.Field).ToArray();
-			CollectionAssert.IsSubsetOf(new[] { "cmd.go", "x_override", "x_operator", "alarm.hot_inhibit", "alarm.hot_reset" }, commanded);
-			Assert.IsFalse(commanded.Any(i => i.Contains("_value")), "an alarm's value is a param its node gives, which no command changes");
+			CollectionAssert.IsSubsetOf(new[] { "cmd.go", "x_override", "x_operator", "alarm.hot_inhibit", "alarm.hot_reset", "alarm.hot_1_value2_override", "alarm.hot_1_value2_operator" }, commanded);
 			foreach (string field in commanded)
 				Assert.AreEqual("its commands", a.Fields.Single(i => i.Name == field).Writer, field);
 			foreach (B.Block block in a.Blocks.Where(i => i.Source is not C.CommandsBlock))
@@ -1545,10 +1544,10 @@ namespace ctrlgen.tests
 		{
 			Result result = Harness.Clean(Alarms());
 			string run = result.Files[AlarmHeader];
-			StringAssert.Contains(run, "out.alarm.hot_1_count = Control::Alarm::Count(in.x >= 9, out.alarm.hot_1_count);");
+			StringAssert.Contains(run, "out.alarm.hot_1_count = Control::Alarm::Count(in.x >= in.alarm.hot_1_value2, out.alarm.hot_1_count);");
 			StringAssert.Contains(run, "out.alarm.hot = !in.alarm.hot_inhibit && out.alarm.hot_1_count >= 3u;");
 			StringAssert.Contains(run, "Control::Alarm::Latch(out.alarm.hot, in.alarm.hot_reset, out.alarm.hot_reset_previous, out.alarm.hot_alarmed);");
-			StringAssert.Contains(run, "out.alarm.either = !in.alarm.either_inhibit && (in.cmd.go == true || 200 < in.x);");
+			StringAssert.Contains(run, "out.alarm.either = !in.alarm.either_inhibit && (in.cmd.go == true || in.alarm.either_2_value1 < in.x);");
 			StringAssert.Contains(result.Files["v/model/a1/a1.h"], "uint32_t hot_1_count;");
 			StringAssert.Contains(result.Files["v/model/a1/node_commands.txt"], "\nalarm.hot_inhibit ");
 			StringAssert.Contains(result.Files["v/model/a1/node_commands.txt"], "\nalarm.hot_reset ");
@@ -1562,25 +1561,30 @@ namespace ctrlgen.tests
 			string header = Harness.Clean(Alarms("value2: 9,", "value2: 4 + 5,")).Files[AlarmHeader];
 			const string hot = "\t\t/*\n\t\t * hot: alarmed while every one of its conditions holds, unless inhibited\n\t\t */\n\t\t// 1: x >= 4 + 5, for 3 cycles\n";
 			const string either = "\t\t/*\n\t\t * either: alarmed while any one of its conditions holds, unless inhibited\n\t\t */\n";
-			StringAssert.Contains(header, "\tinline bool Init(const Inputs&, const Outputs&)\n\t{\n\t\treturn true;\n\t}\n");
-			StringAssert.Contains(header, "\tinline void Run(const Inputs& in, const Outputs& out)\n\t{\n" + hot + "\t\tout.alarm.hot_1_count = Control::Alarm::Count(in.x >= 4 + 5, ");
+			StringAssert.Contains(header, "\tinline bool Init(const Inputs&, const Outputs& out)\n\t{\n\t\tout.alarm.hot_1_value2 = 4 + 5;\n\t\tout.alarm.either_2_value1 = 200;\n\t\treturn true;\n\t}\n");
+			StringAssert.Contains(header, "\tinline void Run(const Inputs& in, const Outputs& out)\n\t{\n" + hot + "\t\tout.alarm.hot_1_count = Control::Alarm::Count(in.x >= in.alarm.hot_1_value2, ");
 			StringAssert.Contains(header, "\n\n" + either + "\t\t// 1: cmd.go == true\n\t\t// 2: 200 < x\n\t\tout.alarm.either = ");
 		}
 
 		[TestMethod]
-		public void AnAlarmsValueIsTheExpressionItsFileWroteWhichNoViewFieldOrCommandHolds()
+		public void AnAlarmsNumberIsAFieldThatStartsAsItsFileWroteItAndTheOperatorMayOverride()
 		{
 			Result result = Harness.Clean(Alarms());
 			string header = result.Files[AlarmHeader];
 			Assert.IsFalse(header.Contains("Params") || header.Contains("template"), "an alarms block takes no params");
-			StringAssert.Contains(header, "\tinline bool Init(const Inputs&, const Outputs&)\n\t{\n\t\treturn true;\n\t}\n\n\tinline void Run(const Inputs& in, const Outputs& out)\n");
-			Assert.IsFalse(header.Contains("_value1") || header.Contains("_value2"), "a value is in no view");
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "RET_IF_NOT(a_alarms::Init(views.a_alarms_in, views.a_alarms_out), false);");
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_alarms::Run(views.a_alarms_in, views.a_alarms_out);");
+			Assert.IsFalse(header.Contains("either_1_value"), "a bool or an enum's member is compared as its file wrote it, no field");
+			string source = result.Files["v/model/a1/a1.cpp"];
+			StringAssert.Contains(source, "RET_IF_NOT(a_alarms::Init(views.a_alarms_in, views.a_alarms_out), false);");
+			StringAssert.Contains(source, "RET_IF_NOT((Mux::Init<uint8_t>(views.alarm_hot_1_value2_mux_in, views.alarm_hot_1_value2_mux_out)), false);", "each number is what its file wrote from the first cycle on");
+			StringAssert.Contains(source, "a_alarms::Run(views.a_alarms_in, views.a_alarms_out);");
 			StringAssert.Contains(result.Files["v/model/a1/a1.h"], "#include \"v/model/nodes/a/alarms/a_alarms.h\"");
-			Assert.IsFalse(result.Files["v/model/a1/a1.h"].Contains("_value2") || result.Files["v/model/a1/a1.h"].Contains("_value1"), "a node keeps no field for an alarm's value");
-			Assert.IsFalse(result.Files["v/model/a1/node_commands.txt"].Contains("_value"), "and no command changes it");
-			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], "a_alarms_in{ { state.alarm.either_inhibit, state.alarm.either_reset, state.alarm.hot_inhibit, state.alarm.hot_reset }, { state.cmd.go }, state.x }");
+			StringAssert.Contains(source, "a_alarms_in{ { state.alarm.either_2_value1, state.alarm.either_inhibit, state.alarm.either_reset, state.alarm.hot_1_value2, state.alarm.hot_inhibit, state.alarm.hot_reset }, { state.cmd.go }, state.x }");
+			StringAssert.Contains(source, "state.alarm.hot_1_count, state.alarm.hot_1_value2_ctrl, ", "the block writes what its file wrote, and the override chooses what it reads");
+			foreach (string number in (string[])["alarm.hot_1_value2", "alarm.either_2_value1"])
+			{
+				StringAssert.Matches(result.Files["v/model/a1/node_commands.txt"], new System.Text.RegularExpressions.Regex($@"\n{number}_override +bool\n{number}_operator +u8\n"));
+				StringAssert.Matches(result.Files["v/model/a1/node_state.txt"], new System.Text.RegularExpressions.Regex($@"\n{number}_ctrl +u8\n{number}_override +bool\n{number}_operator +u8\n{number} +u8\n"));
+			}
 		}
 
 		[TestMethod]
@@ -1599,10 +1603,10 @@ namespace ctrlgen.tests
 		{
 			Result result = Harness.Clean(Alarms());
 			string header = result.Files[AlarmHeader];
-			StringAssert.Contains(header, "\tstruct Inputs\n\t{\n\t\tstruct alarm_t\n\t\t{\n\t\t\tconst bool& either_inhibit;\n\t\t\tconst bool& either_reset;\n\t\t\tconst bool& hot_inhibit;\n\t\t\tconst bool& hot_reset;\n\t\t} alarm;\n"
+			StringAssert.Contains(header, "\tstruct Inputs\n\t{\n\t\tstruct alarm_t\n\t\t{\n\t\t\tconst uint8_t& either_2_value1;\n\t\t\tconst bool& either_inhibit;\n\t\t\tconst bool& either_reset;\n\t\t\tconst uint8_t& hot_1_value2;\n\t\t\tconst bool& hot_inhibit;\n\t\t\tconst bool& hot_reset;\n\t\t} alarm;\n"
 				+ "\t\tstruct cmd_t\n\t\t{\n\t\t\tconst bool& go;\n\t\t} cmd;\n\t\tconst uint8_t& x;\n\t};\n");
-			StringAssert.Contains(header, "\tstruct Outputs\n\t{\n\t\tstruct alarm_t\n\t\t{\n\t\t\tbool& either;\n\t\t\tbool& either_alarmed;\n\t\t\tbool& either_reset_previous;\n"
-				+ "\t\t\tbool& hot;\n\t\t\tuint32_t& hot_1_count;\n\t\t\tbool& hot_alarmed;\n\t\t\tbool& hot_reset_previous;\n\t\t} alarm;\n\t};\n");
+			StringAssert.Contains(header, "\tstruct Outputs\n\t{\n\t\tstruct alarm_t\n\t\t{\n\t\t\tbool& either;\n\t\t\tuint8_t& either_2_value1;\n\t\t\tbool& either_alarmed;\n\t\t\tbool& either_reset_previous;\n"
+				+ "\t\t\tbool& hot;\n\t\t\tuint32_t& hot_1_count;\n\t\t\tuint8_t& hot_1_value2;\n\t\t\tbool& hot_alarmed;\n\t\t\tbool& hot_reset_previous;\n\t\t} alarm;\n\t};\n");
 
 			Harness.Fails("EvalExpressions", "alarm hot's condition 1 reads 'new.x', which cannot name a field: new is a word C++ keeps for itself", Alarms("value1: x, op: gte", "value1: new.x, op: gte"));
 			Harness.Fails("EvalExpressions", "a_alarms reads 'cmd' and 'cmd.go'; a field is one value or a group of fields, never both", Alarms("{ T: u8, value1: x, op: gte, value2: 9, persistence: 3 }", "{ T: bool, value1: cmd, op: eq, value2: true, persistence: 1 }"));
@@ -1616,10 +1620,10 @@ namespace ctrlgen.tests
 		{
 			string alarms = Harness.Clean(Alarms()).Files[AlarmHeader];
 			string Line(string path, string type, int width) => $"\t * {path.PadRight(width)}  {type}\n";
-			StringAssert.Contains(alarms, "\t/*\n" + Line("alarm.either_inhibit", "bool", 20) + Line("alarm.either_reset", "bool", 20) + Line("alarm.hot_inhibit", "bool", 20) + Line("alarm.hot_reset", "bool", 20)
-				+ Line("cmd.go", "bool", 20) + Line("x", "u8", 20) + "\t */\n\tstruct Inputs\n");
-			StringAssert.Contains(alarms, "\t/*\n" + Line("alarm.either", "bool", 27) + Line("alarm.either_alarmed", "bool", 27) + Line("alarm.either_reset_previous", "bool", 27) + Line("alarm.hot", "bool", 27)
-				+ Line("alarm.hot_1_count", "u32", 27) + Line("alarm.hot_alarmed", "bool", 27) + Line("alarm.hot_reset_previous", "bool", 27) + "\t */\n\tstruct Outputs\n");
+			StringAssert.Contains(alarms, "\t/*\n" + Line("alarm.either_2_value1", "u8", 21) + Line("alarm.either_inhibit", "bool", 21) + Line("alarm.either_reset", "bool", 21) + Line("alarm.hot_1_value2", "u8", 21) + Line("alarm.hot_inhibit", "bool", 21) + Line("alarm.hot_reset", "bool", 21)
+				+ Line("cmd.go", "bool", 21) + Line("x", "u8", 21) + "\t */\n\tstruct Inputs\n");
+			StringAssert.Contains(alarms, "\t/*\n" + Line("alarm.either", "bool", 27) + Line("alarm.either_2_value1", "u8", 27) + Line("alarm.either_alarmed", "bool", 27) + Line("alarm.either_reset_previous", "bool", 27) + Line("alarm.hot", "bool", 27)
+				+ Line("alarm.hot_1_count", "u32", 27) + Line("alarm.hot_1_value2", "u8", 27) + Line("alarm.hot_alarmed", "bool", 27) + Line("alarm.hot_reset_previous", "bool", 27) + "\t */\n\tstruct Outputs\n");
 
 			string commands = Harness.Clean().Files["v/model/commands/a_commands.h"];
 			StringAssert.Contains(commands, "\n\n\tstruct Inputs\n\t{\n\t};\n", "an empty struct lists nothing");
@@ -1640,11 +1644,11 @@ namespace ctrlgen.tests
 		{
 			(string, string) arrays = (Definition, "name: W\noutputs:\n  - { name: x, type: u8 }\n  - { name: xs, type: \"u8[3]\" }\n");
 			Result result = Harness.Clean([arrays, .. Alarms("value1: x, op: gte", "value1: \"xs[2]\", op: gte")]);
-			static string Line(string path, string type) => $"\t * {path.PadRight(20)}  {type}\n";
+			static string Line(string path, string type) => $"\t * {path.PadRight(21)}  {type}\n";
 			string header = result.Files[AlarmHeader];
 			StringAssert.Contains(header, "\t\tconst uint8_t& x;\n\t\tconst uint8_t* xs;\n\t};\n");
 			StringAssert.Contains(header, Line("xs", "u8[]"));
-			StringAssert.Contains(header, "out.alarm.hot_1_count = Control::Alarm::Count(in.xs[2] >= 9, out.alarm.hot_1_count);");
+			StringAssert.Contains(header, "out.alarm.hot_1_count = Control::Alarm::Count(in.xs[2] >= in.alarm.hot_1_value2, out.alarm.hot_1_count);");
 			StringAssert.Contains(result.Files["v/model/a1/a1.cpp"], ", { state.cmd.go }, state.x, state.xs }");
 			Harness.Fails("BuildModel", "alarm hot's condition 1 reads 'xs[3]', but 'xs' is a u8[3]", [arrays, .. Alarms("value1: x, op: gte", "value1: \"xs[3]\", op: gte")]);
 			if (!Harness.Has("g++"))
@@ -1663,17 +1667,18 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AnAlarmOnATaskTakesNoCommandsSoItsInhibitAndResetStayFalseAndItsValueItsOwn()
+		public void AnAlarmOnATaskTakesNoCommandsSoItsInhibitAndResetStayFalseAndItsNumberItsFiles()
 		{
 			Result result = Harness.Clean(
 				(Node, Harness.Replace(Node, "cycle: { period: 10_000_000 }\n", "cycle: { period: 10_000_000 }\ntasks:\n  - t\n")),
 				("nodes/a/task/t_task.yaml", "name: t\nperiod: 10_000_000\ndispatch:\n  - block: W\n  - alarms: t_alarms\n"),
 				("nodes/a/alarms/t_alarms.yaml", "name: t_alarms\nalarms:\n  - name: far\n    when_all:\n      - { T: u8, value1: x, op: gt, value2: 5, persistence: 1 }\n"));
-			StringAssert.Contains(result.Files["v/model/nodes/a/alarms/t_alarms.h"], "out.alarm.far = !in.alarm.far_inhibit && in.x > 5;");
+			StringAssert.Contains(result.Files["v/model/nodes/a/alarms/t_alarms.h"], "out.alarm.far = !in.alarm.far_inhibit && in.x > in.alarm.far_1_value2;");
 			string task = result.Files["v/model/a1/t/t.h"];
 			StringAssert.Contains(task, "static constexpr bool t_alarms_alarm_far_inhibit_value = false;");
 			StringAssert.Contains(task, "static constexpr bool t_alarms_alarm_far_reset_value = false;");
-			Assert.IsFalse(task.Contains("far_1_value2") || task.Contains("bool far_inhibit;") || task.Contains("bool far_reset;"), "a task has no operator to command an inhibit or a reset, and an alarm's value is a param");
+			StringAssert.Contains(task, "uint8_t far_1_value2;");
+			Assert.IsFalse(task.Contains("far_1_value2_ctrl") || task.Contains("bool far_inhibit;") || task.Contains("bool far_reset;"), "a task has no operator to command an inhibit, a reset or a number");
 			StringAssert.Contains(result.Files["v/model/a1/t/t.cpp"], "t_alarms::Run(views.t_alarms_in, views.t_alarms_out);");
 		}
 
@@ -1727,7 +1732,7 @@ namespace ctrlgen.tests
 			(string, string) node = (Node, Harness.Replace(Node, "  - block: W\n", "  - alarms: a_alarms\n  - block: W\n").Replace("cycle:", "imports:\n  - a_const\ncycle:"));
 			string header = Harness.Clean(constants, (AlarmFile, importing), node).Files[AlarmHeader];
 			StringAssert.Contains(header, "namespace v::a_alarms\n{\n\tinline constexpr uint8_t Hot = 9u;\n\n");
-			StringAssert.Contains(header, "Control::Alarm::Count(in.x >= Hot, ");
+			StringAssert.Contains(header, "out.alarm.hot_1_value2 = Hot;");
 			Harness.Fails("EvalExpressions", "alarm hot's condition 1: constant 'Hot' is declared in", constants, (AlarmFile, importing.Replace("imports:\n  - a_const\n", "")), node);
 			Harness.Fails("EvalExpressions", "which this file does not import; add a_const to its imports", constants, (AlarmFile, importing.Replace("imports:\n  - a_const\n", "")), node);
 		}
@@ -1742,8 +1747,7 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files[AlarmHeader], "namespace v::a_alarms\n{\n\tinline constexpr uint8_t Hot = 9u;\n\tinline constexpr uint8_t Low = 200u;\n\n");
 			string twice = Harness.Clean((AlarmFile, OwnConstants + "  - name: wide\n    when_all:\n      - { T: i64, value1: cycle.time, op: lt, value2: Low, persistence: 1 }\n"), node).Files[AlarmHeader];
 			StringAssert.Contains(twice, "\tinline constexpr uint8_t Hot = 9u;\n\tinline constexpr int64_t Low = 200LL;\n", "a constant two types of condition read keeps its own type");
-			StringAssert.Contains(result.Files[AlarmHeader], "Control::Alarm::Count(in.x >= Hot, ");
-			StringAssert.Contains(result.Files[AlarmHeader], "(in.cmd.go == true || Low < in.x)");
+			StringAssert.Contains(result.Files[AlarmHeader], "\t\tout.alarm.hot_1_value2 = Hot;\n\t\tout.alarm.either_2_value1 = Low;\n");
 			Assert.IsFalse(result.Files.Where(i => i.Key != AlarmHeader).SelectMany(i => i.Value.Split('\n')).Any(i => i.Contains("Hot") || i.Contains("Low")), "an alarms file's own constants are defined in its code and no other");
 			StringAssert.Contains(result.Files[AlarmHeader], "\t\t// 1: x >= Hot, for 3 cycles\n");
 			StringAssert.Contains(result.Files[AlarmHeader], "\t\t// 2: Low < x\n");
@@ -1863,8 +1867,10 @@ namespace ctrlgen.tests
 						uint32_t count = 0;
 						bool hot_previous = false;
 						bool either_previous = false;
-						const v::a_alarms::Inputs in = { .alarm = { .either_inhibit = either_inhibit, .either_reset = either_reset, .hot_inhibit = hot_inhibit, .hot_reset = hot_reset }, .cmd = { .go = go }, .x = x };
-						const v::a_alarms::Outputs out = { .alarm = { .either = either, .either_alarmed = either_alarmed, .either_reset_previous = either_previous, .hot = hot, .hot_1_count = count, .hot_alarmed = hot_alarmed, .hot_reset_previous = hot_previous } };
+						uint8_t hot_limit = 0;
+						uint8_t either_limit = 0;
+						const v::a_alarms::Inputs in = { .alarm = { .either_2_value1 = either_limit, .either_inhibit = either_inhibit, .either_reset = either_reset, .hot_1_value2 = hot_limit, .hot_inhibit = hot_inhibit, .hot_reset = hot_reset }, .cmd = { .go = go }, .x = x };
+						const v::a_alarms::Outputs out = { .alarm = { .either = either, .either_2_value1 = either_limit, .either_alarmed = either_alarmed, .either_reset_previous = either_previous, .hot = hot, .hot_1_count = count, .hot_1_value2 = hot_limit, .hot_alarmed = hot_alarmed, .hot_reset_previous = hot_previous } };
 						int failures = 0;
 						const auto check = [&](const bool ok, const char* const what)
 						{
@@ -1875,7 +1881,7 @@ namespace ctrlgen.tests
 							}
 						};
 
-						check(v::a_alarms::Init(in, out), "Init sets nothing, each value a param");
+						check(v::a_alarms::Init(in, out) && hot_limit == 9 && either_limit == 200, "Init sets each number as its file wrote it");
 						v::a_alarms::Run(in, out);
 						check(!hot && !either && count == 0, "nothing holds at first");
 						x = 9;
@@ -1939,6 +1945,10 @@ namespace ctrlgen.tests
 						for (int i = 0; i < 3; i++)
 							v::a_alarms::Run(in, out);
 						check(!hot, "a value under the threshold its file wrote, 9, does not raise the alarm");
+						hot_limit = 5;
+						for (int i = 0; i < 3; i++)
+							v::a_alarms::Run(in, out);
+						check(hot && hot_limit == 5, "a limit moved to it does, and Run leaves the limit where it was put");
 
 						printf("%d failed\n", failures);
 						return failures;
@@ -2290,6 +2300,7 @@ namespace ctrlgen.tests
 			Harness.Fails("EvalExpressions", "alarm 'hot_reset' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_reset\n"));
 			Harness.Fails("EvalExpressions", "alarm 'hot_reset_previous' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_reset_previous\n"));
 			Harness.Fails("EvalExpressions", "alarm 'hot_1_count' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_1_count\n"));
+			Harness.Fails("EvalExpressions", "alarm 'hot_1_value2' takes the name of a field that alarm 'hot' keeps", Alarms("  - name: either\n", "  - name: hot_1_value2\n"));
 			Harness.Clean(Alarms("  - name: either\n", "  - name: hot_count\n"));
 		}
 

@@ -640,7 +640,7 @@ namespace ctrlgen.Phases
 				return _machines[file.Path] = new Machine(name, trace, inputs, outputs, triggers, states, phases, _symbols.Enum(owner, $"{name}_state"), _symbols.Enum(owner, $"{name}_command"), _symbols.Enum(owner, $"{name}_phase"), file.Path, machine.At);
 			}
 
-			private static bool Kept(string suffix) => suffix == "alarmed" || suffix == "inhibit" || suffix == "reset" || suffix == "reset_previous" || (suffix.Length > "_count".Length && suffix.EndsWith("_count", StringComparison.Ordinal) && suffix[..^"_count".Length].All(char.IsAsciiDigit));
+			private static bool Kept(string suffix) => suffix == "alarmed" || suffix == "inhibit" || suffix == "reset" || suffix == "reset_previous" || (suffix.Length > "_count".Length && suffix.EndsWith("_count", StringComparison.Ordinal) && suffix[..^"_count".Length].All(char.IsAsciiDigit)) || (suffix.Length > "_value1".Length && suffix[^"_value1".Length..^1] == "_value" && suffix[..^"_value1".Length].All(char.IsAsciiDigit));
 
 			private AlarmSet Alarms(D.File file)
 			{

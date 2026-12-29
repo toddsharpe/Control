@@ -235,6 +235,8 @@ namespace ctrlgen.EvalExpressions
 						yield return (kept, DataType.Bool, null);
 				}
 			}
+			foreach ((Alarm alarm, int condition, AlarmCondition held) in Limits())
+				yield return (Value(alarm.Name, condition, held.Held), held.Type, null);
 		}
 
 		public IEnumerable<(string Field, DataType Type, P.Source At)> Outputs()
@@ -253,7 +255,14 @@ namespace ctrlgen.EvalExpressions
 			}
 			foreach (Alarm alarm in Alarms)
 				yield return (Previous(alarm.Name), DataType.Bool, alarm.At);
+			foreach ((Alarm alarm, int condition, AlarmCondition held) in Limits())
+				yield return (Value(alarm.Name, condition, held.Held), held.Type, (held.Held == 1 ? held.Value1 : held.Value2).At);
 		}
+
+		//The numbers the conditions compare against, each a field the operator may override. A bool or an enum's member is no limit, and stays in the code.
+		public IEnumerable<(Alarm Alarm, int Condition, AlarmCondition Held)> Limits() => Held(Alarms).Where(i => Limit(i.Held));
+
+		public static bool Limit(AlarmCondition condition) => condition.Held != 0 && !condition.Type.IsBool && condition.Type.Enum == null;
 
 		public static IEnumerable<Bind> Channels(AlarmCondition condition)
 		{
@@ -290,6 +299,8 @@ namespace ctrlgen.EvalExpressions
 		public static string Previous(string alarm) => $"alarm.{alarm}_reset_previous";
 
 		public static string Count(string alarm, int condition) => $"alarm.{alarm}_{condition}_count";
+
+		public static string Value(string alarm, int condition, int value) => $"alarm.{alarm}_{condition}_value{value}";
 
 		public static string Param(string alarm, int condition) => $"{alarm}_c{condition}";
 	}
