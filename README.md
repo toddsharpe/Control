@@ -179,6 +179,11 @@ frame it sends carries it and its command sets take only the commands addressed 
 board, works under the id of the board it finds itself on. The generated code holds no node's id, so a share's receiver
 takes its share's frames from whichever node sends them on its service.
 
+A share needs only its own end in a vehicle. Its other end may be a node the manifest does not list, of another vehicle or
+of none, or one that lists no matching `share_rx` or `share_tx`, and ctrlgen does not say so: a receiver nothing sends to
+never connects, its `rx_connected` false, and a sender nothing takes from sends all the same. The service the share rides,
+`<sender>_to_<receiver>`, is declared either way, so a node's name misspelt is still refused.
+
 Given any other file of a model, ctrlgen renders that one file as one header, reading only the files it reaches.
 The model's folder is the nearest one above the file that holds a manifest. A file of a company's, in a folder of its
 kind beside the company's vehicles, renders at its place in the company, `nighthawk/blocks/Pid_block.h`; any other file

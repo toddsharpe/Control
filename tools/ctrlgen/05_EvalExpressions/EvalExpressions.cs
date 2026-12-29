@@ -58,8 +58,8 @@ namespace ctrlgen.Phases
 				List<BlockDefinition> definitions = _symbols.Files.Of(Phases.FindDeps.Block).Select(Definition).Where(i => i != null).ToList();
 				List<Message> messages = _symbols.Files.Of("telem").Concat(_symbols.Files.Of("share")).Select(Message).Where(i => i != null).ToList();
 				List<AlarmSet> alarms = _symbols.Files.Of("alarms").Select(Alarms).Where(i => i != null).ToList();
-				if (_symbols.Files.Root.Kind == "sm")
-					Machine(_symbols.Files.Root);
+				foreach (D.File file in _symbols.Files.Of("sm").Where(i => _symbols.Files.Manifest != null || i == _symbols.Files.Root))
+					Machine(file);
 				List<Machine> machines = _machines.Values.Where(i => i != null).ToList();
 				List<CommandSet> commandSets = _symbols.Files.Of("commands").Select(Commands).Where(i => i != null).ToList();
 				return new Vehicle(vehicle.Name, _services, constants, _symbols.Enums, _typedefs.Values.Where(i => i != null).ToList(), definitions, messages, alarms, machines, commandSets, nodes, _symbols.Names);

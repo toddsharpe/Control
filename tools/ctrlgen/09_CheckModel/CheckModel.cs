@@ -13,19 +13,6 @@ namespace ctrlgen.Phases
 		{
 			List<(Node Node, string Name)> all = vehicle.Nodes.SelectMany(i => i.Tasks.Select(j => (j, j.Name)).Prepend((i, i.Name))).ToList();
 			List<(string Node, C.SendBlock Block)> sends = all.SelectMany(i => i.Node.Blocks.Select(j => j.Source is C.SendBlock s ? (i.Name, s) : (null, null)).Where(j => j.Item1 != null)).ToList();
-			List<(string Node, C.ReceiveBlock Block)> receives = all.SelectMany(i => i.Node.Blocks.Select(j => j.Source is C.ReceiveBlock r ? (i.Name, r) : (null, null)).Where(j => j.Item1 != null)).ToList();
-
-			foreach ((string node, C.SendBlock send) in sends.Where(i => i.Block.Peer != null))
-			{
-				if (receives.Any(i => i.Node == send.Peer && i.Block.Peer == node && i.Block.Message == send.Message))
-					continue;
-				errors.Add(send.At, $"{node} sends {send.Message.Name} to {send.Peer}, which does not take it; add share_rx: {{ node: {node}, share: {send.Message.Name} }} to {send.Peer}'s shares");
-			}
-			foreach ((string node, C.ReceiveBlock receive) in receives)
-			{
-				if (!sends.Any(i => i.Node == receive.Peer && i.Block.Peer == node && i.Block.Message.Name == receive.Message.Name))
-					errors.Add(receive.At, $"{node} takes {receive.Message.Name} from {receive.Peer}, which does not send it; add share_tx: {{ node: {node}, share: {receive.Message.Name} }} to {receive.Peer}'s shares");
-			}
 
 			List<(string Node, C.SendBlock Block)> sent = all.SelectMany(i => i.Node.Blocks.Select(j => j.Source is C.SendBlock s ? (i.Node.Host ?? i.Name, s) : (null, null)).Where(j => j.Item1 != null)).ToList();
 			foreach (IGrouping<string, (string Node, C.SendBlock Block)> same in sent.GroupBy(i => $"{i.Node}:{Convert.ToHexString(i.Block.Message.Hash)}").Where(i => i.Select(j => j.Block.Message.Name).Distinct().Count() > 1))

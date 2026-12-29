@@ -1176,9 +1176,60 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void CheckModelRefusesAShareTheOtherSideDoesNotTake()
+		public void AShareNeedsOnlyItsOwnEndSoItsPeerMayListNoneOrBeNoNodeOfTheVehicle()
 		{
-			Harness.Fails("CheckModel", "a1 sends a_to_b to b1, which does not take it", ("nodes/b/b_node.yaml", "name: b\ncycle: { period: 10_000_000 }\ncommands: b_commands\n"));
+			(string, string) without = (Peer, "name: b\ncycle: { period: 10_000_000 }\ncommands: b_commands\n");
+			Result unheard = Harness.Clean(without);
+			StringAssert.Contains(unheard.Files["v/model/a1/a1.h"], "a_to_b::Tx");
+			Assert.IsFalse(unheard.Files["v/model/b1/b1.h"].Contains("a_to_b::Rx"));
+
+			(string, string) Only(string node) => ("v_manifest.yaml", $"vehicle: v\nnodes:\n  - node: {node}\n    name: {node}1\n");
+			Result sender = Harness.Clean(Only("a"));
+			Assert.AreEqual(1, sender.Vehicle.Nodes.Count);
+			StringAssert.Contains(sender.Files["v/model/a1/a1.h"], "a_to_b::Tx");
+			Result receiver = Harness.Clean(Only("b"));
+			Assert.AreEqual(1, receiver.Vehicle.Nodes.Count);
+			StringAssert.Contains(receiver.Files["v/model/b1/b1.h"], "a_to_b::Rx");
+			Assert.AreEqual(Harness.Clean().Files["v/model/b1/b1.h"], receiver.Files["v/model/b1/b1.h"]);
+		}
+
+		[TestMethod]
+		public void AShareIsStillRefusedANodeNoServiceGoesToANameCppKeepsAndItself()
+		{
+			(string, string) To(string peer) => (Node, Harness.Replace(Node, "{ node: b1, share: a_to_b }", $"{{ node: {peer}, share: a_to_b }}"));
+			Harness.Fails("CreateBlocks", "a_to_b goes from a1 to b2 on service 'a1_to_b2', which the model's services do not declare (did you mean 'a1_to_b1'?)", To("b2"));
+			Harness.Fails("BuildModel", "int is a word C++ keeps for itself", To("int"), ("svc/s_svc.yaml", Harness.Replace("svc/s_svc.yaml", "a1_to_b1", "a1_to_int")),
+				(Peer, "name: b\ncycle: { period: 10_000_000 }\ncommands: b_commands\n"));
+			Harness.Fails("CreateNodes", "a1's share block names itself", To("a1"));
+		}
+
+		[TestMethod]
+		public void AShareCarriesTheStateOfAMachineWhoseNodeTheVehicleDoesNotList()
+		{
+			(string, string)[] typed =
+			[
+				(MachineFile, MachineText), (Node, Harness.Replace(Node, "  - block: W\n", "  - machine: m\n  - block: W\n")),
+				("share/a_to_b_share.yaml", "name: a_to_b\nimports:\n  - a_node\nperiod: 10_000_000\ndevices:\n  - { name: m.current_state, type: a.m_state }\n")
+			];
+			Result both = Harness.Clean(typed);
+			Result alone = Harness.Clean([.. typed, ("v_manifest.yaml", "vehicle: v\nnodes:\n  - node: b\n    name: b1\n")]);
+			Assert.AreEqual(1, alone.Vehicle.Nodes.Count);
+			foreach (string file in new[] { MachineHeader, "v/model/share/a_to_b_share.h", "v/model/b1/b1.h", "v/model/b1/b1.cpp" })
+				Assert.AreEqual(both.Files[file], alone.Files[file], file);
+			if (!Harness.Has("g++"))
+				Assert.Inconclusive("no g++");
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-peerless-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				Phases.Emit.Save(alone.Files, folder, alone.Folder);
+				(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -fsyntax-only {Harness.Includes} -I \"{folder}\" \"{Path.Combine(folder, "v", "model", "b1", "b1.cpp")}\"", folder);
+				Assert.AreEqual(0, exit, output);
+			}
+			finally
+			{
+				if (Directory.Exists(folder))
+					Directory.Delete(folder, true);
+			}
 		}
 
 		private const string Served = "name: W\nparams:\n  - { name: Service, type: service }\noutputs:\n  - { name: x, type: u8 }\n";

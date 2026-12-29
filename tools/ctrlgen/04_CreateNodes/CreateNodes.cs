@@ -22,7 +22,6 @@ namespace ctrlgen.Phases
 			if (files.Manifest == null)
 				return new Vehicle(null, symbols, []);
 			P.Vehicle manifest = (P.Vehicle)files.Manifest.Model;
-			HashSet<string> physical = manifest.Nodes.Select(i => i.Name.Value).ToHashSet();
 			List<Node> nodes = [];
 			EnumType ids = symbols.Enum(null, Frame.NodeIds);
 			if (ids.Members.Count > Frame.MaxNodes)
@@ -82,14 +81,9 @@ namespace ctrlgen.Phases
 				{
 					if (tasks.Any(i => i.Name == peer.Value))
 						return (peer.Value, true);
-					if (peer.Value == name)
-					{
-						errors.Add(peer.At, $"{name}'s share block names itself");
-						return null;
-					}
-					if (physical.Contains(peer.Value))
+					if (peer.Value != name)
 						return (peer.Value, false);
-					errors.Add(peer.At, $"{name}'s share block names '{peer.Value}', which is no physical node{Spelling.Suggest(peer.Value, physical.Concat(tasks.Select(i => i.Name)))}");
+					errors.Add(peer.At, $"{name}'s share block names itself");
 					return null;
 				}
 
@@ -123,12 +117,6 @@ namespace ctrlgen.Phases
 						errors.Add(task.At, $"task '{task.Name}' takes a name {name}'s generated code declares for itself; name it apart");
 				}
 				nodes.Add(new Node(name, node.Name.Value, null, definition, node.Period, files.Find(definition.Path, "block", TransformInputs.Mux), dispatch, tasks, entry.At));
-			}
-
-			foreach (File file in files.Of("node"))
-			{
-				if (file.Model is P.Node node && !manifest.Nodes.Any(i => i.Node.Value == node.Name.Value))
-					errors.Add(node.Name.At, $"node '{node.Name.Value}' is in no manifest; list a physical node of it, or drop what imports it");
 			}
 
 			return new Vehicle(manifest.Name.Value, symbols, nodes);
