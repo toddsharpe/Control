@@ -6,19 +6,21 @@ VEHICLE ?= src/nighthawk/rocket
 NAMESPACE ?= nighthawk
 
 ROOT := ../../..
-FOLDER := $(ROOT)/$(VEHICLE)
+FOLDER := $(ROOT)/$(patsubst %/,%,$(VEHICLE))
+COMPANY := $(patsubst %/,%,$(dir $(FOLDER)))
+NAME := $(notdir $(abspath $(FOLDER)))
 MANIFEST := $(wildcard $(FOLDER)/*_manifest.yaml)
 OUT := $(ROOT)/build
 GEN := $(OUT)/gen
-TREE := $(GEN)/$(NAMESPACE)/$(notdir $(abspath $(FOLDER)))
+TREE := $(GEN)/$(NAMESPACE)/$(NAME)
+SHARED := $(TREE)/$(NAMESPACE)
 RID := linux-$(if $(filter aarch64 arm64,$(shell uname -m)),arm64,x64)
-RELEASE := $(ROOT)/build/release/$(RID)/ctrlgen
-PUBLISHED := $(ROOT)/build/publish/$(RID)/ctrlgen
-CTRLGEN := $(if $(wildcard $(RELEASE)),$(RELEASE),$(PUBLISHED))
-OBJ := $(OUT)/obj/linux/$(NAMESPACE)
-EXE := $(OUT)/exe/$(NAMESPACE)
+CTRLGEN := $(ROOT)/build/release/$(RID)/ctrlgen
+FETCHED := $(and $(wildcard $(CTRLGEN)),$(wildcard $(ROOT)/build/release/$(RID)/SHA256SUMS))
+OBJ := $(OUT)/obj/linux/$(NAMESPACE)/$(NAME)
+EXE := $(OUT)/exe/$(NAMESPACE)/$(NAME)
 
-COMPILE = $(CXX) -I$(FOLDER) -I$(ROOT)/src -I. -I$(GEN) -MMD -MP -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
+COMPILE = $(CXX) -I$(FOLDER) -I$(COMPANY) -I$(ROOT)/src -I. -I$(TREE) -I$(GEN) -MMD -MP -O2 -g -Wall -Wextra -std=c++20 -fno-exceptions -fno-rtti
 
 MAKEFLAGS += --no-builtin-rules
 .PRECIOUS: $(OBJ)/main/%.o
@@ -35,28 +37,31 @@ all: model
 clean:
 	rm -rf $(OBJ) $(EXE)
 
-MODEL := $(shell find $(FOLDER) -name '*.yaml')
+MODEL := $(sort $(shell find $(COMPANY) -name '*.yaml'))
 GENERATOR := $(shell find $(ROOT)/tools/ctrlgen -name '*.cs' -o -name '*.csproj') $(ROOT)/tools/Directory.Build.props $(ROOT)/tools/scripts/publish.sh
 
 model: $(TREE).stamp
 
-$(PUBLISHED): $(GENERATOR)
+ifeq ($(FETCHED),)
+$(CTRLGEN): $(GENERATOR)
 	env -i PATH="$$PATH" HOME="$$HOME" $${OPENSSL_FORCE_FIPS_MODE+OPENSSL_FORCE_FIPS_MODE="$$OPENSSL_FORCE_FIPS_MODE"} $(ROOT)/tools/scripts/publish.sh $(RID)
-	@touch $@
+endif
 
-$(TREE).ctrlgen: FORCE
-	$(call record,$(abspath $(CTRLGEN)))
+$(TREE).model: FORCE
+	$(call record,$(MODEL))
 
-$(TREE).stamp: $(MODEL) $(CTRLGEN) $(TREE).ctrlgen
+$(TREE).stamp: $(MODEL) $(CTRLGEN) $(TREE).model
 	@[ -n "$(MANIFEST)" ] || { echo "no manifest in $(VEHICLE)"; exit 1; }
 	cd $(ROOT) && $(abspath $(CTRLGEN)) "$(abspath $(MANIFEST))" -o "$(abspath $(GEN))" -n $(NAMESPACE)
 	@touch $@
 
 SOURCES := $(shell find $(FOLDER)/blocks $(FOLDER)/nodes/*/blocks -name '*.cpp' 2>/dev/null)
-PLATFORM := $(filter-out Main.cpp,$(wildcard *.cpp)) $(shell find boards/$(NAMESPACE) -name '*.cpp' 2>/dev/null)
+COMMON := $(wildcard $(patsubst $(SHARED)/%_block.h,$(COMPANY)/%.cpp,$(shell find $(SHARED) -name '*_block.h' -not -path '*/instances/*' 2>/dev/null)))
+KINDS := $(sort $(notdir $(wildcard $(TREE)/nodes/* $(SHARED)/nodes/*)))
+PLATFORM := $(filter-out Main.cpp,$(wildcard *.cpp)) $(foreach kind,$(KINDS),$(shell find boards/$(NAMESPACE)/$(kind) -name '*.cpp' 2>/dev/null))
 GENERATED := $(shell find $(TREE) -name '*.cpp' 2>/dev/null)
 NODES := $(patsubst $(TREE)/%/Program.h,%,$(wildcard $(TREE)/*/Program.h))
-OBJECTS := $(SOURCES:$(FOLDER)/%.cpp=$(OBJ)/vehicle/%.o) $(PLATFORM:%.cpp=$(OBJ)/platform/%.o) $(GENERATED:$(GEN)/%.cpp=$(OBJ)/gen/%.o)
+OBJECTS := $(SOURCES:$(FOLDER)/%.cpp=$(OBJ)/vehicle/%.o) $(COMMON:$(COMPANY)/%.cpp=$(OBJ)/company/%.o) $(PLATFORM:%.cpp=$(OBJ)/platform/%.o) $(GENERATED:$(GEN)/%.cpp=$(OBJ)/gen/%.o)
 
 nodes: $(NODES:%=$(EXE)/%)
 	@[ -z "$(NODES)" ] || for f in $(EXE)/* $(OBJ)/main/*; do case " $(NODES:%=$(EXE)/%) $(NODES:%=$(OBJ)/main/%.o) $(NODES:%=$(OBJ)/main/%.d) " in *" $$f "*) ;; *) [ ! -f "$$f" ] || rm -f "$$f" ;; esac; done
@@ -88,6 +93,10 @@ $(OBJ)/platform/%.o: %.cpp
 	$(COMPILE) -c $< -o $@
 
 $(OBJ)/gen/%.o: $(GEN)/%.cpp
+	@mkdir -p $(@D)
+	$(COMPILE) -c $< -o $@
+
+$(OBJ)/company/%.o: $(COMPANY)/%.cpp
 	@mkdir -p $(@D)
 	$(COMPILE) -c $< -o $@
 

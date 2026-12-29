@@ -460,7 +460,7 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void FindDepsRefusesAManifestWhoseModelHasNoNodeIdEnum()
 		{
-			Harness.Fails("FindDeps", "and there is neither; a node's id, which its frames carry, is the place of its name among that enum's members", ("imports/node_id_enum.yaml", null));
+			Harness.Fails("FindDeps", "and there is none; a node's id, which its frames carry, is the place of its name among that enum's members", ("imports/node_id_enum.yaml", null));
 		}
 
 		[TestMethod]
@@ -1706,7 +1706,7 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void AFileUnderNoManifestRendersAloneFindingItsImportsBesideItAndNothingElse()
+		public void AFileUnderNoManifestRendersAloneFindingWhatItNamesBesideItOrInTheCompanyAboveIt()
 		{
 			string top = Path.Combine(Path.GetTempPath(), "ctrlgen-loose-" + Guid.NewGuid().ToString("N"));
 			string folder = Path.Combine(top, "bench");
@@ -1724,7 +1724,19 @@ namespace ctrlgen.tests
 				File.WriteAllText(file, OwnConstants.Replace("name: a_alarms\n", "name: a_alarms\nimports:\n  - a_const\n"));
 				Result missing = Pipeline.Run(file, "v", null, null, null);
 				Assert.AreEqual("FindDeps", missing.Failed);
-				StringAssert.Contains(string.Join("\n", missing.Problems), $"import 'a_const' would be {Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(folder, "a_const.yaml"))}, and there is no such file");
+				StringAssert.Contains(string.Join("\n", missing.Problems), $"import 'a_const' would be a_const.yaml in {Path.GetRelativePath(Environment.CurrentDirectory, folder)}, or in const/ or imports/ of {Path.GetRelativePath(Environment.CurrentDirectory, top)}, and there is none");
+
+				string shared = Path.Combine(top, "imports", "a_const.yaml");
+				Directory.CreateDirectory(Path.GetDirectoryName(shared));
+				File.WriteAllText(shared, "constants:\n  Cold: 1\n");
+				Result above = Pipeline.Run(file, "v", null, null, null);
+				Assert.AreEqual(0, above.Problems.Count, string.Join("\n", above.Problems));
+				Assert.AreEqual("v/bench/a_alarms.h", above.Alone);
+				File.WriteAllText(Path.Combine(folder, "a_const.yaml"), "constants:\n  Cold: 1\n");
+				Result both = Pipeline.Run(file, "v", null, null, null);
+				Assert.AreEqual("FindDeps", both.Failed);
+				StringAssert.Contains(string.Join("\n", both.Problems), "no file hides another, so name one of them apart");
+				File.Delete(shared);
 
 				File.WriteAllText(Path.Combine(folder, "a_const.yaml"), "constants:\n  Cold: 1\n");
 				Result importing = Pipeline.Run(file, "v", null, null, null);
@@ -1757,10 +1769,13 @@ namespace ctrlgen.tests
 				string telemetry = Path.Combine(folder, "a_tm_telem.yaml");
 				File.WriteAllText(services, "services:\n  - { name: tm, address: 239.255.0.2, port: 47001 }\n");
 				File.WriteAllText(telemetry, "name: a_tm\nimports:\n  - s_svc\nperiod: 20_000_000\nservice: tm\ndevices:\n  - { include: a }\n");
-				File.WriteAllText(Path.Combine(folder, "a_devices.yaml"), "devices:\n  - { name: x, type: u8 }\n");
 				Result listing = Pipeline.Run(telemetry, "v", null, null, null);
 				Assert.AreEqual("FindDeps", listing.Failed);
-				StringAssert.Contains(string.Join("\n", listing.Problems), $"device list 'a' is looked for in the model's folder, the one that holds its <name>_manifest.yaml, and '{telemetry}' sits under no manifest; a file under none finds only its imports, beside it");
+				StringAssert.Contains(string.Join("\n", listing.Problems), $"device list 'a' would be a_devices.yaml in {Path.GetRelativePath(Environment.CurrentDirectory, folder)}, or in devices/ of {Path.GetRelativePath(Environment.CurrentDirectory, top)}, and there is none");
+				File.WriteAllText(Path.Combine(folder, "a_devices.yaml"), "name: a\ndevices:\n  - { name: x, type: u8 }\n");
+				Result listed = Pipeline.Run(telemetry, "v", null, null, null);
+				Assert.AreEqual(0, listed.Problems.Count, string.Join("\n", listed.Problems));
+				Assert.AreEqual("v/bench/a_tm_telem.h", listed.Alone);
 			}
 			finally
 			{
@@ -2544,7 +2559,8 @@ namespace ctrlgen.tests
 		[TestMethod]
 		public void GatherTypesRefusesAShareThatItsTwoNodesFindInTwoFiles()
 		{
-			Result result = Harness.Run(("nodes/a/share/a_to_b_share.yaml", Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text));
+			string share = Harness.Base.First(i => i.Path == "share/a_to_b_share.yaml").Text;
+			Result result = Harness.Run(("share/a_to_b_share.yaml", null), ("nodes/a/share/a_to_b_share.yaml", share), ("nodes/b/share/a_to_b_share.yaml", share));
 			string all = string.Join("\n", result.Problems);
 			Assert.AreEqual("GatherTypes", result.Failed, all);
 			StringAssert.Contains(all, "share 'a_to_b' takes the name of share 'a_to_b' at ");
@@ -2559,13 +2575,14 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void ANodeTakesAnImportFromItsOwnImportsFolderBeforeTheModels()
+		public void ANodeTakesAnImportFromItsOwnImportsFolderAndIsRefusedOneTheModelHasToo()
 		{
 			(string, string) gain = (Definition, "name: W\nparams:\n  - { name: Gain, type: u8, default: 1 }\noutputs:\n  - { name: x, type: u8 }\n");
 			(string, string) node = (Node, Harness.Replace(Node, "name: a\n", "name: a\nimports:\n  - k_const\n").Replace("  - block: W\n", "  - block: W\n    bind:\n      Gain: K\n"));
 			(string, string) own = ("nodes/a/imports/k_const.yaml", "constants:\n  K: 7\n");
 			StringAssert.Contains(Harness.Clean(gain, node, own).Files["v/model/a1/a1.cpp"], "W::Params{ 7u }");
-			StringAssert.Contains(Harness.Clean(gain, node, own, ("imports/k_const.yaml", "constants:\n  K: 2\n")).Files["v/model/a1/a1.cpp"], "W::Params{ 7u }");
+			Harness.Fails("FindDeps", "a_node.yaml:3: error: import 'k_const' is both ", gain, node, own, ("imports/k_const.yaml", "constants:\n  K: 2\n"));
+			Harness.Fails("FindDeps", "and this file sees the two; no file hides another, so name one of them apart", gain, node, own, ("../imports/k_const.yaml", "constants:\n  K: 2\n"));
 		}
 
 		[TestMethod]
@@ -2649,6 +2666,121 @@ namespace ctrlgen.tests
 			finally
 			{
 				Directory.Delete(top, true);
+			}
+		}
+
+		private static string Text(string path) => Harness.Base.First(i => i.Path == path).Text;
+
+		private static (string, string)[] Shared(params string[] paths) => [.. paths.SelectMany(i => new[] { (i, (string)null), ("../" + i, Text(i)) })];
+
+		private static readonly string[] Common =
+		[
+			"blocks/Cycle_block.yaml", "blocks/Mux_block.yaml", "blocks/W_block.yaml", "svc/s_svc.yaml", "share/a_to_b_share.yaml", "telem/a_tm_telem.yaml", "commands/a_commands.yaml",
+			"commands/b_commands.yaml", "imports/node_id_enum.yaml"
+		];
+
+		[TestMethod]
+		public void AVehicleTakesAnyKindOfFileFromItsCompanyAndKeepsItsOwnCopyOfWhatItRenders()
+		{
+			Result own = Harness.Clean();
+			Result result = Harness.Clean(Shared(Common));
+			Assert.IsTrue(result.Files.Keys.All(i => i.StartsWith("v/model/", StringComparison.Ordinal)), string.Join(" ", result.Files.Keys));
+			foreach (string path in Common)
+			{
+				string header = path.Replace(".yaml", ".h");
+				Assert.IsFalse(result.Files.ContainsKey($"v/model/{header}"), header);
+				Assert.AreEqual(own.Files[$"v/model/{header}"].Replace("v/model/", "v/"), result.Files[$"v/model/v/{header}"], header);
+			}
+			StringAssert.Contains(result.Files["v/model/v/blocks/instances/Cycle_block.h"], "#include \"v/blocks/Cycle_block.h\"");
+			StringAssert.Contains(result.Files["v/model/a1/a1.h"], "#include \"v/blocks/W_block.h\"");
+		}
+
+		[TestMethod]
+		public void AFileSeesNothingBelowItsLevelNorBesideIt()
+		{
+			(string, string) constants = ("imports/k_const.yaml", "constants:\n  K: 2\n");
+			(string, string)[] block = [(Definition, null), ("../blocks/W_block.yaml", "name: W\nimports:\n  - k_const\noutputs:\n  - { name: x, type: u8 }\n")];
+			Harness.Clean([.. block, ("../imports/k_const.yaml", "constants:\n  K: 2\n")]);
+			Harness.Fails("FindDeps", "W_block.yaml:3: error: import 'k_const' would be k_const.yaml in const/ or imports/ of ", [.. block, constants]);
+			Harness.Fails("FindDeps", $"{Path.Combine("model", "imports", "k_const.yaml")} is seen only by the files of ", [.. block, constants]);
+
+			(string, string) importing = (Node, Harness.Replace(Node, "name: a\n", "name: a\nimports:\n  - k_const\n"));
+			Harness.Fails("FindDeps", $"{Path.Combine("nodes", "b", "imports", "k_const.yaml")} is seen only by the files of ", importing, ("nodes/b/imports/k_const.yaml", "constants:\n  K: 2\n"));
+			Harness.Fails("FindDeps", "import 'k_const' would be", importing, ("../other/imports/k_const.yaml", "constants:\n  K: 2\n"), ("../other/o_manifest.yaml", "vehicle: o\nnodes: []\n"));
+		}
+
+		[TestMethod]
+		public void AVehicleIsRefusedABlockItsCompanyHasByTheSameNameButNotOneAnotherVehicleHas()
+		{
+			Harness.Fails("FindDeps", "no two blocks share a name", ("../blocks/deep/W_block.yaml", Text(Definition)));
+			Harness.Clean(("../other/blocks/W_block.yaml", Text(Definition)), ("../other/o_manifest.yaml", "vehicle: o\nnodes: []\n"));
+		}
+
+		[TestMethod]
+		public void AVehicleRunsANodeOfItsCompanysAndItsManifestGivesThatNodeTheVehiclesOwnBlocks()
+		{
+			(string, string)[] company =
+			[
+				.. Shared("blocks/Cycle_block.yaml", "blocks/Mux_block.yaml", "svc/s_svc.yaml", "share/a_to_b_share.yaml", "nodes/b/b_node.yaml"),
+				("commands/b_commands.yaml", null), ("../nodes/b/commands/b_commands.yaml", Text("commands/b_commands.yaml"))
+			];
+			Result result = Harness.Clean(company);
+			StringAssert.Contains(result.Files["v/model/b1/b1.h"], "#include \"v/nodes/b/commands/b_commands.h\"");
+			Assert.IsTrue(result.Files.ContainsKey("v/model/v/nodes/b/commands/b_commands.h"));
+
+			(string, string) v = ("blocks/V_block.yaml", "name: V\noutputs:\n  - { name: y, type: u8 }\n");
+			Result added = Harness.Clean([.. company, v, ("v_manifest.yaml", Harness.Replace("v_manifest.yaml", "    name: b1\n", "    name: b1\n    dispatch:\n      - block: V\n"))]);
+			StringAssert.Contains(added.Files["v/model/b1/b1.h"], "#include \"v/model/blocks/V_block.h\"");
+			Harness.Fails("FindDeps", "b_node.yaml:7: error: block 'V' would be V_block.yaml in blocks/ of ", [.. company, v, ("../nodes/b/b_node.yaml", Text("nodes/b/b_node.yaml") + "dispatch:\n  - block: V\n")]);
+			Harness.Fails("FindDeps", "node 'b' is both ", [.. company, ("nodes/b/b_node.yaml", Text("nodes/b/b_node.yaml"))]);
+		}
+
+		[TestMethod]
+		public void ACompanysFileRendersAloneAtItsPlaceInTheCompanyAsItsVehiclesCopy()
+		{
+			(string, string)[] company =
+			[
+				.. Shared(Common.Where(i => i != Definition).ToArray()), .. Shared("nodes/b/b_node.yaml"), (Definition, null), ("../blocks/deep/down/W_block.yaml", Text(Definition)),
+				("../commands/b_commands.yaml", null), ("../nodes/b/commands/b_commands.yaml", Text("commands/b_commands.yaml"))
+			];
+			Result vehicle = Harness.Clean(company);
+			foreach ((string file, string service) in new[] { ("blocks/deep/down/W_block", null), ("svc/s_svc", null), ("telem/a_tm_telem", null), ("nodes/b/commands/b_commands", null), ("share/a_to_b_share", "a1_to_b1") })
+			{
+				Result alone = Harness.Rides($"../{file}.yaml", service, company);
+				Assert.AreEqual(0, alone.Problems.Count, string.Join("\n", alone.Problems));
+				Assert.AreEqual($"v/{file}.h", alone.Alone);
+				Assert.AreEqual(vehicle.Files[$"v/model/v/{file}.h"], alone.Files[alone.Alone], file);
+			}
+		}
+
+		[TestMethod]
+		public void WhatAVehicleTakesFromItsCompanyCompilesAndIsRemovedOnceItNoLongerDoes()
+		{
+			string folder = Path.Combine(Path.GetTempPath(), "ctrlgen-company-" + Guid.NewGuid().ToString("N"));
+			try
+			{
+				Result shared = Harness.Clean(Shared(Common));
+				Phases.Emit.Save(shared.Files, folder, shared.Folder);
+				string other = Path.Combine(folder, "v", "other", "v", "blocks", "W_block.h");
+				Directory.CreateDirectory(Path.GetDirectoryName(other));
+				File.WriteAllText(other, shared.Files["v/model/v/blocks/W_block.h"]);
+				if (Harness.Has("g++"))
+				{
+					foreach (string node in new[] { "a1", "b1" })
+					{
+						(int exit, string output) = Harness.Shell("g++", $"-std=c++20 -Wall -Wextra -Werror -fsyntax-only {Harness.Includes} -I \"{Path.Combine(folder, "v", "model")}\" -I \"{folder}\" \"{Path.Combine(folder, "v", "model", node, node + ".cpp")}\"", folder);
+						Assert.AreEqual(0, exit, output);
+					}
+				}
+				Result own = Harness.Clean();
+				Phases.Emit.Save(own.Files, folder, own.Folder);
+				Assert.IsFalse(Directory.Exists(Path.Combine(folder, "v", "model", "v")));
+				Assert.IsTrue(File.Exists(other));
+			}
+			finally
+			{
+				if (Directory.Exists(folder))
+					Directory.Delete(folder, true);
 			}
 		}
 	}

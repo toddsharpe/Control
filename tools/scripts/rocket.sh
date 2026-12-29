@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Runs the nighthawk rocket's nodes on this computer, each its own program from build/exe/nighthawk given its node id from build/gen/nighthawk/rocket/node_ids.txt, until Ctrl-C; each line a node prints starts with its name.
+# Runs the nighthawk rocket's nodes on this computer, each its own program from build/exe/nighthawk/rocket given its node id from build/gen/nighthawk/rocket/node_ids.txt, until Ctrl-C; each line a node prints starts with its name.
 #
 # Usage: tools/scripts/rocket.sh [--launch] [node...]
 #
@@ -11,7 +11,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-exe="$root/build/exe/nighthawk"
+exe="$root/build/exe/nighthawk/rocket"
 nodes=(pyro1 pyro_co1 fc1 fc_gnc1 motor1 motor2)
 launch=false
 chosen=()

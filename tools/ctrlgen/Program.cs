@@ -13,7 +13,7 @@ public static class Program
 		};
 		Option<string> output = new("--out", "-o")
 		{
-			Description = "The directory the generated code goes in, under a folder named for the namespace and in it one named for the model's folder; one file rendered alone is printed when this is left out."
+			Description = "The directory the generated code goes in, under a folder named for the namespace and in it one named for the model's folder, what a vehicle takes from its company in it under the namespace's name again; one file rendered alone is printed when this is left out."
 		};
 		Option<string> ns = new("--namespace", "-n")
 		{

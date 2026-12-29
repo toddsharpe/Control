@@ -37,4 +37,4 @@ curl -fsSL -o "$work/$asset" "$repo/releases/download/$tag/$asset"
 tar -xJmf "$work/$asset" -C "$work" ctrlgen
 mv -f "$work/ctrlgen" "$dest/ctrlgen"
 mv -f "$work/SHA256SUMS" "$dest/SHA256SUMS"
-echo "ctrlgen $("$dest/ctrlgen" --version) in build/release/$rid; the builds use it until it is removed"
+echo "ctrlgen $("$dest/ctrlgen" --version) in build/release/$rid; the builds use it until tools/scripts/publish.sh builds one from source in its place"

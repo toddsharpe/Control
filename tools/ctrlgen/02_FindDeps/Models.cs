@@ -8,7 +8,7 @@ namespace ctrlgen.FindDeps
 	 */
 	public record File(string Path, string Within, string Kind, string Owner, object Model, List<string> Imports)
 	{
-		public string Name => System.IO.Path.GetFileName(Path)[..^(Phases.FindDeps.Whole.Contains(Kind) ? ".yaml".Length : $"_{Kind}.yaml".Length)];
+		public string Name => Phases.FindDeps.NameOf(System.IO.Path.GetFileName(Path));
 	}
 
 	public record Files(File Root, Dictionary<string, File> ByPath, Dictionary<(string From, string Kind, string Name), string> Links, bool Loose, string Folder)

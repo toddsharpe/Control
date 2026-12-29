@@ -1,4 +1,4 @@
-#include "nighthawk/rocket/blocks/Pid_block.h"
+#include "nighthawk/blocks/Pid_block.h"
 #include "ctrl_rt/Time.h"
 #include <algorithm>
 
@@ -28,4 +28,4 @@ void nighthawk::Pid::Run(const Inputs& in, const Outputs& out)
 	out.Command = std::clamp(command, -param.Limit, param.Limit);
 }
 
-#include "nighthawk/rocket/blocks/instances/Pid_block.h"
+#include "nighthawk/blocks/instances/Pid_block.h"

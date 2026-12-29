@@ -41,16 +41,16 @@ jobs:
 
       - name: Check
         run: |
-          build/publish/linux-x64/ctrlgen --version
-          build/publish/linux-x64/ctrlgen tools/ctrlgen.tests/target/model/rocket_manifest.yaml -o build/check -n demo
+          build/release/linux-x64/ctrlgen --version
+          build/release/linux-x64/ctrlgen tools/ctrlgen.tests/target/model/rocket_manifest.yaml -o build/check -n demo
           python tools/golden.py build/check
-          build/publish/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o build/vehicles -n nighthawk
-          ls -l build/publish/linux-x64/ctrlgen
+          build/release/linux-x64/ctrlgen src/nighthawk/rocket/rocket_manifest.yaml -o build/vehicles -n nighthawk
+          ls -l build/release/linux-x64/ctrlgen
 
       - name: Package
         run: |
           mkdir -p dist
-          tar -cJf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz" -C build/publish/linux-x64 ctrlgen -C "$GITHUB_WORKSPACE/src" ctrl_rt
+          tar -cJf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz" -C build/release/linux-x64 ctrlgen -C "$GITHUB_WORKSPACE/src" ctrl_rt
           tar -tJvf "dist/ctrlgen-v$VERSION-linux-x64.tar.xz"
 
       - name: Check the runtime

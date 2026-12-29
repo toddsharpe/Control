@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Builds the nighthawk rocket: ctrlgen first, then every node as a Linux program with src/platform/linux/Makefile, into build/exe/nighthawk.
+# Builds the nighthawk rocket: ctrlgen first, then every node as a Linux program with src/platform/linux/Makefile, into build/exe/nighthawk/rocket.
 #
 # Usage: ./build_rocket.sh, or ./build_rocket.sh clean
 set -euo pipefail

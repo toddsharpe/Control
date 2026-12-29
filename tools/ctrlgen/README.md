@@ -1,6 +1,6 @@
 Ctrlgen Phases (the pipeline)
 ParseConfig - read values from yaml into models, no transforms. If yaml is every changed this is all that needs to change.
-FindDeps - Find and parse all the other files referenced, recursive.
+FindDeps - Find and parse all the other files referenced, recursive. A file sees its own level and those above it: node, vehicle, company.
 GatherTypes - Collect all constants and enums.
 CreateNodes - Create concrete nodes.
 EvalExpressions - Evaluate expressions, sub in any constants, int parsing

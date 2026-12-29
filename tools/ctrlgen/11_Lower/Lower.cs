@@ -48,15 +48,17 @@ namespace ctrlgen.Phases
 
 		public static string Typed(string name) => $"{name}_t";
 
-		public static string Root(D.Files files, string ns) => $"{ns}/{files.Folder}";
+		public static string Root(D.Files files, string ns) => files.Folder == null ? ns : $"{ns}/{files.Folder}";
 
-		public static string Header(D.File file, string root) => $"{root}/{file.Within[..^".yaml".Length]}.h";
+		public static string Place(string path, string root) => path.StartsWith(root + "/", System.StringComparison.Ordinal) ? path : $"{root}/{path}";
 
-		public static string Header(D.File file, string root, Side? side) => side == null ? Header(file, root) : $"{root}/{file.Within[..^".yaml".Length]}_{side.Value.ToString().ToLowerInvariant()}.h";
+		public static string Header(D.File file, string ns) => $"{ns}/{file.Within[..^".yaml".Length]}.h";
 
-		public static string Instances(D.File file, string root)
+		public static string Header(D.File file, string ns, Side? side) => side == null ? Header(file, ns) : $"{ns}/{file.Within[..^".yaml".Length]}_{side.Value.ToString().ToLowerInvariant()}.h";
+
+		public static string Instances(D.File file, string ns)
 		{
-			string header = Header(file, root);
+			string header = Header(file, ns);
 			int name = header.LastIndexOf('/');
 			return $"{header[..name]}/instances{header[name..]}";
 		}
@@ -109,7 +111,7 @@ namespace ctrlgen.Phases
 
 		private string Root => Lower.Root(files, ns);
 
-		private string Header(D.File file) => Lower.Header(file, Root);
+		private string Header(D.File file) => Lower.Header(file, ns);
 
 		private static List<Item> Enums(IEnumerable<G.EnumType> enums)
 		{
@@ -244,7 +246,7 @@ namespace ctrlgen.Phases
 				instances.Add(new FunctionInstance(new Function(Spec.None, new Primitive(E.Primitive.Bool), Then(scope, new Part("Init", template)), views)));
 				instances.Add(new FunctionInstance(new Function(Spec.None, Of("void"), Then(scope, new Part("Run", template)), views)));
 			}
-			_units.Add(new Unit(Lower.Instances(file, Root), true, Sorted([Header(file), .. TypeIncludes(uses.SelectMany(i => i.Types))]), [], [new Namespace(N(ns), instances)]));
+			_units.Add(new Unit(Lower.Instances(file, ns), true, Sorted([Header(file), .. TypeIncludes(uses.SelectMany(i => i.Types))]), [], [new Namespace(N(ns), instances)]));
 		}
 	}
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Microsoft.Extensions.Logging;
 
 namespace ctrlgen
@@ -57,11 +58,12 @@ namespace ctrlgen
 			Dictionary<string, string> text = Phase("Emit", () => Phases.Emit.Run(code));
 			if (text == null || files.Manifest != null)
 			{
-				foreach ((string path, string content) in text == null ? [] : outputs)
-					text[path] = content;
-				return new Result(checkedVehicle, text, errors.List, failed, null, root);
+				Dictionary<string, string> placed = text?.ToDictionary(i => Phases.Lower.Place(i.Key, root), i => i.Value);
+				foreach ((string path, string content) in placed == null ? [] : outputs)
+					placed[path] = content;
+				return new Result(checkedVehicle, placed, errors.List, failed, null, root);
 			}
-			string alone = Phases.Lower.Header(files.Root, root, side);
+			string alone = Phases.Lower.Header(files.Root, ns, side);
 			return new Result(checkedVehicle, new Dictionary<string, string> { [alone] = text[alone] }, errors.List, failed, alone, root);
 		}
 	}

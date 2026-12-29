@@ -103,7 +103,7 @@ namespace ctrlgen.Phases
 					structs.Add(Gap);
 				structs.Add(Space(message.Name, [new Struct(Lower.Frame, [.. Constants(message, takes), .. Codec(message, sends, takes)]), Gap, .. Ends(message, sends, takes)]));
 			}
-			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, Root, side), true, Sorted(includes), ["cstddef", "cstdint"], structs));
+			_units.Add(new Unit(first.Telemetry ? Header(file) : Lower.Header(file, ns, side), true, Sorted(includes), ["cstddef", "cstdint"], structs));
 		}
 	}
 }

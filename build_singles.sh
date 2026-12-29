@@ -4,9 +4,8 @@ export OPENSSL_FORCE_FIPS_MODE=0
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rid="linux-$(case "$(uname -m)" in aarch64 | arm64) echo arm64 ;; *) echo x64 ;; esac)"
 ctrlgen="$root/build/release/$rid/ctrlgen"
-if [ ! -x "$ctrlgen" ]; then
+if [ ! -x "$ctrlgen" ] || [ ! -f "$root/build/release/$rid/SHA256SUMS" ]; then
 	"$root/tools/scripts/publish.sh" "$rid"
-	ctrlgen="$root/build/publish/$rid/ctrlgen"
 fi
 singles="$root/src/nighthawk/singles"
 out="$root/build/gen"

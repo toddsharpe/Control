@@ -1,6 +1,6 @@
 # Singles
 
-Model files that no node lists, each rendered alone to inspect what ctrlgen makes of it, one or more of every kind that renders alone. A manifest renders its whole vehicle, and a node, a task or a device list only as part of one, so none of those is here. They sit under no manifest, so each finds the files it imports beside it and names nothing else ctrlgen would look for in a model's folder: no device lists, no node, no blocks. An alarms file imports beside it the constants, types and enums its conditions use, and may keep more constants in a `constants` section of its own, which only it sees.
+Model files that no node lists, each rendered alone to inspect what ctrlgen makes of it, one or more of every kind that renders alone. A manifest renders its whole vehicle, and a node, a task or a device list only as part of one, so none of those is here. They sit under no manifest, so each finds what it names beside it, or else in the company's folders, `src/nighthawk/blocks/` and the like; every one here finds all it names beside it. An alarms file imports beside it the constants, types and enums its conditions use, and may keep more constants in a `constants` section of its own, which only it sees.
 
 | File | Kind | Renders |
 |---|---|---|
@@ -20,17 +20,17 @@ Model files that no node lists, each rendered alone to inspect what ctrlgen make
 From the repository's root, `./build_singles.sh` runs the ctrlgen `./bootstrap.sh` fetched, or else publishes one with `tools/scripts/publish.sh`, and renders every file here into `build/gen/nighthawk/singles`, the folder named for this one under the namespace's. Nothing is compiled; the tests render each line of the script and compile every header it writes, and fail when a kind that renders alone has no file here. Each file alone:
 
 ```
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/bench_svc.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_const.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/units_type.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fin_mode_enum.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/Servo_block.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_alarms.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/sweep_sm.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_commands.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_tm_telem.yaml -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_to_gnc_share.yaml --service fins2_to_gnc2 --side tx -n nighthawk -o build/gen
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_to_gnc_share.yaml --service fins1_to_gnc1 --side rx -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/bench_svc.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_const.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/units_type.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fin_mode_enum.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/Servo_block.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_alarms.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/sweep_sm.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_commands.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_tm_telem.yaml -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_to_gnc_share.yaml --service fins2_to_gnc2 --side tx -n nighthawk -o build/gen
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_to_gnc_share.yaml --service fins1_to_gnc1 --side rx -n nighthawk -o build/gen
 ```
 
 Leave out `-o build/gen` to print a file's header instead.
@@ -40,6 +40,6 @@ A node runs the block of the command set it takes, each listed command's output 
 A share is told the service it rides with `--service`, named for its two ends, `<sender>_to_<receiver>`; under no manifest it finds that service among the services files it imports, so `fins_to_gnc_share.yaml` imports `bench_svc`. Its header is a namespace named for it, as a telemetry's is: the packet, its `Frame`, and its ends, `Tx` and `Rx`, the runtime's sender and receiver, `Control::Share` in `ctrl_rt/Share.h`, over the link for the kind of service it rides: `Control::Memory` for shared memory, `fins2_to_gnc2`, a triple buffer the sender writes into and publishes, and `Control::Socket` for a socket, `fins1_to_gnc1`. The receiver reads at most two frames a cycle, each up to the largest frame its service brings, `RX_SIZE`, over a socket; shared memory holds only the newest. `--side tx` renders only the sender's half of the packet, its `Inputs`, `Gate` and `Pack`, and its `Tx`, and `--side rx` only the receiver's, `RX_SIZE` when it reads a socket, its `Outputs` and `Unpack`, and its `Rx`, each into a header named for its end, so a sender and a receiver of one share sit side by side. Left out, the header holds both halves, as a model's does, since the vehicle's two nodes each use one:
 
 ```
-build/publish/linux-x64/ctrlgen src/nighthawk/singles/fins_to_gnc_share.yaml --service fins1_to_gnc1 -n nighthawk
-build/publish/linux-x64/ctrlgen src/nighthawk/rocket/share/fc_to_pyro_share.yaml --service fc1_to_pyro1 --side rx -n nighthawk
+build/release/linux-x64/ctrlgen src/nighthawk/singles/fins_to_gnc_share.yaml --service fins1_to_gnc1 -n nighthawk
+build/release/linux-x64/ctrlgen src/nighthawk/rocket/share/fc_to_pyro_share.yaml --service fc1_to_pyro1 --side rx -n nighthawk
 ```

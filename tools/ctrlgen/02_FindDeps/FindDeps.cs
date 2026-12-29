@@ -35,6 +35,8 @@ namespace ctrlgen.Phases
 
 		public static readonly string[] Whole = ["commands", "alarms"];
 
+		public static IEnumerable<string> Kinds => Called.Keys;
+
 		public static string KindOf(string fileName)
 		{
 			if (!fileName.EndsWith(".yaml"))
@@ -44,100 +46,9 @@ namespace ctrlgen.Phases
 			return at < 1 || !Called.ContainsKey(stem[(at + 1)..]) ? null : stem[(at + 1)..];
 		}
 
-		public static IEnumerable<string> Candidates(string kind, string name, string node)
-		{
-			string file = Whole.Contains(kind) ? $"{name}.yaml" : $"{name}_{kind}.yaml";
-			if (kind == "node")
-			{
-				yield return $"nodes/{name}/{file}";
-				yield return $"node/{file}";
-				yield break;
-			}
-			string folder = kind == Block ? Blocks : kind;
-			bool importable = ParseConfig.Importable.Contains(kind);
-			if (node != null)
-				yield return $"nodes/{node}/{folder}/{file}";
-			if (node != null && importable)
-				yield return $"nodes/{node}/imports/{file}";
-			yield return $"{folder}/{file}";
-			if (importable)
-				yield return $"imports/{file}";
-		}
+		public static string NameOf(string fileName) => fileName[..^(Whole.Contains(KindOf(fileName)) ? ".yaml".Length : $"_{KindOf(fileName)}.yaml".Length)];
 
-		public static string OwnerOf(string path)
-		{
-			string[] parts = path.Split('/');
-			if (parts.Length >= 3 && parts[0] == "nodes")
-				return parts[1];
-			string name = parts[^1];
-			return KindOf(name) == "node" ? name[..^"_node.yaml".Length] : null;
-		}
-
-		private static Dictionary<string, List<string>> BlockFiles(string configs, Func<string, string> show, Errors errors)
-		{
-			List<string> files = [];
-			void Under(string folder, List<string> held)
-			{
-				string full = Path.Combine(configs, folder);
-				try
-				{
-					string real = Path.TrimEndingDirectorySeparator(new DirectoryInfo(full).ResolveLinkTarget(true)?.FullName ?? (held.Count == 0 ? Path.GetFullPath(full) : Path.Combine(held[^1], Path.GetFileName(folder))));
-					if (held.Any(i => i == real || i.StartsWith(real + Path.DirectorySeparatorChar)))
-					{
-						errors.Add(null, $"{show(folder)} leads to {Path.GetRelativePath(Environment.CurrentDirectory, real)}, a folder that holds it; a link under {Blocks}/ may not lead back up, since the search for blocks would never end");
-						return;
-					}
-					files.AddRange(Directory.GetFiles(full, $"*_{Block}.yaml").Select(i => $"{folder}/{Path.GetFileName(i)}"));
-					foreach (string inner in Directory.GetDirectories(full).Select(Path.GetFileName).OrderBy(i => i, StringComparer.Ordinal))
-						Under($"{folder}/{inner}", [.. held, real]);
-				}
-				catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-				{
-					errors.Add(null, $"{show(folder)} cannot be searched for blocks: {e.Message}");
-				}
-			}
-
-			if (Directory.Exists(Path.Combine(configs, Blocks)))
-				Under(Blocks, []);
-			if (Directory.Exists(Path.Combine(configs, "nodes")))
-			{
-				foreach (string node in Directory.GetDirectories(Path.Combine(configs, "nodes")).Select(Path.GetFileName).OrderBy(i => i, StringComparer.Ordinal))
-				{
-					if (Directory.Exists(Path.Combine(configs, "nodes", node, Blocks)))
-						Under($"nodes/{node}/{Blocks}", []);
-				}
-			}
-			return files.OrderBy(i => i, StringComparer.Ordinal).GroupBy(i => Path.GetFileName(i)[..^$"_{Block}.yaml".Length]).ToDictionary(i => i.Key, i => i.ToList());
-		}
-
-		private static string Model(string folder)
-		{
-			bool Holds(string at)
-			{
-				try
-				{
-					return Directory.GetFiles(at, "*.yaml").Any(i => KindOf(Path.GetFileName(i)) == Manifest);
-				}
-				catch (UnauthorizedAccessException)
-				{
-					return false;
-				}
-			}
-
-			while (folder != null && !Holds(folder))
-				folder = Path.GetDirectoryName(folder);
-			return folder;
-		}
-
-		private static IEnumerable<string> Services(string configs)
-		{
-			List<string> folders = ["svc", "imports"];
-			if (Directory.Exists(Path.Combine(configs, "nodes")))
-				folders.AddRange(Directory.GetDirectories(Path.Combine(configs, "nodes")).SelectMany(i => (string[])[$"nodes/{Path.GetFileName(i)}/svc", $"nodes/{Path.GetFileName(i)}/imports"]));
-			return folders.Where(i => Directory.Exists(Path.Combine(configs, i)))
-				.SelectMany(i => Directory.GetFiles(Path.Combine(configs, i), "*_svc.yaml").Select(j => $"{i}/{Path.GetFileName(j)}"))
-				.OrderBy(i => i, StringComparer.Ordinal);
-		}
+		public static string FileOf(string kind, string name) => Whole.Contains(kind) ? $"{name}.yaml" : $"{name}_{kind}.yaml";
 
 		public static Files Run(string file, bool services, Errors errors)
 		{
@@ -152,36 +63,26 @@ namespace ctrlgen.Phases
 				errors.Add(null, $"no file '{file}'");
 				return null;
 			}
-			string configs = Model(Path.GetDirectoryName(full));
-			bool loose = configs == null;
-			configs ??= Path.GetDirectoryName(full);
-			string folder = Path.GetFileName(configs);
-			if (!Spelling.Folder(folder))
-			{
-				errors.Add(null, $"the model's folder '{folder}' names the folder its code goes in, under the namespace's, so it is a plain name: letters, digits, underscores, hyphens and dots, starting with a letter or digit");
+			Levels levels = Levels.Around(full, errors);
+			if (levels == null)
 				return null;
-			}
-			string root = Path.GetRelativePath(configs, full).Replace('\\', '/');
-
-			string Show(string path) => Path.GetRelativePath(Environment.CurrentDirectory, Path.Combine(configs, path));
-
-			Dictionary<string, List<string>> blocks = loose ? [] : BlockFiles(configs, Show, errors);
-			foreach ((string twice, List<string> paths) in blocks.Where(i => i.Value.Count > 1).OrderBy(i => i.Key, StringComparer.Ordinal))
+			string root = levels.Within(full);
+			foreach ((string twice, List<string> paths) in levels.Twice(Block))
 			{
 				foreach (string other in paths.Skip(1))
-					errors.Add(new P.Source(Show(other), 1), $"block '{twice}' is defined here and in {Show(paths[0])}; no two blocks share a name, wherever their files sit");
+					errors.Add(new P.Source(levels.Show(other), 1), $"block '{twice}' is defined here and in {levels.Show(paths[0])}; no two blocks share a name, wherever their files sit");
 			}
 
 			Dictionary<string, ctrlgen.FindDeps.File> byPath = [];
 			Dictionary<(string From, string Kind, string Name), string> links = [];
-			Dictionary<string, List<Reference>> references = [];
+			Dictionary<string, string> nodes = [];
 			Queue<string> queue = new();
-			HashSet<string> seen = [root];
+			HashSet<string> queued = [root];
 			HashSet<string> shallow = [];
 			queue.Enqueue(root);
-			foreach (string listed in services && !loose && KindOf(root) == "share" ? Services(configs) : [])
+			foreach (string listed in services && !levels.Loose && KindOf(Path.GetFileName(root)) == "share" ? levels.Every("svc") : [])
 			{
-				if (seen.Add(listed))
+				if (queued.Add(listed))
 					queue.Enqueue(listed);
 			}
 
@@ -189,15 +90,15 @@ namespace ctrlgen.Phases
 			{
 				string path = queue.Dequeue();
 				string kind = KindOf(Path.GetFileName(path));
-				string display = Show(path);
+				string display = levels.Show(path);
+				string owner = levels.Of(path).Node;
 				List<Reference> found = [];
-				object model = Read(kind, Path.Combine(configs, path), display, errors, found);
+				object model = Read(kind, levels.Full(path), display, errors, found);
 				if (shallow.Contains(path))
 					found.RemoveAll(i => i.Kind != "sm" || i.Import);
-				else if (path == root && model is P.AlarmSet alarms && OwnerOf(path) is string owner && alarms.Alarms.SelectMany(i => i.WhenAll ?? i.When1 ?? []).Any(i => !ctrlgen.EvalExpressions.Primitives.ByName.ContainsKey(i.T.Value)))
+				else if (path == root && model is P.AlarmSet alarms && owner != null && alarms.Alarms.SelectMany(i => i.WhenAll ?? i.When1 ?? []).Any(i => !ctrlgen.EvalExpressions.Primitives.ByName.ContainsKey(i.T.Value)))
 					found.Add(new Reference(null, "node", alarms.Name with { Value = owner }, false, true, "", true));
-				references[display] = found;
-				byPath[display] = new ctrlgen.FindDeps.File(display, path, kind, OwnerOf(path), model, []);
+				byPath[display] = new ctrlgen.FindDeps.File(display, path, kind, owner, model, []);
 
 				foreach (Reference reference in found)
 				{
@@ -212,33 +113,34 @@ namespace ctrlgen.Phases
 						errors.Add(reference.Name.At, $"'{name}' is not the name of {Called[reference.Kind]}; one ends in _{reference.Kind} and is its file's name, as fc_{reference.Kind} in {reference.Kind}/fc_{reference.Kind}.yaml");
 						continue;
 					}
-					if (loose && !reference.Import)
+					string from = path;
+					List<Level> seen = [.. levels.Of(path).Outward()];
+					if (reference.From != null)
+					{
+						if (!nodes.TryGetValue(reference.From, out from))
+							continue;
+						seen = [levels.Of(from), .. seen];
+					}
+					List<string> targets = levels.Find(seen, reference.Kind, name);
+					string named = reference.Import ? $"import '{name}_{reference.Kind}'" : $"{Called[reference.Kind]} '{name}'";
+					if (targets.Count == 0)
 					{
 						if (!reference.Optional)
-							errors.Add(reference.Name.At, $"{Called[reference.Kind]} '{name}' is looked for in the model's folder, the one that holds its <name>_manifest.yaml, and '{file}' sits under no manifest; a file under none finds only its imports, beside it");
+							errors.Add(reference.Name.At, $"{named} would be {levels.Missing(seen, reference.Kind, name)}{reference.Why}{levels.Unseen(reference.Kind, name)}");
 						continue;
 					}
-					string from = reference.From ?? path;
-					string owner = OwnerOf(from);
-					string[] paths = loose ? [$"{name}_{reference.Kind}.yaml"] : Candidates(reference.Kind, name, owner).ToArray();
-					string target = reference.Kind == Block
-						? blocks.GetValueOrDefault(name)?.FirstOrDefault(i => !i.StartsWith("nodes/") || (owner != null && i.StartsWith($"nodes/{owner}/")))
-						: paths.FirstOrDefault(i => System.IO.File.Exists(Path.Combine(configs, i)));
-					if (target == null && reference.Optional)
-						continue;
-					if (target == null)
+					if (targets.Count > 1 && reference.Kind != Block)
 					{
-						string named = reference.Import ? $"import '{name}_{reference.Kind}'" : $"{Called[reference.Kind]} '{name}'";
-						string none = paths.Length == 1 ? "no such file" : paths.Length == 2 ? "neither" : "none of them";
-						errors.Add(reference.Name.At, reference.Kind == Block
-							? $"{named} would be {name}_{Block}.yaml in {string.Join(" or ", paths.Select(i => Show(Path.GetDirectoryName(i))))}, or in a folder under one, and there is none{reference.Why}"
-							: $"{named} would be {string.Join(" or ", paths.Select(Show))}, and there is {none}{reference.Why}");
+						errors.Add(reference.Name.At, $"{named} is both {levels.Show(targets[0])} and {levels.Show(targets[1])}, and this file sees the two; no file hides another, so name one of them apart");
 						continue;
 					}
-					links[(Show(from), reference.Kind, name)] = Show(target);
+					string target = targets[0];
+					if (kind == Manifest && reference.Kind == "node")
+						nodes[name] = target;
+					links[(levels.Show(from), reference.Kind, name)] = levels.Show(target);
 					if (reference.Import)
-						byPath[display].Imports.Add(Show(target));
-					if (seen.Add(target))
+						byPath[display].Imports.Add(levels.Show(target));
+					if (queued.Add(target))
 					{
 						if (reference.Shallow || shallow.Contains(path))
 							shallow.Add(target);
@@ -247,7 +149,7 @@ namespace ctrlgen.Phases
 				}
 			}
 
-			return new Files(byPath[Show(root)], byPath, links, loose, folder);
+			return new Files(byPath[levels.Show(root)], byPath, links, levels.Loose, levels.Folder);
 		}
 
 		private static object Read(string kind, string path, string display, Errors errors, List<Reference> found)
@@ -309,13 +211,10 @@ namespace ctrlgen.Phases
 							return null;
 						Imports(vehicle.Imports);
 						found.Add(new Reference(null, "enum", vehicle.Name with { Value = Frame.NodeIds }, false, false, "; a node's id, which its frames carry, is the place of its name among that enum's members"));
-						string configs = Path.GetDirectoryName(path);
 						foreach (P.Entry entry in vehicle.Nodes)
 						{
 							Refer("node", entry.Node);
-							string node = Candidates("node", entry.Node.Value, null).FirstOrDefault(i => System.IO.File.Exists(Path.Combine(configs, i)));
-							if (node != null)
-								Blocks(entry.Steps.All(), node);
+							Blocks(entry.Steps.All(), entry.Node.Value);
 						}
 						return vehicle;
 					}
