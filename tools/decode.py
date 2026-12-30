@@ -23,7 +23,7 @@ schema alone, listening on a unicast address or a multicast group. Frame layout,
     30  u16       fragment count
     32  16 bytes  md5 of the schema TEXT (not of the compressed form)
     48  16 bytes  one fragment of the DEFLATE'd schema text
-    64            the payload: every device end to end, in schema order, its bools last, a byte each
+    64            the payload: every device end to end, in schema order, a bool a byte
 
 A frame whose atomic count is more than 1 is one of an atomic set: frames of one sequence number, hash and schema,
 whose payloads joined in the order of their atomic index are the whole message's. Control's nodes send every message

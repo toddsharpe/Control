@@ -329,20 +329,6 @@ namespace ctrlgen.Phases
 					gates.Add(gate.Value);
 				}
 
-				if (send.Peer == null)
-				{
-					HashSet<string> carried = vehicle.Messages.Where(i => i.File == send.Message.File).SelectMany(i => i.Devices).Select(i => i.Name).ToHashSet();
-					foreach (C.Device device in send.Message.Devices)
-					{
-						if (!table.ByName.ContainsKey($"{device.Name}_ctrl") || !table.ByName.ContainsKey($"{device.Name}_override"))
-							continue;
-						foreach (string suffix in (string[])["_ctrl", "_override", "_operator"])
-						{
-							if (!carried.Contains(device.Name + suffix))
-								errors.Add(device.At, $"{System.IO.Path.GetFileName(send.At.File).Replace("_telem.yaml", "")} carries '{device.Name}', which the operator may override, so it carries '{device.Name}{suffix}' too; add it");
-						}
-					}
-				}
 				if (!Timed(table, full, send.At, $"the block sending {name}"))
 					return null;
 				List<Binding> inputs = send.Message.Sent().Where(i => table.ByName.ContainsKey(Source(i.Local))).Select(i => Bound(i.Local, table.ByName[Source(i.Local)].Field)).ToList();

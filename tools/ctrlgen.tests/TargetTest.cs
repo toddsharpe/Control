@@ -68,7 +68,7 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void EachBoolTakesAByteOfItsOwnAfterEveryOtherDevice()
+		public void EachBoolTakesAByteOfItsOwn()
 		{
 			const string share = "demo/model/share/pyro_to_fc_share.h";
 			const string telemetry = "demo/model/nodes/pyro/telem/pyro_telemetry_telem.h";
@@ -78,7 +78,6 @@ namespace ctrlgen.tests
 			StringAssert.Contains(result.Files[share], "Control::Put(&payload[4], in.igniter.continuity);\n\t\t\tControl::Put(&payload[5], in.igniter.fired);");
 			StringAssert.Contains(result.Files[share], "Control::Get(&payload[4], out.igniter.continuity);\n\t\t\tControl::Get(&payload[5], out.igniter.fired);");
 			StringAssert.StartsWith(result.Vehicle.Messages.Single(i => i.Name == "pyro_telemetry_4").Schema, "bool:");
-			Assert.IsTrue(result.Vehicle.Messages.Where(i => i.Name.StartsWith("pyro_telemetry_")).SelectMany(i => i.Devices).SkipWhile(i => !i.Type.IsBool).All(i => i.Type.IsBool), "every bool comes after every other device, in the last telemetries of the split");
 			StringAssert.Contains(result.Files[telemetry], "namespace demo::pyro_telemetry_4\n{\n");
 		}
 

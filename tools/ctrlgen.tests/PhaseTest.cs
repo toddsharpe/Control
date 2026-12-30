@@ -1112,9 +1112,19 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void BuildModelRefusesATelemetryCarryingAnOverriddenFieldWithoutItsCompanions()
+		public void ATelemetryCarriesTheDevicesItsFileListsAndNoMore()
 		{
-			Harness.Fails("BuildModel", "so it carries 'x_override' too; add it", (Telemetry, Harness.Replace(Telemetry, "  - { name: x_override, type: bool }\n", "")));
+			Result result = Harness.Clean((Telemetry, Harness.Replace(Telemetry, "  - { name: x_operator, type: u8 }\n  - { name: x_override, type: bool }\n", "")));
+			Assert.AreEqual("u8:x;u8:x_ctrl", result.Vehicle.Messages.Single(i => i.Name == "a_tm").Schema);
+		}
+
+		[TestMethod]
+		public void AFrameCarriesItsBoolsWhereItsFileListsThem()
+		{
+			Result result = Harness.Clean((Telemetry, Harness.Replace(Telemetry, "  - { name: x, type: u8 }\n", "  - { name: x_override, type: bool }\n  - { name: cycle.time, type: i64 }\n  - { name: x, type: u8 }\n").Replace("  - { name: x_operator, type: u8 }\n  - { name: x_override, type: bool }\n", "  - { name: x_operator, type: u8 }\n")));
+			C.Message message = result.Vehicle.Messages.Single(i => i.Name == "a_tm");
+			Assert.AreEqual("bool:x_override;i64:cycle.time;u8:x;u8:x_ctrl;u8:x_operator", message.Schema);
+			CollectionAssert.AreEqual(new[] { 64, 65, 73, 74, 75 }, message.Devices.Select(i => i.Offset).ToArray());
 		}
 
 		[TestMethod]

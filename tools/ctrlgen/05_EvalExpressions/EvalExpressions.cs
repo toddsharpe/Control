@@ -452,13 +452,6 @@ namespace ctrlgen.Phases
 					errors.Add(at, $"{name} carries no devices");
 					sound = false;
 				}
-				Field first = devices.FirstOrDefault(i => i.Type.IsBool);
-				Field after = devices.SkipWhile(i => i != first).FirstOrDefault(i => !i.Type.IsBool);
-				if (first != null && after != null)
-				{
-					errors.Add(first.At, $"'{first.Name}' is a bool listed before '{after.Name}', which is not; a frame carries its bools last, so list them after every other device");
-					sound = false;
-				}
 				return _messages[file.Path] = sound ? new Message(name, telemetry, (long)period, (long)sample, (long)phase, service?.Value, link?.Value, gates, devices, file.Path, at) : null;
 			}
 
