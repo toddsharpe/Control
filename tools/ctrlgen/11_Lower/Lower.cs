@@ -98,8 +98,11 @@ namespace ctrlgen.Phases
 				Alarms(set);
 			foreach (E.Machine machine in vehicle.Machines)
 				Machine(machine);
-			foreach (E.CommandSet set in vehicle.CommandSets)
-				CommandSet(set);
+			if (files.Manifest == null)
+			{
+				foreach (E.CommandSet set in vehicle.CommandSets)
+					CommandSet(set);
+			}
 			foreach (B.Node node in vehicle.Nodes)
 			{
 				Node(node, null);

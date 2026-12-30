@@ -160,9 +160,7 @@ namespace ctrlgen.EvalExpressions
 	 */
 	public record CommandSet(string Name, string Service, List<Field> Commands, string File, P.Source At)
 	{
-		public const string Table = "table";
-
-		public static readonly string[] Kept = [Table, .. CreateBlocks.CommandsBlock.Kept.Select(i => i.Local)];
+		public static readonly string[] Kept = [.. CreateBlocks.CommandsBlock.Kept.Select(i => i.Local)];
 	}
 
 	/*

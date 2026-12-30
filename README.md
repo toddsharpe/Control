@@ -135,10 +135,10 @@ Each path below is under the model's folder of the namespace's, `build/gen/night
 
 | Writes | What |
 |---|---|
-| `svc/`, `imports/`, `share/`, `blocks/`, `nodes/<node>/` | a header per model file, at the file's own place in the model: `share/fc_to_pyro_share.yaml` is `share/fc_to_pyro_share.h` |
+| `svc/`, `imports/`, `share/`, `blocks/`, `nodes/<node>/` | a header per model file but a command set's, at the file's own place in the model: `share/fc_to_pyro_share.yaml` is `share/fc_to_pyro_share.h` |
 | `nodes/<node>/sm/<machine>_sm.h` | a machine whole, its enums and its code, which every physical node of the kind runs; a machine file renders alone as this header |
 | `nodes/<node>/<node>_node.h` | a kind of node's own enums, when its node file declares any |
-| `<node>/` | every physical node, a folder each: its state and dispatch in `<node>.h` and `<node>.cpp`, and its tasks |
+| `<node>/` | every physical node, a folder each: its state and dispatch in `<node>.h` and `<node>.cpp`, its tasks, and a header per command set it takes, `fc1/fc_commands.h`, with every command the node takes: those the set lists, and those that override its fields, inhibit and reset its alarms |
 | `<node>/<machine>.dot`, `budget.txt` | a diagram per state machine, and the link budget of each service that names a `limit` |
 | `<node>/node_graph.dot`, `node_state.txt`, `node_blocks.txt` | per node: its data graph, its fields with their types, and each block's inputs, state and outputs |
 | `<node>/node_commands.txt` | per node: each command with its type, and the service they arrive on |
@@ -154,18 +154,20 @@ generated folder, `build/gen/nighthawk/rocket`, and then that directory on its i
 it generated before and no longer does from its own folder alone.
 
 Everything the model's files make is declared in the namespace `-n` names, `nighthawk`, wherever the file sits, so no two
-of them may share a name, and ctrlgen refuses a second, naming both files. Each block, share, telemetry, machine, alarms
-and command set is a namespace of its own named for it under that one, `nighthawk::Detect`, holding its `Inputs`,
+of them may share a name, and ctrlgen refuses a second, naming both files. Each block, share, telemetry, machine and
+alarms is a namespace of its own named for it under that one, `nighthawk::Detect`, holding its `Inputs`,
 `Outputs`, `Init` and `Run`, or a share's or telemetry's `Frame`, the packet's schema, fields and codec, with the
 runtime's ends for it, `Tx` and, for a share, `Rx`; a block that takes a type puts it on each of those, `Mux::Inputs<bool>`,
 `Mux::Run<bool>`. A constants file's constants are in a namespace named for the file, `nighthawk::rocket::FinLimit`, so each
-node's own may keep a name another's has. Each physical node's own code, its `State`, `Views` and `Node`, and the `tasks_t`
-of its `Program.h`, is in a namespace of its own, `nighthawk::fc1`, with its tasks under it in turn; the Linux Makefile
-builds each node's `main` with `-DCONTROL_NODE=nighthawk::fc1`, the namespace it runs, and that `main` takes the node's
-id as its one argument, `build/exe/nighthawk/rocket/fc1 4`, which `tools/scripts/rocket.sh` gives each node from `node_ids.txt`. The generated code names what the
-model makes bare, `Detect::Inputs`, and writes `::nighthawk::mode` whole only where a member around it would hide the name.
-An enum is its name with `_t`, `fin_mode_t`, a machine's `flight_state_t` and `flight_command_t`, and `node_id_t`; a
-schema keeps the model's name, `fc.flight_state`, so no frame's hash changes with it.
+node's own may keep a name another's has. Each physical node's own code, its `State`, `Views` and `Node`, and the
+`tasks_t` of its `Program.h`, is in a namespace of its own, `nighthawk::fc1`, with its tasks and its command sets under
+it in turn, `nighthawk::fc1::fc_commands`; the Linux Makefile builds each node's `main` with
+`-DCONTROL_NODE=nighthawk::fc1`, the namespace it runs, and that `main` takes the node's id as its one argument,
+`build/exe/nighthawk/rocket/fc1 4`, which `tools/scripts/rocket.sh` gives each node from `node_ids.txt`. The generated
+code names what the model makes bare, `Detect::Inputs`, and writes `::nighthawk::mode` whole only where a member around
+it would hide the name. An enum is its name with `_t`, `fin_mode_t`, a machine's `flight_state_t` and
+`flight_command_t`, and `node_id_t`; a schema keeps the model's name, `fc.flight_state`, so no frame's hash changes with
+it.
 
 The runtime is a header per feature in [src/ctrl_rt/](src/ctrl_rt), each in `Control`: `Frame.h`, the header every
 frame starts with and packing; `Share.h`; `Telemetry.h`, with the sampled frame's format; `Commanding.h`, with the
@@ -193,10 +195,12 @@ The model's folder is the nearest one above the file that holds a manifest. A fi
 kind beside the company's vehicles, renders at its place in the company, `nighthawk/blocks/Pid_block.h`; any other file
 under no manifest renders from its own folder, finding what it names beside it or in the company the folder sits in, as
 those in [src/nighthawk/singles/](src/nighthawk/singles) do.
-Without `-o` the header is printed; with it, it is written where the vehicle's build puts it, and nothing else is touched. A share rendered alone is told
-the service it rides with `--service`, since that is named for the two physical nodes; under no manifest, it finds that
-service among the services files it imports. Told `--side tx` or `--side rx`, it renders only its sender's or only its
-receiver's half of the packet, into a header named for that end, `share/fc_to_pyro_share_rx.h`.
+Without `-o` the header is printed; with it, it is written at the file's own place in the model, where the vehicle's
+build puts all but a command set's, and nothing else is touched. A command set rendered alone takes the commands its
+file lists and no others, since the rest are a node's. A share rendered alone is told the service it rides with
+`--service`, since that is named for the two physical nodes; under no manifest, it finds that service among the services
+files it imports. Told `--side tx` or `--side rx`, it renders only its sender's or only its receiver's half of the
+packet, into a header named for that end, `share/fc_to_pyro_share_rx.h`.
 
 ```
 build/release/linux-x64/ctrlgen src/nighthawk/rocket/svc/services_svc.yaml -n nighthawk

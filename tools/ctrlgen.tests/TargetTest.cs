@@ -228,7 +228,7 @@ namespace ctrlgen.tests
 		}
 
 		[TestMethod]
-		public void EachFileThatRendersAloneRendersTheOneFileItsVehicleHas()
+		public void EachFileThatRendersAloneRendersTheOneFileItsVehicleHasButACommandSetWhichTheNodesRender()
 		{
 			Result vehicle = Generate();
 			string model = Path.Combine(Tests, "target", "model");
@@ -243,6 +243,11 @@ namespace ctrlgen.tests
 				Result result = Pipeline.Run(file, "demo", service, null, null);
 				Assert.AreEqual(0, result.Problems.Count, $"{file}:\n{string.Join("\n", result.Problems)}");
 				Assert.AreEqual(1, result.Files.Count, file);
+				if (Phases.FindDeps.KindOf(Path.GetFileName(file)) == "commands")
+				{
+					Assert.IsFalse(vehicle.Files.ContainsKey(result.Alone), $"{file} alone takes the commands it lists, where each node's own block takes the node's too");
+					continue;
+				}
 				Assert.IsTrue(vehicle.Files.ContainsKey(result.Alone), $"{file} renders {result.Alone}, which its vehicle has not");
 				Assert.AreEqual(vehicle.Files[result.Alone], result.Files[result.Alone], $"{file} alone differs from {result.Alone} in its vehicle");
 			}

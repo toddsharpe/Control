@@ -182,6 +182,8 @@ namespace ctrlgen.Phases
 				C.CommandsBlock commands = commandsAt < 0 ? null : node.Blocks[commandsAt] is C.CommandsBlock taken ? taken : null;
 				foreach (IGrouping<ulong, C.Command> same in (commands?.Commands ?? []).GroupBy(i => i.Hash).Where(i => i.Select(j => j.Field).Distinct().Count() > 1))
 					errors.Add(same.Last().At, $"{full}'s commands '{same.First().Field}' and '{same.Last().Field}' have the same hash, so a frame could mean either; rename one");
+				foreach (C.Command command in (commands?.Commands ?? []).Where(i => E.CommandSet.Kept.Contains(i.Field.Split('.')[0])).DistinctBy(i => i.At))
+					errors.Add(command.At, $"{full}'s command '{command.Field}' takes the name of an output every command set keeps, {command.Field.Split('.')[0]}; name its field apart");
 
 				List<Node> tasks = node.Tasks.Select(i => Node(i, node)).ToList();
 				return new Node(node.Name, node.Kind, host?.Name, node.Period, table.Fields, blocks, tasks, node.At);

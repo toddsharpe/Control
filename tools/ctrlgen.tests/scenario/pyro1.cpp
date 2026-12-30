@@ -148,9 +148,7 @@ namespace
 		{ "board.in.bus_operator", 0x7d8598d6c149fed9u },
 		{ "board.in.bus_override", 0x1e6018f42dd49812u },
 		{ "shade", 0xba84b5135ac79da7u },
-		{ "small", 0x1c2171a899135cebu },
-		{ "wide", 0xf04a2a96a3591eb7u },
-		{ "flag", 0x3859ad04436c7a32u }
+		{ "cycle.skipped_operator", 0x2da8124a0ef1a015u }
 	};
 
 	struct taken_t
@@ -465,62 +463,62 @@ int main()
 
 	{
 		enum class color_e : uint32_t { Red, Green, Blue, last_color_e };
-		namespace commands = pyro_commands;
+		namespace commands = pyro1::pyro_commands;
 		static constexpr commands::Params PARAM = { 8 };
 		id = MOTOR1;
-		bool arm = false;
 		color_e shade = color_e::Red;
-		uint8_t small = 0;
-		double wide = 0.0;
-		bool flag = false;
-		Control::node_id_t node_id = 0;
-		uint32_t valid = 0;
-		uint32_t invalid = 0;
-		uint32_t rejected = 0;
-		const Control::command_t table[] = { { Hash("shade"), shade, 3 }, { Hash("small"), small }, { Hash("wide"), wide }, { Hash("flag"), flag } };
+		pyro1::State held = {};
 		const commands::Inputs in = {};
-		const commands::Outputs out = { { arm }, node_id, invalid, rejected, valid, table };
+		const commands::Outputs out =
+		{
+			{ { held.board.in.bus_operator, held.board.in.bus_override, held.board.in.continuity_operator, held.board.in.continuity_override } },
+			{ held.cmd.arm },
+			{ held.cycle.duration_operator, held.cycle.duration_override, held.cycle.latency_operator, held.cycle.latency_override, held.cycle.skipped_operator, held.cycle.skipped_override, held.cycle.time_operator, held.cycle.time_override },
+			{ held.igniter.continuity_operator, held.igniter.continuity_override, held.igniter.fired_operator, held.igniter.fired_override },
+			held.commands.node_id,
+			held.commands.rx_invalid,
+			held.commands.rx_rejected,
+			held.commands.rx_valid,
+			{ { held.seq.igniter.arm_operator, held.seq.igniter.arm_override, held.seq.igniter.fire_operator, held.seq.igniter.fire_override } }
+		};
+		const uint32_t& valid = held.commands.rx_valid;
+		const uint32_t& invalid = held.commands.rx_invalid;
 		Platform::UdpTx sender;
 		sender.Init(commands::SERVICE);
 		const auto send = [&](const char* const name, const auto value, const Control::node_id_t to = MOTOR1) { Send(sender, name, value, to); };
 
-		Check(commands::Init<PARAM>(in, out) && node_id == MOTOR1, "a command set's block starts alone, its node's own commands in a table written by hand, and takes the platform's node id into its node_id");
+		Check(commands::Init<PARAM>(in, out) && held.commands.node_id == MOTOR1, "a node's command block starts apart from its node, on a state of its own, and takes the platform's node id into its node_id");
 		id = PYRO1;
 		send("cmd.arm", true);
-		send("shade", color_e::Blue);
-		send("small", uint8_t{ 200 });
-		send("wide", 2.5);
-		send("flag", true);
+		send("cycle.skipped_operator", uint32_t{ 200 });
+		send("board.in.bus_operator", 2.5f);
+		send("igniter.fired_operator", true);
 		commands::Run<PARAM>(in, out);
-		Check(arm && valid == 5 && invalid == 0, "a command the set lists, addressed to the node id in its node_id, sets its output, whatever the platform gives after Init");
-		Check(shade == color_e::Blue && small == 200 && wide == 2.5 && flag, "and one of the node's own sets its field as its type: an enum, an integer, a double and a bool");
+		Check(held.cmd.arm && valid == 4 && invalid == 0, "a command the set lists, addressed to the node id in its node_id, sets its output, whatever the platform gives after Init");
+		Check(held.cycle.skipped_operator == 200 && held.board.in.bus_operator == 2.5f && held.igniter.fired_operator, "and one the node adds sets its output the same way, as its type: an integer, a float and a bool");
 
 		send("cmd.arm", uint8_t{ 0 });
-		send("shade", uint32_t{ 3 });
-		send("small", uint16_t{ 7 });
-		send("wide", 1.5f);
-		send("wide", std::numeric_limits<double>::quiet_NaN());
-		send("flag", false, PYRO1);
+		send("cycle.skipped_operator", uint16_t{ 7 });
+		send("board.in.bus_operator", 1.5);
+		send("board.in.bus_operator", std::numeric_limits<float>::quiet_NaN());
+		send("cmd.unknown", false);
+		send("igniter.fired_operator", false, PYRO1);
 		sender.Write(noise, sizeof(noise));
 		Control::command_frame_t stale;
-		Control::PackCommand(stale, MOTOR1, Hash("flag"), false, now);
+		Control::PackCommand(stale, MOTOR1, Hash("igniter.fired_operator"), false, now);
 		stale.magic[3] = '0';
 		sender.Write(reinterpret_cast<const uint8_t*>(&stale), sizeof(stale));
 		commands::Run<PARAM>(in, out);
-		Check(arm && valid == 5 && invalid == 5, "a listed command of another type is refused and leaves its output");
-		Check(shade == color_e::Blue && small == 200 && wide == 2.5, "an ordinal past its enum's members, a value of another type and a NaN are each refused and leave the field");
-		Check(flag && rejected == 2, "another node's command is ignored and a frame that is no command, by its length or by its magic, is rejected");
+		Check(held.cmd.arm && valid == 4 && invalid == 5, "a listed command of another type is refused and leaves its output, and so is one the node does not take");
+		Check(held.cycle.skipped_operator == 200 && held.board.in.bus_operator == 2.5f, "an added command of another type and a NaN are each refused and leave the output");
+		Check(held.igniter.fired_operator && held.commands.rx_rejected == 2, "another node's command is ignored and a frame that is no command, by its length or by its magic, is rejected");
 
-		send("shade", uint32_t{ 1 });
+		for (uint32_t i = 0; i < 9; i++)
+			send("cycle.skipped_operator", i);
 		commands::Run<PARAM>(in, out);
-		Check(shade == color_e::Green && valid == 6, "an enum's command travels as its ordinal");
-
-		for (int i = 0; i < 9; i++)
-			send("small", static_cast<uint8_t>(i));
+		Check(held.cycle.skipped_operator == 7 && valid == 12, "a cycle takes as many frames as the block's Frames param allows, here eight of nine");
 		commands::Run<PARAM>(in, out);
-		Check(small == 7 && valid == 14, "a cycle takes as many frames as the block's Frames param allows, here eight of nine");
-		commands::Run<PARAM>(in, out);
-		Check(small == 8 && valid == 15, "and the ninth the cycle after");
+		Check(held.cycle.skipped_operator == 8 && valid == 13, "and the ninth the cycle after");
 
 		Control::command_frame_t ordinal;
 		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint32_t{ 2 }, now);
@@ -529,7 +527,7 @@ int main()
 		const bool past = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
 		Control::PackCommand(ordinal, MOTOR1, Hash("shade"), uint16_t{ 1 }, now);
 		const bool narrow = Control::TakeCommand(ordinal, shade, color_e::last_color_e);
-		Check(inside && !past && !narrow && shade == color_e::Blue, "a listed enum command takes an ordinal below its enum's last_ member, of the enum's own type code, and leaves the output otherwise");
+		Check(inside && !past && !narrow && shade == color_e::Blue, "an enum command takes an ordinal below its enum's last_ member, of the enum's own type code, and leaves the output otherwise");
 	}
 
 	printf("%d failed\n", failures);

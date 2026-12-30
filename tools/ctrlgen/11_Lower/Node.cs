@@ -50,11 +50,11 @@ namespace ctrlgen.Phases
 						break;
 					case C.CommandsBlock commands:
 					{
-						D.File listed = files.ByPath[commands.Set.File];
-						type = Ns(commands.Set.Name);
+						string own = $"{folder}/{commands.Set.Name}.h";
+						type = N(commands.Set.Name);
 						arguments = [new Init(Of(Then(type, "Params")), [new Number(Burst(commands))])];
-						includes.Add(CtrlRt.Header("Commanding.h"));
-						includes.Add(Header(listed));
+						includes.Add(own);
+						CommandSet(commands.Set, commands.Commands, N([.. space, commands.Set.Name]), own);
 						break;
 					}
 					case C.ReceiveBlock receive:
@@ -123,21 +123,7 @@ namespace ctrlgen.Phases
 					}
 				}
 				Tree<Expr> written = new();
-				IEnumerable<B.Binding> outputs = block.Outputs;
-				if (block.Source is C.CommandsBlock taken)
-				{
-					int own = taken.Commands.Count - taken.Set.Commands.Count;
-					foreach (B.Binding output in block.Outputs.Take(taken.Set.Commands.Count))
-						written.Add(output.Local, Path(state, output.Field));
-					if (own > 0)
-					{
-						members.Add(new Variable(Spec.None, new Array(Of(Global("Control", "command_t")), [own]), N($"{name}_table")));
-						binds.Add(new Designated($"{name}_table", new Init(null, CommandTable(taken), Layout.Lines)));
-					}
-					written.Add(E.CommandSet.Table, own > 0 ? new Member(views, $"{name}_table") : new Init(null, []));
-					outputs = block.Outputs.Skip(taken.Commands.Count);
-				}
-				foreach (B.Binding output in outputs)
+				foreach (B.Binding output in block.Outputs)
 					written.Add(output.Local, Path(state, output.Field));
 
 				members.Add(new Variable(Spec.None, Of(Then(type, new Part("Inputs", given))), N($"{name}_in")));

@@ -29,10 +29,11 @@ namespace ctrlgen.Phases
 		private static Init Endpoint(E.Service service) =>
 			new(null, [new Call(Id("Net", "ipv4_addr_t"), [.. service.Address.Select(i => (Expr)new Number(i))]), new Number(service.Port)]);
 
-		private List<Expr> CommandTable(C.CommandsBlock commands) =>
-			[.. commands.Commands.Skip(commands.Set.Commands.Count).Select(i => (Expr)new Init(null, [new Number(i.Hash, NumberKind.HexUnsigned), Path(Id("state"), i.Field), .. i.Type.Enum == null ? [] : (Expr[])[new Number(i.Type.Enum.Members.Count, NumberKind.Unsigned)]]))];
+		//A set alone, whose block takes the commands its file lists; a node's takes every command of the node, those its blocks and alarms add among them.
+		private void CommandSet(E.CommandSet set) =>
+			CommandSet(set, [.. set.Commands.Select(i => new C.Command(i.Name, i.Type, C.Schema.CommandHash(i.Name), i.At))], N(ns, set.Name), Header(files.ByPath[set.File]));
 
-		private void CommandSet(E.CommandSet set)
+		private void CommandSet(E.CommandSet set, List<C.Command> commands, Name space, string header)
 		{
 			static List<Item> Nest(List<(string[] Parts, ulong Hash)> commands, int at)
 			{
@@ -50,7 +51,6 @@ namespace ctrlgen.Phases
 				return items;
 			}
 
-			D.File file = files.ByPath[set.File];
 			E.Service service = vehicle.Services.First(i => i.Name == set.Service);
 			Ident output = Id("out");
 			Ident command = Id("command");
@@ -61,17 +61,14 @@ namespace ctrlgen.Phases
 			List<Param> template = [new Param(Of("Params"), "param")];
 
 			List<Item> body = [new Variable(Spec.Static | Spec.Constexpr, Of("Net", "endpoint_t"), N(Lower.Service), Id(Ns(service.Name))), Gap];
-			if (set.Commands.Count > 0)
-				body.AddRange([new Struct(Lower.Hash, Nest([.. set.Commands.Select(i => (i.Name.Split('.'), C.Schema.CommandHash(i.Name)))], 0)), Gap]);
+			if (commands.Count > 0)
+				body.AddRange([new Struct(Lower.Hash, Nest([.. commands.Select(i => (i.Field.Split('.'), i.Hash))], 0)), Gap]);
 
 			Tree<Item> written = new();
-			foreach (E.Field field in set.Commands)
-				written.Add(field.Name, Reference(field.Type, field.Name.Split('.')[^1], false));
-			written.Add(E.CommandSet.Table, new Variable(Spec.None, Of(new Name([new Part("std"), new Part("span", [new Const(Of("Control", "command_t"))])])), N(E.CommandSet.Table)));
-			foreach ((string local, E.DataType type) in C.CommandsBlock.Kept)
-				written.Add(local, Reference(type, local, false));
-			IEnumerable<(string, string)> listed = [.. set.Commands.Select(i => (i.Name, i.Type.ToString())), (E.CommandSet.Table, "command_t[]"), .. C.CommandsBlock.Kept.Select(i => (i.Local, i.Type.ToString()))];
-			body.AddRange([new Struct("Inputs", []), Gap, .. Listing(listed), new Struct("Outputs", Members(written.Sorted())), Gap]);
+			List<(string Path, E.DataType Type)> outputs = [.. commands.Select(i => (i.Field, i.Type)), .. C.CommandsBlock.Kept];
+			foreach ((string path, E.DataType type) in outputs)
+				written.Add(path, Reference(type, path.Split('.')[^1], false));
+			body.AddRange([new Struct("Inputs", []), Gap, .. Listing(outputs.Select(i => (i.Path, i.Type.ToString()))), new Struct("Outputs", Members(written.Sorted())), Gap]);
 			body.AddRange([new Struct("Params", [new Variable(Spec.None, Of("size_t"), N("Frames"))]), Gap]);
 			body.AddRange([new Variable(Spec.Static | Spec.Inline, Of("Platform", "UdpRx"), N(Udp), Template: template), Gap]);
 
@@ -80,11 +77,12 @@ namespace ctrlgen.Phases
 			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Init"), [In("Inputs"), In("Outputs", "out")], [stamp, Check(open), new Return(new Bool(true))], template));
 			body.Add(Gap);
 
-			Expr table = new Call(Id("Control", "TakeCommand"), [command, new Member(output, E.CommandSet.Table)]);
-			List<Case> cases = [.. set.Commands.Select(i => new Case(Id(Then(N(Lower.Hash), i.Name.Split('.'))), [new Return(new Call(Id("Control", "TakeCommand"),
-				[command, Path(output, i.Name), .. i.Type.Enum == null ? [] : (Expr[])[Id(Then(Scoped(i.Type.Enum), $"last_{i.Type.Enum.Name}"))]]))]))];
-			List<Item> take = cases.Count > 0 ? [new Switch(new Member(command, "hash"), [.. cases, new Case(null, [new Return(table)])])] : [new Return(table)];
-			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Take"), [new Param(new Ref(new Const(frame)), "command"), In("Outputs", "out")], take));
+			Return refused = new(new Bool(false));
+			List<Case> cases = [.. commands.Select(i => new Case(Id(Then(N(Lower.Hash), i.Field.Split('.'))), [new Return(new Call(Id("Control", "TakeCommand"),
+				[command, Path(output, i.Field), .. i.Type.Enum == null ? [] : (Expr[])[Id(Then(Scoped(i.Type.Enum), $"last_{i.Type.Enum.Name}"))]]))]))];
+			bool any = cases.Count > 0;
+			body.Add(new Function(Spec.Static, new Primitive(E.Primitive.Bool), N("Take"), [new Param(new Ref(new Const(frame)), any ? "command" : null), In("Outputs", any ? "out" : null)],
+				any ? [new Switch(new Member(command, "hash"), [.. cases, new Case(null, [refused])])] : [refused]));
 			body.Add(Gap);
 
 			Ident got = Id("read");
@@ -99,15 +97,15 @@ namespace ctrlgen.Phases
 				new Comment("Step 2: leave a command for another node", true),
 				new If(new Binary(Op.NotEqual, new Member(command, "node"), new Member(output, C.NodeId.Local)), [new Continue()]),
 				Gap,
-				new Comment("Step 3: set the field the command's hash names, an output of the set or one in the node's own table, when its type code matches, and count the command taken or refused", true),
+				new Comment("Step 3: set the output the command's hash names, when its type code matches, and count the command taken or refused", true),
 				new If(new Call(Id("Take"), [command, output]), [new Do(new Increment(new Member(output, C.CommandsBlock.Counts[0])))], [new Do(new Increment(new Member(output, C.CommandsBlock.Counts[1])))])
 			];
 			Variable counter = new(Spec.None, Of("size_t"), N("i"), new Number(0));
 			body.Add(new Function(Spec.Static, Of("void"), N("Run"), [In("Inputs"), In("Outputs", "out")],
 				[new For(counter, new Binary(Op.Less, Id("i"), new Member(param, "Frames")), new Increment(Id("i")), loop)], template));
 
-			List<string> includes = [CtrlRt.Header("Commanding.h"), CtrlRt.Header("Frame.h"), CtrlRt.Header("Net.h"), CtrlRt.Header("Platform.h"), Error.Header, Header(files.ByPath[service.At.File]), .. TypeIncludes(set.Commands.Select(i => i.Type))];
-			_units.Add(new Unit(Header(file), true, Sorted(includes), ["cstddef", "cstdint", "span"], [Space(set.Name, body)]));
+			List<string> includes = [CtrlRt.Header("Commanding.h"), CtrlRt.Header("Frame.h"), CtrlRt.Header("Net.h"), CtrlRt.Header("Platform.h"), Error.Header, Header(files.ByPath[service.At.File]), .. TypeIncludes(commands.Select(i => i.Type))];
+			_units.Add(new Unit(header, true, Sorted(includes), ["cstddef", "cstdint"], [Space(space, body)]));
 		}
 	}
 }

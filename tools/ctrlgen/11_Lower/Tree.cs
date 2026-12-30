@@ -77,7 +77,9 @@ namespace ctrlgen.Phases
 
 		private Name Ns(params IEnumerable<string> rest) => Global([ns, .. rest]);
 
-		private Namespace Space(string name, List<Item> body) => new(N(ns, name), [.. body.Select(i => i switch
+		private Namespace Space(string name, List<Item> body) => Space(N(ns, name), body);
+
+		private static Namespace Space(Name name, List<Item> body) => new(name, [.. body.Select(i => i switch
 		{
 			Function function => function with { Spec = function.Body == null ? function.Spec & ~Spec.Static : (function.Spec & ~Spec.Static) | Spec.Inline },
 			Variable variable when variable.Spec.HasFlag(Spec.Static) => variable with { Spec = (variable.Spec & ~Spec.Static) | Spec.Inline },

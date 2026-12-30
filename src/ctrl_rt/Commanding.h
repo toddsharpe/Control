@@ -9,7 +9,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <span>
 #include <type_traits>
 
 namespace Control
@@ -146,34 +145,6 @@ namespace Control
 		Put(frame.value, value);
 	}
 
-	struct command_t
-	{
-		template <typename T>
-			requires(!std::is_enum_v<T>)
-		constexpr command_t(const uint64_t hash, T& field) :
-			hash(hash),
-			field(&field),
-			count(0),
-			code(TypeCode<T>())
-		{
-		}
-
-		template <typename T>
-			requires std::is_enum_v<T>
-		constexpr command_t(const uint64_t hash, T& field, const uint16_t count) :
-			hash(hash),
-			field(&field),
-			count(count),
-			code(TypeCode<T>())
-		{
-		}
-
-		uint64_t hash;
-		void* field;
-		uint16_t count;
-		uint8_t code;
-	};
-
 	template <typename T>
 		requires std::is_enum_v<T>
 	inline bool TakeCommand(const command_frame_t& frame, T& value, const T end)
@@ -184,58 +155,6 @@ namespace Control
 
 		value = static_cast<T>(ordinal);
 		return true;
-	}
-
-	inline bool TakeCommand(const command_frame_t& frame, const std::span<const command_t> table)
-	{
-		const auto store = [&frame]<typename T>(const command_t& command, T value)
-		{
-			if (!TakeCommand(frame, value))
-				return false;
-			if constexpr (std::is_integral_v<T>)
-			{
-				if (command.count != 0 && static_cast<uint64_t>(value) >= command.count)
-					return false;
-			}
-
-			memcpy(command.field, &value, sizeof(value));
-			return true;
-		};
-
-		for (const command_t& command : table)
-		{
-			if (command.hash != frame.hash)
-				continue;
-
-			switch (command.code)
-			{
-				case TypeCode<bool>():
-					return store(command, bool{});
-				case TypeCode<uint8_t>():
-					return store(command, uint8_t{});
-				case TypeCode<uint16_t>():
-					return store(command, uint16_t{});
-				case TypeCode<uint32_t>():
-					return store(command, uint32_t{});
-				case TypeCode<uint64_t>():
-					return store(command, uint64_t{});
-				case TypeCode<int8_t>():
-					return store(command, int8_t{});
-				case TypeCode<int16_t>():
-					return store(command, int16_t{});
-				case TypeCode<int32_t>():
-					return store(command, int32_t{});
-				case TypeCode<int64_t>():
-					return store(command, int64_t{});
-				case TypeCode<float>():
-					return store(command, float{});
-				case TypeCode<double>():
-					return store(command, double{});
-				default:
-					return false;
-			}
-		}
-		return false;
 	}
 
 	enum class command_read_e : uint8_t
